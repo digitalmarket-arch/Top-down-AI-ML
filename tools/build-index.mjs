@@ -110,14 +110,18 @@ const resources = raw.map((r) => {
   const h = hi[r.id];
   const base = h
     ? { ...h }
-    : { id: r.id, title: r.title, by: r.by, url: r.url, kind: KINDS[r.kind] || r.kind, lang: lang(r.lang_en), cost: cost(r.cost_en), costNote: r.cost_en || '', hours: null, tier: r.tier, what: r.covers_en || '', use: r.use_en || '', caveat: r.caveats_en || '', draft: true };
+    : { id: r.id, title: r.title, by: r.by, url: r.url, kind: KINDS[r.kind] || r.kind, lang: lang(r.lang_en), cost: cost(r.cost_en), costNote: r.cost_en || '', hours: null, tier: r.tier, what: r.covers_en || '', use: r.use_en || '', caveat: r.caveats_en || '', search: `${r.title} ${r.by}`, draft: true };
   base.cat = r.cat;
   base.tier = base.tier || r.tier;
   base.mods = resUse[r.id] || [];
-  const { note, ...fix } = fixes[r.id] || {};   // the note is for authors; it stays out of the published file
-  Object.assign(base, fix);
-  if (!/^https:\/\//.test(base.url || '')) base.url = '';
-  return base;
+  // The link rule (website design, B3; the same in build-course-plan.py): a fix record's url wins, also when it is
+  // empty; then an address that is not https, a classcentral.com page or an unchecked doubt is dropped.
+  // `urlConcern` and the record's `note` are for authors; they stay out of the published file.
+  const fix = fixes[r.id] || {};
+  const { urlConcern, ...entry } = base;
+  const url = fix.url ?? base.url ?? '';
+  const drop = !url.startsWith('https://') || url.includes('classcentral.com') || (urlConcern && !fix.checked);
+  return { ...entry, url: drop ? '' : url, checked: fix.checked || '', seen: r.verified_by_search === true };
 });
 fs.writeFileSync(path.join(ROOT, 'site/data/resources.json'), '[\n' + resources.map((r) => JSON.stringify(r)).join(',\n') + '\n]\n');
 

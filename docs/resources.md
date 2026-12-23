@@ -587,9 +587,8 @@
 
 ## Language models और LLM applications (42)
 
-**AI Engineering: Building Applications with Foundation Models**, Chip Huyen
-- भाषा: English। खर्च: Paid (Shroff/O'Reilly का full-colour Indian edition: छपी हुई क़ीमत ₹2,500; listings में ₹2,250-2,500 (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p5m1, p5m2, p5m3, p5m4, p5m5, p5m6, p5m7, p5m8, p7m6। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: AI Engineering Building Applications with Foundation Models Chip Huyen O'Reilly
+**[AI Engineering: Building Applications with Foundation Models](https://www.oreilly.com/library/view/ai-engineering/9781098166298/)**, Chip Huyen
+- भाषा: English। खर्च: Paid (Shroff/O'Reilly का full-colour Indian edition: छपी हुई क़ीमत ₹2,500; listings में ₹2,250-2,500 (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p5m1, p5m2, p5m3, p5m4, p5m5, p5m6, p5m7, p5m8, p7m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Chip Huyen की दिसंबर 2024 की किताब, जो बताती है कि foundation models के ऊपर applications कैसे बनते हैं, और यह किसी एक framework से बँधी नहीं है। इसमें evaluation, prompting, RAG, agents, fine-tuning और deployment के समझौते (trade-offs) आते हैं।
 - कैसे इस्तेमाल करें: यह agency track की वैचारिक रीढ़ है। हर applied project के साथ एक chapter पढ़िए, ताकि library बदल जाने पर भी सिद्धांत आपके साथ रहें। कुल 30-40 घंटे मानिए।
 - ध्यान रखें: दिसंबर 2024 के आसपास छपी है, इसलिए इसमें आए models और tools के नाम पुराने पड़ चुके हैं। 2026 के स्वतंत्र reviews नहीं मिल पाए; इसका tier याद में बनी इसकी साख पर टिका है।
@@ -817,7 +816,7 @@
 - ध्यान रखें: यह library तेज़ी से बदलती है। जहाँ पुराने videos और आज के docs में फ़र्क़ दिखे, वहाँ docs की बात मानिए।
 
 **[nanochat](https://github.com/karpathy/nanochat)**, Andrej Karpathy
-- भाषा: English। खर्च: कुछ हिस्सा paid (Code free है। README के अनुसार पूरा run किराये के GPUs पर लगभग USD 48 का है (क़रीब ₹4,500), और spot instance पर लगभग USD 15 (दिसंबर 2026 तक)। पुराने लेख USD 100 बताते हैं। पैसे लगाने से पहले ताज़ा ख़र्च खुद देखिए।)। दर्जा: B। Modules: p4m8, p7m3, p7m4। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: कुछ हिस्सा paid (Code free है। README के अनुसार पूरा run किराये के GPUs पर लगभग USD 48 का है (क़रीब ₹4,500), और spot instance पर लगभग USD 15 (दिसंबर 2026 तक)। पुराने लेख USD 100 बताते हैं। पैसे लगाने से पहले ताज़ा ख़र्च खुद देखिए।)। दर्जा: B। Modules: p4m8, p7m3, p7m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: ChatGPT जैसी पूरी pipeline एक ही repository में, जिसे आप खोलकर बदल सकते हैं: tokenizer, pretraining, fine-tuning, evaluation और chat का web UI। Andrej Karpathy ने इसे अक्टूबर 2025 में जारी किया।
 - कैसे इस्तेमाल करें: यह आगे का (advanced) capstone है: शुरू से आख़िर तक अपना बनाया model train कीजिए और उससे chat कीजिए। Zero to Hero और GPT-2 को दोबारा बनाने के बाद ही इसे हाथ लगाइए। 20-40 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: Free Colab या Kaggle पर नहीं चलता: README के अनुसार reference run 8xH100 node पर लगभग 2 घंटे का है (पुराने लेख 4 घंटे बताते हैं)। Terminal और cloud GPU चलाना आना चाहिए। कोई official walkthrough video नहीं मिला। कम budget वाले छोटे runs चलते हैं या नहीं, यह unconfirmed है।
@@ -1022,7 +1021,7 @@
 - कैसे इस्तेमाल करें: Andrew Ng के lectures Coursera को पैसे देने की जगह यहाँ मुफ़्त देखिए, और practice Colab में उन exercises से कीजिए जो यह course (AI साधना) खुद देता है। 7 दिन का Pro trial तभी लीजिए जब labs के बिना काम न चले।
 - ध्यान रखें: भारत में Pro का दाम पता नहीं है। Billing Stripe से USD में होती है, इसलिए card के e-mandate वाली दिक़्क़तें आ सकती हैं। Trial ख़त्म होते ही पैसे अपने-आप कट जाते हैं।
 
-**[Digital Personal Data Protection Act, 2023 (official text)](https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf)**, Ministry of Electronics and IT, Government of India
+**[Digital Personal Data Protection Act, 2023 (official text)](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf)**, Ministry of Electronics and IT, Government of India
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p5m1, p5m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Digital Personal Data Protection Act, 2023 का official text, भारत सरकार की ओर से। यह भारत का वह कानून है जो लोगों के personal data से जुड़ा है।
 - कैसे इस्तेमाल करें: Phase 5 में, किसी भी AI project में client या customer का data छूने से पहले इसे पढ़िए।
@@ -1076,8 +1075,8 @@
 - कैसे इस्तेमाल करें: हर English chapter या lecture के बाद उसका Hindi audio overview बनाइए और चलते-फिरते revision के लिए सुनिए, फिर एक quiz बनवाकर हल कीजिए। जो S-tier resources सिर्फ़ English में हैं, उनके लिए यह अच्छा पुल है।
 - ध्यान रखें: Free quota का आँकड़ा Google की एक PDF से है और एक blog उससे अलग बताता है। Summaries में बारीकियाँ छूट सकती हैं; यह exercises खुद करने की जगह नहीं ले सकता। Link पुराने पते का है; reports के अनुसार वह अपने-आप नए पते (notebook.google.com) पर ले जाता है।
 
-**[Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app)**, Streamlit (Snowflake)
-- भाषा: English। खर्च: Free (GitHub से जितने चाहें public apps; 12 घंटे traffic न आए तो app sleep हो जाता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p5m7। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+**[Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud)**, Streamlit (Snowflake)
+- भाषा: English। खर्च: Free (GitHub से जितने चाहें public apps; 12 घंटे traffic न आए तो app sleep हो जाता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p5m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: GitHub repository से सीधे Python web apps को एक click में host करने की सेवा। Public apps जितने चाहें मुफ़्त बनते हैं, और 12 घंटे तक traffic न आए तो app sleep हो जाता है।
 - कैसे इस्तेमाल करें: पहले project और छोटे models के हर demo (scikit-learn, या CPU पर छोटा PyTorch model) के लिए यही default मुफ़्त deployment है, ताकि हर project एक share करने लायक link पर ख़त्म हो। पहली बार deploy करने के लिए 1-2 घंटे रखिए।
 - ध्यान रखें: Memory limit साफ़ नहीं है (sources लगभग 1 GB से 2.7 GB बताते हैं), इसलिए बड़े models इसमें नहीं आएँगे। Limits बिना सूचना के बदल सकती हैं; sleep की सीमा भी पहले 24 घंटे थी और अब 12 घंटे है।
@@ -1181,7 +1180,7 @@
 - ध्यान रखें: Test कम अवधि का था, सिर्फ़ 2 topics पर, मज़बूत students के साथ और ख़ास तौर पर बनाए गए tutor से। यह नतीजा बने-बनाए आम chatbots को सही साबित नहीं करता।
 
 **[Does Discovery-Based Instruction Enhance Learning?](https://www.fisme.science.uu.nl/publicaties/literatuur/2011_alfieri_discovery_learning.pdf)**, Alfieri, Brooks, Aldrich, Tenenbaum (2011), Journal of Educational Psychology 103(1)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: वैकल्पिक। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: वैकल्पिक। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: 164 studies का meta-analysis: बिना मदद की discovery, explicit instruction से पीछे रही (d = -0.38), जबकि enhanced यानी guided discovery बाक़ी तरीक़ों से आगे रही (d = +0.30)।
 - कैसे इस्तेमाल करें: 'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। इसीलिए top-down course में guidance रखी जाती है; हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।
 - ध्यान रखें: इसमें ज़्यादातर छोटे lab studies हैं, लंबे curricula नहीं।
@@ -1286,7 +1285,7 @@
 ## Community और जवाबदेही (7)
 
 **[Kaggle (Getting Started competitions, Playground Series, discussions, free notebooks)](https://www.kaggle.com/competitions)**, Kaggle / Google
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m9। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle का समुदाय वाला पहलू: शुरुआती लोगों की competitions (जैसे Titanic), हर महीने आने वाली tabular Playground Series (2026 में Season 6 चल रहा है), दूसरों की public notebooks और चर्चा के forums।
 - कैसे इस्तेमाल करें: Classical ML के modules पूरे होने के बाद इसे अपनी जवाबदेही का मुख्य तरीक़ा बनाइए: हर महीने एक Playground submission (लगभग 4-8 घंटे), फिर top public notebooks पढ़ना। अपनी notebooks को public learning log की तरह publish कीजिए।
 - ध्यान रखें: Season 6 का official page सीधे नहीं देखा गया, इसलिए मौजूदा episodes की सूची unconfirmed है। Leaderboard के पीछे भागने में समझ पीछे छूट सकती है।

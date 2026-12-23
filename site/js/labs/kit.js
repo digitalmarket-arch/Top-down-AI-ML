@@ -115,30 +115,64 @@ function makeCtx(root, opts) {
   return ctx;
 }
 
-/** Load a lab and mount it inside `el`. Resolves to a function that stops and removes it. */
+/**
+ * Load a lab and mount it inside `el`, which must be on the page. Resolves to a function that stops and removes it.
+ * `opts.ready` is the `ready` of the lab's entry in the index: without it nothing is requested, since a missing
+ * file would be a failed request. `opts.hero`: the large form on the start page.
+ */
 export async function mountLab(id, el, opts = {}) {
   if (!/^lab-[a-z0-9-]+$/.test(id)) throw new Error('bad lab id');
   const root = h('div', { class: 'lab' + (opts.hero ? ' lab-hero' : ''), 'data-lab': id });
   el.append(root);
-  let modu;
-  try { modu = await import(`./${id}.js`); } catch (e) {
-    root.append(h('p', { class: 'muted', text: 'यह lab अभी तैयार नहीं है।' }));
+  if (!opts.ready) {
+    root.append(h('p', { class: 'muted', style: { margin: '0' }, text: 'यह lab अभी तैयार नहीं है।' }));
     return () => root.remove();
   }
-  const ctx = makeCtx(root, opts);
-  let stop = null;
-  try { stop = modu.mount(root, ctx); } catch (e) { console.error(e); clear(root).append(h('p', { class: 'note bad', text: 'यह lab चल नहीं सकी। Page दोबारा खोलकर देखिए।' })); }
-  return () => { for (const f of ctx._stops) { try { f(); } catch { /* ignore */ } } if (typeof stop === 'function') { try { stop(); } catch { /* ignore */ } } root.remove(); };
+
+  let stopLab = null;
+  let tries = 0;
+  const load = async () => {
+    let modu;
+    // A browser remembers a module that failed, by its full address; a new #part makes a retry a real one.
+    try { modu = await import(`./${id}.js${tries ? '#' + tries : ''}`); } catch (e) {
+      tries++;
+      console.warn(`${id} did not load:`, e);
+      failed();
+      return;
+    }
+    if (!root.isConnected) return; // the learner has left while the file was on its way
+    clear(root);
+    stopLab = start(modu, root, opts);
+  };
+  const failed = () => {
+    const retry = h('button', { class: 'btn small', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: () => {
+      retry.disabled = true;
+      root.tabIndex = -1;
+      root.focus({ preventScroll: true }); // the button is about to go; the focus stays with the lab
+      load();
+    } });
+    clear(root).append(h('p', { style: { margin: '0' }, text: 'यह lab खुल नहीं पाया।' }), h('div', null, retry));
+  };
+  await load();
+  return () => { if (stopLab) stopLab(); root.remove(); };
 }
 
-/** A button that opens a lab in place, used inside steps and concepts. */
-export function labOpener(id, title) {
+/** Run a loaded lab in `root`. Returns the function that stops it. */
+function start(modu, root, opts) {
+  const ctx = makeCtx(root, opts);
+  let stop = null;
+  try { stop = modu.mount(root, ctx); } catch (e) { console.error(e); clear(root).append(h('p', { class: 'note bad', text: 'यह lab चल नहीं सका। Page दोबारा खोलकर देखिए।' })); }
+  return () => { for (const f of ctx._stops) { try { f(); } catch { /* ignore */ } } if (typeof stop === 'function') { try { stop(); } catch { /* ignore */ } } };
+}
+
+/** A button that opens a lab in place, used inside steps and concepts. `ready` as in mountLab. */
+export function labOpener(id, title, ready) {
   const slot = h('div', { class: 'lab-slot' });
   let stop = null;
   const btn = h('button', { class: 'btn small', type: 'button', text: `Lab खोलिए: ${title}`, onclick: async () => {
     if (stop) { stop(); stop = null; btn.textContent = `Lab खोलिए: ${title}`; return; }
     btn.disabled = true;
-    stop = await mountLab(id, slot);
+    stop = await mountLab(id, slot, { ready });
     btn.disabled = false;
     btn.textContent = 'Lab बंद कीजिए';
   } });
