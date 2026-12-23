@@ -272,7 +272,7 @@
 - कैसे इस्तेमाल करें: Phase 2 में यह आपका reference है: जो भी algorithm या metric इस्तेमाल करें, उसका हिस्सा यहाँ खोलकर पढ़िए।
 
 **[The spelled-out intro to neural networks and backpropagation: building micrograd](https://www.youtube.com/watch?v=VMj-3S1tku0)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2, p3m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2, p3m3, p3m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy scratch से एक scalar autograd engine (ऐसा code जो gradients खुद निकालता है) और एक छोटा MLP बनाते हैं। Code के ज़रिए backpropagation की यह सबसे साफ़ व्याख्या है। Video 2.5 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 3 के backprop/micrograd module में इस्तेमाल होता है। पहले video के साथ-साथ खुद code लिखिए (code-along), फिर खाली page से शुरू करके सब कुछ खुद दोबारा बनाइए। Video English में है; रोक-रोककर देखिए। कुल काम के लिए लगभग 8-10 घंटे रखिए।
 
@@ -313,7 +313,7 @@
 - ध्यान रखें: Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।
 
 **[Machine Learning Crash Course (2024 relaunch)](https://developers.google.com/machine-learning/crash-course)**, Google
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m2, p2m3, p2m4, p2m5, s2। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m2, p2m3, p2m4, p2m5, s2, p2m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google का छोटा ML course, English में, लगभग 15 घंटे का; नवंबर 2024 में इसे नए सिरे से जारी किया गया। 12 modules में regression, classification, data, neural networks, embeddings, LLMs और production ML आते हैं। छोटे videos, खुद बदलकर देखने वाले चित्र (interactive visualisations) और quizzes साथ हैं।
 - कैसे इस्तेमाल करें: fast.ai और Karpathy के बीच, classical ML की शब्दावली और data के concepts के लिए इसे छोटे, free reference की तरह रखिए। पूरा course मत कीजिए; जिस concept की ज़रूरत हो, सिर्फ़ उसका module कीजिए।
 - ध्यान रखें: पढ़ना ज़्यादा पड़ता है और तरीका नीचे से ऊपर (bottom-up) है। Course पहले से algebra, थोड़ा linear algebra और statistics, और Python, NumPy, pandas की तैयारी की सलाह देता है।
@@ -426,7 +426,7 @@
 - ध्यान रखें: Exercises नहीं हैं, इसलिए हाथ से अभ्यास साथ में कीजिए। Geometric नज़रिया NumPy के shapes नहीं सिखाता। Chapters की गिनती sources में अलग है (site पर 12 lessons, playlist उससे लंबी)। Official Hindi audio channel पर मौजूद है, पर हर chapter में है या नहीं, यह unconfirmed है।
 
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2, p2m3, s2। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2, p2m3, s2, p2m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
@@ -518,13 +518,13 @@
 ## Datasets (12)
 
 **[Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing)**, Moro, Rita and Cortez (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m3, p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m3, p2m4, p2m5, p2m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक Portuguese bank के phone पर चले campaigns का data (2008-2010)। इसमें 45,211 contacts दर्ज हैं (bank-full में; bank-additional में 41,188), और target यह है कि ग्राहक ने subscription के लिए हाँ कहा या ना। Licence CC BY 4.0 है और यह UCI ML Repository पर रखा है।
 - कैसे इस्तेमाल करें: Campaign response वाले project का मुख्य data यही है। आगे जब आप logistic regression को scratch से लिखेंगे, तब भी यही data काम आएगा।
 - ध्यान रखें: 'duration' column call ख़त्म होने के बाद ही पता चलता है; UCI के अपने notes भी इस पर चेताते हैं। असल हालात जैसा model बनाने के लिए इसे हटा दीजिए, पर leakage के उदाहरण के तौर पर, साफ़ label लगाकर, अलग से रखिए। Data 2008-2010 का और एक Portuguese bank का है।
 
 **[Devanagari Handwritten Character Dataset](https://archive.ics.uci.edu/dataset/389/devanagari+handwritten+character+dataset)**, Shailesh Acharya and Prashnna Gyawali (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6, p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6, p3m1, p3m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: हाथ से लिखे Devanagari अक्षरों की 92,000 PNG तस्वीरें। कुल 46 classes हैं और हर class में 2,000 तस्वीरें; हर तस्वीर 32x32 pixels की है, और train/test का बँटवारा 85/15 है। Licence CC BY 4.0 है। यह UCI ML Repository पर है और 2016 में प्रकाशित हुआ।
 - कैसे इस्तेमाल करें: यह vision dataset course में बार-बार लौटता है: पहले fastai से fine-tune, फिर NumPy में MLP, फिर PyTorch में CNN। यह आपके Sanskrit के शौक़ से सीधे जुड़ता है। UCI page पर सबसे अच्छी test accuracy 98.47% लिखी है; इसे अपना लक्ष्य मानिए।
 - ध्यान रखें: Kaggle पर एक CSV mirror (rishianand/devanagari-character-set, 92,000 x 1,025) NumPy के काम में सुविधाजनक है, पर उसका licence confirm नहीं हुआ। इसमें सिर्फ़ अलग-अलग अक्षर हैं; संयुक्ताक्षरों से भरे शब्द नहीं।
@@ -797,7 +797,7 @@
 - ध्यान रखें: यह लेख ऐसी कंपनी का है जो खुद ऐसे models बेचती है, इसलिए इसे एक पक्ष की बात मानकर पढ़िए।
 
 **[Build Your Own Language Model (Sanskrit and Urdu)](https://github.com/AmitXShukla/LLM)**, Amit Shukla
-- भाषा: English। खर्च: Free (Content CC BY 4.0 और code MIT licence पर है।)। दर्जा: B। Modules: p4m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (Content CC BY 4.0 और code MIT licence पर है।)। दर्जा: B। Modules: p4m7, p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: GitHub पर रखी एक मुफ़्त किताब: लगभग 250 lines का Sanskrit GPT, code-point और akshara tokenization की तुलना करने वाला Devanagari tokenizer, data की सफ़ाई, नए सिरे से बनाया गया modern model और ईमानदार testing।
 - कैसे इस्तेमाल करें: Tokenizer और mini-GPT वाले projects में इसे साथी की तरह पढ़िए (supplement के तौर पर लगभग 5-8 घंटे, अनुमान)। Devanagari की ख़ास दिक़्क़तों, जैसे orphaned vowel signs (अकेली छूट गई मात्राएँ), पर यही एक walkthrough मिला है।
 - ध्यान रखें: ज़्यादातर chapters पर 'Draft' लिखा है और कुछ अभी सिर्फ़ 'Outline' हैं (दिसंबर 2026 तक)। यह एक ही लेखक का 2026 का project है; कोई स्वतंत्र community review नहीं मिला, यानी इसकी साख अभी साबित नहीं है। इसे Karpathy के साथ supplement की तरह इस्तेमाल कीजिए, मुख्य रास्ते की तरह कभी नहीं।
@@ -986,7 +986,7 @@
 - ध्यान रखें: GPU मिलने की guarantee नहीं है। Idle रहने पर session कट जाता है (reports के अनुसार लगभग 90 मिनट में) और third-party guides के अनुसार एक session लगभग 12 घंटे तक ही चलता है; Google ये आँकड़े publish नहीं करता।
 
 **[Kaggle Notebooks](https://www.kaggle.com/code)**, Kaggle (Google)
-- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7, p1m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7, p1m6, p3m4, p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle की मुफ़्त GPU notebooks: public datasets, competitions, टिके रहने वाले outputs और पूरी notebook को background में चलाने का विकल्प ('Save & Run All')। GPU के तौर पर अब T4 x2 मिलता है।
 - कैसे इस्तेमाल करें: पहले असली training project से यह आपका दूसरा workspace है: लंबे runs, datasets, और जब Colab GPU न दे तब का सहारा (setup में लगभग 30 मिनट)। आगे चलकर beginner competitions यहीं projects की तरह कीजिए।
 - ध्यान रखें: GPU के लिए phone verification ज़रूरी है और इसमें mobile कंपनी (carrier) का SIM ही चलता है। Kaggle की अपनी घोषणा के अनुसार P100 GPU 15 सितंबर 2026 को हट गया। Phone verification और session limits की जानकारी third-party guides से है और कुछ guides 12 की जगह 9 घंटे बताती हैं, इसलिए इन्हें पक्का मत मानिए (दिसंबर 2026 तक)।
