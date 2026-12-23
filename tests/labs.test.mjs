@@ -21,6 +21,8 @@ function near(actual, expected, tol = 1e-6, at = 'value') {
 /** Exactly the same whole numbers; the lab may use a typed array. */
 const same = (actual, expected, msg) => assert.deepEqual(Array.from(actual, (v) => (typeof v === 'number' ? v : Array.from(v))), expected, msg);
 const zeros = (n) => Array.from({ length: n }, () => new Array(n).fill(0));
+/** The kit's ctx.rng, so that a check sees the same built-in points as the learner. */
+const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** One check per lab: `m` is its `model`, `f` its part of the fixture, `file` the whole lab file. */
 const CHECKS = {
@@ -89,7 +91,7 @@ const CHECKS = {
     same(m.shrink([0, 0, 255, 255, 0, 0, 255, 255, 0, 255, 0, 0, 0, 0, 0, 0], 4, 2), [0, 255, 64, 0]);
   },
 
-  'lab-overfit'(m, f) {
+  'lab-overfit'(m, f, file) {
     f.fits.forEach((fit, i) => {
       const co = m.polyfit(fit.xs, fit.ys, fit.degree);
       near(co, fit.coeffs, 1e-6, `fit ${i}: coeffs`);
@@ -97,11 +99,43 @@ const CHECKS = {
       const x = 1.5;
       near(m.polyval(co, x), fit.coeffs.reduce((sum, a, k) => sum + a * x ** k, 0), 1e-6, `fit ${i}: polyval`);
     });
+
+    // The built-in points, for the first 20 sets that the learner can meet.
+    for (let set = 0; set < 20; set++) {
+      const { few, many, held } = m.sales(rng(file.FIRST_SET + set));
+      assert.deepEqual([few.xs.length, many.xs.length, held.xs.length], [12, 40, 12]);
+      assert.deepEqual(many.xs.slice(0, 12), few.xs, 'the 40 points are the 12 and 28 more');
+      const small = m.errors(few, held, 11), large = m.errors(many, held, 11);
+      small.forEach((r, i) => { if (i) assert.ok(r.train <= small[i - 1].train + 1e-6, `set ${set}: training error does not rise at degree ${r.degree}`); });
+      near(small[10].train, 0, 1e-6, `set ${set}: degree 11 goes through all 12 points`);
+      assert.ok(large[10].train > 1, `set ${set}: it cannot go through 40`);
+      assert.ok(Math.min(...large.slice(3).map((r) => r.held)) < large[0].held / 1.5, `set ${set}: a straight line is too stiff`);
+    }
+    // What the page says about the first set: validation error falls, then rises; more points bring it down again.
+    const { few, many, held } = m.sales(rng(file.FIRST_SET));
+    const at = m.errors(few, held, 11).map((r) => r.held);
+    const best = at.indexOf(Math.min(...at)) + 1;
+    assert.ok(best >= 3 && best <= 7, `best degree ${best}`);
+    assert.ok(at[0] > 2 * at[best - 1] && at[10] > 2 * at[best - 1], `U shape: ${at}`);
+    assert.ok(m.errors(many, held, 11)[10].held < at[10] / 2);
   },
 
-  'lab-neuron'(m, f) {
+  'lab-neuron'(m, f, file) {
     for (const [z, y] of f.sigmoid) near(m.sigmoid(z), y, 1e-6, `sigmoid(${z})`);
     f.out.forEach((c, i) => near(m.out(c.w, c.b, c.x), c.y, 1e-6, `case ${i}`));
+    assert.equal(m.sigmoid(-1000), 0);
+    assert.equal(m.sigmoid(1000), 1);
+
+    // The built-in mangoes [yellow, soft, ripe], and what the page says about them.
+    const { MANGOES } = file;
+    const right = (w, b) => MANGOES.filter(([x1, x2, ripe]) => (m.out(w, b, [x1, x2]) >= 0.5) === (ripe === 1)).length;
+    assert.equal(MANGOES.length, 16);
+    assert.equal(right([0.5, 0.5], -5.5), 16, 'both inputs together sort all');
+    assert.equal(right([1, 1], -11), 16, 'everything doubled: the same line');
+    for (let i = -40; i <= 40; i++) for (const w of [1, -1]) {
+      assert.ok(right([w, 0], i / 4) < 16, 'yellow alone does not');
+      assert.ok(right([0, w], i / 4) < 16, 'soft alone does not');
+    }
   },
 
   'lab-nn-playground'(m, f) {
@@ -109,6 +143,39 @@ const CHECKS = {
     const r = m.lossGrads(f.net, f.X, f.y);
     near(r, { loss: f.loss, grads: f.grads }, 1e-6, 'lossGrads');
     near(m.lossGrads(m.sgdStep(f.net, r.grads, f.lr), f.X, f.y).loss, f.loss_after_one_step, 1e-6, 'loss after one step');
+    near(m.lossGrads(f.net, f.X, f.y), r, 0, 'sgdStep() leaves the net it was given alone');
+
+    // Gradients of the other activations, against a small change of each weight.
+    for (const activation of ['relu', 'linear']) {
+      const net = { ...f.net, activation };
+      const { grads } = m.lossGrads(net, f.X, f.y);
+      const slope = (nudge) => { const l = (e) => { const n = structuredClone(net); nudge(n, e); return m.lossGrads(n, f.X, f.y).loss; }; return (l(1e-5) - l(-1e-5)) / 2e-5; };
+      for (const j of [0, 1]) {
+        near(grads.W1[j][0], slope((n, e) => { n.W1[j][0] += e; }), 1e-6, `${activation} W1`);
+        near(grads.b1[j], slope((n, e) => { n.b1[j] += e; }), 1e-6, `${activation} b1`);
+        near(grads.W2[j], slope((n, e) => { n.W2[j] += e; }), 1e-6, `${activation} W2`);
+      }
+    }
+    // Very sure and wrong: still a number.
+    assert.ok(Number.isFinite(m.lossGrads({ ...f.net, b2: 1000 }, f.X, f.y).loss));
+
+    // What the page says about the built-in points, with the learner's own settings.
+    const train = (kind, units, activation, lr, start) => {
+      const { X, y } = m.points(kind, rng(1));
+      let net = m.init(units, activation, rng(start));
+      let last;
+      for (let i = 0; i <= 1500; i++) { last = m.lossGrads(net, X, y); if (i < 1500) net = m.sgdStep(net, last.grads, lr); }
+      return { right: m.right(m.forward(net, X).p, y), of: y.length, loss: last.loss };
+    };
+    for (let start = 1; start <= 3; start++) {
+      assert.ok(train('circle', 2, 'tanh', 1, start).right < 100, 'two lines cannot go round the circle');
+      assert.equal(train('circle', 3, 'tanh', 1, start).right, 100, 'three can');
+      assert.ok(train('circle', 8, 'linear', 1, start).right < 70, 'without an activation: one straight line');
+      assert.equal(train('spiral', 8, 'tanh', 1, start).right, 100, 'eight units learn the spiral');
+      assert.ok(train('spiral', 3, 'tanh', 1, start).right < 95, 'three do not');
+      assert.equal(train('xor', 4, 'tanh', 1, start).right, 100);
+      assert.ok(train('circle', 4, 'tanh', 0.01, start).loss > 5 * train('circle', 4, 'tanh', 1, start).loss, 'a small learning rate is slow');
+    }
   },
 };
 
