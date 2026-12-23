@@ -1,0 +1,747 @@
+{
+ "id": "p3m1",
+ "phase": "p3",
+ "title": "NumPy में neural network: एक neuron से MNIST तक",
+ "tagline": "दो बार matrix का गुणा, बीच में एक मोड़: इतने से network अंक पढ़ने लगता है।",
+ "hours": 16,
+ "kind": "project",
+ "prereq": [
+  "p2m9"
+ ],
+ "outcomes": [
+  "सिर्फ़ NumPy से हाथ से लिखे अंक पहचानने वाला network खुद लिख सकेंगे: आगे का हिसाब, loss और सिखाने वाला loop (ढलान वाला एक हिस्सा p3m2 तक बना-बनाया रहेगा)।",
+  "Code चलाने से पहले काग़ज़ पर हर table की shape लिख सकेंगे, और बेमेल shapes का error पढ़कर बता सकेंगे कि कौन-से दो numbers नहीं मिले।",
+  "तीन scores का softmax और cross-entropy हाथ से निकाल सकेंगे, और training से पहले का loss देखकर बता सकेंगे कि शुरुआत ठीक है या नहीं।",
+  "गणित से और अपने नापे हुए numbers से दिखा सकेंगे कि activation के बिना गहराई बेकार क्यों है।",
+  "वही network Devanagari अंकों पर ले जा सकेंगे, और client को उसकी accuracy के साथ उसकी कमज़ोरियाँ भी ईमानदारी से बता सकेंगे।"
+ ],
+ "why": "p1m6 में आपने network के अंदर झाँका, p2m5 में एक अकेला neuron पूरा बनाया। अब वही neuron 64 बार, एक साथ: यही वह जगह है जहाँ 'neural network' एक शब्द से आपका लिखा हुआ code बन जाता है। यहाँ के चार हिसाब (matrix गुणा, मोड़, softmax, cross-entropy) आपके अपने GPT में भी ठीक ऐसे ही लौटेंगे। और Phase 3 के बाक़ी modules इसी network को खोलेंगे, तेज़ करेंगे और बेहतर बनाएँगे।",
+ "project": {
+  "name": "अंक पढ़ने वाला network, सिर्फ़ NumPy से",
+  "brief": "पहले पूरा network चलाएँगे और उसकी ग़लतियाँ देखेंगे। फिर उसे टुकड़ों में खोलेंगे: एक neuron, matrix गुणा, softmax, loss, और बीच का मोड़। उसके बाद वही code रिक्त स्थान भरकर, फिर खाली notebook में खुद लिखेंगे, और एक number बदलकर उसे Devanagari के ० से ९ सिखाएँगे। `backward` नाम का एक function अभी बंद डिब्बा रहेगा; p3m2 उसे खोलता है।",
+  "deliverable": "Kaggle notebooks: `p3m1-digits` (network और सारे प्रयोग), `p3m1-devanagari` (वही network Devanagari अंकों पर, test accuracy और चार ईमानदार वाक्यों के साथ) और `p3m1-khali` (खाली notebook से लिखा network); साथ में एक पूरा forward pass काग़ज़ पर।",
+  "dataset": "Kaggle की `Digit Recognizer` competition का `train.csv` (MNIST के 70,000 में से 42,000 अंक, 28 x 28), और [Devanagari dataset](res:devanagari-dataset) के अंकों वाले 10 folders (32 x 32, हर अंक की 1,700 training और 300 test तस्वीरें; CC BY 4.0)।",
+  "compute": "सब कुछ CPU पर; Accelerator `None`, GPU की ज़रूरत नहीं। Data पढ़ने के बाद एक पूरी training आम तौर पर एक-दो मिनट के अंदर। Digit Recognizer की tables मिलकर लगभग 1 GB memory लेती हैं; Kaggle और Colab के मुफ़्त session में इतनी जगह रहती है।",
+  "stretch": "Digit Recognizer के `test.csv` पर अपने network के जवाब निकालकर submit कीजिए (नमूना `sample_submission.csv` में है, तरीका p2m9 वाला)। पहले लिखिए कि आपकी validation accuracy से score कितना अलग होगा, फिर मिलाइए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "पूरा network एक बार चलाइए, सिर्फ़ NumPy से",
+     "minutes": 30,
+     "detail": "p1m1 में model fastai का था, अंदर का सारा हिसाब PyTorch का। आज जो network चलेगा उसमें कोई deep learning library नहीं है: सिर्फ़ NumPy का गुणा, जोड़ और दो छोटे नियम। वह हाथ से लिखे अंक पढ़ेगा।\n\nKaggle पर नई notebook बनाइए, नाम `p3m1-digits`, Accelerator `None`। **Add Input** में competitions वाला हिस्सा चुनकर `Digit Recognizer` खोजिए और जोड़िए। यह Kaggle की हमेशा खुली रहने वाली सीखने की competition है। नियम स्वीकार करने को कहा जाए तो पढ़कर स्वीकार कीजिए, p2m9 की तरह। Kaggle नियम दिखाए बिना ही मना कर दे, तो competition का अपना page खोलिए, वहाँ नियम स्वीकार कीजिए और notebook में लौटकर फिर जोड़िए।\n\nये तस्वीरें **MNIST** नाम के मशहूर dataset की हैं: कुल 70,000 अंक, हर एक 28 x 28 pixels का। Competition ने उन्हें दो files में बाँटा है। हमें `train.csv` चाहिए, जिसमें 42,000 अंक सही जवाब के साथ हैं; `test.csv` के 28,000 के साथ जवाब नहीं दिए गए। दोनों files में तस्वीरें नहीं, numbers की एक table है। `train.csv` में हर row एक तस्वीर है, पहला column `label` (सही अंक), फिर 784 columns में उसके pixels (28 x 28 = 784)।\n\nअब नीचे की पाँच cells। यह इस course का एक अपवाद है: **आज इन्हें copy कर सकते हैं**, क्योंकि cell 4 को छोड़कर इनका सारा काम आप आगे पहले समझेंगे और फिर s16, s17 और s21 में खुद लिखेंगे। Cell 4 की बारी p3m2 में आएगी। हर block एक अलग cell में रखिए।\n\n```python\n# cell 1: data\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\npath = next(Path('/kaggle/input').rglob('train.csv'))\ndata = pd.read_csv(path)\nprint(path, data.shape)\n\nX_all = data.drop(columns='label').to_numpy() / 255\ny_all = data['label'].to_numpy()\nX_train, y_train = X_all[:40000], y_all[:40000]\nX_valid, y_valid = X_all[40000:], y_all[40000:]\nprint(X_train.shape, y_train.shape, X_valid.shape, y_valid.shape)\n```\n\nपहली line में `(42000, 785)` और दूसरी में चारों shapes दिखनी चाहिए। आख़िरी 2,000 तस्वीरें परखने के लिए अलग हैं।\n\n```python\n# cell 2: शुरुआती numbers\nrng = np.random.default_rng(42)\nW1 = rng.normal(size=(784, 64)) * 0.05\nb1 = np.zeros(64)\nW2 = rng.normal(size=(64, 10)) * 0.05\nb2 = np.zeros(10)\n```\n\n```python\n# cell 3: network\ndef forward(X):\n    Z1 = X @ W1 + b1\n    A1 = np.maximum(0, Z1)\n    Z2 = A1 @ W2 + b2\n    E = np.exp(Z2 - Z2.max(axis=1, keepdims=True))\n    P = E / E.sum(axis=1, keepdims=True)\n    return Z1, A1, Z2, P\n\ndef loss(P, y):\n    return -np.log(P[np.arange(len(y)), y]).mean()\n\ndef accuracy(X, y):\n    P = forward(X)[3]\n    return (P.argmax(axis=1) == y).mean()\n```\n\n```python\n# cell 4: backward (p3m2 तक बंद डिब्बा)\ndef backward(X, y, Z1, A1, P):\n    n = len(y)\n    D2 = P.copy()\n    D2[np.arange(n), y] -= 1\n    D2 = D2 / n\n    dW2 = A1.T @ D2\n    db2 = D2.sum(axis=0)\n    D1 = (D2 @ W2.T) * (Z1 > 0)\n    dW1 = X.T @ D1\n    db1 = D1.sum(axis=0)\n    return dW1, db1, dW2, db2\n```\n\n`backward` हर weight की ढलान लौटाता है, वही चीज़ जो p2m5 में `grad` लौटाता था। यहाँ वह एक **बंद डिब्बा** है: कैसे काम करता है, यह अभी नहीं समझाया जा रहा और समझना भी नहीं है। p3m2 में उसकी हर line हाथ से निकलेगी।\n\nपाँचवीं cell चलाने से **पहले** लिखिए: 10 अंकों में तुक्के से कितने हिस्से सही होंगे, और 100 क़दम बाद यह network कितने सही करेगा?\n\n```python\n# cell 5: training\nlr = 0.5\nfor step in range(101):\n    Z1, A1, Z2, P = forward(X_train)\n    if step % 10 == 0:\n        print(step, round(loss(P, y_train), 3), round(accuracy(X_valid, y_valid), 3))\n    dW1, db1, dW2, db2 = backward(X_train, y_train, Z1, A1, P)\n    W1 = W1 - lr * dW1\n    b1 = b1 - lr * db1\n    W2 = W2 - lr * dW2\n    b2 = b2 - lr * db2\n```\n\nतीन columns हैं: क़दम, training का loss, और परखने वाली 2,000 तस्वीरों में से कितना हिस्सा सही। इसमें एक-दो मिनट लग सकते हैं; हर दसवें क़दम पर एक line आती रहेगी। घड़ी देखकर लिखिए कि पूरी cell में कितना समय लगा; s12 में यह number काम आएगा।\n\nहो गया जब: loss 2.3 के आसपास से शुरू होकर 0.3 के आसपास पहुँचे, आख़िरी column 0.9 के आसपास या उससे ऊपर हो, और आपके दोनों अंदाज़े, आख़िरी loss और accuracy, और cell 5 का समय डायरी में लिखे हों।",
+     "tip": "20वें क़दम के आसपास loss पलटकर ऊपर जाए और accuracy एक बार गिर जाए तो code ठीक है: rate 0.5 इस शुरुआती जगह पर ज़रा बड़ी है, और p1m6 के `size = 0.5` की तरह क़दम घाटी के पार निकल जाता है। फिर वह सँभल जाती है। `StopIteration` का मतलब है कि data जुड़ा नहीं। Cell 5 दोबारा चलाने पर training वहीं से **आगे** बढ़ती है जहाँ रुकी थी; शुरू से चलानी हो तो पहले cell 2 चलाइए।"
+    },
+    {
+     "id": "s2",
+     "type": "predict",
+     "title": "Network से पूछिए: एक तस्वीर, दस probabilities",
+     "minutes": 35,
+     "detail": "`p3m1-digits` खोलिए। नया session हो तो cell 1 से 5 क्रम से चलाइए; आगे हर step में 'cells 1 से 5' का मतलब यही रहेगा।\n\n**1. एक तस्वीर, पूरा जवाब.**\n\n```python\ni = 0\nplt.imshow(X_valid[i].reshape(28, 28), cmap='gray')\nplt.show()\n```\n\nपहले **आप** अंक पढ़िए और लिखिए। फिर network से पूछिए:\n\n```python\np = forward(X_valid[i:i + 1])[3][0]\nfor digit in range(10):\n    print(digit, round(p[digit], 3))\nprint('जवाब', p.argmax(), '| असल में', y_valid[i])\n```\n\n`reshape(28, 28)` 784 numbers की क़तार को वापस तस्वीर की शक्ल देता है। `X_valid[i:i + 1]` एक तस्वीर वाली table है, shape `(1, 784)`, क्योंकि network को हमेशा rows चाहिए। `forward` चार चीज़ें लौटाता है और `[3]` उनमें से आख़िरी है: `P`, यानी probabilities।\n\n`i` को बदलकर 8 तस्वीरें देखिए। हर बार पहले अपना जवाब, फिर network का। डायरी में हर एक के आगे सबसे बड़ी probability भी लिखिए। क्या साफ़ लिखे अंक पर भरोसा ज़्यादा है?\n\n**2. दसों का जोड़.** `print(p.sum())` चलाने से पहले बताइए कि क्या आएगा।\n\n**3. बेमतलब तस्वीर.** p1m6 में आपने अपने model को शोर दिखाया था। वही यहाँ। पहले अंदाज़ा: यह network 'पता नहीं' कहेगा?\n\n```python\nnoise = np.random.default_rng(1).random((1, 784))\np = forward(noise)[3][0]\nprint(p.argmax(), round(p.max(), 2), p.sum())\n```\n\n`default_rng(1)` का 1 बदलकर तीन-चार अलग शोर दिखाइए। Network के पास दस ही जवाब हैं और उनका जोड़ हर बार वही रहता है। एक वाक्य लिखिए: ऐसे network को किसी client के form पढ़ने में लगाना हो तो इस बात से क्या ख़तरा है?\n\nहो गया जब: 8 तस्वीरों पर आपका और network का जवाब साथ लिखा हो, `p.sum()` का अंदाज़ा जाँच लिया हो, और शोर वाला वाक्य लिखा हो।",
+     "tip": "छपे हुए numbers का जोड़ 1 से बाल भर अलग दिखे, जैसे `1.0000000000000002`, तो वह computer की दशमलव वाली गोलाई है, ग़लती नहीं। `NameError: forward` का मतलब है कि cell 3 इस session में नहीं चली।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "तारीफ़ से पहले ग़लतियाँ: network कहाँ चूका",
+     "minutes": 40,
+     "detail": "0.9 अच्छा number है या बुरा? उसकी तारीफ़ से पहले देखिए कि बाक़ी कहाँ गए। Cells 1 से 5 चलाकर, नई cell में:\n\n```python\nP = forward(X_valid)[3]\npred = P.argmax(axis=1)\nsure = P.max(axis=1)\nwrong = np.where(pred != y_valid)[0]\nprint(len(y_valid), 'में से', len(wrong), 'ग़लत')\n\norder = wrong[np.argsort(-sure[wrong])]\nfig, axes = plt.subplots(3, 8, figsize=(13, 5.5))\nfor ax, i in zip(axes.flat, order):\n    ax.imshow(X_valid[i].reshape(28, 28), cmap='gray')\n    ax.set_title(f'{y_valid[i]} > {pred[i]}   {sure[i]:.2f}', fontsize=9)\n    ax.axis('off')\nplt.show()\n```\n\n`np.argsort(-...)` ग़लतियों को भरोसे के क्रम में लगाता है, सबसे पक्की ग़लती पहले। Title पढ़िए: `9 > 7   0.98` यानी असल में 9, network ने 7 कहा, और 98% भरोसे से। `:.2f` number को दो दशमलव तक लिखता है।\n\n**1.** कुल कितनी ग़लत निकलीं, यह लिख लीजिए; s12 में मिलाएँगे। फिर इन चौबीस तस्वीरों को तीन ढेरों में बाँटिए और हर ढेर की गिनती लिखिए: (क) आप भी चूक सकते थे, (ख) आपको साफ़ दिखता है, network चूका, (ग) label ही शक वाला है।\n\n**2. हर अंक का अलग हिसाब:**\n\n```python\nfor digit in range(10):\n    these = y_valid == digit\n    print(digit, these.sum(), round((pred[these] == digit).mean(), 2))\n```\n\nसबसे कमज़ोर दो अंक कौन-से हैं? Client को सिर्फ़ '90% सही' बताएँगे तो यह बात छिप जाएगी।\n\n**3. ज़रा-सा खिसकाव.** p1m4 में आपने एक तस्वीर 3 pixels खिसकाकर औसत वाले classifier को दी थी। अब सारी 2,000 खिसकाइए। पहले लिखिए कि 1, 2 और 3 pixels दाईं तरफ़ खिसकाने पर accuracy कितनी रहेगी:\n\n```python\nfor k in range(4):\n    moved = np.roll(X_valid.reshape(-1, 28, 28), k, axis=2).reshape(-1, 784)\n    print(k, round(accuracy(moved, y_valid), 3))\n```\n\nअंक वही हैं, आप उन्हें अब भी पढ़ लेंगे। Network क्यों नहीं? सोचकर लिखिए: `pixel300` उसके लिए क्या है, 'अंक का एक हिस्सा' या 'column नंबर 300'? इसका असली इलाज p3m6 में है।\n\nहो गया जब: कुल ग़लतियों की और तीनों ढेरों की गिनती, दो सबसे कमज़ोर अंक, और खिसकाव वाले चारों numbers आपके अंदाज़ों के साथ लिखे हों।",
+     "tip": "`P`, `pred` और `wrong` इसी cell में बनते हैं। Network बदलने के बाद यह cell फिर न चलाई तो आप पुराने network की ग़लतियाँ देख रहे होंगे।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "practice",
+     "title": "एक neuron: वही logistic unit, आख़िरी क़दम नया",
+     "minutes": 40,
+     "detail": "Network को उसके सबसे छोटे टुकड़े से खोलते हैं। p2m5 में आपने गुणा-जोड़ किया, `b` जोड़ा और sigmoid लगाया। वह एक **neuron** था। Hidden layer (बीच की परत) के neuron में सिर्फ़ आख़िरी क़दम अलग है: sigmoid की जगह **ReLU**, यानी 'minus हो तो 0, वरना जैसा है वैसा'।\n\n**1. Lab (10 मिनट).** `w1 = 1`, `w2 = 1`, `b = −8` रखिए। दो पके और दो कच्चे आम चुनिए और हर एक का `z` लिखिए। Lab आपको sigmoid वाला जवाब देती है; उसके बगल में ReLU वाला जवाब **आप** लिखिए। किन आमों पर ReLU 0 देता है? और बहुत पके आम पर sigmoid और ReLU में क्या फ़र्क़ है: कौन एक हद पर रुकता है?\n\n**2. वही neuron, 784 inputs पर.** Cells 1 से 5 चलाकर, नई cell में hidden layer का neuron नंबर 5 अकेले चलाइए:\n\n```python\ni, j = 0, 5\nx = X_valid[i]\nz = (x * W1[:, j]).sum() + b1[j]\na = max(0, z)\nprint(z, a)\n\nZ1, A1, Z2, P = forward(X_valid[i:i + 1])\nprint(Z1[0, j], A1[0, j])\n```\n\nदोनों lines के numbers मिलने चाहिए (आख़िरी दशमलव स्थानों में मामूली फ़र्क़ चलेगा)। तो `forward` ने कुछ रहस्यमय नहीं किया: यही गुणा-जोड़, 64 neurons के लिए एक साथ।\n\n**ध्यान दीजिए:** neuron `j` के weights `W1[:, j]` हैं, यानी एक **column**। p1m6 में वे `W[j]` थे, एक row। दोनों रिवाज चलते हैं; इस module में हर **row एक तस्वीर** है और हर **column एक neuron**। (PyTorch weights को p1m6 की तरह रखता है; p3m4 में वहाँ फिर मिलेंगे।)\n\n**3. चौंसठों को देखिए:**\n\n```python\nprint(Z1.round(1))\nprint((A1 > 0).sum(), 'neurons 64 में से चालू')\n```\n\n`i` बदलकर तीन तस्वीरों पर चलाइए। हर बार कितने चालू हैं, और क्या वही चालू हैं?\n\n**Concepts** में [[Neuron]] और [[ReLU]] पढ़िए।\n\nहो गया जब: चार आमों के `z` और ReLU वाले जवाब लिखे हों, neuron नंबर 5 के दोनों हिसाब मिलें, और तीन तस्वीरों पर चालू neurons की गिनती लिखी हो।",
+     "lab": "lab-neuron",
+     "tip": "दोनों lines न मिलें तो देखिए कि `W1[:, j]` लिखा है, `W1[j]` नहीं। `W1[j]` में 64 numbers हैं और `x` में 784, इसलिए वहाँ `operands could not be broadcast together` आता है।"
+    },
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "Matrix multiplication: बहुत सारे dot products एक साथ",
+     "minutes": 50,
+     "detail": "`forward` की सबसे पहली line में एक नया निशान है: `@`। p2m8 में आपने देखा था कि दो vectors पर `u @ v` उनका dot product है। दो tables पर वह क्या करता है, यही आज का काम है। पूरे neural network में, और बाद में आपके GPT में भी, सबसे ज़्यादा समय इसी एक हिसाब में जाता है।\n\n**1. Lab: एक dot product का मतलब (10 मिनट).** 'ग्राहक' वाले तीर को तस्वीर मानिए और 'dish' वाले को किसी neuron के weights। ग्राहक वाला तीर रोककर रखिए और दूसरे को उसकी लंबाई लगभग वही रखते हुए घुमाइए। तीन जगहें ढूँढकर लिखिए: dot product सबसे बड़ा कब, 0 कब, और minus में कब? तीनों हाल में ReLU के बाद क्या बचेगा (`b` को 0 मानकर)?\n\n**2. काग़ज़ पर (25 मिनट).** **गणित** tab का m1 पढ़िए और उसका अभ्यास पूरा कीजिए। एक ही नियम को हर बार बोलकर कीजिए: **बाईं table की एक row, दाईं table का एक column, जोड़ी-जोड़ी गुणा, फिर जोड़।**\n\n**3. जाँच (10 मिनट).** जवाब खोलने से पहले NumPy से मिलाइए (कोई भी notebook, data नहीं चाहिए):\n\n```python\nimport numpy as np\n\npics = np.array([[2, 1, 0], [1, 0, 3]])\nw = np.array([[1, 2], [0, -1], [-1, 1]])\nb = np.array([1, -2])\nprint(pics @ w)\nprint(pics @ w + b)\nprint((w @ pics).shape)\n```\n\nआख़िरी line का जवाब चलाने से पहले काग़ज़ पर लिखिए। `pics @ w` और `w @ pics` एक ही चीज़ क्यों नहीं हैं, एक वाक्य में लिखिए।\n\n**Concepts** में [[Matrix multiplication]] पढ़िए।\n\nहो गया जब: lab की तीनों जगहें लिखी हों, काग़ज़ वाली table और `+ b` वाली table code से मिलें, और shapes का नियम आपने बिना देखे लिखा हो।",
+     "lab": "lab-vectors",
+     "res": "3b1b-linalg",
+     "part": "वैकल्पिक: 'Matrix multiplication as composition' वाला chapter, लगभग 10 मिनट (अंग्रेज़ी में; Hindi audio न मिले तो captions)",
+     "tip": "सबसे आम फिसलन: खाने-खाने का गुणा कर देना, जैसे `pics * w`। `*` एक जैसी जगहों को गुणा करता है, `@` row और column को। यहाँ `pics * w` error देगा, पर जहाँ दोनों tables की shape एक हो वहाँ वह चुपचाप दूसरा जवाब दे देता है।"
+    },
+    {
+     "id": "s6",
+     "type": "do",
+     "title": "पूरे network की shapes काग़ज़ पर, फिर code से",
+     "minutes": 40,
+     "detail": "Neural network का code अक्सर shapes पर ही अटकता है। इसलिए यह step पहले काग़ज़ पर होगा, notebook बाद में।\n\n**1. काग़ज़ (15 मिनट).** मान लीजिए `forward` को `X_train[:5]` मिला, यानी 5 तस्वीरें। हर line की shape लिखिए। ऊपर वाली दो बनी हुई हैं:\n\n```text\nX                                  (5, 784)\nW1                                 (784, 64)\nX @ W1                             ?\nb1                                 ?\nZ1 = X @ W1 + b1                   ?\nA1 = np.maximum(0, Z1)             ?\nW2                                 ?\nZ2 = A1 @ W2 + b2                  ?\nZ2.max(axis=1, keepdims=True)      ?\nP                                  ?\nP.argmax(axis=1)                   ?\n```\n\n`keepdims=True` का मतलब है: जो दिशा सिमटी, उसे मिटाओ मत, 1 लंबाई की रहने दो।\n\nहर shape के नीचे शब्दों में लिखिए कि एक row क्या है और एक column क्या। जैसे `A1`: एक row = ?, एक column = ?\n\n**2. जाँच (10 मिनट).** Cells 1 से 4 चलाइए (आज training की ज़रूरत नहीं), फिर:\n\n```python\nZ1, A1, Z2, P = forward(X_train[:5])\nfor name, table in [('Z1', Z1), ('A1', A1), ('Z2', Z2), ('P', P)]:\n    print(name, table.shape)\nprint(Z2.max(axis=1, keepdims=True).shape, P.argmax(axis=1).shape)\n```\n\n**3. जान-बूझकर तोड़िए (10 मिनट).** हर line अलग cell में। पहले लिखिए कि चलेगी या error देगी, और चली तो shape क्या होगी:\n\n```python\n(X_train[0] @ W1).shape\n```\n\n```python\n(X_train[:5] @ W2).shape\n```\n\n```python\n(X_train[:5] @ W1.T).shape\n```\n\n`.T` (transpose) table की rows और columns की अदला-बदली करता है, इसलिए `W1.T` की shape `(64, 784)` है। Error में दो numbers छपते हैं; पढ़कर बताइए कि वे किन दो जगहों के हैं। फिर error वाली lines के आगे `#` लगा दीजिए।\n\n**Concepts** में [[Forward pass]] पढ़िए।\n\nहो गया जब: सूची की सारी shapes भरी हों और code से मिलें, और हर error के आगे लिखा हो कि कौन-से दो numbers बराबर होने चाहिए थे।",
+     "tip": "`(5,)` और `(1, 5)` अलग shapes हैं। पहली एक क़तार है, दूसरी एक row वाली table। `b1` इनमें से किस तरह का है, यह cell 2 की उसकी line से पता चलता है। Broadcasting (p1m4) उसे `X @ W1` की हर row में जोड़ देता है।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "Samson Zhang: यही network, सीधे board से code तक",
+     "minutes": 30,
+     "detail": "अब यही network किसी और के हाथ से बनते देखिए। Samson Zhang वही काम करते हैं जो आपने s1 में चलाया: वही Digit Recognizer का data, दो layers, सिर्फ़ NumPy। पूरा video लगभग आधे घंटे का है, अंग्रेज़ी में है और तेज़ है; captions चालू रखिए।\n\n**आपको ये हिस्से चाहिए:** शुरू से, जहाँ वे network का ढाँचा और forward propagation लिखते हैं; फिर code में `init_params`, `ReLU`, `softmax` (दस कच्चे scores को दस probabilities बनाने वाला नियम; पूरा हिसाब अगले step में) और `forward_prop`; और आख़िर में नतीजा। बीच में **backward propagation** का गणित और code आगे बढ़ा दीजिए: वह p3m2 का काम है, और वहाँ पहुँचकर यह video दोबारा काम आएगा।\n\n**एक बात पहले जान लीजिए, वरना उलझेंगे।** वे तस्वीरों को columns में रखते हैं, हम rows में। हिसाब वही है, सब कुछ लेटी की जगह खड़ी table में है (`m` = तस्वीरों की गिनती):\n\n```text\n              video में              हमारे यहाँ\nतस्वीरें       X: 784 x m            X: m x 784\nlayer 1       W1: 10 x 784          W1: 784 x 64\n              b1: 10 x 1            b1: 64\nहिसाब         W1.dot(X) + b1        X @ W1 + b1\nlayer 2       W2: 10 x 10           W2: 64 x 10\n              b2: 10 x 1            b2: 10\nprobabilities 10 x m                m x 10\n```\n\n`A.dot(B)` और `A @ B` यहाँ एक ही चीज़ हैं।\n\nदेखते हुए ये तीन जवाब लिखिए:\n\n1. उनके hidden layer में कितने neurons हैं, और हमारे में कितने?\n2. उनका `forward_prop` हमारे `forward` की किन lines से मिलता है? हमारी `E = ...` line में एक हिसाब है जो उनके softmax में नहीं है: कौन-सा? (वह क्यों है, यह s8 में खुलेगा; अभी सिर्फ़ फ़र्क़ पकड़िए।)\n3. आख़िर में छपने वाली उनकी training accuracy कहाँ तक पहुँची? s1 वाले अपने number से मिलाइए। दोनों का फ़र्क़ किन दो-तीन चीज़ों से आ सकता है?\n\nहो गया जब: तीनों जवाब लिखे हों, और आपने video की `W1.dot(X)` वाली line के नीचे तीनों shapes लिखकर बीच के दो बराबर numbers पर गोला लगाया हो।",
+     "res": "samson-zhang-nn",
+     "part": "Network का ढाँचा और forward propagation, फिर code में `init_params` से `forward_prop` तक, और आख़िर का नतीजा; backward propagation अभी छोड़िए",
+     "tip": "Link न खुले तो पूरे title से YouTube पर खोजिए। Code type मत कीजिए: उनकी और हमारी shapes मिल गईं तो आपकी notebook बिगड़ेगी।"
+    },
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "Softmax: दस कच्चे scores से दस probabilities",
+     "minutes": 50,
+     "detail": "Network की आख़िरी layer दस कच्चे numbers देती है, `Z2`। कोई minus में, कोई 7, कोई 12। इन्हें **logits** या scores कहते हैं। p1m6 में वादा था कि scores को probabilities बनाने वाला नियम यहाँ मिलेगा: **softmax**।\n\n**1. Lab (10 मिनट).** सिर्फ़ ऊपर वाला हिस्सा, जहाँ scores से probabilities बनती हैं (temperature, top-k और top-p Phase 4 का काम है)। किसी एक शब्द का score बढ़ाइए। बाक़ी शब्दों के scores नहीं बदले; उनकी probability का क्या हुआ, और क्यों? फिर दो शब्दों के scores बराबर कीजिए और देखिए कि उनकी probabilities का रिश्ता क्या है।\n\n**2. हाथ से (15 मिनट).** **गणित** tab का m2, अभ्यास समेत।\n\n**3. Code में, और दो जाल (20 मिनट).** Cells 1 से 5 चलाकर। पहले बिना किसी सावधानी के:\n\n```python\ndef softmax(Z):\n    E = np.exp(Z)\n    return E / E.sum(axis=1, keepdims=True)\n\nprint(softmax(np.array([[1.0, 3.0, 0.0]])))\nprint(softmax(np.array([[101.0, 103.0, 100.0]])))\n```\n\nदूसरी line में हर score में 100 जुड़ा है। चलाने से पहले बताइए: probabilities बदलेंगी? फिर:\n\n```python\nprint(softmax(np.array([[1001.0, 1003.0, 1000.0]])))\n```\n\n`nan` आया, यानी p2m5 वाला 'यह कोई number नहीं'। $e^{1000}$ इतना बड़ा है कि computer उसे अनंत लिखता है, और अनंत भाग अनंत का कोई जवाब नहीं। **इलाज:** हर row में से उसका सबसे बड़ा score घटा दो। अभी आपने देखा कि सबमें एक ही number जोड़ने या घटाने से जवाब नहीं बदलता। `softmax` की पहली line को cell 3 वाली `E = ...` line जैसा कीजिए और तीनों फिर चलाइए।\n\n**चुपचाप वाला जाल.** पहले लिखिए कि हर row का जोड़ कितना होना चाहिए, फिर:\n\n```python\nZ2 = forward(X_valid[:10])[2]\nE = np.exp(Z2 - Z2.max(axis=1, keepdims=True))\nprint((E / E.sum(axis=1, keepdims=True)).sum(axis=1).round(2))\nprint((E / E.sum(axis=1)).sum(axis=1).round(2))\n```\n\nदूसरी `print` line में `keepdims=True` छूटा है। फिर भी error क्यों नहीं आया? अब cell की पहली line में `:10` की जगह `:12` कीजिए और पूरी cell फिर चलाइए: कौन-सी `print` line चली और कौन-सी अटकी? Error की दोनों shapes पढ़कर लिखिए कि ठीक 10 तस्वीरों पर NumPy ने किसे किससे भाग दे दिया था (p1m4 का जाल 3)। देखने के बाद `:10` वापस लिखिए, वरना Run All यहीं रुक जाएगा।\n\n**Concepts** में [[Softmax]] पढ़िए।\n\nहो गया जब: काग़ज़ के तीनों numbers पहली line से मिलें, सुधरा हुआ `softmax` तीनों बार number दे, और `keepdims` वाली चूक का कारण एक वाक्य में लिखा हो।",
+     "lab": "lab-softmax",
+     "tip": "सुधारते समय `Z.max()` लिख दिया, बिना `axis` के, तो पूरी table का एक ही maximum घटेगा। अक्सर जवाब फिर भी सही आता है, पर जिस row के सारे scores बाक़ी rows से बहुत नीचे हों, वहाँ 0 भाग 0 होकर `nan` लौट आएगा।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Cross-entropy: सही जवाब से network कितना हैरान हुआ",
+     "minutes": 45,
+     "detail": "p2m5 में log loss का सवाल था: 'जो सच में हुआ, उसे आपने कितनी probability दी थी?' और हैरानी = $-\\ln$(वह probability)। वहाँ जवाब दो थे, यहाँ दस हैं। सवाल वही है, इसलिए सूत्र भी वही। दो से ज़्यादा classes पर इसे आम तौर पर **cross-entropy** ही कहते हैं।\n\n**1. काग़ज़ पर (10 मिनट).** तीन तस्वीरें, तीन ही classes (0, 1, 2)। Network की probabilities और सही जवाब:\n\n```text\nतस्वीर A:  0.7  0.2  0.1    सही: 0\nतस्वीर B:  0.1  0.1  0.8    सही: 1\nतस्वीर C:  0.4  0.3  0.3    सही: 0\n```\n\nहर एक की हैरानी निकालिए, फिर औसत। किस तस्वीर ने औसत का ज़्यादातर हिस्सा बनाया? C का जवाब सही होते हुए भी उसका loss A से ज़्यादा क्यों है?\n\n**2. Code (15 मिनट).** Cells 1 से 4 चलाइए, **cell 5 अभी नहीं**।\n\n```python\nP3 = np.array([[0.7, 0.2, 0.1], [0.1, 0.1, 0.8], [0.4, 0.3, 0.3]])\ny3 = np.array([0, 1, 0])\nprint(P3[np.arange(3), y3])\nprint(loss(P3, y3))\n```\n\n`np.arange(3)` यानी 0, 1, 2। तो इस line का मतलब है: row 0 से column 0, row 1 से column 1, row 2 से column 0। यानी हर row से सिर्फ़ सही जवाब वाली probability उठाओ। p1m5 में यही `probs[np.arange(...), targets]` था।\n\nकिताबों में यही काम **one-hot vector** से लिखा मिलता है: सही जगह 1, बाक़ी सब 0। p2m6 में आपने इसी तरह एक column के शब्दों को 0 और 1 वाले columns में बदला था। वहाँ यह input पर था, यहाँ सही जवाब पर है।\n\n```python\nY3 = np.eye(3)[y3]\nprint(Y3)\nprint(-(Y3 * np.log(P3)).sum(axis=1).mean())\n```\n\n`np.eye(3)` 3 x 3 की ऐसी table है जिसमें तिरछी रेखा पर 1 और बाक़ी 0 हैं; `[y3]` हर तस्वीर के लिए उसकी row उठाता है। दोनों तरीकों का जवाब मिलाइए। 0 से गुणा होकर क्या-क्या ग़ायब हुआ?\n\n**3. हर नए network की पहली जाँच (15 मिनट).** Training से पहले weights छोटे random numbers हैं और network कुछ नहीं जानता। मान लीजिए वह भरोसा दसों में बराबर बाँटता है। Calculator से निकालिए कि तब loss कितना होगा। फिर:\n\n```python\nprint(loss(forward(X_valid)[3], y_valid), accuracy(X_valid, y_valid))\n```\n\nअब शुरुआत जान-बूझकर बिगाड़िए। पहले अंदाज़ा: accuracy बहुत बदलेगी? और loss?\n\n```python\nW1 = W1 * 20\nW2 = W2 * 20\nprint(loss(forward(X_valid)[3], y_valid), accuracy(X_valid, y_valid))\n```\n\nदोनों हाल में network कुछ नहीं जानता, पर दूसरे में वह बिना जाने पक्का बोलता है। (0.05 ही क्यों, यह p3m5 में।) अब **cell 2 फिर चलाइए** ताकि शुरुआत पहले जैसी हो जाए, और बीस गुना करने वाली cell मिटा दीजिए, वरना अगली बार Run All में वही network बिगाड़ देगी।\n\n**Concepts** में [[Cross-entropy loss]] और [[One-hot vector]] पढ़िए।\n\nहो गया जब: काग़ज़ का औसत `loss(P3, y3)` से मिले, calculator वाला number network के पहले loss से 0.05 के अंदर मिले, और लिखा हो कि बिगाड़ने पर loss और accuracy में से कौन-सा नाप बीमारी पकड़ पाया।",
+     "tip": "`numpy.float64 object is not callable` आए तो आपने कहीं `loss = loss(P, y)` लिख दिया है: अब `loss` function नहीं, एक number है। Cell 3 फिर चलाइए और number का दूसरा नाम रखिए।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "CampusX से दोहराइए: weights के नाम और उनकी गिनती",
+     "minutes": 25,
+     "detail": "अपने network की बनावट एक बार Hinglish में सुनिए, और साथ में अगले step की तैयारी कीजिए। CampusX की deep learning playlist में **'MLP Notation'** नाम का video खोजिए (लगभग 13 मिनट)। वह बताता है कि हर weight और bias का नाम कैसे रखा जाता है, और किसी network में सीखने वाले numbers कैसे गिनते हैं। **MLP** (multi-layer perceptron) ऐसे ही network का पुराना नाम है जो आपने बनाया: layers, और हर neuron पिछली layer के हर number से जुड़ा।\n\nवहाँ मिसाल का network छोटा है: 784 की जगह गिने-चुने inputs। जब वे सीखने वाले numbers गिनना शुरू करें, video **रोकिए** और पहले खुद गिनिए।\n\nये दो जवाब लिखिए:\n\n1. उनके नाम में weight के पास लिखे छोटे numbers क्या-क्या बताते हैं?\n2. जिस network को वे मिसाल बनाते हैं, उसमें कुल कितने सीखने वाले numbers निकले: आपकी गिनती, फिर उनकी?\n\n**वैकल्पिक, किसी और दिन:** `forward` अब भी धुंधला लगे तो उसी playlist का 'Forward Propagation' (लगभग 16 मिनट) देखिए। वहाँ जवाब 'हाँ/नहीं' वाला हो तो आख़िर में softmax की जगह sigmoid मिलेगा (p2m5); बाक़ी ढाँचा वही है। देखते हुए सोचिए: वे weights वाली matrix को गुणा से पहले पलटते (transpose) हैं या नहीं, और हमारे `X @ W1` में पलटना क्यों नहीं पड़ता?\n\nहो गया जब: दोनों जवाब लिखे हों, और आपकी गिनती उनकी गिनती से मिली हो या फ़र्क़ का कारण मिल गया हो।",
+     "res": "campusx-dl",
+     "part": "'MLP Notation' नाम का video (playlist के शुरुआती हिस्से में); 'Forward Propagation' वैकल्पिक है",
+     "tip": "Playlist की numbering बदल सकती है, इसलिए नाम से खोजिए। उनका code Keras में है; यहाँ सिर्फ़ विचार चाहिए, code type मत कीजिए।"
+    },
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "Parameters गिनिए: हाथ से, फिर code से",
+     "minutes": 40,
+     "detail": "p1m6 में आपने resnet18 के numbers `numel()` से गिने थे। आज यह गिनती **बिना code** के निकलेगी, सिर्फ़ shapes से। नियम वही है जो p1m6 के Layer वाले concept में था: weights = inputs × neurons, और हर neuron का एक bias।\n\n**1. काग़ज़ पर (20 मिनट).** हर network की कुल गिनती निकालिए। Layers के नाप क्रम से लिखे हैं, input से output तक:\n\n- (क) हमारा: 784, 64, 10\n- (ख) Samson Zhang का: 784, 10, 10\n- (ग) 3Blue1Brown के video वाला, जो आपने p0m1 और p1m6 में देखा: 784, 16, 16, 10\n- (घ) हमारा ही, पर hidden layer में 64 की जगह 128\n\n(क) में कुल का कितना प्रतिशत अकेले `W1` में है? और (घ) की गिनती (क) की लगभग कितने गुना है?\n\n**2. जाँच (10 मिनट).** Cells 1 और 2 चलाइए:\n\n```python\nprint(W1.size, b1.size, W2.size, b2.size)\nprint(W1.size + b1.size + W2.size + b2.size)\n\ndef count(sizes):\n    total = 0\n    for a, b in zip(sizes[:-1], sizes[1:]):\n        total = total + a * b + b\n    return total\n\nfor sizes in [[784, 64, 10], [784, 10, 10], [784, 16, 16, 10], [784, 128, 10]]:\n    print(sizes, count(sizes))\n```\n\n`zip(sizes[:-1], sizes[1:])` पड़ोसी जोड़ियाँ बनाता है: (784, 64), फिर (64, 10)।\n\n**3. सोचिए (10 मिनट).**\n\n- 1 तस्वीर पर `X @ W1` में कितने गुणा होते हैं? 40,000 पर?\n- अब input phone की photo हो, 224 x 224 pixels, तीन रंगों वाली। Hidden layer वही 64 की। अकेले `W1` में कितने numbers होंगे? गुणा calculator पर कीजिए। s3 में खिसकाव से यह network वैसे ही बिखर गया था। इन दोनों परेशानियों का एक साझा इलाज p3m6 है।\n\n**Concepts** में [[Parameters की गिनती]] पढ़िए।\n\nहो गया जब: चारों गिनतियाँ `count` से मिलें, और photo वाली गिनती लिखी हो।",
+     "tip": "सबसे आम चूक: bias भूल जाना, या input के लिए भी bias जोड़ देना। Input कोई neuron नहीं है, वहाँ कुछ सीखा नहीं जाता।"
+    },
+    {
+     "id": "s12",
+     "type": "do",
+     "title": "40,000 की जगह 100 तस्वीरों पर एक क़दम",
+     "minutes": 35,
+     "detail": "Cell 5 में हर क़दम से पहले सारी 40,000 तस्वीरें देखी जाती हैं। p1m5 में fastai ऐसा नहीं करता था: वहाँ हर **batch** पर एक क़दम था। वही यहाँ कीजिए।\n\n**पहले हिसाब, काग़ज़ पर.** Cell 5 ने 100 क़दमों के लिए कुल कितनी तस्वीरों का हिसाब किया (एक तस्वीर 100 बार आई तो 100 गिनिए)? अब 100-100 के batch से 5 चक्कर (epochs) लगाएँ: कितने क़दम होंगे, और कुल कितनी तस्वीरों का हिसाब?\n\nअंदाज़ा लिखिए: 5 चक्कर के बाद accuracy cell 5 से बेहतर, बराबर या कमज़ोर? और समय ज़्यादा या कम?\n\nCells 1 से 4 चलाइए और cell 4 के नीचे यह नई cell जोड़िए। इस बार खुद type कीजिए:\n\n```python\n# cell 6: training, 100-100 rows के batch से\nlr = 0.1\nfor epoch in range(5):\n    order = rng.permutation(len(X_train))\n    for s in range(0, len(order), 100):\n        batch = order[s:s + 100]\n        Xb, yb = X_train[batch], y_train[batch]\n        Z1, A1, Z2, P = forward(Xb)\n        dW1, db1, dW2, db2 = backward(Xb, yb, Z1, A1, P)\n        W1 = W1 - lr * dW1\n        b1 = b1 - lr * db1\n        W2 = W2 - lr * dW2\n        b2 = b2 - lr * db2\n    print(epoch + 1, round(loss(forward(X_train)[3], y_train), 3), round(accuracy(X_valid, y_valid), 3))\n```\n\n`rng.permutation(40000)` 0 से 39,999 तक की जगहों का random क्रम है, ताश फेंटने जैसा। `order[s:s + 100]` उसमें से अगली 100 जगहें, और `X_train[batch]` वे rows। बीच की छह lines cell 5 से हैं; फ़र्क़ ढूँढिए: `X_train` की जगह क्या आया?\n\nनतीजा cell 5 वाले से मिलाइए: accuracy, समय, और आपके गिने हुए क़दम। 100 तस्वीरों की ढलान पूरी 40,000 वाली ढलान नहीं है, सिर्फ़ उसका अंदाज़ा है। फिर भी यह तरीका जीतता क्यों है? अपने गिने हुए numbers से एक वाक्य बनाइए। (Batch का नाप और learning rate कैसे चुनें, यह p3m5 में।)\n\nआख़िर में s3 की ग़लतियों वाली cell फिर चलाइए और गिनती मिलाइए: पहले कितनी ग़लत थीं, अब कितनी?\n\n**आगे के steps में training के लिए cell 6 ही चलेगी।** नए session में क्रम: cells 1 से 4, फिर cell 6। Cell 5 का नतीजा डायरी में लिख लिया हो तो उस cell को मिटा दीजिए, वरना Run All में training दो बार चलेगी। उसका code इसी page पर s1 में है।\n\nहो गया जब: दोनों तरीकों के क़दम, तस्वीरों का हिसाब, समय और accuracy साथ लिखे हों, और जीत का कारण एक वाक्य में हो।",
+     "tip": "Cell 5 इसी session में चली हो और cell 6 की पहली ही line का loss cell 5 के आख़िरी loss से साफ़ नीचे हो (जैसे 0.31 के बाद सीधे 0.25), तो आपने cell 2 नहीं चलाई: training पुराने weights से आगे बढ़ रही है। शुरू से चलने पर पहली line का loss लगभग 0.34 रहता है। Accuracy से यह चूक पकड़ में नहीं आती, वह दोनों हाल में 0.9 के आसपास दिखती है। Loss 2.3 पर अटका रहे तो देखिए कि चारों `W1 = ...` lines अंदर वाले loop में हैं।"
+    },
+    {
+     "id": "s13",
+     "type": "predict",
+     "title": "मोड़ हटाइए: दो layers का क्या बचता है",
+     "minutes": 40,
+     "detail": "`forward` में एक line देखने में फ़ालतू लगती है: `A1 = np.maximum(0, Z1)`। Minus वाले numbers मिटा देना, इससे क्या मिलता है? उसे हटाकर देखते हैं। ऐसी line को **activation function** कहते हैं, और उसका काम एक मोड़ देना है।\n\n**1. Lab (10 मिनट).** p1m6 में आपने गोले वाले points पर activation हटाई थी। आज XOR वाले points लीजिए (आमने-सामने के कोने एक रंग के)। 4 hidden units, learning rate 1। पहले बिना activation: boundary कैसी बनी, और units 8 करने से कुछ बदला या नहीं? फिर `ReLU` के साथ: अब कैसी बनी? ReLU एक शुरुआत पर न सीख पाए तो नए शुरुआती weights लेकर फिर चलाइए।\n\n**2. हाथ से (15 मिनट).** **गणित** tab का m3: वहाँ दो छोटी matrices का गुणा करके आप खुद देखेंगे कि बिना मोड़ के दो layers क्या बन जाती हैं।\n\n**3. आपके अपने network पर (15 मिनट).** Cells 1 से 4 और 6 चलाइए। चलाने से पहले हर line का अंदाज़ा लिखिए:\n\n```python\none = W1 @ W2\nprint(one.shape)\nprint(np.allclose(X_valid @ W1 @ W2, X_valid @ one))\n\nbent = np.maximum(0, X_valid @ W1) @ W2\nprint(np.allclose(bent, X_valid @ one))\n```\n\n`np.allclose(a, b)` पूछता है कि दोनों tables के सारे numbers लगभग बराबर हैं या नहीं।\n\nअब छपे हुए जवाब देखकर लिखिए: `one` की shape क्या है, और पहला `np.allclose` हमारी दो layers के बारे में क्या कहता है? दूसरे `np.allclose` में क्या बदला, और किस वजह से? Parameters भी गिनिए: हमारी दो layers में 50,890 numbers हैं; `one` जैसी एक layer में bias समेत कितने होंगे? (पहले हाथ से; जाँच s11 के `count([784, 10])` से, उसकी cell इस session में चलाकर।)\n\nऊपर biases छोड़ दिए थे। अब उन्हें भी जोड़िए: क्या पूरा हिसाब फिर भी `one` और एक ही bias से निकल सकता है? नीचे का ख़ाली हिस्सा सोचकर भरिए (इशारा: `b1` भी दूसरी layer से गुज़रता है):\n\n```python\nZ2 = (X_valid @ W1 + b1) @ W2 + b2\nb = b1 @ ____ + ____\nprint(np.allclose(Z2, X_valid @ one + b))\n```\n\n**Concepts** में [[Activation function]] पढ़िए।\n\nहो गया जब: तीनों `np.allclose` के जवाब आपके अंदाज़ों के बगल में हों, आख़िरी वाला `True` हो, और यह वाक्य पूरा हो: 'मोड़ के बिना दस layers भी ___ के बराबर हैं, क्योंकि ___।'",
+     "lab": "lab-nn-playground",
+     "tip": "आख़िरी line `False` दे तो सोचिए: `(X @ W1 + b1) @ W2` को खोलने पर दो टुकड़े बनते हैं। दूसरा टुकड़ा कौन-सा है? `NameError: ____` का मतलब है कि कोई blank बचा है।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "दो मुक़ाबले: बिना मोड़ का network, और 8 बनाम 256 neurons",
+     "minutes": 50,
+     "detail": "s13 ने गणित से दिखाया कि मोड़ के बिना दूसरी layer बेकार है। अब नापिए कि इससे नुक़सान कितना है। काग़ज़ पर table बनाइए, columns: network, parameters, मेरा अंदाज़ा, accuracy। पहली row: मोड़ के साथ, 64 neurons, आपका s12 वाला number।\n\n**1. मोड़ के बिना (15 मिनट).** Cells 1 से 4 चलाइए। फिर notebook के **आख़िर में** नई cell जोड़िए, जिसमें `forward` और `backward` दोनों की नई परिभाषा है:\n\n```python\n# प्रयोग: मोड़ के बिना\ndef forward(X):\n    Z1 = X @ W1 + b1\n    A1 = Z1\n    Z2 = A1 @ W2 + b2\n    E = np.exp(Z2 - Z2.max(axis=1, keepdims=True))\n    P = E / E.sum(axis=1, keepdims=True)\n    return Z1, A1, Z2, P\n\ndef backward(X, y, Z1, A1, P):\n    n = len(y)\n    D2 = P.copy()\n    D2[np.arange(n), y] -= 1\n    D2 = D2 / n\n    D1 = D2 @ W2.T\n    return X.T @ D1, D1.sum(axis=0), A1.T @ D2, D2.sum(axis=0)\n```\n\n`backward` में से `(Z1 > 0)` हटा है: बंद डिब्बे को भी बताना पड़ता है कि मोड़ अब नहीं है (क्यों, यह p3m2 में)। पहले यह नई cell **चलाइए**, तभी नई परिभाषा लागू होगी। जाँच: `print((forward(X_valid[:5])[1] < 0).sum())` में अब 0 से बड़ा number आना चाहिए, क्योंकि minus वाले numbers अब मिटते नहीं। फिर अपना अंदाज़ा लिखिए, और cell 2, फिर cell 6 चलाइए। चाहें तो cell 6 एक बार और चलाकर कुल 10 चक्कर कीजिए: क्या ज़्यादा training कमी पूरी करती है?\n\n**इसके बाद यह प्रयोग वाली cell मिटाइए और cells 3 और 4 फिर चलाइए**, ताकि मोड़ वाला network लौट आए। वही जाँच फिर चलाइए: इस बार 0 छपना चाहिए।\n\n**2. कितने neurons? (20 मिनट).** Cell 2 में hidden layer का नाप 64 है। वह **कितनी जगह** लिखा है? गिनकर बदलिए: पहले 8, फिर 256। हर बार cell 2, फिर cell 6। 256 वाले में समय दो-तीन गुना लग सकता है। हर बार parameters `count` वाले नियम से हाथ से निकालिए।\n\n**3. पढ़िए (10 मिनट).** Table देखकर दो सवाल: 8 से 64 पर जो फ़ायदा हुआ, क्या 64 से 256 पर भी उतना ही हुआ? और बिना मोड़ वाला 64 neurons का network 8 neurons और मोड़ वाले network के मुक़ाबले कहाँ है, जबकि उसके parameters आठ गुना हैं?\n\n**आख़िर में cell 2 में 64 वापस लिखिए** और cells 2 और 6 चलाइए।\n\n**Concepts** में [[Hidden layer]] पढ़िए।\n\nहो गया जब: table में चार rows भरी हों (64, बिना मोड़ का 64, 8, 256), और दोनों सवालों के जवाब उसी के numbers से लिखे हों।",
+     "tip": "Cell 6 में `matmul ... mismatch` या `operands could not be broadcast together` आए, और error में पुराना नाप छपा हो (पहली बार 64, दूसरी बार 8), तो cell 2 में वह किसी जगह बदलने से छूट गया है। एक और बात: एक ही शुरुआत पर 0.5 से 1 प्रतिशत का फ़र्क़ संयोग हो सकता है। शक हो तो cell 2 में `default_rng(42)` के 42 की जगह 1 और 2 रखकर भी देखिए, फिर 42 लौटाइए।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "64 neurons के weights को तस्वीर बनाकर देखिए, ईमानदारी से",
+     "minutes": 40,
+     "detail": "हर hidden neuron के 784 weights हैं, यानी हर एक से 28 x 28 की तस्वीर बन सकती है। 3Blue1Brown के video में आपने देखा था कि उम्मीद साफ़ किनारों की थी और मिला कुछ और। अब अपने network में देखिए।\n\nCells 1 से 4 चलाइए। Cell 4 के ठीक नीचे, यानी training से पहले, एक नई cell में शुरुआती weights की copy रखिए, फिर **cell 6 चलाइए**:\n\n```python\nstart = W1.copy()\n```\n\nपहले लिखिए: आपको क्या दिखने की उम्मीद है? फिर नई cell में:\n\n```python\ndef grid(W):\n    fig, axes = plt.subplots(8, 8, figsize=(9, 9))\n    for j, ax in enumerate(axes.flat):\n        ax.imshow(W[:, j].reshape(28, 28), cmap='gray')\n        ax.set_title(j, fontsize=7)\n        ax.axis('off')\n    plt.show()\n\ngrid(start)\ngrid(W1)\n```\n\nसफ़ेद जगह बड़े plus weights हैं, काली बड़े minus। गिनिए: 64 में से कितने में बीच में कोई धब्बा या रेखा सच में दिखती है, और कितने अब भी शोर हैं?\n\n**एक पक्की बात, जो नापी जा सकती है.** कोनों के weights बदले ही नहीं:\n\n```python\nsame = (W1 == start).all(axis=1)\nprint(same.sum())\nprint((X_train.max(axis=0) == 0).sum())\nplt.imshow(same.reshape(28, 28), cmap='gray')\nplt.show()\n```\n\nपहली गिनती: कितने pixels के चौंसठों weights ठीक वैसे ही हैं जैसे शुरू में थे। दूसरी: कितने pixels सारी 40,000 तस्वीरों में 0 हैं। दोनों का रिश्ता p2m5 के सूत्र से समझाइए: ढलान = चूक × `x`, और यहाँ `x` = ?\n\n**अब एक neuron पर अंदाज़ा.** एक साफ़ दिखने वाला neuron चुनिए, उसका number `j` में रखिए और लिखिए कि वह किस अंक पर ज़ोर से बोलेगा। फिर:\n\n```python\nj = 5\nA1 = forward(X_valid)[1]\ntop = np.argsort(-A1[:, j])[:12]\nprint(y_valid[top])\n```\n\nयह उन 12 तस्वीरों के सही अंक हैं जिन पर इस neuron का number सबसे बड़ा आया। पाँच neurons पर आज़माइए। कितनों में एक ही अंक छाया रहा, और कितनों में मिला-जुला निकला?\n\nहो गया जब: धब्बे वाले और शोर वाले neurons की गिनती लिखी हो, कोनों वाला कारण एक वाक्य में हो, और पाँच neurons के नतीजे के बाद यह वाक्य पूरा हो: 'मैं यह कह सकता/सकती हूँ कि neuron ___ का number ___ पर बड़ा आता है; यह नहीं कह सकता/सकती कि ___।'",
+     "tip": "दूसरी गिनती सिर्फ़ तस्वीरों से बनती है, training से नहीं बदलती। पहली गिनती 784 आए, यानी सारे pixels, तो `W1` और `start` में कोई फ़र्क़ ही नहीं है: या तो `start` training के बाद बना, या `start` के बाद cell 6 चली ही नहीं। Cell 2, फिर `start` वाली cell, फिर cell 6 चलाइए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: forward और loss, छोटे network पर",
+     "minutes": 45,
+     "detail": "अब लिखने की बारी। नई notebook `p3m1-bharo` बनाइए; आज data नहीं चाहिए। `p3m1-digits` बंद रखिए।\n\n**1. पहले काग़ज़ पर (15 मिनट).** दो 'तस्वीरें', हर एक के 3 pixels; 2 hidden neurons; 3 classes। `Z1`, `A1` और `Z2` हाथ से निकालिए:\n\n```python\nimport numpy as np\n\nX = np.array([[1, 0, 2], [0, 1, 1]])\ny = np.array([0, 2])\nW1 = np.array([[1, -1], [0, 2], [1, -1]])\nb1 = np.array([0, 1])\nW2 = np.array([[1, 0, -1], [0, 1, 1]])\nb2 = np.array([0, 0, 1])\n```\n\nपहली तस्वीर पर दूसरा hidden neuron चालू है या बंद? हर table की shape भी बगल में लिखिए।\n\n**2. भरिए (20 मिनट):**\n\n```python\ndef forward(X):\n    Z1 = X @ ____ + ____\n    A1 = np.maximum(____, ____)\n    Z2 = ____ @ W2 + b2\n    E = np.exp(Z2 - Z2.max(axis=____, keepdims=____))\n    P = E / E.sum(____, ____)\n    return Z1, A1, Z2, P\n\ndef loss(P, y):\n    return -np.log(P[np.arange(____), ____]).____()\n\ndef accuracy(X, y):\n    P = forward(X)[____]\n    return (P.argmax(axis=____) == ____).mean()\n\nfor table in forward(X):\n    print(table.round(3))\nZ1, A1, Z2, P = forward(X)\nprint(P.sum(axis=1), loss(P, y), accuracy(X, y))\n```\n\n**3. Loss हाथ से (10 मिनट).** छपी हुई `P` में से दोनों सही जवाबों की probability पर गोला लगाइए, calculator से $-\\ln$ और औसत निकालकर `loss` से मिलाइए।\n\nहो गया जब: काग़ज़ के `Z1`, `A1` और `Z2` छपी हुई tables से मिलें, `P` की हर row का जोड़ 1 हो, और हाथ का loss code वाले से दो स्थान तक मिले (छपी हुई `P` गोल की हुई है, इसलिए तीसरे स्थान पर फ़र्क़ चलेगा)।",
+     "tip": "दूसरी तस्वीर की `P` में दो probabilities बराबर आनी चाहिए; ऐसी बराबरी में `argmax` पहली जगह चुनता है, इसलिए वह तस्वीर ग़लत गिनी जाएगी। `P` की rows का जोड़ 1 न हो तो `axis` या `keepdims` देखिए। `Z2` की पहली row काग़ज़ से न मिले, तो सोचिए कि दूसरी layer को पहली layer का कौन-सा number मिलना चाहिए: मोड़ से पहले वाला या बाद वाला? फिर code और काग़ज़, दोनों में देखिए कि कौन-सा लिया।"
+    },
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "भरिए: data, शुरुआत और training का loop",
+     "minutes": 45,
+     "detail": "`p3m1-bharo` खोलिए और उसमें Digit Recognizer का data जोड़िए। s16 की दोनों cells फिर चलाइए; छोटे network के `W1`, `b1`, `W2`, `b2` की जगह आज के बड़े वाले ले लेंगे, functions वही रहेंगे। `p3m1-digits` से सिर्फ़ cell 4, यानी `backward`, copy कीजिए।\n\n```python\nfrom pathlib import Path\nimport pandas as pd\n\npath = next(Path('/kaggle/input').rglob(____))\ndata = pd.read_csv(path)\nX_all = data.drop(columns=____).to_numpy() / ____\ny_all = data[____].to_numpy()\nX_train, y_train = X_all[____], y_all[____]        # पहली 40,000 rows\nX_valid, y_valid = X_all[____], y_all[____]        # बाक़ी सब\nprint(X_train.shape, X_valid.shape, X_train.max())\n```\n\n```python\nrng = np.random.default_rng(42)\nW1 = rng.normal(size=(____, ____)) * 0.05\nb1 = np.zeros(____)\nW2 = rng.normal(size=(____, ____)) * 0.05\nb2 = np.zeros(____)\nprint(loss(forward(X_valid)[3], y_valid))\n```\n\n**रुकिए।** यह loss कितना होना चाहिए, s9 से याद कीजिए। उसके आसपास न हो तो आगे मत बढ़िए।\n\n```python\nlr = 0.1\nfor epoch in range(5):\n    order = rng.permutation(____)\n    for s in range(0, len(order), ____):\n        batch = order[s:____]\n        Xb, yb = ____, ____\n        Z1, A1, Z2, P = ____\n        dW1, db1, dW2, db2 = backward(____, ____, Z1, A1, P)\n        W1 = ____\n        b1 = ____\n        W2 = ____\n        b2 = ____\n    print(epoch + 1, round(loss(forward(X_train)[3], y_train), 3), round(accuracy(X_valid, y_valid), 3))\n```\n\n**चल जाने के बाद एक चुपचाप वाली ग़लती कीजिए.** Data वाली cell में से `/ 255` हटाइए, फिर data, शुरुआत और loop, तीनों cells चलाइए। शुरुआती loss ने क्या चेतावनी दी? Training के बाद loss जिस number पर जम गया, वह आपने पहले कहाँ देखा था? फिर यह छापिए:\n\n```python\nalive = (forward(X_valid)[1] > 0).any(axis=0)\nprint(alive.sum())\n```\n\n`any(axis=0)` हर column, यानी हर neuron, से पूछता है: क्या आप 2,000 में से किसी एक तस्वीर पर भी चालू हुए? तो 64 में से कितने neurons बचे? अब उस जमे हुए loss का मतलब लिखिए। ([[ReLU]] का आख़िरी हिस्सा मदद करेगा।) फिर `/ 255` लौटाइए और तीनों cells दोबारा चलाइए।\n\nहो गया जब: शुरुआती loss s9 वाले number के पास हो, 5 चक्कर बाद accuracy s12 वाले नतीजे से एक-डेढ़ प्रतिशत के अंदर हो, और `/ 255` हटाने पर loss क्यों जम गया, यह एक वाक्य में लिखा हो।",
+     "tip": "Loss हर चक्कर में बढ़े तो update वाली lines में निशान देखिए। `backward` के अंदर `index 100 is out of bounds` या `matmul ... mismatch` आए तो शायद `forward` को batch मिला और `backward` को पूरा data, या उल्टा। 10-15 मिनट खुद जूझिए, फिर `गुरु से पूछो` से hint लीजिए, हल नहीं।"
+    },
+    {
+     "id": "s18",
+     "type": "practice",
+     "title": "अब Devanagari: ० से ९ के अंक, numbers बनाकर",
+     "minutes": 40,
+     "detail": "वही network अब आपके अपने अंकों पर। नई notebook `p3m1-devanagari` बनाइए, Accelerator `None`, और p1m4 वाला Devanagari dataset जोड़िए। Copy वही लीजिए जो वहाँ ली थी। अंकों के दस folders के नाम आम तौर पर `digit_0` से `digit_9` हैं। `'Train'` की जगह अपनी copy वाला नाम रखिए।\n\n```python\nfrom pathlib import Path\nimport numpy as np\nimport matplotlib.pyplot as plt\nfrom PIL import Image\n\nfirst = next(Path('/kaggle/input').rglob('*.png'))\nbase = first.parents[2]\nfolders = sorted(f for f in (base / 'Train').iterdir() if f.name.startswith('digit'))\nprint([f.name for f in folders])\n```\n\n`startswith('digit')` सिर्फ़ वही folders रखता है जिनका नाम `digit` से शुरू है।\n\nअब p1m4 का `load_class`, एक नई ज़रूरत के साथ: वहाँ हर तस्वीर 32 x 32 की table थी, network को हर तस्वीर **एक row** में चाहिए। पहले नीचे की ख़ाली जगहें (`____`) भरिए, और cell चलाने से पहले काग़ज़ पर लिखिए कि आख़िरी line में चारों shapes क्या छपेंगी।\n\n```python\ndef load_class(folder, n):\n    files = sorted(folder.glob('*.png'))[:n]\n    images = [np.array(Image.open(f).convert('L')) for f in files]\n    x = np.stack(images) / ____\n    return x.reshape(len(x), ____)\n\nN, N_TRAIN = 1700, 1360\nX_train, y_train, X_valid, y_valid = [], [], [], []\nfor digit, folder in enumerate(folders):\n    x = load_class(folder, N)\n    X_train.append(x[____])\n    X_valid.append(x[____])\n    y_train.append(np.full(N_TRAIN, ____))\n    y_valid.append(np.full(len(x) - N_TRAIN, ____))\n\nX_train, y_train = np.concatenate(X_train), np.concatenate(y_train)\nX_valid, y_valid = np.concatenate(X_valid), np.concatenate(y_valid)\nprint(X_train.shape, y_train.shape, X_valid.shape, y_valid.shape)\n```\n\n17,000 files खुलेंगी; कुछ मिनट लग सकते हैं।\n\nबँटवारा वही है जो p1m4 और p1m5 में था: हर अंक की पहली 1,360 तस्वीरें सीखने की, बाक़ी 340 परखने की। Test folder अभी नहीं छूना।\n\n**आँख से जाँच:** नई cell में दस तस्वीरें दिखाइए, हर अंक की एक, ऊपर उसका label। Code खुद लिखिए। (इशारा: training में हर 1,360 rows बाद अगला अंक शुरू होता है, और दिखाने से पहले row को वापस तस्वीर बनाना होगा।)\n\nहो गया जब: चारों shapes काग़ज़ से मिलें, और दसों तस्वीरों के ऊपर सही label हो।",
+     "res": "devanagari-dataset",
+     "part": "वही dataset जो p1m4 और p1m5 में जोड़ा था; सिर्फ़ अंकों वाले 10 folders",
+     "tip": "सूची ख़ाली आए (`[]`) तो आपकी copy में नाम अलग है: `(base / 'Train').iterdir()` के नाम छापकर देखिए और `startswith` का शब्द बदलिए। Folders दस से कम या ज़्यादा हों तो आगे मत बढ़िए, वरना labels खिसक जाएँगे।"
+    },
+    {
+     "id": "s19",
+     "type": "build",
+     "title": "सिर्फ़ एक number बदला: कौन-सा, और क्यों?",
+     "minutes": 45,
+     "detail": "`p3m1-devanagari` में data वाली दोनों cells चलाइए। `p3m1-digits` से cells 2, 3, 4 और 6 यहाँ copy कीजिए।\n\n**1. पहले सोचिए (5 मिनट).** पूरे network के code में ठीक **एक** number बदलना है। कौन-सा, किस line में, और नया मान क्या? `b1`, `W2` और `backward` को छूना क्यों नहीं पड़ता? अभी सिर्फ़ लिखिए, code मत बदलिए। नई गिनती भी निकालिए: कुल parameters कितने?\n\n**2. न बदलकर देखिए (5 मिनट).** Cell 2 को **पुराने** number के साथ ही चलाइए, फिर cells 3 और 4। अब एक नई cell में `forward(X_valid)` चलाइए। Error में दो numbers छपेंगे: कौन-सा तस्वीर से आया, कौन-सा network से?\n\n**3. शुरुआती जाँच.** अब number बदलिए और cell 2 फिर चलाइए। Error वाली नई cell की line की जगह loss छापने वाली line लिखिए और training से पहले चलाइए। कितना आना चाहिए, और MNIST से अलग क्यों नहीं?\n\n**4. कितने चक्कर? (5 मिनट).** MNIST पर एक चक्कर में 400 क़दम थे। यहाँ 13,600 तस्वीरें हैं: एक चक्कर में कितने क़दम? 5 चक्कर वाले 2,000 क़दम यहाँ कितने चक्कर में पूरे होंगे? Cell 6 में `range(5)` को उसी हिसाब से बदलिए।\n\n**5. Training.** चलाने से पहले अंदाज़ा: p1m4 में खाली notebook से बने आपके pixel baseline ने इन्हीं दस अंकों पर कितना किया था (डायरी में देखिए)? Network उससे आगे निकलेगा?\n\nआख़िर में तीन numbers एक के नीचे एक लिखिए: तुक्का, pixel baseline, यह network। Baseline का number न मिले तो 'नहीं नापा' लिखिए।\n\n**6. जो नहीं बदला, उस पर एक वाक्य.** एक line के बदलाव से network ने अंग्रेज़ी की जगह Devanagari अंक सीख लिए। अंकों की शक्ल code में कहाँ लिखी है? कहीं नहीं, तो वह आई कहाँ से?\n\nहो गया जब: बदले हुए number का कारण लिखा हो, शुरुआती loss ठीक निकला हो, training पूरी हुई हो और तीनों accuracies साथ लिखी हों।",
+     "tip": "Loss घटे पर accuracy 0.1 के आसपास अटकी रहे तो labels देखिए: `np.bincount(y_train)` में दस बार 1,360 आना चाहिए। Cell 6 दोबारा चलाने से पहले cell 2 चलाइए, वरना आप पुरानी training आगे बढ़ा रहे हैं।"
+    },
+    {
+     "id": "s20",
+     "type": "do",
+     "title": "Devanagari की ग़लतियाँ, और test folder एक बार",
+     "minutes": 50,
+     "detail": "`p3m1-devanagari` ऊपर से चलाइए (loading और training में कुछ मिनट; उतनी देर में Revision कीजिए)।\n\n**1. ग़लतियाँ (20 मिनट).** s3 की ग़लतियों वाली cell यहाँ लाइए। उसमें भी नाप का एक बदलाव चाहिए; खुद ढूँढिए। 24 से कम ग़लतियाँ हों तो कुछ खाने ख़ाली रहेंगे, यह ठीक है। फिर उलझी हुई जोड़ियाँ गिनिए:\n\n```python\nfrom collections import Counter\n\npairs = Counter(zip(y_valid[wrong].tolist(), pred[wrong].tolist()))\nfor (true, said), n in pairs.most_common(5):\n    print(true, '>', said, ':', n)\n```\n\n`tolist()` NumPy के numbers को आम Python numbers बनाता है। अब सबसे ऊपर वाली जोड़ी की तस्वीरें देखिए, ज़्यादा से ज़्यादा 8:\n\n```python\ntrue, said = pairs.most_common(1)[0][0]\nspots = np.where((y_valid == true) & (pred == said))[0][:8]\nfig, axes = plt.subplots(1, 8, figsize=(13, 2))\nfor ax in axes:\n    ax.axis('off')\nfor ax, i in zip(axes, spots):\n    ax.imshow(X_valid[i].reshape(____, ____), cmap='gray')     # नाप वही जो ऊपर ढूँढा\nplt.show()\n```\n\n`pairs.most_common(1)[0][0]` सबसे ज़्यादा बार आई जोड़ी है: (असल में, network ने कहा)। दोनों अंक Devanagari में लिखकर देखिए: गड़बड़ किस रेखा या मोड़ पर है?\n\n**2. Test, सिर्फ़ एक बार (10 मिनट).** Learning rate, चक्कर, neurons: जो बदलना है, validation देखकर अभी बदल लीजिए। उसके बाद:\n\n```python\ntest_folders = [base / 'Test' / f.name for f in folders]\nparts = [load_class(f, 300) for f in test_folders]\nX_test = np.concatenate(parts)\ny_test = np.concatenate([np.full(len(x), d) for d, x in enumerate(parts)])\nprint(X_test.shape, round(accuracy(X_test, y_test), 3))\n```\n\nTest देखकर वापस जाकर कुछ मत बदलिए (p2m3)।\n\n**3. चार ईमानदार वाक्य (10 मिनट).** Notebook के आख़िर में एक text cell में:\n\n1. Network क्या है: layers, neurons और parameters की गिनती।\n2. किस data पर, कितनी accuracy, और pixel baseline से कितना आगे।\n3. सबसे ज़्यादा कहाँ चूकता है।\n4. कहाँ इस्तेमाल मत कीजिए। (s2 का शोर और s3 का खिसकाव याद कीजिए।)\n\nफिर **Save Version** से दोनों notebooks सहेजिए। `p3m1-digits` में पहले देख लीजिए कि जान-बूझकर error देने वाली lines के आगे `#` लगा है, और बीस गुना वाली तथा बिना मोड़ वाली प्रयोग की cells मिट चुकी हैं।\n\nहो गया जब: सबसे उलझी जोड़ी और उसका कारण लिखा हो, test का number एक बार निकला हो, और चारों वाक्य notebook में हों।",
+     "tip": "`'Test'` की जगह अपनी copy वाला नाम रखिए। `need at least one array to stack` आए तो पता ग़लत है: `print(test_folders[0], test_folders[0].exists())` से देखिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "खाली notebook से पूरा network",
+     "minutes": 50,
+     "detail": "**Timer से पहले (5 मिनट).** नई, बिल्कुल खाली notebook `p3m1-khali` बनाइए और Digit Recognizer जोड़िए। `p3m1-digits` से `backward` वाली cell copy कीजिए, और नीचे के छह काम काग़ज़ पर उतार लीजिए। फिर पुरानी notebook और यह page बंद कीजिए और 45 मिनट का timer लगाइए: 40 मिनट code के, आख़िरी 5 लिखने के।\n\n**सिर्फ़ वही एक चीज़ copy हो सकती है:** `backward` वाली cell। वह p3m2 तक बंद डिब्बा है; वहाँ आप उसे भी याद से लिखेंगे।\n\nबाक़ी सब खुद लिखिए:\n\n1. Data पढ़ना, 0 से 1 के नाप पर लाना, 40,000 और 2,000 में बाँटना।\n2. `W1`, `b1`, `W2`, `b2` की शुरुआत, और parameters की कुल गिनती छापना।\n3. `forward`, `loss` और `accuracy`।\n4. Training से पहले loss की जाँच।\n5. 100-100 के batch से 5 चक्कर की training।\n6. 8 ग़लत तस्वीरें, ऊपर सही अंक और network का जवाब।\n\n**मना है:** AI (chat, Kaggle या browser के code सुझाव, search के ऊपर का AI जवाब), timer शुरू होने के बाद पुरानी notebooks और यह page। **चलेगा:** NumPy, pandas, Matplotlib और Python के official docs।\n\nअटकें तो आगे का code लिखने से पहले काग़ज़ पर shapes लिखिए: 784 कहाँ से आता है, 10 कहाँ से, और बीच का number किन तीन जगहों पर है।\n\n40 मिनट पर code रोक दीजिए। बाक़ी 5 मिनट में लिखिए: क्या याद था, क्या देखना पड़ा, कौन-सी line पर अटके।\n\nहो गया जब: सूची के छहों काम चल गए हों, या आपने लिख लिया हो कि कौन-सी lines याद नहीं आईं।",
+     "aiFree": true,
+     "tip": "Loss या accuracy वाले function का नाम वही रखिए जो बाक़ी code में है, और किसी number को वह नाम मत दीजिए। Training के बाद accuracy 0.1 के आसपास हो तो देखिए कि update वाली चारों lines सच में चल रही हैं और labels उसी batch के हैं।"
+    },
+    {
+     "id": "s22",
+     "type": "practice",
+     "title": "काग़ज़ पर पूरा forward pass, softmax और loss तक",
+     "minutes": 35,
+     "detail": "Notebook बंद। काग़ज़, pen और calculator। **गणित** tab का m4 खोलिए, हल किया हुआ उदाहरण एक बार पढ़िए, फिर उसका अभ्यास बिना उदाहरण देखे कीजिए।\n\nकाग़ज़ आड़ा रखिए और पाँच खाने बनाइए: `Z1`, `A1`, `Z2`, `P`, loss। हर खाने में पहले **shape** लिखिए, फिर numbers भरिए।\n\nजवाब खोलने से पहले दो जाँच खुद कीजिए:\n\n1. `P` की हर row का जोड़ 1 है? (तीन स्थान तक गोल किए numbers में 0.999 या 1.001 भी ठीक है।)\n2. हर row में सबसे बड़ा score और सबसे बड़ी probability एक ही जगह हैं?\n\nफिर जवाब से मिलाइए। फ़र्क़ हो तो पहला ग़लत खाना ढूँढिए; उसके बाद के खाने अपने-आप ग़लत होंगे, उन्हें अलग ग़लती मत गिनिए।\n\nहो गया जब: पाँचों खाने जवाब से मिलें (loss दो स्थान तक), या पहला ग़लत खाना और उसका कारण error log में लिखा हो।",
+     "aiFree": true,
+     "tip": "सबसे ज़्यादा चूक दो जगह होती है: दूसरी layer में `A1` की जगह `Z1` ले लेना, और `b2` जोड़ना भूल जाना।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s23",
+     "type": "explain",
+     "title": "समझाइए: 784 numbers से एक अंक तक का सफ़र",
+     "minutes": 25,
+     "detail": "डायरी में, बिना कुछ देखे, 10-12 वाक्यों में एक ऐसे दोस्त को समझाइए जो Excel जानता है, coding नहीं: 'मेरे network ने इस तस्वीर को 7 कैसे कहा?'\n\nये छह बातें आनी चाहिए, क्रम और शब्द आपके अपने:\n\n- तस्वीर 784 numbers की एक row है।\n- एक neuron क्या करता है, और 64 neurons मिलकर क्या बनाते हैं।\n- बीच का मोड़ हटा दें तो क्या होगा।\n- दस scores से दस probabilities कैसे बनीं।\n- Loss क्या नापता है।\n- इस network की एक ऐसी कमज़ोरी जो आपने खुद नापी।\n\nफिर दो वाक्य और: training में क्या बदला और क्या नहीं बदला? और `backward` के बारे में आप ईमानदारी से क्या जानते हैं और क्या नहीं?\n\nलिखने के बाद **Concepts** से मिलाइए और नीचे 'सुधार:' लिखकर छूटी बातें जोड़िए।\n\nहो गया जब: छहों बातें सही अर्थ में हों, हर अंग्रेज़ी शब्द का मतलब साथ लिखा हो, और `backward` वाला वाक्य हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s24",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 30,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना। Calculator और काग़ज़ चलेंगे; code वाले सवालों का output काग़ज़ पर निकालिए, चलाकर नहीं।\n\nShape वाले सवालों में पहले shapes लिखिए, फिर विकल्प पढ़िए। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s25",
+     "type": "review",
+     "title": "Cards, error log और p3m2 की तैयारी",
+     "minutes": 20,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस shape पर जहाँ आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला, और एक अपने नतीजे पर (आगे: 'मेरे NumPy network की Devanagari अंकों पर test accuracy, और वह किस अंक पर सबसे ज़्यादा चूका?')।\n\nError log में सबसे बड़ी अटकन: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nआख़िर में p3m2 के लिए एक पर्ची बनाइए। `backward` के नाम देखिए, हिसाब नहीं: वह `dW1`, `db1`, `dW2`, `db2` लौटाता है। काग़ज़ पर चारों की shape लिखिए। (इशारा: `W1 - lr * dW1` तभी ठीक बैठता है जब दोनों की shape एक हो।) फिर अपने शब्दों में एक सवाल लिखिए जिसका जवाब आप p3m2 में ढूँढना चाहते हैं।\n\nहो गया जब: cards जुड़ गए हों, error log में नई line हो, और पर्ची पर चार shapes और एक सवाल हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Neuron",
+   "hi": "जोड़ने वाली छोटी इकाई",
+   "oneLine": "एक छोटा हिसाब: हर input × उसका weight, सबका जोड़, उसमें bias, और आख़िर में एक छोटा नियम; बाहर एक number।",
+   "explain": "s4 में आपने hidden layer का neuron नंबर 5 अकेले चलाया:\n\n$$z = x_1 w_1 + x_2 w_2 + \\dots + x_{784} w_{784} + b, \\qquad a = \\max(0, z)$$\n\nपहला हिस्सा तस्वीर और weights का dot product है, वही गुणा-जोड़ जो p2m5 के logistic regression में था। फ़र्क़ सिर्फ़ आख़िरी नियम में है: वहाँ sigmoid, यहाँ ReLU।\n\n**Bias क्यों?** वह दहलीज़ तय करता है। $b = -8$ वाला आम का neuron कहता है: 'पीलापन और नरमी का जोड़ 8 से ऊपर जाए, तभी बोलूँगा।' Bias न हो तो सारे inputs 0 होने पर `z` हर हाल में 0 रहेगा, और neuron अपनी दहलीज़ कहीं और नहीं रख पाएगा। PyTorch के `nn.Linear(3, 2)` में `bias=True` इसी `b` की बात है।\n\n**Neuron क्या जानता है?** सिर्फ़ अपने 785 numbers: 784 weights और 1 bias। उसे न पता है कि pixels किसी तस्वीर के हैं, न यह कि बगल वाला neuron क्या कर रहा है। Network की सारी समझ इन छोटे हिसाबों के **मेल** में है, किसी एक में नहीं। नाम दिमाग़ की कोशिका से आया है, पर मिलान वहीं तक है: यह एक गुणा-जोड़ है।",
+   "analogy": "Tender खोलने वाला एक अफ़सर। हर शर्त को वह अपना अंक-भार देता है (weights), सब जोड़ता है, और अपनी न्यूनतम सीमा घटाता है (bias)। जोड़ सीमा से नीचे रहा तो फ़ाइल पर 0 लिखता है; ऊपर रहा तो जितना ऊपर, उतना ही number आगे भेजता है (ReLU)।",
+   "misconception": "ग़लतफ़हमी: हर neuron किसी एक चीज़ को पहचानता है, जैसे 'गोला' या 'खड़ी रेखा'। वह सिर्फ़ भारित जोड़ है। कभी उसका काम हमें नाम देने लायक दिखता है, अक्सर नहीं; s15 में आप चौंसठों के weights तस्वीर बनाकर देखेंगे और खुद गिनेंगे।",
+   "lab": "lab-neuron",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch1",
+     "part": "जहाँ एक neuron के weights और bias को दिखाया जाता है"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Activation function",
+   "hi": "मोड़ देने वाला नियम",
+   "oneLine": "गुणा-जोड़ के बाद हर number पर लगने वाला छोटा, टेढ़ा नियम, जो layers को आपस में घुलकर एक बनने से रोकता है।",
+   "explain": "s13 में `np.allclose(X_valid @ W1 @ W2, X_valid @ one)` ने `True` कहा। यानी दो layers के बीच कोई नियम न हो तो उनकी जगह एक ही table वही काम करती है:\n\n$$(X W_1) W_2 = X (W_1 W_2)$$\n\nदस layers रखिए, तब भी यही होगा। गहराई सिर्फ़ नाम की रहेगी।\n\nबीच में ReLU आते ही यह बराबरी टूटती है। अब हर तस्वीर के लिए अलग neurons चालू होते हैं, इसलिए अलग तस्वीरों पर असल में अलग हिसाब लगता है। इसी से network ऐसी सीमाएँ बना पाता है जो एक सीधी रेखा नहीं बना सकती, जैसे lab का XOR।\n\n**Activation function** ऐसे ही नियम का नाम है। ReLU और sigmoid आप देख चुके हैं; GPT में GELU नाम का मुलायम रूप मिलेगा। एक शर्त सब पर है: नियम सीधी रेखा न हो। 'हर number को 2 से गुणा करो' activation नहीं है, वह weights में ही समा जाएगा।\n\n**कितना फ़र्क़ पड़ता है?** यह data पर निर्भर है। XOR जैसे points पर बिना मोड़ का network बँटवारा कर ही नहीं सकता। जो data सीधी सीमाओं से काफ़ी हद तक बँट जाता हो, उस पर नुक़सान छोटा होगा। MNIST इन दोनों में से किसके पास है, यह अंदाज़े से नहीं, s14 में नापकर पता चलेगा।",
+   "analogy": "शीशे की सीधी, पारदर्शी पट्टियाँ एक के ऊपर एक रखिए: दस रखें या एक, पीछे का चित्र सीधा ही दिखेगा। हर पट्टी में ज़रा-सा मोड़ हो तो हर परत चित्र को नए ढंग से बदलती है। पट्टी = layer, पट्टी का मोड़ = activation, पट्टियों की गिनती = गहराई।",
+   "misconception": "ग़लतफ़हमी: ज़्यादा layers अपने-आप ज़्यादा ताक़त देती हैं। बीच में मोड़ न हो तो 100 layers भी एक layer जितना ही कर सकती हैं, चाहे parameters कितने भी हों।",
+   "lab": "lab-nn-playground",
+   "deep": [
+    {
+     "res": "3b1b-linalg",
+     "part": "'Matrix multiplication as composition' वाला chapter (अंग्रेज़ी में)"
+    },
+    {
+     "res": "tf-playground",
+     "part": "XOR जैसा data चुनकर Activation में Linear और ReLU की तुलना"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "ReLU",
+   "hi": "minus को शून्य करने वाला नियम",
+   "oneLine": "max(0, z): minus हो तो 0, वरना number जैसा है वैसा।",
+   "explain": "Code में पूरा नियम एक line है: `np.maximum(0, Z1)`। `Z1` का हर number अलग से देखा जाता है: −2.4 की जगह 0, और 1.7 वैसा ही 1.7। p1m6 में आपने इसी `np.maximum` की ख़ाली जगह भरी थी।\n\nदो मिलते-जुलते नाम: `np.maximum(0, Z)` दो चीज़ों को जगह-जगह मिलाकर बड़ी वाली रखता है और shape वही रहती है। `Z.max(axis=1)` पूरी row का सबसे बड़ा number देता है और shape सिकुड़ जाती है।\n\ns4 में आपने गिना कि हर तस्वीर पर 64 में से कुछ neurons चुप रहते हैं, और दूसरी तस्वीर पर कोई और। ReLU network को यही चुनने की छूट देता है: कौन-सा neuron इस तस्वीर पर बोलेगा और कौन-सा चुप रहेगा।\n\n**Sigmoid क्यों नहीं?** वह भी मोड़ देता है और बरसों चला। पर बहुत बड़े या बहुत छोटे `z` पर वह लगभग सपाट हो जाता है, और सपाट जगह पर ढलान लगभग 0 होती है, यानी सीखना सुस्त। ReLU plus तरफ़ कभी सपाट नहीं होता। इसका पूरा असर ढलान के हिसाब में दिखेगा, p3m2 और p3m5 में। ReLU की अपनी कमी भी है: जो neuron हर तस्वीर पर minus में चला जाए, उसकी ढलान हर जगह 0 होती है और वह सीखना बंद कर देता है। कोई क़दम बहुत बड़ा पड़ जाए तो सारे neurons एक साथ चुप हो सकते हैं; तब network हर तस्वीर पर एक-सा जवाब देता है।",
+   "analogy": "दुकान की छत पर पानी की टंकी का एकतरफ़ा valve। नीचे से दबाव आए तो जितना पानी, उतना आगे जाता है; उल्टी तरफ़ से एक बूँद नहीं लौटती। पानी का बहाव = `z`, आगे निकला पानी = `a`, उल्टा बहाव = minus वाला `z`, जिसका जवाब 0।",
+   "misconception": "ग़लतफ़हमी: ReLU सीधी रेखा जैसा दिखता है, इसलिए उससे टेढ़ी सीमा नहीं बन सकती। हर तरफ़ वह सीधा है, पर 0 पर उसका एक कोना है। ऐसे बहुत सारे कोने जोड़कर किसी भी मोड़ के पास पहुँचा जा सकता है।",
+   "lab": "lab-nn-playground"
+  },
+  {
+   "id": "c4",
+   "term": "Hidden layer",
+   "hi": "बीच की परत",
+   "oneLine": "Input और output के बीच के neurons, जिनके लिए हम सही जवाब नहीं बताते; वे अपने काम के features खुद बनाते हैं।",
+   "explain": "हमारे network में pixels (784) और दस scores के बीच 64 neurons हैं। उन्हें **hidden** इसलिए कहते हैं कि data में उनका कोई column नहीं है: `label` बताता है कि आख़िरी जवाब क्या हो, पर यह कोई नहीं बताता कि neuron नंबर 5 को क्या बोलना चाहिए।\n\n**इनका काम:** 784 pixels की जगह 64 नए numbers बनाना, जिनसे आख़िरी layer का काम हल्का हो जाए। आख़िरी layer असल में p2m5 जैसा ही सीधा classifier है, बस उसके features pixels नहीं, ये 64 numbers हैं। p2m6 में features आप सोचकर बनाते थे; यहाँ training बनाती है।\n\n**कितने neurons?** s14 में आपने नापा: 8 से 64 पर अच्छा फ़ायदा, 64 से 256 पर थोड़ा, जबकि parameters चार गुना। यह संख्या कोई सूत्र नहीं देता। वह ऐसी setting है जो आप चुनते हैं और validation पर परखते हैं (**hyperparameter**), weights की तरह सीखी नहीं जाती।\n\n**'2-layer network' में गिनती किसकी?** उन layers की जिनमें weights हैं: hidden और output। Input की 784 जगहों में सीखने वाला कुछ नहीं, इसलिए उसे नहीं गिनते। इसी को '1 hidden layer वाला network' भी कहते हैं; दोनों एक ही चीज़ हैं।",
+   "analogy": "Panchayat से मंत्रालय तक की report। गाँव के 784 आँकड़े सीधे मंत्री को नहीं जाते; ज़िले के 64 अफ़सर हर एक अपना सार-number बनाते हैं, और मंत्री उन्हीं 64 से फ़ैसला करता है। गाँव के आँकड़े = pixels, अफ़सर = hidden neurons, मंत्री का फ़ैसला = output layer। कौन-सा सार काम आया, यह फ़ैसले की चूक देखकर ही अफ़सरों ने सीखा।",
+   "misconception": "ग़लतफ़हमी: hidden layer पहले किनारे, फिर आकार ढूँढती है, जैसा चित्रों में दिखता है। वह एक उम्मीद है, नियम नहीं। Training सिर्फ़ loss घटाती है; उसे परवाह नहीं कि बीच के numbers हमें समझ आएँ। अपने network में यह उम्मीद कितनी पूरी हुई, यह s15 में देखिए।",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch2",
+     "part": "आख़िरी हिस्सा, जहाँ network के सीखे weights तस्वीर बनाकर दिखाए जाते हैं"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Forward pass",
+   "hi": "आगे की ओर हिसाब",
+   "oneLine": "Input को सारी layers से क्रम में गुज़ारकर जवाब निकालना; इसमें कोई weight नहीं बदलता।",
+   "explain": "`forward(X)` के चार क़दम, shapes के साथ (n तस्वीरें; पहली line सिर्फ़ input है):\n\n```text\nX                     (n, 784)   pixels\nZ1 = X @ W1 + b1      (n, 64)    hidden layer का जोड़\nA1 = max(0, Z1)       (n, 64)    मोड़\nZ2 = A1 @ W2 + b2     (n, 10)    दस कच्चे scores\nP  = softmax(Z2)      (n, 10)    दस probabilities\n```\n\nदो जगह गुणा-जोड़, बीच में एक मोड़, आख़िर में softmax। Function के अंदर कोई loop नहीं है: एक तस्वीर हो या 40,000, code वही रहता है, सिर्फ़ n बदलता है।\n\n**Training में इसकी जगह:** हर क़दम चार काम करता है। Forward pass जवाब निकालता है; loss बताता है कितना ग़लत; backward हर weight की ढलान देता है; update weights को ज़रा खिसकाता है। Forward pass अकेला कुछ नहीं सीखता। Training के बाद किसी client की तस्वीर पर सिर्फ़ यही चलता है: p0m1 का **inference** यही है।\n\n**चार चीज़ें क्यों लौटाता है?** जवाब के लिए `P` काफ़ी है। पर `backward` को बीच के `Z1` और `A1` भी चाहिए, इसलिए उन्हें फेंकते नहीं, सँभालकर साथ भेजते हैं। कैसे काम आते हैं, यह p3m2 में खुलेगा।\n\nआपके GPT में भी forward pass होगा: layers ज़्यादा और अलग तरह की, पर ढाँचा वही।",
+   "analogy": "Passport office के counter। फ़ाइल पहले counter से दूसरे, दूसरे से तीसरे पर जाती है; हर counter पर कुछ हिसाब होता है और आख़िर में नतीजा मिलता है। फ़ाइल चलने से counter के नियम नहीं बदलते। फ़ाइल = तस्वीर के numbers, counter = layers, नियम = weights। नियम बदलने का काम अलग बैठक में होता है: backward और update।",
+   "misconception": "ग़लतफ़हमी: जितनी तस्वीरें network को दिखाएँगे, वह उतना सीखता जाएगा। सिर्फ़ forward pass चलाने से एक भी weight नहीं बदलता। Chat में AI को सुधारने से उसके weights क्यों नहीं बदलते, उसका कारण भी यही है।",
+   "deep": [
+    {
+     "res": "campusx-dl",
+     "part": "'Forward Propagation' नाम का video (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Matrix multiplication",
+   "hi": "matrix का गुणा",
+   "oneLine": "बाईं table की हर row और दाईं table के हर column का dot product, सब एक साथ।",
+   "explain": "s5 में आपने हाथ से किया: बाईं तरफ़ से एक **row**, दाईं तरफ़ से एक **column**, जोड़ी-जोड़ी गुणा, फिर जोड़। जवाब की row `i`, column `j` में बैठता है: बाईं की row `i` और दाईं के column `j` का dot product।\n\n**Shape का नियम:**\n\n$$(n, k) \\;@\\; (k, m) \\rightarrow (n, m)$$\n\nबीच के दोनों numbers बराबर होने चाहिए, क्योंकि row और column की जोड़ियाँ तभी बनेंगी। वे मिलकर ग़ायब हो जाते हैं और बाहर वाले दो बचते हैं। हमारे network में: `(40000, 784) @ (784, 64)` से `(40000, 64)`।\n\n**मतलब:** `X @ W1` एक ही line में 40,000 तस्वीरों × 64 neurons = 25,60,000 dot products निकालती है। हर row एक तस्वीर, हर column एक neuron। Loop से भी यही जवाब आता है, बस Python में बहुत धीरे।\n\nदो बातें अलग रखिए:\n\n- `*` एक जैसी जगहों को गुणा करता है, `@` row और column को।\n- क्रम मायने रखता है: `A @ B` और `B @ A` आम तौर पर अलग होते हैं; कई बार दूसरा बन ही नहीं पाता।\n\nपर कोष्ठक बदल सकते हैं: `(A @ B) @ C` और `A @ (B @ C)` बराबर हैं। यह छोटी-सी बात s13 में एक बड़ा सवाल सुलझाएगी।",
+   "analogy": "तीन ग्राहकों की पर्चियाँ और दो दुकानों की rate list। पर्ची: कितना आटा, दाल, चीनी (एक row)। Rate list: हर दुकान का एक column। हर पर्ची को हर दुकान के rates से गुणा करके जोड़िए: `(3, 3) @ (3, 2)` से `(3, 2)` की table, यानी हर ग्राहक का हर दुकान पर bill। पर्ची = तस्वीर, दुकान = neuron, rate = weight।",
+   "misconception": "ग़लतफ़हमी: matrix गुणा यानी एक जगह का number उसी जगह के number से गुणा। वह `*` है। दोनों tables 2 x 2 हों तो `*` और `@` दोनों चल जाते हैं और जवाब चुपचाप अलग निकलते हैं।",
+   "lab": "lab-vectors",
+   "deep": [
+    {
+     "res": "3b1b-linalg",
+     "part": "'Matrix multiplication as composition' और उसके बाद 'Dot products and duality' वाले chapters (अंग्रेज़ी में)"
+    },
+    {
+     "res": "fastai-lesson3",
+     "part": "Matrix multiplication और Excel वाला आगे का हिस्सा, जो p1m6 में छोड़ा था (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Softmax",
+   "hi": "scores को probabilities बनाना",
+   "oneLine": "हर score की e-घात लेकर सबके जोड़ से भाग देना: सब 0 से 1 के बीच, जोड़ ठीक 1।",
+   "explain": "$$p_i = \\frac{e^{z_i}}{e^{z_1} + e^{z_2} + \\dots + e^{z_{10}}}$$\n\nदो क़दम हैं। **पहला:** $e^z$ हर score को plus बना देता है, minus वाले को भी। **दूसरा:** जोड़ से भाग देने पर कुल 1 हो जाता है।\n\ns8 से जो बातें निकलीं:\n\n- **सिर्फ़ फ़र्क़ मायने रखता है।** [1, 3, 0] और [101, 103, 100] का जवाब एक ही है। इसी वजह से हम हर row का सबसे बड़ा score घटाकर `nan` से बच जाते हैं।\n- **1 का फ़ासला यानी $e \\approx 2.72$ गुना।** दो scores में 1 का फ़र्क़ हो तो एक की probability दूसरे से 2.72 गुना होगी, 2 का फ़र्क़ हो तो 7.39 गुना।\n- **एक बढ़ेगा तो बाक़ी घटेंगे,** चाहे उनके scores वही रहें, क्योंकि नीचे का जोड़ बदल गया।\n\nदो classes हों तो softmax ठीक p2m5 का sigmoid बन जाता है: `z` की जगह दोनों scores का फ़र्क़ रखिए।\n\n**सावधानी:** 'जोड़ 1' हिसाब से थोपा गया है, सच से नहीं आया। s2 में शोर दिखाने पर भी जोड़ 1 ही था और network ने कोई अंक चुन लिया। इसलिए 0.98 का मतलब है 'बाक़ी नौ के मुक़ाबले यह score बहुत आगे है', यह नहीं कि जवाब 98% बार सही होगा। वह अलग से नापना पड़ता है (p2m5)।",
+   "analogy": "एक सीट का चुनाव। हर उम्मीदवार की लोकप्रियता (score) से उसके vote बनते हैं ($e^z$), और vote प्रतिशत निकालने के लिए कुल votes से भाग देते हैं। एक के votes बढ़ें तो बाक़ियों का प्रतिशत गिरता है, चाहे उनके votes वही रहें। और उम्मीदवार सारे ख़राब हों तब भी प्रतिशत का जोड़ 100 ही रहेगा।",
+   "misconception": "ग़लतफ़हमी: softmax सिर्फ़ scores को उनके जोड़ से भाग देता है। [1, 3, 0] में उससे 0.25, 0.75, 0 आता, जबकि softmax 0.114, 0.844, 0.042 देता है। और minus वाले scores पर सीधा भाग 'minus probability' दे देता।",
+   "lab": "lab-softmax",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "Neural networks वाली playlist में ArgMax और SoftMax का video (अंग्रेज़ी में, धीमी रफ़्तार)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Cross-entropy loss",
+   "hi": "सही जवाब पर हैरानी",
+   "oneLine": "−ln(सही class को दी गई probability), सारे examples पर औसत।",
+   "explain": "एक तस्वीर, सही अंक 7। Network ने 7 को 0.9 दिया तो loss $-\\ln 0.9 = 0.105$; 0.5 दिया तो 0.693; 0.01 दिया तो 4.605। **सही जवाब को जितनी कम probability, उतनी बड़ी हैरानी।** Batch का loss इनका औसत है:\n\n$$L = -\\frac{1}{n} \\sum_{i=1}^{n} \\ln P[i, y_i]$$\n\nCode में: `-np.log(P[np.arange(len(y)), y]).mean()`।\n\nयह p2m5 के log loss का ही बड़ा रूप है: वहाँ दो जवाब थे, यहाँ दस।\n\n**पहली जाँच।** कुछ न जानने वाला network दसों को 0.1 दे तो loss $-\\ln(0.1) = \\ln(10) \\approx 2.30$ होगा। 46 classes हों तो $\\ln(46) \\approx 3.83$। Training से पहले loss इससे बहुत ऊपर हो, तो network बिना कुछ जाने पक्का बोल रहा है: शुरुआती weights या data का नाप देखिए। s9 में आपने weights बीस गुना करके यही देखा।\n\n**Accuracy को ही loss क्यों न बनाएँ?** Weight को ज़रा-सा हिलाने पर accuracy आम तौर पर बिल्कुल नहीं बदलती, इसलिए उसमें ढलान नहीं मिलती। Cross-entropy हर बारीक बदलाव पर हिलती है।\n\nदोनों को साथ पढ़िए: accuracy वही रहे और loss घटे, तो network अपने सही जवाबों पर ज़्यादा या ग़लत जवाबों पर कम पक्का हुआ है।",
+   "analogy": "Cricket का pundit जो हर match से पहले हर team की संभावना लिखता है। Match के बाद हम सिर्फ़ यह देखते हैं कि **जीतने वाली** team को उसने कितना दिया था। 0.9 दिया था तो जुर्माना न के बराबर, 0.01 दिया था तो भारी। हारने वाली teams के लिए लिखे numbers अलग से नहीं गिने जाते; वे इस तरह असर डालते हैं कि उन्हें दिया हिस्सा जीतने वाली से कटा।",
+   "misconception": "ग़लतफ़हमी: जवाब सही है तो loss 0 होगा। s9 की तस्वीर C का जवाब सही था, पर सिर्फ़ 0.4 से; loss 0.916 रहा। Loss 0 तभी जब सही class को पूरा 1 मिले।",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "Neural networks वाली playlist में Cross Entropy का video (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "One-hot vector",
+   "hi": "एक जगह 1, बाक़ी 0",
+   "oneLine": "Class को ऐसी सूची से लिखना जिसमें सिर्फ़ उसकी जगह 1 हो और बाक़ी सब 0।",
+   "explain": "अंक 3 को दस जगहों में लिखिए: `[0, 0, 0, 1, 0, 0, 0, 0, 0, 0]`। जगह 0 से गिनती है, इसलिए चौथी जगह पर 1।\n\n**ज़रूरत क्यों?** अंक 3 को number 3 की तरह दें तो हिसाब मान लेगा कि 3 और 4 पास हैं, और 9 दूर। पर पहचान में '3' एक नाम है, मात्रा नहीं। One-hot में हर class बाक़ी सबसे बराबर दूरी पर है। इसी वजह से p2m6 में आपने शब्दों वाले column को one-hot बनाया था।\n\n**Loss में:** सही जवाब की one-hot `Y` और network की `P` एक ही shape की हैं, `(n, 10)`। Cross-entropy का किताब वाला रूप है:\n\n$$-\\sum_{k} Y_k \\ln P_k$$\n\nनौ जगह 0 से गुणा होकर कुछ नहीं बचता; सिर्फ़ सही class का $-\\ln P$ रहता है। इसलिए s9 में `np.eye(3)[y3]` वाला लंबा रास्ता और `P3[np.arange(3), y3]` वाला छोटा रास्ता एक ही number पर पहुँचे। छोटे में सारे 0 बनाने ही नहीं पड़ते।\n\nहम labels को 3, 7, 1 जैसे ही रखते हैं और उनसे **जगह चुनते** हैं। Labels को मात्रा की तरह कभी गुणा या जोड़ नहीं करते, इसलिए कोई गड़बड़ी नहीं होती।\n\nGPT में हर शब्द-टुकड़ा भी एक class है, और वहाँ सूची हज़ारों जगह लंबी होती है। तब 'जगह चुन लो' वाला तरीका बहुत बचत करता है (p4m3)।",
+   "analogy": "Bank के locker, जिन पर 0 से 9 लिखा है, और दीवार पर उन्हीं numbers वाले दस hooks। Locker 3 बताने के लिए आप सिर्फ़ उस hook पर चाबी टाँगते हैं जिस पर 3 लिखा है, और बाक़ी hooks ख़ाली छोड़ते हैं। Locker 6, locker 3 का दोगुना नहीं है; वह बस दूसरा locker है। Hook = जगह, चाबी = 1, ख़ाली hook = 0।",
+   "misconception": "ग़लतफ़हमी: one-hot के बिना cross-entropy निकल ही नहीं सकता। One-hot सिर्फ़ लिखने का ढंग है; सही class का number हो तो `P` में उसी जगह से probability सीधे उठाई जा सकती है।"
+  },
+  {
+   "id": "c10",
+   "term": "Parameters की गिनती",
+   "hi": "सीखे जाने वाले numbers की गिनती",
+   "oneLine": "हर layer में inputs × neurons जितने weights और हर neuron का एक bias; सब layers का जोड़।",
+   "explain": "हमारे network की पूरी गिनती:\n\n```text\nW1: 784 x 64  = 50,176\nb1:                 64\nW2:  64 x 10  =    640\nb2:                 10\nकुल           = 50,890\n```\n\n**Parameters** वे numbers हैं जिन्हें training बदलती है। Pixels, `Z1`, `A1`, `P` parameters नहीं हैं: वे हर तस्वीर पर नए बनते हैं। Learning rate और hidden neurons की संख्या भी नहीं: वे आप चुनते हैं।\n\nगिनती से चार बातें पता चलती हैं:\n\n- **बोझ कहाँ है:** 98.6% parameters अकेले `W1` में हैं, क्योंकि वहाँ हर pixel हर neuron से जुड़ा है।\n- **किस पर निर्भर नहीं:** 100 तस्वीरों से सिखाएँ या 40,000 से, गिनती वही रहती है।\n- **किससे बढ़ती है:** hidden neurons 64 से 128 करने पर गिनती लगभग दोगुनी (1,01,770) हो जाती है।\n- **बड़ी तस्वीर पर मुसीबत:** 224 x 224 की रंगीन photo में 1,50,528 numbers हैं; 64 neurons पर `W1` अकेला 96,33,792 का हो जाता है। यही p3m6 के CNN की एक वजह है।\n\np1m3 का `nn.Linear(3, 2)` भी यही layer है, `X @ W + b`: 3 × 2 + 2 = 8 parameters।\n\nज़्यादा parameters से क्षमता बढ़ सकती है, पर अच्छा नतीजा तय नहीं होता।",
+   "analogy": "शादी की catering में हर मेहमान (input) के लिए हर रसोइए (neuron) के पास एक अलग पर्ची: 784 मेहमान और 64 रसोइए यानी 50,176 पर्चियाँ, और हर रसोइए की अपनी एक सामान्य हिदायत (bias)। मेहमान दोगुने हों तो पर्चियाँ दोगुनी, रसोइए वही। कितनी बार खाना बना (कितनी तस्वीरें), इससे पर्चियाँ नहीं बदलतीं।",
+   "misconception": "ग़लतफ़हमी: model 'बड़ा' इसलिए होता है कि उसने ज़्यादा data देखा। File का नाप parameters की गिनती से बनता है और वह layers के नाप से तय है। Data ज़्यादा होने पर उन्हीं numbers का मान बेहतर होता है।",
+   "deep": [
+    {
+     "res": "campusx-dl",
+     "part": "'MLP Notation' नाम का video, जहाँ parameters गिने जाते हैं (Hinglish)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Matrix × matrix: row, column और shape का नियम",
+   "need": "Network की हर layer एक matrix गुणा है। Shape का नियम हाथ में हो तो `matmul` वाला error पढ़ते ही समझ आता है, और कई ग़लतियाँ code चलाने से पहले पकड़ी जाती हैं।",
+   "explain": "**Dot product, एक बार और** (p2m8): बराबर लंबाई के दो vectors में जोड़ी-जोड़ी गुणा, फिर जोड़। $[1, 0, 2] \\cdot [1, 2, 0] = 1 + 0 + 0 = 1$।\n\n**Matrix गुणा = बहुत सारे dot products।** बाईं table से row लीजिए, दाईं से column।\n\nदो 'तस्वीरें' (3 pixels वाली) और 2 neurons:\n\n$$X = \\begin{bmatrix} 1 & 0 & 2 \\\\ 0 & 3 & 1 \\end{bmatrix}, \\qquad W = \\begin{bmatrix} 1 & -1 \\\\ 2 & 0 \\\\ 0 & 3 \\end{bmatrix}$$\n\n**पहले shape:** $(2, 3)$ और $(3, 2)$। बीच के 3 और 3 बराबर हैं, तो गुणा बनेगा, और जवाब $(2, 2)$ का होगा।\n\n- तस्वीर 1, neuron 1: row $[1, 0, 2]$, column $[1, 2, 0]$: $1 \\times 1 + 0 \\times 2 + 2 \\times 0 = 1$\n- तस्वीर 1, neuron 2: row $[1, 0, 2]$, column $[-1, 0, 3]$: $-1 + 0 + 6 = 5$\n- तस्वीर 2, neuron 1: row $[0, 3, 1]$, column $[1, 2, 0]$: $0 + 6 + 0 = 6$\n- तस्वीर 2, neuron 2: row $[0, 3, 1]$, column $[-1, 0, 3]$: $0 + 0 + 3 = 3$\n\n$$XW = \\begin{bmatrix} 1 & 5 \\\\ 6 & 3 \\end{bmatrix}$$\n\nहर row अब भी एक तस्वीर है; हर column एक neuron का जवाब।\n\n**Matrix × vector** इसी का छोटा रूप है: एक ही neuron हो तो $W$ में एक ही column बचता है और हर तस्वीर का एक number मिलता है। p2m4 और p2m5 में यही हो रहा था।\n\n**`+ b`:** $b$ में हर neuron का एक number है। वह हर row में जुड़ता है: पहला number पहले column में, दूसरा दूसरे में।",
+   "res": "3b1b-linalg",
+   "part": "'Matrix multiplication as composition' वाला chapter (अंग्रेज़ी में; चित्रों से, shapes वहाँ नहीं सिखाई जातीं)",
+   "handTask": "(क) पहले सिर्फ़ shapes। कौन-सा गुणा बनेगा, और जवाब की shape क्या होगी? $(5, 784) @ (784, 64)$; $(5, 64) @ (784, 64)$; $(5, 64) @ (64, 10)$; $(64, 10) @ (5, 64)$\n\n(ख) गुणा कीजिए:\n\n$$\\begin{bmatrix} 2 & 1 & 0 \\\\ 1 & 0 & 3 \\end{bmatrix} @ \\begin{bmatrix} 1 & 2 \\\\ 0 & -1 \\\\ -1 & 1 \\end{bmatrix}$$\n\n(ग) (ख) के जवाब में $b = [1, -2]$ जोड़िए, फिर ReLU लगाइए। कौन-सी तस्वीर पर कौन-सा neuron चुप रहा?\n\n(घ) (ख) की दोनों tables का क्रम पलट दें तो जवाब की shape क्या होगी? और उसकी पहली row, पहले column में क्या आएगा?",
+   "answer": "(क) पहला बनेगा: $(5, 64)$। दूसरा नहीं: बीच में 64 और 784 हैं। तीसरा बनेगा: $(5, 10)$। चौथा नहीं: बीच में 10 और 5 हैं।\n\n(ख) तस्वीर 1: $2 \\times 1 + 1 \\times 0 + 0 \\times (-1) = 2$ और $2 \\times 2 + 1 \\times (-1) + 0 \\times 1 = 3$। तस्वीर 2: $1 + 0 - 3 = -2$ और $2 + 0 + 3 = 5$।\n\n$$\\begin{bmatrix} 2 & 3 \\\\ -2 & 5 \\end{bmatrix}$$\n\n(ग) $+b$ के बाद: $\\begin{bmatrix} 3 & 1 \\\\ -1 & 3 \\end{bmatrix}$। ReLU के बाद: $\\begin{bmatrix} 3 & 1 \\\\ 0 & 3 \\end{bmatrix}$। दूसरी तस्वीर पर पहला neuron चुप रहा। दूसरी row में $-1$ की जगह कुछ और आया हो तो देखिए कि $b$ को row की तरह जोड़ा या column की तरह।\n\n(घ) $(3, 2) @ (2, 3)$ से $(3, 3)$। पहली row $[1, 2]$ और पहला column $[2, 1]$: $2 + 2 = 4$। पूरा जवाब ही दूसरी shape का है, इसलिए क्रम बदलना छोटी बात नहीं।"
+  },
+  {
+   "id": "m2",
+   "topic": "Softmax और cross-entropy, तीन numbers पर",
+   "need": "हर classifier का, और आपके GPT का भी, आख़िरी हिसाब यही है: कच्चे scores से probabilities, और सही जवाब की probability से loss।",
+   "explain": "Scores: $[2, 1, 0]$।\n\n**क़दम 1: हर score की $e$-घात।** (Calculator पर $e^x$ वाला बटन।)\n\n$e^2 = 7.389$, $\\quad e^1 = 2.718$, $\\quad e^0 = 1$\n\n**क़दम 2: जोड़।** $7.389 + 2.718 + 1 = 11.107$\n\n**क़दम 3: हर एक को जोड़ से भाग।**\n\n$$\\frac{7.389}{11.107} = 0.665, \\quad \\frac{2.718}{11.107} = 0.245, \\quad \\frac{1}{11.107} = 0.090$$\n\n**जाँच:** $0.665 + 0.245 + 0.090 = 1$। और सबसे बड़ा score, सबसे बड़ी probability।\n\n**क़दम 4: loss।** सिर्फ़ सही class की probability लीजिए। सही class पहली हो तो $-\\ln(0.665) = 0.408$। तीसरी हो तो $-\\ln(0.090) = 2.408$।\n\n**सबमें एक ही number जोड़ने से जवाब क्यों नहीं बदलता?** हर score में 100 जोड़ें तो घात का नियम कहता है $e^{z + 100} = e^z \\times e^{100}$। ऊपर भी $e^{100}$ गुणा हुआ, नीचे के जोड़ में भी; कट गया। इसीलिए सबसे बड़ा score घटाना सुरक्षित है: उसके बाद सबसे बड़ी घात $e^0 = 1$ होती है और computer को अनंत नहीं मिलता।",
+   "res": "statquest",
+   "part": "Neural networks वाली playlist में SoftMax और Cross Entropy के videos (अंग्रेज़ी में)",
+   "handTask": "Calculator चलेगा।\n\n(क) $[1, 3, 0]$ का softmax निकालिए, तीन स्थान तक।\n\n(ख) सही class दूसरी हो तो loss कितना? पहली हो तो?\n\n(ग) $[2, 6, 0]$ (हर score दोगुना) की सबसे बड़ी probability निकालिए। (क) से मिलाकर एक वाक्य लिखिए।\n\n(घ) बिना calculator: $[5, 5, 5]$ का softmax और उस पर loss का सूत्र क्या होगा, सही class कोई भी हो?",
+   "answer": "(क) $e^1 = 2.718$, $e^3 = 20.086$, $e^0 = 1$; जोड़ $23.804$। Probabilities: $0.114$, $0.844$, $0.042$।\n\n(ख) दूसरी हो: $-\\ln(0.844) = 0.170$। पहली हो: $-\\ln(0.114) = 2.170$ (गोल किए हुए 0.114 से 2.172 भी आ सकता है)। दोनों में फ़र्क़ ठीक 2 है, जितना scores 3 और 1 में है।\n\n(ग) $e^2 = 7.389$, $e^6 = 403.429$, $e^0 = 1$; जोड़ $411.818$; सबसे बड़ी $0.980$। Scores दोगुने करने से क्रम वही रहा, पर भरोसा 0.844 से 0.980 हो गया। Softmax अनुपात नहीं, फ़र्क़ देखता है, और फ़र्क़ दोगुने हो गए।\n\n(घ) तीनों $1/3$, क्योंकि बराबर scores पर बराबर हिस्सा मिलता है। Loss $= -\\ln(1/3) = \\ln(3) = 1.099$। दस बराबर scores पर इसी से $\\ln(10)$ आता है।"
+  },
+  {
+   "id": "m3",
+   "topic": "मोड़ के बिना दो layers एक क्यों बन जाती हैं",
+   "need": "'Activation क्यों चाहिए' का जवाब रटने की चीज़ नहीं है। दो छोटी matrices का गुणा करके आप इसे अपनी आँख से देख सकते हैं।",
+   "explain": "एक तस्वीर $x = [1, 2]$ और दो layers, दोनों बिना bias के:\n\n$$A = \\begin{bmatrix} 1 & -1 \\\\ 2 & 1 \\end{bmatrix}, \\qquad B = \\begin{bmatrix} 1 & 0 \\\\ 3 & 1 \\end{bmatrix}$$\n\n**रास्ता 1, layer दर layer:** $xA = [1 + 4, \\; -1 + 2] = [5, 1]$। फिर $[5, 1]B = [5 + 3, \\; 0 + 1] = [8, 1]$।\n\n**रास्ता 2, पहले दोनों layers को मिला दीजिए:**\n\n$$AB = \\begin{bmatrix} 1 - 3 & 0 - 1 \\\\ 2 + 3 & 0 + 1 \\end{bmatrix} = \\begin{bmatrix} -2 & -1 \\\\ 5 & 1 \\end{bmatrix}$$\n\n$x(AB) = [-2 + 10, \\; -1 + 2] = [8, 1]$। वही जवाब।\n\nयह संयोग नहीं है। Matrix गुणा में कोष्ठक बदलने से जवाब नहीं बदलता: $(xA)B = x(AB)$, हर $x$ के लिए। यानी $AB$ नाम की **एक** layer वही काम करती है जो $A$ और $B$ मिलकर कर रही थीं।\n\n**बीच में ReLU हो तो?** ReLU को पहले $xA$ देखना पड़ता है, तभी वह तय करता है कि किसे 0 करना है। वह फ़ैसला हर $x$ पर अलग होता है, इसलिए कोई एक table सबके लिए नहीं बन सकती।",
+   "handTask": "$x = [2, 1]$, $\\quad A = \\begin{bmatrix} 1 & -2 \\\\ 0 & 1 \\end{bmatrix}$, $\\quad B = \\begin{bmatrix} 2 & 1 \\\\ 1 & 3 \\end{bmatrix}$\n\n(क) $(xA)B$ निकालिए, फिर $AB$ और $x(AB)$। मिले?\n\n(ख) अब बीच में ReLU लगाइए: $\\text{ReLU}(xA)\\,B$। क्या बदला और क्यों?\n\n(ग) एक input, दो hidden neurons, एक output: $W_1 = [1, -1]$, $W_2 = \\begin{bmatrix} 1 \\\\ 1 \\end{bmatrix}$, बीच में ReLU, bias कोई नहीं। $x = 1$, $x = 0$ और $x = -1$ पर output निकालिए। क्या कोई सीधी रेखा $wx + b$ ये तीनों जवाब दे सकती है?",
+   "answer": "(क) $xA = [2, \\; -4 + 1] = [2, -3]$। $[2, -3]B = [4 - 3, \\; 2 - 9] = [1, -7]$। $AB = \\begin{bmatrix} 0 & -5 \\\\ 1 & 3 \\end{bmatrix}$, और $x(AB) = [0 + 1, \\; -10 + 3] = [1, -7]$। मिले।\n\n(ख) $\\text{ReLU}([2, -3]) = [2, 0]$, और $[2, 0]B = [4, 2]$। दूसरा neuron चुप हो गया, इसलिए $B$ की दूसरी row इस $x$ पर काम ही नहीं आई। किसी दूसरे $x$ पर वह चालू हो सकती है।\n\n(ग) $x = 1$: hidden $[1, 0]$, output 1। $x = 0$: output 0। $x = -1$: hidden $[0, 1]$, output 1। सीधी रेखा नहीं दे सकती: $x = 0$ का जवाब बाक़ी दोनों के ठीक बीच में होना चाहिए, यानी 1, पर यहाँ 0 है। दो ReLU से एक V बन गया; मोड़ की ताक़त यही है।"
+  },
+  {
+   "id": "m4",
+   "topic": "पूरा forward pass काग़ज़ पर, loss तक",
+   "need": "p3m2 में इसी काग़ज़ पर उल्टे चलकर हर weight की ढलान निकालेंगे। आगे का रास्ता पक्का हो, तभी पीछे का दिखेगा।",
+   "explain": "Network: 2 inputs, 2 hidden neurons, 3 classes। एक तस्वीर $x = [2, 1]$, सही class **दूसरी** (code में 1)।\n\n$$W_1 = \\begin{bmatrix} 1 & -1 \\\\ 1 & 1 \\end{bmatrix}, \\; b_1 = [0, 0], \\qquad W_2 = \\begin{bmatrix} 1 & 0 & -1 \\\\ 1 & 1 & 1 \\end{bmatrix}, \\; b_2 = [0, 1, 1]$$\n\n- **$Z_1$**, shape $(1, 2)$: $[2 + 1, \\; -2 + 1] = [3, -1]$\n- **$A_1$**, shape $(1, 2)$: $[3, 0]$। दूसरा neuron चुप।\n- **$Z_2$**, shape $(1, 3)$: $[3, 0, -3] + [0, 1, 1] = [3, 1, -2]$\n- **$P$**, shape $(1, 3)$: $e^3 = 20.086$, $e^1 = 2.718$, $e^{-2} = 0.135$; जोड़ $22.939$; $P = [0.876, 0.118, 0.006]$\n- **Loss**: सही class को 0.118 मिला, $-\\ln(0.118) = 2.14$ (बिना गोल किए 2.13)\n\nNetwork ने पहली class चुनी और वह ग़लत है; इसलिए loss $\\ln(3) = 1.10$ से भी ऊपर है। यानी इस तस्वीर पर वह तुक्के से भी बुरा रहा।",
+   "handTask": "2 तस्वीरें, हर एक के 3 pixels; 2 hidden neurons; 3 classes। सही classes: पहली तस्वीर की **पहली** (code में 0), दूसरी की **तीसरी** (code में 2)।\n\n$$X = \\begin{bmatrix} 1 & 2 & 0 \\\\ 0 & 1 & 1 \\end{bmatrix}, \\quad W_1 = \\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\\\ -1 & 2 \\end{bmatrix}, \\quad b_1 = [1, 0]$$\n\n$$W_2 = \\begin{bmatrix} 1 & 0 & -1 \\\\ -1 & 1 & 0 \\end{bmatrix}, \\quad b_2 = [0, 1, 0]$$\n\n$Z_1$, $A_1$, $Z_2$, $P$ और औसत loss निकालिए। हर table की shape पहले लिखिए। आख़िर में इस network के parameters भी गिनिए।",
+   "answer": "$Z_1$, $(2, 2)$: तस्वीर 1: $[1 + 0 + 0 + 1, \\; 0 - 2 + 0 + 0] = [2, -2]$। तस्वीर 2: $[0 + 0 - 1 + 1, \\; 0 - 1 + 2 + 0] = [0, 1]$।\n\n$A_1$, $(2, 2)$: $\\begin{bmatrix} 2 & 0 \\\\ 0 & 1 \\end{bmatrix}$\n\n$Z_2$, $(2, 3)$: तस्वीर 1: $[2, 0, -2] + [0, 1, 0] = [2, 1, -2]$। तस्वीर 2: $[-1, 1, 0] + [0, 1, 0] = [-1, 2, 0]$।\n\n$P$, $(2, 3)$:\n\n- तस्वीर 1: $e$-घातें $7.389, 2.718, 0.135$, जोड़ $10.243$: $[0.721, 0.265, 0.013]$\n- तस्वीर 2: $0.368, 7.389, 1$, जोड़ $8.757$: $[0.042, 0.844, 0.114]$\n\nLoss: $-\\ln(0.721) = 0.327$ और $-\\ln(0.114) = 2.17$। औसत $1.25$। पहली तस्वीर सही, दूसरी ग़लत: network ने दूसरी class चुनी। औसत loss का ज़्यादातर हिस्सा उसी एक चूक से आया।\n\nParameters: $3 \\times 2 + 2 + 2 \\times 3 + 3 = 17$।\n\n$Z_2$ की पहली row में $[4, -1, -2]$ आया हो, तो आपने $A_1$ की जगह $Z_1$ ले लिया।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "numeric",
+   "concept": "c1",
+   "q": "एक lead-scoring network के hidden neuron को तीन inputs मिलते हैं: x = [4, 1, 2]। उसके weights [0.5, −1, 0.25] हैं और bias −2। Activation ReLU है। यह neuron अगली layer को क्या भेजेगा?",
+   "answer": 0,
+   "tolerance": 0,
+   "unit": "",
+   "why": "z = 4 × 0.5 + 1 × (−1) + 2 × 0.25 − 2 = 2 − 1 + 0.5 − 2 = −0.5। ReLU minus को 0 करता है, इसलिए 0 जाएगा। −0.5 लिखा हो तो आप activation भूल गए; 1.5 लिखा हो तो bias छूट गया।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "एक दुकान के 500 ग्राहकों की table है: हर row एक ग्राहक, 12 columns। Network में 20 hidden neurons हैं और 3 तरह के ग्राहक पहचानने हैं। Code हमारे जैसा है: `Z1 = X @ W1 + b1`, `Z2 = A1 @ W2 + b2`। `W1` और `W2` की shapes क्या होंगी?",
+   "options": [
+    "(500, 20) और (20, 3)",
+    "(12, 20) और (20, 3)",
+    "(20, 12) और (3, 20)",
+    "(12, 20) और (12, 3)"
+   ],
+   "answer": 1,
+   "why": "X (500, 12) है। (500, 12) @ (12, 20) से (500, 20), फिर (500, 20) @ (20, 3) से (500, 3)। 500 किसी weight की shape में नहीं आता, वरना नए ग्राहक आते ही network बेकार हो जाता। (20, 12) और (3, 20) उस रिवाज की shapes हैं जहाँ हर column एक ग्राहक हो। और दूसरी layer को 12 columns नहीं, hidden layer के 20 numbers मिलते हैं।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c6",
+   "q": "काग़ज़ पर निकालिए: यह code क्या छापेगा?",
+   "code": "import numpy as np\n\nA = np.array([[1, 2], [3, 4]])\nB = np.array([[0, 1], [1, 0]])\nprint(A @ B)\nprint(A * B)",
+   "answer": "[[2 1]\n [4 3]]\n[[0 2]\n [3 0]]",
+   "why": "`@`: पहली row [1, 2] का पहले column [0, 1] से dot product 2, दूसरे column [1, 0] से 1; दूसरी row से 4 और 3। यानी B ने A के columns की अदला-बदली कर दी। `*`: सिर्फ़ एक जैसी जगहों का गुणा, इसलिए 1 × 0, 2 × 1, 3 × 1, 4 × 0। दोनों चल गए, जवाब अलग: 2 x 2 tables पर यह चूक error नहीं देती।"
+  },
+  {
+   "id": "q4",
+   "type": "numeric",
+   "concept": "c10",
+   "q": "सभी 46 Devanagari अक्षरों और अंकों के लिए network बनाना है: तस्वीर 32 x 32, एक hidden layer में 128 neurons, 46 outputs, दोनों layers में bias। कुल कितने parameters?",
+   "answer": 137134,
+   "tolerance": 0,
+   "unit": "",
+   "why": "1,024 × 128 + 128 = 1,31,200। 128 × 46 + 46 = 5,934। कुल 1,37,134। 1,36,960 आया हो तो दोनों layers के bias (128 + 46) छूट गए।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "एक साथी ने आपके network में पाँच और hidden layers जोड़ीं, हर एक 64 neurons की। हर layer सिर्फ़ `A = A @ W + b` करती है। Parameters बढ़ गए, पर कई बार और देर तक train करने पर भी accuracy वहीं अटकी है जहाँ बिना मोड़ वाला network अटका था। सबसे संभव कारण?",
+   "options": [
+    "64 neurons बहुत कम हैं; हर layer में ज़्यादा neurons होते तो यही layers काम करतीं",
+    "इतनी layers के लिए 40,000 तस्वीरें कम हैं, इसलिए नई layers कुछ सीख नहीं पाईं",
+    "हर layer के बाद softmax लगाना रह गया, इसलिए बीच के numbers probabilities नहीं बने",
+    "Layers के बीच कोई activation नहीं है, इसलिए सारी मिलकर एक ही layer जितना कर सकती हैं"
+   ],
+   "answer": 3,
+   "why": "A @ W + b को कितनी भी बार दोहराइए, नतीजा किसी एक X @ W + b के बराबर ही रहता है। इसलिए neurons या तस्वीरें बढ़ाने से भी वह हद नहीं टूटेगी। Softmax आख़िर में scores को probabilities बनाने के लिए है; बीच की layers में उसकी ज़रूरत नहीं, उन्हें ReLU जैसा नियम चाहिए।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "concept": "c5",
+   "q": "काग़ज़ पर निकालिए: यह code क्या छापेगा?",
+   "code": "import numpy as np\n\nX = np.array([[2, 1], [0, 1]])\nW = np.array([[1, -1], [-3, 1]])\nb = np.array([0, 2])\nA = np.maximum(0, X @ W + b)\nprint(A)\nprint((A > 0).sum(axis=1))",
+   "answer": "[[0 1]\n [0 3]]\n[1 1]",
+   "why": "X @ W = [[−1, −1], [−3, 1]]। b जोड़ने पर [[−1, 1], [−3, 3]]। ReLU के बाद [[0, 1], [0, 3]]। `axis=1` हर row (हर तस्वीर) के चालू neurons गिनता है: दोनों में एक-एक। पहला neuron दोनों तस्वीरों पर चुप है।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "किसी तस्वीर पर network के तीन scores [1, 3, 0] हैं। हर score को 2 से गुणा करके फिर softmax लगाएँ तो probabilities का क्या होगा?",
+   "options": [
+    "सबसे बड़ी और बढ़ेगी, बाक़ी दोनों घटेंगी; जीतने वाली class वही रहेगी",
+    "कुछ नहीं बदलेगा, क्योंकि तीनों scores का आपसी अनुपात वही है",
+    "हर probability दोगुनी हो जाएगी, फिर जोड़ 1 करने के लिए काटी जाएगी",
+    "तीनों एक-दूसरे के पास आ जाएँगी, क्योंकि सब पर एक-सा असर पड़ा"
+   ],
+   "answer": 0,
+   "why": "Softmax अनुपात नहीं, scores का फ़र्क़ देखता है। दोगुना करने पर फ़र्क़ भी दोगुने: [1, 3, 0] पर सबसे बड़ी 0.844 थी, [2, 6, 0] पर 0.980। जवाब न बदलने वाली बात सबमें एक ही number **जोड़ने** पर लागू होती है, गुणा करने पर नहीं।"
+  },
+  {
+   "id": "q8",
+   "type": "numeric",
+   "concept": "c8",
+   "q": "आपने 46 classes वाला नया classifier बनाया। शुरुआती weights छोटे random numbers हैं और training अभी शुरू नहीं हुई। सब ठीक हो तो पहला cross-entropy loss लगभग कितना दिखना चाहिए? (दो स्थान तक)",
+   "answer": 3.83,
+   "tolerance": 0.02,
+   "unit": "",
+   "why": "कुछ न जानने वाला network हर class को लगभग 1/46 देता है। −ln(1/46) = ln(46) = 3.83। 2.30 लिखा हो तो वह दस classes वाला number है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "दस classes वाले network का training से पहले loss 14 है और accuracy 0.10। Code कहीं error नहीं देता। सबसे पहले क्या मानेंगे?",
+   "options": [
+    "सब ठीक है: training से पहले loss कुछ भी हो सकता है, देखने लायक चीज़ सिर्फ़ उसका घटना है",
+    "Labels गड्डमड्ड हैं, क्योंकि सही labels होते तो शुरू में ही accuracy 0.10 से ऊपर होती",
+    "Network बिना कुछ जाने बहुत पक्का बोल रहा है: शुरुआती weights या data का नाप जाँचिए",
+    "Learning rate बहुत बड़ी है, इसलिए loss 2.3 से ऊपर भाग गया"
+   ],
+   "answer": 2,
+   "why": "बराबर भरोसा बाँटने वाले network का loss ln(10) = 2.3 होता। 14 का मतलब है कि वह सही class को अक्सर लगभग 0 दे रहा है, यानी बिना सीखे ही scores बहुत बड़े हैं: बड़े शुरुआती weights, या `/ 255` छूट गया। Learning rate का असर पहले क़दम के बाद ही आता है। और बिना सीखे accuracy 0.10 ही रहेगी, labels ठीक हों तब भी।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "आप client के लिए slide बना रहे हैं। एक hidden neuron के weights की तस्वीर में बीच में हल्का गोल धब्बा दिखता है। नीचे में से कौन-सी बात आप ईमानदारी से लिख सकते हैं?",
+   "options": [
+    "यह neuron गोला पहचानता है, इसलिए network 0, 6, 8 और 9 को गोले से पहचानता है",
+    "जाँची गई 2,000 तस्वीरों में जिन 12 पर इस neuron का number सबसे बड़ा आया, उनमें 9 का सही अंक 0 था",
+    "धब्बा साफ़ है, इसलिए यह neuron बाक़ी neurons से ज़्यादा ज़रूरी है",
+    "Weights देखे जा सकते हैं, इसलिए network का हर फ़ैसला अब समझाया जा सकता है"
+   ],
+   "answer": 1,
+   "why": "गिनी हुई बात लिखी जा सकती है। 'गोला पहचानता है' हमारी कहानी है: weights का धब्बा यह साबित नहीं करता कि neuron गोले पर ही बोलता है, और network 64 numbers के मेल से फ़ैसला करता है। साफ़ दिखना ज़रूरी होने का सबूत नहीं है, और weights दिख जाने से फ़ैसले का कारण नहीं मिल जाता।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c9",
+   "q": "एक साथी आपके code में `P[np.arange(len(y)), y]` देखकर कहता है: 'आपने one-hot vectors बनाए ही नहीं, और बाक़ी नौ classes की probabilities तो देखीं ही नहीं। Loss अधूरा है।' 5-6 वाक्यों में जवाब दीजिए।",
+   "rubric": [
+    "One-hot क्या है: सही class की जगह 1, बाक़ी 0",
+    "सूत्र में ग़लत classes 0 से गुणा होकर हट जाती हैं, सिर्फ़ −ln(सही class की probability) बचता है",
+    "`P[np.arange(len(y)), y]` हर row से वही एक probability सीधे उठाता है, इसलिए number बराबर आता है",
+    "बाक़ी नौ का असर फिर भी है: softmax में जोड़ 1 है, उन्हें ज़्यादा मिला तो सही class को कम मिलेगा"
+   ],
+   "model": "One-hot vector में सही class की जगह 1 और बाक़ी सब जगह 0 होता है। किताब वाले सूत्र में हम इस सूची को ln(P) से गुणा करके जोड़ते हैं। नौ जगह 0 से गुणा होता है, इसलिए वहाँ से कुछ नहीं जुड़ता; सिर्फ़ −ln(सही class की probability) बचता है। मेरी line हर तस्वीर की row से ठीक वही probability सीधे उठा लेती है, इसलिए दोनों तरीकों का number एक ही है, और मुझे ढेर सारे 0 बनाने नहीं पड़ते। बाक़ी नौ classes अनदेखी भी नहीं हैं: softmax के बाद सबका जोड़ 1 होता है, इसलिए किसी ग़लत class को ज़्यादा मिला तो सही class को उतना कम मिला, और loss बढ़ गया।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c7",
+   "q": "एक courier client कहता है: 'आपका network अंकों पर 94% सही है, तो इसे सीधे पर्चियों पर हाथ से लिखे 10 अंकों के mobile number पढ़ने में लगा दीजिए। जहाँ वह पक्का न हो, वहाँ वह खुद बता देगा।' इस module में आपने जो नापा, उसके आधार पर 6-7 वाक्यों में जवाब दीजिए।",
+   "rubric": [
+    "94% एक अंक पर है; दसों अंक सही होने का मौक़ा उससे बहुत कम है (0.94 को 10 बार गुणा करने पर लगभग 0.54, अगर चूकें एक-दूसरे से स्वतंत्र हों)",
+    "Network 'पता नहीं' नहीं कहता: softmax का जोड़ हमेशा 1 रहता है, और शोर पर भी वह कोई अंक चुनता है",
+    "ऊँचे भरोसे वाली ग़लतियाँ भी मिली थीं, इसलिए सिर्फ़ probability पर भरोसा नहीं",
+    "पर्चियों के अंक अलग होंगे (खिसके हुए, जुड़े हुए, दूसरे pen); थोड़ा खिसकने पर ही accuracy गिरी थी",
+    "अगला क़दम ठोस हो: client की असली पर्चियों का नमूना नापना, और कम भरोसे वाले मामले इंसान को देना"
+   ],
+   "model": "94% का मतलब है कि एक अकेला अंक सौ में लगभग 94 बार सही पढ़ा गया। पूरे mobile number के लिए दसों अंक सही चाहिए; मोटे हिसाब से 0.94 को दस बार गुणा करने पर लगभग 0.54 बचता है, यानी क़रीब आधे numbers ही पूरे सही होंगे। दूसरी बात, यह network 'पता नहीं' नहीं कहता: मैंने उसे बेमतलब शोर दिखाया तो भी उसने एक अंक चुना, क्योंकि उसकी दस probabilities का जोड़ हर हाल में 1 रहता है। कुछ ग़लतियाँ उसने 90% से ऊपर के भरोसे से भी कीं, इसलिए सिर्फ़ उसका भरोसा देखकर छाँटना काफ़ी नहीं। तीसरी बात, उसने साफ़, बीच में रखे अंक देखे हैं; तस्वीर कुछ ही pixels खिसकाने पर उसकी accuracy तेज़ी से गिरी। आपकी पर्चियों के अंक कटे, जुड़े और टेढ़े होंगे। इसलिए पहले 200 असली पर्चियों पर नापते हैं कि कितने पूरे numbers सही निकलते हैं, और शुरुआत में शक वाले numbers आपकी team देखेगी।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Hidden layer का एक neuron क्या हिसाब करता है?",
+   "back": "inputs × weights का जोड़ + bias, फिर activation। यहाँ: max(0, z)।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Layers के बीच activation क्यों चाहिए?",
+   "back": "वरना (X W1) W2 = X (W1 W2): कितनी भी layers हों, एक ही layer जितना काम होगा।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "ReLU लगाइए: [−3, 0, 2.5]",
+   "back": "[0, 0, 2.5]",
+   "concept": "c3"
+  },
+  {
+   "id": "k4",
+   "front": "(n, k) @ (k, m) की shape? और शर्त?",
+   "back": "(n, m)। बीच के दोनों numbers बराबर हों।",
+   "concept": "c6"
+  },
+  {
+   "id": "k5",
+   "front": "`X @ W1` में एक row और एक column का मतलब (हमारे code में)?",
+   "back": "Row = एक तस्वीर, column = एक hidden neuron।",
+   "concept": "c6"
+  },
+  {
+   "id": "k6",
+   "front": "`A * B` और `A @ B` में फ़र्क़?",
+   "back": "`*`: एक जैसी जगहों का गुणा। `@`: हर row और हर column का dot product।",
+   "concept": "c6"
+  },
+  {
+   "id": "k7",
+   "front": "Softmax के दो क़दम?",
+   "back": "हर score की e-घात लो; सबके जोड़ से भाग दो।",
+   "concept": "c7"
+  },
+  {
+   "id": "k8",
+   "front": "Softmax से पहले हर row का सबसे बड़ा score क्यों घटाते हैं?",
+   "back": "बड़े score पर e-घात अनंत होकर nan देती है। सबमें से एक ही number घटाने से जवाब नहीं बदलता।",
+   "concept": "c7"
+  },
+  {
+   "id": "k9",
+   "front": "Cross-entropy loss, एक वाक्य में?",
+   "back": "−ln(सही class को मिली probability), सब examples पर औसत।",
+   "concept": "c8"
+  },
+  {
+   "id": "k10",
+   "front": "20 classes का नया network, training से पहले loss 11। क्या शक करेंगे?",
+   "back": "ln(20) = 3.0 होना चाहिए था। Network बिना जाने पक्का है: शुरुआती weights या data का नाप देखिए।",
+   "concept": "c8"
+  },
+  {
+   "id": "k11",
+   "front": "5 classes में class 2 (गिनती 0 से) का one-hot vector?",
+   "back": "[0, 0, 1, 0, 0]",
+   "concept": "c9"
+  },
+  {
+   "id": "k12",
+   "front": "Layer में 300 inputs और 50 neurons। Parameters?",
+   "back": "300 × 50 + 50 = 15,050",
+   "concept": "c10"
+  },
+  {
+   "id": "k13",
+   "front": "तस्वीर 28 x 28 से 32 x 32 हुई। दो-layer network में कौन-सा number बदलेगा?",
+   "back": "सिर्फ़ `W1` की rows: 784 से 1,024। बाक़ी layers को pixels दिखते ही नहीं।",
+   "concept": "c10"
+  },
+  {
+   "id": "k14",
+   "front": "सिर्फ़ forward pass चलाने से network क्यों नहीं सीखता?",
+   "back": "उसमें weights सिर्फ़ पढ़े जाते हैं। बदलते वे update में हैं, ढलान मिलने के बाद।",
+   "concept": "c5"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook से, सिर्फ़ `backward` वाली cell copy करके, Digit Recognizer पर 2-layer network लिखिए: data का बँटवारा, शुरुआती weights और parameters की गिनती, `forward`, `loss`, `accuracy`, training से पहले loss की जाँच, batch वाली training, और 8 ग़लत तस्वीरें। (दूसरी बार hidden layer में 32 neurons रखकर कीजिए, और p3m2 के बाद `backward` भी याद से।)",
+  "criteria": [
+   "Timer से पहले `backward` वाली cell copy कर ली और कामों की सूची काग़ज़ पर उतार ली; उसके बाद AI, पुरानी notebook और यह page बंद। NumPy, pandas और Matplotlib के official docs चलेंगे",
+   "45 मिनट के अंदर",
+   "सारी shapes पहले काग़ज़ पर लिखी हों",
+   "Parameters की गिनती code से पहले हाथ से निकली हो और दोनों मिलें",
+   "Training से पहले का loss ln(10) के आसपास छपे",
+   "5 चक्कर बाद validation accuracy s12 वाले नतीजे से एक-डेढ़ प्रतिशत के अंदर हो",
+   "8 ग़लत तस्वीरें सही अंक और network के जवाब के साथ दिखें"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "आपका network, आपके हाथ से",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s21) नियमों के साथ पूरा कीजिए।",
+   "काग़ज़ पर पूरा forward pass, softmax और loss तक (step s22)।",
+   "`p3m1-devanagari` में training, सबसे उलझी जोड़ी, test accuracy और चार वाक्य (step s20)।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "`p3m1-khali` ऊपर से नीचे बिना error चलती है और rebuild की सारी शर्तें पूरी हैं; काग़ज़ के पाँचों खाने जवाब से मिलते हैं (फिसलन हुई तो आपने पहला ग़लत खाना खुद ढूँढा); Devanagari notebook में test का number ठीक एक बार निकला है और चारों वाक्यों में एक कमज़ोरी साफ़ लिखी है; quiz में 12 में से कम से कम 10 सही। एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा 2 दिन बाद दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मैं NumPy में 2-layer network लिख रहा/रही हूँ (हर row एक तस्वीर)। मेरा code यह है: [code]। Error यह है: [error]। सही line मत लिखिए। मुझसे एक-एक करके हर table की shape पूछिए, जब तक मैं खुद वह जगह न पकड़ लूँ जहाँ बीच के दो numbers नहीं मिलते।",
+  "मुझे 6 छोटे सवाल दीजिए, एक-एक करके: दो matrices की shapes, और मैं बताऊँगा/बताऊँगी कि गुणा बनेगा या नहीं और जवाब की shape क्या होगी। आख़िरी दो किसी network की layers के रूप में हों। ग़लत होने पर सिर्फ़ इशारा दीजिए।",
+  "आप एक शक्की client हैं। मैं समझाऊँगा/समझाऊँगी कि मेरा network तस्वीर से अंक तक कैसे पहुँचता है। जहाँ मैं 'network समझता है' या 'neuron गोला ढूँढता है' जैसा दावा करूँ, वहाँ पूछिए: यह आपने नापा कैसे? मेरी बात: [अपनी explanation]",
+  "मेरे network का training से पहले loss [number] है, classes [number] हैं, और पहले पाँच क़दम के loss ये हैं: [numbers]। कारण मत बताइए। मुझसे ऐसे सवाल पूछिए कि मैं खुद तय करूँ: दिक़्क़त शुरुआती weights में है, data के नाप में, labels में या learning rate में।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`loss = loss(P, y)` लिख देना। अगली बार `loss(...)` पर `not callable` वाला error आता है।",
+   "fix": "Function का नाम किसी number को मत दीजिए; number को `L` या `value` कहिए। हो गया हो तो `loss` वाली cell फिर चलाइए।"
+  },
+  {
+   "trap": "`keepdims=True` छूट जाना। 10 तस्वीरों पर कोई error नहीं आता और probabilities चुपचाप ग़लत बनती हैं।",
+   "fix": "Softmax लिखते ही `P.sum(axis=1)` छापिए। हर number 1 होना चाहिए।"
+  },
+  {
+   "trap": "Training वाली cell दोबारा चलाकर नतीजों की तुलना करना, जबकि weights पहले से सीखे हुए थे।",
+   "fix": "हर नई दौड़ से पहले शुरुआती weights वाली cell चलाइए, और पहला loss ln(classes) के पास देखकर ही आगे बढ़िए।"
+  },
+  {
+   "trap": "प्रयोग के बाद बदला हुआ `forward` या `backward` memory में रह जाना, और अगला नतीजा बिना कारण ख़राब लगना।",
+   "fix": "प्रयोग हमेशा नई cell में कीजिए, और बाद में असली cells फिर चलाइए। शक हो तो notebook ऊपर से चलाइए।"
+  },
+  {
+   "trap": "दूसरों का code (video या किताब) अपने code में मिला देना, जबकि वहाँ हर column एक तस्वीर है।",
+   "fix": "पहले उनकी `X` की shape देखिए। (784, m) है तो सब कुछ हमारे code का पलटा हुआ रूप है: विचार लीजिए, lines नहीं।"
+  },
+  {
+   "trap": "Accuracy देखकर रुक जाना और ग़लत तस्वीरें न देखना।",
+   "fix": "हर नतीजे के साथ तीन चीज़ें लिखिए: हर class की accuracy, सबसे पक्की ग़लतियाँ, और एक ऐसी स्थिति जहाँ model टूटता है।"
+  }
+ ],
+ "refresh": "गणित और NumPy का यह code पुराना नहीं पड़ता। बदल सकते हैं (दिसंबर 2026 तक): Kaggle के buttons, competition के नियम स्वीकार करने का रास्ता, Devanagari dataset की Kaggle copies के folder-नाम, और videos के पते। Random numbers का क्रम NumPy के किसी version में बदले तो आपके numbers दूसरे-तीसरे स्थान पर थोड़े अलग दिखेंगे; अपना version `print(np.__version__)` से देखिए।"
+}
