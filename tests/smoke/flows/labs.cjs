@@ -13,6 +13,20 @@ const lab = (page) => page.locator('.lab');
 const slide = (page, sel, value) => page.locator(sel).evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
 /** What the visible status lines of the lab say. */
 const status = async (page) => (await page.locator('.lab [role="status"]:not(.sr)').allTextContents()).join(' ');
+/** Drag a handle (ctx.handle) by so many pixels, holding it a little beside its middle. */
+async function drag(page, sel, dx, dy) {
+  await page.locator(sel).evaluate((el) => el.parentElement.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const b = await page.locator(sel).boundingBox(), x = b.x + b.width / 2 + 4, y = b.y + b.height / 2 - 3;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.mouse.up();
+}
+/** A finger scrolls the page on the canvas, and holds a handle of at least 44 pixels. */
+const touch = (page) => page.evaluate(() => {
+  const handles = [...document.querySelectorAll('.lab-handle')];
+  return { canvas: getComputedStyle(handles[0].parentElement.querySelector('canvas')).touchAction, handles: handles.every((el) => getComputedStyle(el).touchAction === 'none' && el.offsetWidth >= 44 && el.offsetHeight >= 44) };
+});
 /** Tab until an element that matches has the focus. */
 async function tabTo(page, sel) {
   for (let i = 0; i < 80; i++) {
@@ -215,4 +229,54 @@ const softmax = {
   },
 };
 
-module.exports = [every, words, softmax, loading];
+const vectors = {
+  name: 'labs-vectors',
+  viewport: { width: 390, height: 800 },
+  async run(page, t) {
+    await t.go('#lab-vectors');
+    await page.locator('#lve-tip-b').waitFor();
+    const value = (k) => page.locator(`#lve-tip-${k}`).getAttribute('aria-valuetext');
+    const title = () => lab(page).locator('h3').first().textContent();
+    const place = async (k, x, y) => { await page.click(`#lve-which-${k}`); await slide(page, '#lve-x', x); await slide(page, '#lve-y', y); };
+    const unit = await page.locator('.lab-canvas').evaluate((el) => (el.clientWidth - 44) / 16);
+
+    // By mouse and by arrow keys. Taking hold of an arrow chooses it.
+    t.eq(await touch(page), { canvas: 'auto', handles: true }, 'fingers');
+    await drag(page, '#lve-tip-b', 0, 0);
+    t.eq(await value('b'), 'मीठा 2, तीखा 4', 'taking hold moves nothing');
+    await drag(page, '#lve-tip-a', 2 * unit, 3 * unit);
+    t.eq([await value('a'), await page.locator('#lve-which-a').getAttribute('aria-pressed')], ['मीठा 6, तीखा −2', 'true'], 'a drag of 2 right and 3 down');
+    t.eq([await page.locator('#lve-x').inputValue(), await page.locator('#lve-y').inputValue()], ['6', '-2'], 'the sliders follow');
+    await drag(page, '#lve-tip-a', 900, 0);
+    t.eq(await value('a'), 'मीठा 8, तीखा −2', 'it stays in the picture');
+    await page.focus('#lve-tip-b');
+    for (const k of ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowRight']) await page.keyboard.press(k);
+    t.eq(await value('b'), 'मीठा 2, तीखा 2', 'arrow keys');
+    await page.waitForFunction(() => document.querySelector('.lab .sr[role="status"]').textContent.startsWith('Dish: मीठा 2, तीखा 2। Dot product 12'));
+
+    // The four things to see.
+    await place('a', 4, 1);
+    await place('b', -1, 4);
+    t.eq([await title(), await readouts(page)], ['दोनों तीर समकोण पर हैं: dot product 0', ['0', '0', '90°']], 'a right angle');
+    await place('b', -4, -1);
+    t.eq(await readouts(page), ['−17', '−1', '180°'], 'opposite');
+    await place('b', 4, 1);
+    t.eq(await readouts(page), ['17', '1', '0°'], 'the same direction');
+    await place('b', 0, 0);
+    t.eq(await readouts(page), ['0', '0', '–'], 'a dish without a length');
+    await place('b', 2, 4);
+    await page.click('#lve-twice');
+    t.eq(await readouts(page), ['24', '0.65', '49.4°'], 'twice as long: twice the dot product, the same cosine');
+    t.ok((await status(page)).includes('Dot product 12 से 24 हुआ'), await status(page));
+    await page.click('#lve-which-a');
+    await page.click('#lve-twice');
+    t.eq((await readouts(page))[0], '48', 'both: four times');
+    await page.click('#lve-twice');
+    t.eq((await readouts(page))[0], '24', 'and back');
+    await slide(page, '#lve-x', 5);
+    await page.click('#lve-twice');
+    t.ok((await status(page)).includes('चित्र से बाहर'), 'too long for the picture: the button says so');
+  },
+};
+
+module.exports = [every, words, softmax, vectors, loading];

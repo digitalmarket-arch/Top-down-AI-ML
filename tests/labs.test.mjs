@@ -313,6 +313,51 @@ const CHECKS = {
     assert.doesNotMatch(nearly, /थोड़ी अलग/, 'no promise of a scatter that will not show');
     assert.equal(new Set(names).size, names.length);
   },
+
+  'lab-vectors'(m, f, { START, EDGE, tell, tellScale, cosText }) {
+    for (const c of f.cases) near({ dot: m.dot(c.a, c.b), norm_a: m.norm(c.a), norm_b: m.norm(c.b), cosine: m.cosine(c.a, c.b) }, { dot: c.dot, norm_a: c.norm_a, norm_b: c.norm_b, cosine: c.cosine }, 1e-6, `${c.a} · ${c.b}`);
+    for (const c of f.cases) near(m.angleDeg(c.a, c.b), c.angle_deg, 2e-6, `angle ${c.a}, ${c.b}`); // written with 6 decimals
+    // An arrow without a length has no direction: cosine is taken as 0, and there is no angle.
+    assert.equal(m.cosine([0, 0], [3, 1]), 0);
+    assert.equal(m.cosine([0, 0], [0, 0]), 0);
+    assert.equal(m.angleDeg([0, 0], [3, 1]), null);
+    for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) if (x || y) assert.ok(m.angleDeg([x, y], [x * 7, y * 7]) < 1e-4, 'rounding never makes a NaN');
+
+    // Never a rounded 1 or 0 for something that is only near it.
+    assert.deepEqual([1, 0.9999999999999998, 0.999998, 0.997, 0.654, 0.002, 0, -0.002, -0.99999, -1].map(cosText), ['1', '1', '0.9999', '0.997', '0.65', '0.002', '0', '−0.002', '−0.9999', '−1']);
+
+    // Every sentence, for every place of both arrows on a coarser grid.
+    const words = { same: /एक ही दिशा/, opposite: /उल्टी दिशाओं/, right: /समकोण/, zero: /लंबाई 0/ };
+    const seen = new Set();
+    const grid = [];
+    for (let x = -EDGE; x <= EDGE; x += 2) for (let y = -EDGE; y <= EDGE; y += 2) grid.push([x, y]);
+    for (const a of grid) for (const b of grid) {
+      const { kind, title, line } = tell(a, b), msg = `${a} · ${b}: ${title} ${line}`, d = m.dot(a, b), cross = a[0] * b[1] - a[1] * b[0];
+      seen.add(kind);
+      const is = !m.norm(a) || !m.norm(b) ? 'zero' : d === 0 ? 'right' : cross === 0 ? (d > 0 ? 'same' : 'opposite') : d > 0 ? 'near' : 'far';
+      assert.equal(kind, is, msg);
+      for (const [k, re] of Object.entries(words)) assert.equal(re.test(title), k === is, msg);
+      assert.doesNotMatch(title + line, /NaN|undefined|null|Infinity/, msg);
+      if (is === 'right') assert.equal(/दोनों का गुणा 0/.test(line), a[0] * b[0] === 0, msg);
+      if (is === 'near') assert.match(line, /90° से कम.*0 से बड़ा/, msg);
+      if (is === 'far') assert.match(line, /90° से ज़्यादा.*0 से छोटा/, msg);
+      if (is === 'near' && m.cosine(a, b) < 0.9) assert.doesNotMatch(line, /काफ़ी पास/, msg);
+    }
+    assert.equal(seen.size, 6, [...seen].join());
+
+    // Doubling: the dot product doubles, the cosine stays. At the start both arrows have room for it.
+    const { a, b } = START;
+    assert.ok(Math.max(...a, ...b) * 2 <= EDGE);
+    const said = tellScale(a, b, 'b', 2);
+    assert.ok(said.includes(`${m.dot(a, b)} से ${2 * m.dot(a, b)}`), said);
+    assert.ok(said.includes(`Cosine ${cosText(m.cosine(a, b))} ही रहा`), said);
+    assert.match(tellScale([1, 0], [0, 1], 'b', 2), /Dot product 0 ही रहा/);
+    assert.match(tellScale(a, [0, 0], 'b', 2), /लंबाई 0 है/);
+    assert.doesNotMatch(tellScale(a, [0, 0], 'a', 2), /Cosine/, 'nothing about a cosine that is not there');
+    assert.match(tellScale(a, b, 'a', 0.5), /आधा/);
+    // “इसे आज़माइए”: the longer dish wins by the dot product, the other one by the cosine.
+    assert.ok(m.dot(a, [8, 8]) > m.dot(a, [3, 1]) && m.cosine(a, [8, 8]) < m.cosine(a, [3, 1]));
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
