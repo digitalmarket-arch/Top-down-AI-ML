@@ -302,7 +302,7 @@
   "level": "intermediate",
   "what": "Hugging Face का course, जो diffusers library के सहारे diffusion सिखाता है। इसमें diffusion को scratch से बनाना, fine-tuning और guidance, और Stable Diffusion आते हैं; पूरा करने में लगभग 20-30 घंटे लगते हैं।",
   "use": "Phase 6 के diffusion और Stable Diffusion वाले modules में इस्तेमाल कीजिए। Course English में है; उसका code सिर्फ़ पढ़कर मत छोड़िए, खुद चलाइए और बदलकर देखिए।",
-  "caveat": "शुरू करने से पहले course के page पर देख लीजिए कि वह आख़िरी बार कब update हुआ था, क्योंकि library के APIs बदलते रहते हैं।",
+  "caveat": "Course के code में पुराने versions तय हैं। Forum पर लोगों ने बताया है कि Unit 1 की पहली notebook का setup Colab पर pyarrow 9.0.0 की वजह से रुक जाता है, और pyarrow 18.0.0 डालने से चल पड़ता है (दिसंबर 2026 तक)। यह हमने चलाकर नहीं देखा; अटकें तो diffusers के ताज़ा docs से मिलाइए।",
   "urlConcern": ""
  },
  {
@@ -500,7 +500,7 @@
   "level": "intermediate",
   "what": "Sentence Transformers के official docs। इनमें बताया गया है कि वाक्यों के embeddings (sentence embeddings) कैसे निकाले और काम में लिए जाते हैं; साथ में semantic search, clustering और rerankers भी हैं।",
   "use": "Phase 5 के embeddings और RAG modules में इस्तेमाल कीजिए: embeddings, semantic search या reranker का code लिखते समय उसी विषय वाला हिस्सा खोलिए और code खुद type कीजिए।",
-  "caveat": "",
+  "caveat": "Library अब v6 पर है और transformers 5 माँगती है। पुराने tutorials का code थोड़ा बदलना पड़ सकता है; docs की migration guide देखिए (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -572,7 +572,7 @@
   "level": "advanced",
   "what": "GPT जैसे models की mechanistic interpretability के लिए बनी library, यानी model के अंदर झाँककर यह समझने के लिए कि वह क्या कर रहा है। इसकी शुरुआत Neel Nanda ने की थी और अब यह TransformerLens community की है।",
   "use": "Phase 7 के interpretability module में, GPT जैसे model के अंदर देखने वाले प्रयोगों के लिए इस library का इस्तेमाल कीजिए।",
-  "caveat": "",
+  "caveat": "TransformerLens 3.0 आ चुका है। पुराने tutorials वाला HookedTransformer अभी चलता है, पर अगले बड़े version में हटा दिया जाएगा; नए code में TransformerBridge लीजिए (दिसंबर 2026 तक)। ARENA के exercises नए तरीके पर आए या नहीं, यह पता नहीं चला।",
   "urlConcern": ""
  },
  {
@@ -602,13 +602,13 @@
   "kind": "docs",
   "lang": "english",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Docs free हैं। Tool का free plan एक व्यक्ति के निजी projects के लिए है; कंपनी या client के काम में उसकी इजाज़त नहीं है (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "B",
   "level": "intermediate",
   "what": "Weights & Biases के official docs। इनका विषय experiment tracking है, यानी हर training run की settings और उसके नतीजों का हिसाब रखना।",
   "use": "Phase 4 के training runs में चाहें तो Weights & Biases से अपने runs का हिसाब रखिए (वहाँ यह ज़रूरी नहीं है)। Phase 7 के replication वाले काम में इसे इस्तेमाल कीजिए; जो कदम समझ में न आए, उसे इन docs में खोजिए।",
-  "caveat": "",
+  "caveat": "ये docs अब CoreWeave (Weights & Biases की मालिक कंपनी) के docs में मिल गए हैं, और app का पता 30 सितंबर 2026 को बदलकर forge.coreweave.com हो गया। Python package wandb और wandb.login() पहले जैसे ही चलते हैं (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -620,7 +620,7 @@
   "kind": "tool",
   "lang": "english",
   "cost": "free",
-  "costNote": "",
+  "costNote": "अपने computer पर models चलाना free है। Ollama के cloud models अलग चीज़ हैं और paid हैं: Pro USD 20 और Max USD 100 प्रति माह (दिसंबर 2026 तक)। दाम बदलते रहते हैं। Course के लिए cloud की ज़रूरत नहीं है।",
   "hours": null,
   "tier": "B",
   "level": "intermediate",
@@ -662,7 +662,7 @@
   "level": "intermediate",
   "what": "LangChain की LangGraph library के official docs। इनमें stateful agent graphs बनाना समझाया गया है, यानी ऐसे agents जिनकी state एक कदम से अगले कदम तक बनी रहती है।",
   "use": "Phase 5 के agents module में, CampusX की Hinglish playlist के साथ-साथ इस्तेमाल कीजिए: समझ playlist से लीजिए और code इन docs से मिलाकर लिखिए।",
-  "caveat": "यह library तेज़ी से बदलती है। जहाँ पुराने videos और आज के docs में फ़र्क़ दिखे, वहाँ docs की बात मानिए।",
+  "caveat": "यह library तेज़ी से बदलती है: v1 में create_react_agent पुराना (deprecated) हो चुका है और उसकी जगह LangChain का create_agent है (दिसंबर 2026 तक)। जहाँ पुराने videos और आज के docs में फ़र्क़ दिखे, वहाँ docs की बात मानिए।",
   "urlConcern": "Raw URL (https://langchain-ai.github.io/langgraph/) is the old GitHub Pages docs site; LangGraph's documentation has moved to docs.langchain.com (the old site's own llms.txt index says so). Replaced with the current official LangGraph (Python) overview page, confirmed by web search. Neither URL could be opened from this environment."
  },
  {
@@ -692,13 +692,13 @@
   "kind": "docs",
   "lang": "english",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Docs free हैं, पर API paid है और उसका बिल ChatGPT की subscription से अलग बनता है। Credits पहले ख़रीदने पड़ते हैं: कम से कम USD 5 के, जो 1 साल में ख़त्म हो जाते हैं (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",
   "what": "OpenAI API के official docs। इनमें बताया गया है कि Responses और Chat APIs को कैसे इस्तेमाल किया जाता है; साथ में structured outputs और function calling भी समझाए गए हैं।",
   "use": "Phase 5 के LLM API module में इस्तेमाल कीजिए: API call का code लिखते समय उसी विषय वाला हिस्सा खोलिए और code खुद type कीजिए।",
-  "caveat": "",
+  "caveat": "नए काम के लिए docs Responses API की सलाह देते हैं। Assistants API 26 अगस्त 2026 को बंद हो चुका है, इसलिए उस पर बने पुराने tutorials अब नहीं चलेंगे (दिसंबर 2026 तक)।",
   "urlConcern": "Raw URL (https://platform.openai.com/docs/) is OpenAI's earlier docs location; the API documentation now lives under developers.openai.com. Replaced with its landing page ('OpenAI API Platform Documentation', confirmed by web search). Low severity: the raw URL may still work or redirect; neither URL could be opened from this environment. Revert if the raw URL is preferred."
  },
  {
@@ -710,13 +710,13 @@
   "kind": "docs",
   "lang": "english",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Docs free हैं। API का free tier Flash models पर मिलता है, पर उसमें भेजा गया content Google अपने products सुधारने में इस्तेमाल करता है; paid tier में नहीं। इसलिए client का data free tier में मत डालिए। कुछ paid rates 1 जनवरी 2027 से बढ़ेंगे (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",
   "what": "Google के Gemini API के official docs, जिनमें इस API को इस्तेमाल करने का तरीका बताया गया है। इस API में एक free tier भी है।",
   "use": "Phase 5 के LLM API module में इस्तेमाल कीजिए: API call का code लिखते समय उसी विषय वाला हिस्सा खोलिए। अभ्यास के लिए इसका free tier ठीक रहता है।",
-  "caveat": "",
+  "caveat": "Google अब नए projects के लिए Interactions API की सलाह देता है। पुराने tutorials वाला generateContent अब legacy कहलाता है, पर चलता है (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
