@@ -281,3 +281,22 @@ Walk through your module once for each of these before you call it finished.
 14. **What the screen looks like in another case.** Notebooks made for one example print its name (`Probability it's a
     bird`); categories are sorted alphabetically; say what to change and how to read it.
 15. The page is called `डायरी`, never "diary".
+
+And the ones that Phase 2 added:
+
+16. **A concept that runs ahead.** Check at which step the learner is first sent to it. It may not speak of later steps
+    as done, use a name the learner has not met yet (`w` before the step that renames `m`), or give away the result of
+    a guess that is still to come. The same holds for step titles, the project brief and the text about a lab.
+17. **The part before the whole.** In Hindi the whole comes first: `104 में से 30`. Print it that way too.
+18. **The state after an experiment.** A run that ends in `nan`, or data that were changed for a test, spoils the next
+    cell. Say which cell brings the good state back, and before which line.
+19. **A variable that lives in another place.** `print(dw)` in a new cell fails when `dw` exists only inside a function.
+    Name the cell and the place in it for every line that you let the learner add.
+20. **A rule that holds in your case only.** Before you write "always", "never" or "the reason is", change the case and
+    look, or read the library's own page (scikit-learn's forest averages probabilities, it does not count votes).
+21. **An error message of one version.** Libraries word their errors differently from version to version. Run it on the
+    versions at hand, and tell the learner what to look for, not the exact sentence.
+22. **Against an earlier module.** When this module does what an earlier one forbade, or leaves out what it asked for,
+    say that it is deliberate and until when.
+23. **A natural slip that passes the done-check.** Fill the blanks with the two most likely wrong answers and run them:
+    the check must fail, or the tip must name what then appears.
