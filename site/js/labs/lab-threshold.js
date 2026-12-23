@@ -15,6 +15,7 @@ export const COST = [10, 600];     // ₹ for one call
 export const GAIN = [500, 10000];  // ₹ earned from one customer
 const MARK = 12;                   // the room of one mark on the picture, in pixels
 const GRIP = 22;                   // how far from the line a finger still takes hold of it
+const SIDEWAYS = 4;                // from here on a hold moves the line, in pixels
 
 const rupees = (v) => `₹${Math.abs(v).toLocaleString('en-IN')}`;
 const signed = (v) => (v < 0 ? '−' : '') + rupees(v);
@@ -124,14 +125,22 @@ export function mount(root, ctx) {
     const { canvas } = chart;
     const here = (e) => { const { x0, x1 } = span(chart.size()[0]); return (chart.toLocal(e)[0] - x0) / (x1 - x0); };
     const near = (e) => Math.abs(chart.toLocal(e)[0] - place(chart.size()[0])(at.value)) <= GRIP;
-    const move = (e) => { at.set(Math.max(0, Math.min(1, here(e)))); paint(); };
-    let held = false;
+    const move = (t) => { at.set(Math.max(0, Math.min(1, t))); paint(); };
+    let held = null, dragged = false;
     canvas.style.touchAction = 'pan-y';
     canvas.style.cursor = 'pointer';
-    canvas.addEventListener('pointerdown', (e) => { if (e.button === 0 && near(e)) { held = true; canvas.setPointerCapture(e.pointerId); } });
-    canvas.addEventListener('pointermove', (e) => { if (held) move(e); else canvas.style.cursor = near(e) ? 'ew-resize' : 'pointer'; });
-    for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { held = false; });
-    canvas.addEventListener('click', move);
+    canvas.addEventListener('pointerdown', (e) => {
+      dragged = false;
+      if (e.button === 0 && near(e)) { held = { off: here(e) - at.value, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!held) { canvas.style.cursor = near(e) ? 'ew-resize' : 'pointer'; return; }
+      const dx = Math.abs(e.clientX - held.x);
+      if (dx > SIDEWAYS && dx > Math.abs(e.clientY - held.y)) dragged = true; // else it may still become a scroll or a click
+      if (dragged) move(here(e) - held.off);
+    });
+    for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { held = null; });
+    canvas.addEventListener('click', (e) => { if (!dragged) move(here(e)); dragged = false; });
   }
 
   function scale(g, w, hh, c) {
@@ -220,7 +229,7 @@ export function mount(root, ctx) {
     precision.set(m.precision === null ? '0 ÷ 0' : percent(m.precision));
     precision.why.textContent = m.precision === null ? 'किसी को call नहीं किया, इसलिए precision निकल ही नहीं सकती।' : `${cm.tp} ÷ ${n}: जिन्हें call किया, उनमें से कितने customer बने।`;
     recall.set(percent(m.recall));
-    recall.why.textContent = `${cm.tp} ÷ ${cm.tp + cm.fn}: जो customer बने, उनमें से कितनों तक call पहुँचा।`;
+    recall.why.textContent = `${cm.tp} ÷ ${cm.tp + cm.fn}: जो customer बने, उनमें से कितनों तक call पहुँची।`;
     accuracy.set(percent(m.accuracy));
     accuracy.why.textContent = `(${cm.tp} + ${cm.tn}) ÷ ${SCORES.length}: सारे leads में से कितनों पर फ़ैसला सही रहा।`;
     sum.textContent = `नफ़ा = customer × कमाई − calls × ख़र्च\n${cm.tp} × ${rupees(gain.value)} − ${n} × ${rupees(cost.value)} =\u00a0${signed(profitAt(t))}`;
@@ -235,23 +244,24 @@ export function mount(root, ctx) {
   root.append(title, heard.el,
     ctx.caption('एक furniture showroom के 60 पुराने leads (सीखने के लिए बनाए हुए): 9 customer बने, 51 नहीं। Model ने हर lead को 0 से 1 तक score दिया: जितना बड़ा score, customer बनने की उतनी उम्मीद। Threshold वह सीमा है जहाँ से team call करती है: score उसके बराबर या ऊपर हो, तो call।'),
     ctx.controls(at.el, cost.el, gain.el),
-    h('div', { class: 'lab-two' },
+    h('div', { class: 'lab-split' }, h('div', null,
       h('div', { class: 'lab-chart' },
         h('b', { text: 'हर lead अपने score पर' }),
         legend([['ripe', 'Customer बना'], ['raw', 'नहीं बना']]),
-        dots.el,
-        h('b', { text: 'हर threshold पर नफ़ा' }), curve.el,
-        ctx.caption('पीला गोला अभी का threshold है, हरा तीर सबसे ज़्यादा नफ़े की जगह। दोनों चित्रों में खड़ी रेखा को पकड़कर भी खिसका सकते हैं।')),
+        dots.el),
       h('div', { class: 'lab-side' },
         text, sum, table,
-        h('ul', { class: 'lab-sums' }, [precision, recall, accuracy].map((r) => h('li', null, r.el, r.why))))),
+        h('ul', { class: 'lab-sums' }, [precision, recall, accuracy].map((r) => h('li', null, r.el, r.why)))),
+      h('div', { class: 'lab-chart' },
+        h('b', { text: 'हर threshold पर नफ़ा' }), curve.el,
+        ctx.caption('पीला गोला अभी का threshold है, हरा तीर सबसे ज़्यादा नफ़े की जगह। दोनों चित्रों में खड़ी रेखा को पकड़कर भी खिसका सकते हैं।')))),
     h('h3', { class: 'lab-part', text: 'Accuracy यहाँ धोखा क्यों देती है' }),
     aside,
     ctx.caption('ध्यान दीजिए: accuracy हर ग़लत फ़ैसले को बराबर गिनती है, ₹ में वे बराबर नहीं होते। बेकार call में सिर्फ़ उस call का ख़र्च जाता है। Customer छूटे तो उसकी पूरी कमाई जाती है, बस एक call का ख़र्च बचता है।'),
     ctx.tryThis([
       'Threshold को 0 से 1 तक धीरे-धीरे खिसकाइए और table देखिए। छूटे customer कम करने पर बेकार calls का क्या होता है? नफ़ा सबसे ज़्यादा कहाँ है?',
       'Threshold 1 पर accuracy और नफ़ा लिखिए, फिर 0.31 पर। Client को report में इनमें से कौन-सा number पहले दिखाएँगे, और क्यों?',
-      'पहले अंदाज़ा लगाकर लिखिए: call का ख़र्च ₹150 से बढ़कर ₹500 हो जाए, तो सबसे ज़्यादा नफ़े वाला threshold बाईं तरफ़ जाएगा या दाईं तरफ़? और customer से कमाई ₹2,000 से घटकर ₹500 रह जाए तो? अब एक-एक करके बदलकर मिलाइए।',
+      'पहले अंदाज़ा लगाकर लिखिए: call का ख़र्च ₹150 से बढ़कर ₹500 हो जाए, तो सबसे ज़्यादा नफ़े वाला threshold बाईं तरफ़ जाएगा या दाईं तरफ़? और customer से कमाई ₹2,000 से घटकर ₹500 रह जाए तो? अब call का ख़र्च बदलकर मिलाइए, फिर उसे ₹150 पर लौटाकर कमाई बदलिए।',
     ]));
   paint();
 }

@@ -112,6 +112,13 @@
 .lab-legend i[data-kind="miss"] { width: 14px; }
 .lab-legend i[data-kind="miss"]::before { display: none; }
 .lab-legend i[data-kind="miss"]::after { left: 6px; top: 0; width: 2px; height: 14px; background: var(--kumkum); }
+/* lab-threshold: on a phone the table follows the picture that it counts, on a wide page it stands beside both pictures */
+.lab-split { container-type: inline-size; }
+.lab-split > div { display: grid; gap: 14px 24px; }
+@container (min-width: 600px) {
+  .lab-split > div { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); grid-template-rows: auto 1fr; }
+  .lab-split .lab-side { grid-area: 1 / 2 / span 2; }
+}
 /* lab-threshold: the four fields of the confusion matrix, and three measures with the sum behind each */
 .lab .lab-cm { width: 100%; table-layout: fixed; font-family: var(--font-body); }
 .lab-cm caption { padding-bottom: 6px; text-align: left; font: 600 14.5px/1.5 var(--font-body); color: var(--ink-2); }

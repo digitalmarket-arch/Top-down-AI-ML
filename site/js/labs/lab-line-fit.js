@@ -66,7 +66,7 @@ export const model = {
         + (gap < NEAR ? `${least}, क्योंकि points खुद एक सीध में नहीं हैं।` : 'Sliders से रेखा को points के पास लाइए, या “एक कदम” दबाइए।') };
     }
     if (now > LIMIT) {
-      return { kind: 'broken', title: 'Loss बेक़ाबू हो गया', text: `${n} कदम में loss ${num(losses[0])} से ${num(now)} पर पहुँच गया, इसलिए training यहीं रोक दी। Learning rate ${rate} पर हर कदम इतना लंबा है कि m और c सही जगह को लाँघकर दूसरी तरफ़ और दूर जा गिरते हैं। रेखा अब points से बहुत दूर, लगभग पूरी चित्र के बाहर है। छोटा learning rate चुनिए, या रेखा को शुरुआत पर लौटाइए।` };
+      return { kind: 'broken', title: 'Loss बेक़ाबू हो गया', text: `${n} कदम में loss ${num(losses[0])} से ${num(now)} पर पहुँच गया, इसलिए training यहीं रोक दी। Learning rate ${rate} पर हर कदम इतना लंबा है कि m और c सही जगह को लाँघकर दूसरी तरफ़ और दूर जा गिरते हैं। रेखा अब points से बहुत दूर है और उसका लगभग पूरा हिस्सा चित्र के बाहर है। छोटा learning rate चुनिए, या रेखा को शुरुआत पर लौटाइए।` };
     }
     if (!settles && now > prev) {
       const [was, is] = apart(prev, now);
@@ -197,7 +197,7 @@ export function mount(root, ctx) {
   /** Grid lines with their numbers; `x` and `y` are { top, ticks, name }. Returns where a value on each axis goes. */
   function axes(g, w, hh, x, y) {
     const col = ctx.colors();
-    const box = { x0: 38, x1: w - 12, y0: hh - 44, y1: 24 };
+    const box = { x0: 42, x1: w - 12, y0: hh - 44, y1: 24 };
     const X = (v) => box.x0 + (v / x.top) * (box.x1 - box.x0);
     const Y = (v) => box.y0 - (v / y.top) * (box.y0 - box.y1);
     g.font = `500 13px ${col.body}`;
@@ -314,7 +314,7 @@ export function mount(root, ctx) {
         next),
       h('div', { class: 'lab-chart' }, h('b', { text: 'हर learning rate पर loss का रास्ता' }), curve.el,
         ctx.caption(`मोटी रेखा अभी वाली दौड़ है, पतली रेखाएँ पिछली दौड़ें। हर दौड़ वहीं से शुरू होती है जहाँ sliders से रेखा आख़िरी बार रखी गई थी। Slider हिलाते ही शुरुआत नई हो जाती है और पिछली दौड़ें मिट जाती हैं। बिंदियों वाली रेखा सबसे कम loss है, ${num(best.loss)}। Learning rate बदलने पर रेखा शुरुआत पर लौटती है, ताकि मुक़ाबला बराबर का रहे।`))),
-    ctx.caption('ध्यान दीजिए: m जल्दी सीखता है, कुछ ही कदमों में वह उस समय के c के हिसाब से ठीक बैठ जाता है। c बहुत धीरे खिसकता है। वजह: m हर महीने के ख़र्च से गुणा होता है, इसलिए उसे ज़रा हिलाने से loss बहुत बदलता है, c को उतना ही हिलाने से कम। Learning rate दोनों का एक ही है और उसे m के हिसाब से छोटा रखना पड़ता है।'),
+    ctx.caption('ध्यान दीजिए, learning rate 0.03 पर: m जल्दी सीखता है, कुछ ही कदमों में वह उस समय के c के हिसाब से ठीक बैठ जाता है। c बहुत धीरे खिसकता है। वजह: m हर महीने के ख़र्च से गुणा होता है, इसलिए उसे ज़रा हिलाने से loss बहुत बदलता है, c को उतना ही हिलाने से कम। Learning rate दोनों का एक ही है और उसे m के हिसाब से छोटा रखना पड़ता है।'),
     ctx.tryThis([
       'पहले सिर्फ़ sliders से loss जितना गिरा सकें गिराइए और उसे लिख लीजिए। फिर “पहली रेखा पर लौटाइए” दबाइए और वहाँ से “100 कदम”, दो-तीन बार। किसका loss कम रहा?',
       'एक ही शुरुआत से तीनों learning rates पर “100 कदम” चलाइए और loss की रेखाएँ मिलाइए। 0.06 तो 0.03 का सिर्फ़ दोगुना है। उस पर पहले पाँच कदम एक-एक करके लीजिए: रेखा हर बार किस तरफ़ जाती है?',

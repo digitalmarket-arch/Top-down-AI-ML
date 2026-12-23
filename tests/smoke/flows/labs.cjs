@@ -253,10 +253,16 @@ const threshold = {
       const x = (v) => box.x + 38 + v * (box.width - 52), y = box.y + box.height / 2;
       await page.mouse.click(x(0.31), y);
       t.eq(await at(), '0.31', `picture ${n}: a click`);
-      await page.mouse.move(x(0.31) + 3, y);
+      await page.mouse.move(x(0.31) + 16, y);
       await page.mouse.down();
-      await page.mouse.move(x(0.6), y, { steps: 4 });
-      t.eq(await at(), '0.6', `picture ${n}: a drag`);
+      await page.mouse.move(x(0.31) + 18, y + 30, { steps: 3 });
+      t.eq(await at(), '0.31', `picture ${n}: a hold that goes up or down moves nothing`);
+      await page.mouse.move(x(0.6) + 16, y, { steps: 4 });
+      t.eq(await at(), '0.6', `picture ${n}: a drag keeps the distance between finger and line`);
+      await page.mouse.up();
+      t.eq(await at(), '0.6', `picture ${n}: and letting go does not make the line jump`);
+      await page.mouse.move(x(0.6), y);
+      await page.mouse.down();
       await page.mouse.move(box.x - 40, y, { steps: 4 });
       t.eq(await at(), '0', `picture ${n}: past the end`);
       await page.mouse.up();
@@ -264,6 +270,20 @@ const threshold = {
       t.eq(await at(), '0', `picture ${n}: let go`);
       t.eq(await canvas.evaluate((el) => el.style.touchAction), 'pan-y', `picture ${n}: a finger still scrolls the page`);
     }
+
+    // On a phone the table follows the picture that it counts, before the curve; on a wide page it stands beside both.
+    const places = () => page.evaluate(() => {
+      const [one, two] = document.querySelectorAll('.lab canvas');
+      return [one, document.querySelector('.lab-cm'), two].map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.left, right: r.right, y: r.top, below: r.bottom }));
+    });
+    const was = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    let [marks, matrix, money] = await places();
+    t.ok(marks.below <= matrix.y && matrix.below <= money.y, `390 px: picture, table, curve at ${[marks, matrix, money].map((r) => Math.round(r.y))}`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    [marks, matrix, money] = await places();
+    t.ok(matrix.x >= marks.right && Math.abs(money.x - marks.x) < 1 && marks.below <= money.y, `1280 px: the table beside both pictures, ${JSON.stringify([marks, matrix, money])}`);
+    await page.setViewportSize(was);
 
     // The money moves the best threshold.
     await slide(page, '#lth-t', 0.31);
