@@ -278,13 +278,13 @@
   "kind": "tool",
   "lang": "english",
   "cost": "paid",
-  "costNote": "रुपये में per-minute billing, ऊपर से 18% GST: L4 ₹41/घंटा, A30 ₹39/घंटा, A100 80 GB ₹141/घंटा, H100 ₹330/घंटा (दिसंबर 2026 तक)।",
+  "costNote": "रुपये में, GST अलग, प्रति घंटा: A30 ₹39, L4 ₹41, A100 80 GB ₹141, H100 ₹330 (दिसंबर 2026 तक)। Billing India वाले page पर per-second लिखी है, कुछ दूसरे pages पर per-minute। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "B",
   "level": "advanced",
   "what": "भारत में host किए गए on-demand GPU instances, Jupyter के साथ; billing रुपये में होती है और GST invoice मिलता है।",
   "use": "इसे सिर्फ़ advanced capstone में लीजिए, जब training या fine-tuning मुफ़्त limits से बाहर चली जाए (setup में 1-2 घंटे)। L4 या A100 पर कुछ घंटों का ख़र्च ₹100-600 आता है (दिसंबर 2026 तक), और founder के तौर पर आप GST claim कर सकते हैं।",
-  "caveat": "पूरी rate table देखी नहीं गई, और पुराने pages अब भी पुराने दाम दिखाते हैं (जैसे H100 ₹217.89)। 5 अक्टूबर 2026 से नए rates लागू हैं और A5000/A6000/RTX 6000 Ada हटा दिए गए हैं; budget बनाने से पहले site पर live rates जाँचिए।",
+  "caveat": "Storage का पैसा अलग लगता है, instance रोकने (pause) पर भी; काम ख़त्म हो तो उसे हटा दीजिए। कुछ पुराने pages अब भी पुराने दाम दिखाते हैं (जैसे H100 ₹217.89)। 5 अक्टूबर 2026 से नए rates लागू हैं; budget बनाने से पहले site पर live rates जाँचिए।",
   "urlConcern": "Raw url https://jarvislabs.ai/in/gpu-cloud-pricing is one of several JarvisLabs landing pages titled 'GPU Cloud India'. In web searches on 2026-12-23, one result summary attributed stale prices (H100 Rs 217.89, and a rate for the A6000, which has since been dropped) to a page with that title, another placed the Rs 217.89 figure only in an older FAQ article, and a search restricted to jarvislabs.ai did not return the raw url at all. The evidence is mixed, and the page could not be opened from this environment (the network proxy refuses the host). Replaced with the official India page https://jarvislabs.ai/in ('GPU Cloud India: Rent NVIDIA GPUs from Rs 38.88/hr'), whose prices in search match cost_en (L4 41, A30 39, A100 80 GB 141, H100 330). Revert to the raw url if it is found to show current rates."
  },
  {
@@ -296,13 +296,13 @@
   "kind": "tool",
   "lang": "english",
   "cost": "paid",
-  "costNote": "रुपये में, 18% GST अलग: T4 ₹30/घंटा से शुरू, H100 on-demand ₹362/घंटा; ID verification के बाद ₹2,000 के trial credits, E2E blog के अनुसार (दिसंबर 2026 तक)।",
+  "costNote": "रुपये में, GST अलग, प्रति घंटा: T4 ₹30, L4 ₹49, A100 40 GB ₹179, A100 80 GB ₹189, H100 on-demand ₹379 (दिसंबर 2026 तक)। दाम बदलते रहते हैं। ₹2,000 के trial credits की बात E2E के एक पुराने blog (लगभग मई 2025) की है; आज की रक़म पक्की नहीं है।",
   "hours": null,
   "tier": "B",
   "level": "advanced",
   "what": "NSE पर listed भारतीय cloud कंपनी E2E Networks का AI platform: Delhi NCR और Chennai में चलने वाले GPU notebooks और instances, रुपये में billing, और MeitY-empanelled (यानी MeitY की सूची में शामिल)।",
-  "use": "Advanced capstone के लिए यह JarvisLabs का विकल्प है (setup में 1-2 घंटे)। ₹2,000 के trial credits (दिसंबर 2026 तक) से T4 या L4 पर एक पूरा fine-tuning project निकल सकता है।",
-  "caveat": "L4/A100 के rates, और trial credits notebooks पर लागू होते हैं या नहीं, यह confirm नहीं है; third-party आँकड़े आपस में नहीं मिलते। दाम 1 जुलाई 2026 को बदले गए थे, इसलिए पैसे लगाने से पहले site पर live दाम जाँचिए। KYC ज़रूरी है।",
+  "use": "Advanced capstone के लिए यह JarvisLabs का विकल्प है (setup में 1-2 घंटे)। शुरुआत T4 या L4 से कीजिए, और sign-up के बाद देखिए कि free trial credits मिल रहे हैं या नहीं; उनके भरोसे project की योजना मत बनाइए।",
+  "caveat": "Trial credits कितने मिलेंगे और notebooks पर लागू होंगे या नहीं, यह confirm नहीं है। दाम 1 जुलाई 2026 को बदले गए थे, इसलिए पैसे लगाने से पहले site के pricing page पर live दाम जाँचिए। KYC ज़रूरी है।",
   "urlConcern": "Raw url https://www.e2enetworks.com/gpu-cloud was not returned by any web search on 2026-12-23, including a search for the exact URL; the e2enetworks.com pages returned were the home page, /tir, /ai-dev-nodes, /ai-cloud-gpu and the pricing page. It was not opened (web search only), so it may still be live. Replaced with the official page of the platform that the title names, https://www.e2enetworks.com/tir ('TIR AI Platform: Train, Fine-tune and Deploy AI Models'). The rate card is at https://www.e2enetworks.com/pricing. Revert if the raw url is found to be live."
  },
  {
@@ -355,7 +355,7 @@
   "tier": "A",
   "level": "beginner",
   "what": "Gemini का Guided Learning एक क़दम-दर-क़दम समझाने वाला tutor है, जो quizzes और चित्रों के साथ पढ़ाता है; यह Hinglish, Hindi और English में चलता है। पैसे वाले plans (Google AI Plus / Pro) Gemini और Gemini Notebook (पहले NotebookLM) की limits बढ़ाते हैं और साथ में storage तथा Colab compute जोड़ते हैं।",
-  "use": "हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। अगर एक ही paid upgrade लेना हो तो इस stack में यही सबसे काम का है, क्योंकि ₹399 का एक plan (दिसंबर 2026 तक) tutor, Gemini Notebook और Colab तीनों पर असर डालता है।",
+  "use": "हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। Paid plan की ज़रूरत शुरू में नहीं है। लेना ही हो तो एक ही लीजिए, और उसी tutor का जिससे आप रोज़ पढ़ते हैं। रोज़ Gemini से पढ़ते हों तो ₹399 का plan (दिसंबर 2026 तक) Gemini Notebook की सीमा भी बढ़ाता है।",
   "caveat": "भारत के AI Plus plan में Colab units मिलते हैं या नहीं, यह confirm नहीं है। Jio वाला मुफ़्त offer बंद हो चुका है, और student offer के लिए college का email चाहिए।",
   "urlConcern": ""
  },
@@ -482,7 +482,7 @@
   "level": "intermediate",
   "what": "Google DeepMind का बनाया 56 घंटे का पाठ्यक्रम, जो Google Skills पर चलता है: आज के language models को बनाना, train करना और fine-tune करना। पूरा करने पर Google Cloud के skill badges और एक certificate मिलता है।",
   "use": "अपना language model बनाने वाले phase में यह एक संभावित structured track है, जब Python और neural network की basics आ चुकी हों। शुरू करने से पहले इसकी module list खुद देखिए और तभी तय कीजिए कि इसमें समय लगाना है या नहीं।",
-  "caveat": "इसकी module list और prerequisites देखे नहीं गए, और बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। भारत के लिए इसकी घोषणा जुलाई 2026 में हुई; press में NASSCOM और IISc Bengaluru partners बताए गए, पर partners के नाम अलग-अलग reports में अलग हैं।",
+  "caveat": "Google Skills इसे अच्छी Python जानने वालों के लिए बताता है; बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। इसमें alignment का course खुल चुका है या नहीं, यह पक्का नहीं हुआ (दिसंबर 2026 तक)। भारत के लिए घोषणा जुलाई 2026 में हुई; partners के नाम अलग-अलग reports में अलग हैं।",
   "urlConcern": ""
  },
  {
@@ -554,7 +554,7 @@
   "level": "beginner",
   "what": "fast.ai का forum (चर्चा मंच): Practical Deep Learning for Coders के हर lesson का अपना अलग चर्चा का thread, errors सुलझाने में मदद, और साथ पढ़ने वाले study groups की posts।",
   "use": "fast.ai के lessons में अटकें तो यह मदद की जगह है: सवाल पूछने से पहले उस lesson का official thread search कीजिए। अपने projects के write-ups भी यहाँ post कीजिए ताकि feedback मिले।",
-  "caveat": "Course का content अब भी 2022 edition का है, इसलिए कुछ threads पुराने हैं। नवंबर 2026 का thread 'The future of the fast.ai course' पढ़ा नहीं जा सका।",
+  "caveat": "Course का content अब भी 2022 edition का है, इसलिए कुछ threads पुराने हैं। 'The future of the fast.ai course' नाम का thread एक learner ने फ़रवरी 2024 में शुरू किया था; search में उसमें कोई official घोषणा नहीं दिखी (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -566,13 +566,13 @@
   "kind": "community",
   "lang": "english",
   "cost": "paid",
-  "costNote": "Conference के tickets paid हैं (दाम देखा नहीं गया); कुछ meetups मुफ़्त हो सकते हैं (unconfirmed)।",
+  "costNote": "Conference के लिए ticket या membership चाहिए (दाम देखा नहीं गया)। कुछ meetups में ख़ुद जाकर शामिल होना free रहा है, बस register करना होता है; कुछ सिर्फ़ members और ticket वालों के लिए होते हैं। हर event का page देखिए (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "B",
   "level": "intermediate",
   "what": "भारत के data और AI practitioners (यानी यह काम रोज़ करने वाले लोग) का सम्मेलन, जिसे Hasgeek चलाता है: हर साल Bangalore में एक edition, सर्दियों का एक edition, Pune का edition, meetups, और transformer architecture पर एक tutorial।",
   "use": "इसे पहले या दूसरे साल का एक पड़ाव बनाइए: किसी एक edition में जाइए (1-2 दिन) और practitioners तथा संभावित collaborators से मिलिए। Agency founder के network के लिए यह काम का है।",
-  "caveat": "ज़्यादातर Bangalore और Pune में होता है, और talks यह मानकर चलती हैं कि आपको विषय की कामकाजी जानकारी पहले से है। 2027 की तारीख़ें घोषित नहीं हैं; winter 2026 की तारीख़ भी sources में अलग-अलग है (नवंबर बनाम 4-5 दिसंबर)।",
+  "caveat": "ज़्यादातर Bangalore और Pune में होता है, और talks यह मानकर चलती हैं कि आपको विषय की कामकाजी जानकारी पहले से है। Winter 2026 वाला edition 4-5 दिसंबर को Bangalore में हो चुका है; 2027 की तारीख़ें नहीं मिलीं (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -608,7 +608,7 @@
   "level": "advanced",
   "what": "AI4Bharat (IIT Madras) के खुले translation models और BPCC नाम का parallel corpus, भारत की सभी 22 scheduled (अनुसूचित) भाषाओं के लिए, Sanskrit समेत; models और datasets Hugging Face के साथ सीधे चलते हैं। इसका documentation English में है।",
   "use": "यह प्रेरणा का स्रोत और एक advanced project है: Sanskrit-English data पर किसी छोटे model को evaluate या fine-tune कीजिए (एक project में लगभग 20-40 घंटे)। आगे चलकर यह आपका पहला open-source contribution भी बन सकता है।",
-  "caveat": "Volunteers या नए contributors के लिए कोई तय रास्ता नहीं मिला। 391,548 जोड़ों वाले Sanskrit-English dataset का दावा सिर्फ़ एक secondary source से है। Repo में जनवरी 2025 का update दिखा था। यह advanced है; पहले साल के beginners के लिए नहीं।",
+  "caveat": "AI4Bharat अब इसकी जगह नए model Indic-Translate की सलाह देता है; उसका licence अलग है (MIT नहीं), इसलिए commercial काम से पहले शर्तें पढ़िए। IndicTrans2 अब भी चलता है, पर transformers v5 में translation pipeline नहीं रही: model सीधे load कीजिए या transformers 5 से पुराना version लीजिए (दिसंबर 2026 तक)। यह advanced है; पहले साल के beginners के लिए नहीं।",
   "urlConcern": ""
  },
  {
@@ -620,13 +620,13 @@
   "kind": "tool",
   "lang": "english",
   "cost": "freemium",
-  "costNote": "Subsidised GPUs: reports के अनुसार लगभग ₹65-92 प्रति GPU-घंटा (approval के बाद 40% तक subsidy); AIKosh के datasets और models मुफ़्त (दिसंबर 2026 तक)।",
+  "costNote": "Portal की price list में H100 SXM (1 GPU) on-demand ₹153 प्रति घंटा दिखा; दाम GPU के हिसाब से बदलता है और GST अलग है। Subsidy ज़्यादा से ज़्यादा 40% है और मंज़ूरी के बाद ही मिलती है (दिसंबर 2026 तक)। दाम बदलते रहते हैं। AIKosh के datasets और models मुफ़्त हैं।",
   "hours": null,
   "tier": "B",
   "level": "advanced",
   "what": "IndiaAI Mission (MeitY) का सरकारी GPU marketplace, जिस पर 38,000+ GPUs जुड़ चुके हैं और जो startups तथा MSMEs के लिए खुला है। साथ में AIKosh है, जो भारतीय datasets और models (Sarvam, BharatGen) का भंडार है।",
   "use": "Compute Portal का इस्तेमाल सिर्फ़ advanced phase में कीजिए, अगर कोई project Colab/Kaggle के मुफ़्त GPUs से बड़ा हो जाए। AIKosh को projects के लिए भारतीय भाषाओं के datasets के स्रोत की तरह इस्तेमाल कीजिए।",
-  "caveat": "Access के लिए registration, documents का verification और approval चाहिए; यह तुरंत नहीं मिलता। Rates के आँकड़े कुछ हद तक blogs से हैं, इसलिए portal का rate card देखिए। पहले साल में इसकी ज़रूरत नहीं है।",
+  "caveat": "Access के लिए registration, documents का verification और approval चाहिए; यह तुरंत नहीं मिलता। दिखाए गए दाम में subsidy पहले से घटी है या नहीं, यह साफ़ नहीं है; portal के price calculator में देखिए। Link Compute Portal का है; AIKosh की site अलग है, aikosh.indiaai.gov.in। पहले साल में इसकी ज़रूरत नहीं है।",
   "urlConcern": "Raw url is a Digital India press release standing in for the tool itself. Replaced with the IndiaAI Compute Portal, https://compute.indiaai.gov.in/ (its login, price-list and price-calculator pages were returned by a web search on 2026-12-23; not opened). AIKosh, the second half of the title, is at https://aikosh.indiaai.gov.in/. The raw url remains a readable overview: https://www.digitalindia.gov.in/press_release/indiaai-mission-expands-ai-ecosystem-with-affordable-compute-and-startup-support/"
  },
  {

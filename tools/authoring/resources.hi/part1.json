@@ -62,13 +62,13 @@
   "kind": "playlist",
   "lang": "hinglish",
   "cost": "freemium",
-  "costNote": "Playlist free है। Notes वैकल्पिक हैं और paid हैं।",
+  "costNote": "Playlist free है। Notes वैकल्पिक हैं और paid हैं: ₹399, 18% GST समेत (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": 22,
   "tier": "A",
   "level": "intermediate",
   "what": "LangChain से LLM apps बनाना सिखाने वाली Hinglish playlist, लगभग 22 घंटे की। इसमें models, prompts, chains, runnables, document loaders, text splitters, vector stores और retrievers जैसे हिस्से, RAG यानी अपने documents से जवाब दिलवाना, tools और tool calling, और शुरू से आख़िर तक बना एक agent शामिल हैं।",
   "use": "Course के शुरुआती दौर में इससे एक ऐसा project बन सकता है जो हौसला बढ़ाए: आपके अपने documents पर चलने वाला RAG chatbot। बाद में LLM apps वाले पड़ाव पर इस playlist पर दोबारा लौटिए। इसके लिए सिर्फ़ बुनियादी Python चाहिए; ML की theory ज़रूरी नहीं।",
-  "caveat": "Playlist LangChain v0.3 के दौर के APIs पर बनी है; मानकर चलिए कि आज के releases पर कुछ code टूटेगा। गिनती में फ़र्क़ है: 18 numbered lessons बनाम एक tracker के 21 videos। शुरू होने की तारीख़ unconfirmed है।",
+  "caveat": "Playlist LangChain v0.3 के दौर के APIs पर बनी है। LangChain v1 में पुराने हिस्से langchain-classic नाम के अलग package में चले गए हैं और agents के लिए अब create_agent है, इसलिए कुछ पुराना code import पर ही रुक सकता है (दिसंबर 2026 तक)। गिनती में फ़र्क़ है: 18 numbered lessons बनाम एक tracker के 21 videos।",
   "urlConcern": ""
  },
  {
@@ -80,13 +80,13 @@
   "kind": "playlist",
   "lang": "hinglish",
   "cost": "freemium",
-  "costNote": "Playlist free है। Notes अलग से ₹399 में मिलते हैं (दिसंबर 2026 तक)।",
+  "costNote": "Playlist free है। Notes अलग से ₹399 में मिलते हैं (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",
   "what": "LangGraph से AI agents बनाना सिखाने वाली Hinglish playlist, लगभग 15-20 घंटे की। शुरुआत agentic AI की बुनियाद और LangChain तथा LangGraph के फ़र्क़ से होती है; आगे workflows, state, tools, memory, MCP client, LangGraph में RAG, बीच में इंसान की मंज़ूरी लेना (human-in-the-loop), agent के काम पर नज़र रखना (observability) और subgraphs आते हैं।",
   "use": "Agents वाले पड़ाव पर, CampusX की LangChain playlist के बाद देखिए। यह आपकी agency के काम में सीधे काम आती है: इससे ऐसे agents बनाना सीखते हैं जो काम को automate करें।",
-  "caveat": "गिनती में फ़र्क़ है: एक aggregator 18 videos (15 घंटे 17 मिनट) बताता है, जबकि official notes 0 से 21 तक numbered हैं। LangGraph के APIs तेज़ी से बदलते हैं; code चलाते समय यह ध्यान रखिए।",
+  "caveat": "गिनती में फ़र्क़ है: एक aggregator 18 videos (15 घंटे 17 मिनट) बताता है, जबकि official notes 0 से 21 तक numbered हैं। LangGraph v1 में create_react_agent पुराना (deprecated) हो चुका है; उसकी जगह LangChain का create_agent है (दिसंबर 2026 तक)। Code लिखते समय official docs से मिलाइए।",
   "urlConcern": "Raw URL was the CampusX channel's playlists tab (https://www.youtube.com/@campusx-official/playlists), a channel page standing in for the playlist; the raw caveat also marks the exact playlist URL as unconfirmed. Replaced with the playlist's own URL, found by web search: a search restricted to youtube.com returns this URL under the title 'Agentic AI using LangGraph', and the playlist ID has the same prefix as the other CampusX playlists in the registry. Checked by web search only (2026-12-23); YouTube could not be opened from this environment."
  },
  {
@@ -98,13 +98,13 @@
   "kind": "playlist",
   "lang": "hinglish",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Videos free हैं। LLM Evals के notes अलग से paid हैं; उनका दाम देखा नहीं गया (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "B",
   "level": "intermediate",
   "what": "CampusX की कई Hinglish playlists, जो LLM apps के आगे के विषय उठाती हैं। एक में RAG है, यानी अपने documents से जवाब दिलवाना: loaders, splitters, vector stores, retrievers, एक YouTube chatbot, और corrective तथा self-RAG। बाक़ी के विषय हैं MCP (Model Context Protocol), LLM evaluation यानी LLM के जवाबों को परखना, और Claude Code से agentic coding।",
   "use": "इन्हें अपनी ज़रूरत के हिसाब से चुनिए, और LangChain तथा LangGraph वाली playlists के बाद देखिए। LLM Evals वाली playlist ख़ास तौर पर तब देखिए जब आप clients के सामने जाने वाले apps बनाकर देने लगें।",
-  "caveat": "Videos की गिनती, कुल समय, playlists पूरी हैं या नहीं, और सही तारीख़ें unconfirmed हैं; खोज में मिली तारीख़ें आपस में मेल नहीं खा रही थीं। LLM Evals वाली series शायद अभी चल ही रही है। Link channel के playlists वाले page का है; वहाँ हर playlist नाम से ढूँढनी होगी।",
+  "caveat": "Link channel के playlists वाले page का है; वहाँ हर playlist नाम से ढूँढनी होगी। MCP की playlist का नाम 'Model Context Protocol' है। RAG और LLM Evaluation की अलग playlist का पता search में नहीं मिला, सिर्फ़ उनके videos मिले (दिसंबर 2026 तक)। Videos की गिनती, कुल समय और playlists पूरी हैं या नहीं, यह unconfirmed है।",
   "urlConcern": "URL is the CampusX channel's playlists tab, a channel page rather than a playlist. The entry bundles several CampusX playlists (RAG, MCP, LLM Evaluations), so no single playlist URL fits it, and the individual playlist URLs were not confirmed. Left unchanged; the playlists tab is a workable landing page for this bundle."
  },
  {
