@@ -1,0 +1,689 @@
+{
+ "id": "p1m4",
+ "phase": "p1",
+ "title": "NumPy और तस्वीरें: computer image को numbers में कैसे देखता है",
+ "tagline": "एक अक्षर, 1,024 numbers, और सिर्फ़ औसत और दूरी से बना classifier।",
+ "hours": 10,
+ "kind": "project",
+ "prereq": [
+  "p1m3"
+ ],
+ "outcomes": [
+  "किसी भी तस्वीर को NumPy array में खोलकर उसकी shape, dtype और pixel numbers पढ़ सकेंगे, और उसे काट, पलट और उलट सकेंगे।",
+  "किसी operation को चलाने से पहले नतीजे की shape बता सकेंगे, और broadcasting का error पढ़कर कारण पकड़ सकेंगे।",
+  "दो तस्वीरों की L1 और L2 दूरी काग़ज़ पर और NumPy की एक line में निकाल सकेंगे।",
+  "खाली notebook से औसत तस्वीर और दूरी वाला baseline classifier बनाकर उसकी accuracy ईमानदारी से नाप सकेंगे।",
+  "समझा सकेंगे कि यह baseline कहाँ चूकता है और किसी बड़े model से पहले baseline नापना क्यों ज़रूरी है।"
+ ],
+ "why": "p1m1 में आपने fastai से classifier चलाया, पर तस्वीर के अंदर क्या था, यह छिपा रहा। यहाँ वह पर्दा हटता है: तस्वीर numbers की तालिका है, और सिर्फ़ औसत तथा दूरी से भी अक्षर पहचानने वाला model बन जाता है। आगे का हर model, आपका अपना GPT भी, ऐसे ही arrays पर हिसाब करता है, इसलिए array और shape को सहज पढ़ना यहीं पक्का करना है। और आपका नापा हुआ baseline p1m5 के neural network के लिए पहली कसौटी बनेगा।",
+ "project": {
+  "name": "बिना neural network का अक्षर classifier",
+  "brief": "आप हाथ से लिखे Devanagari अक्षरों को arrays की तरह खोलेंगे, 46 अक्षरों की औसत तस्वीरें बनाएँगे, और हर नई तस्वीर को उस अक्षर का नाम देंगे जिसकी औसत तस्वीर के वह सबसे क़रीब है। फिर अंदाज़ा लगाकर नापेंगे कि यह सीधा-सादा [[Baseline]] कितना सही है और कहाँ उलझता है।",
+  "deliverable": "एक Kaggle notebook जो ऊपर से नीचे तक चलती है और दिखाती है: 46 औसत तस्वीरें, L1 और L2 की validation accuracy, पाँच सबसे कमज़ोर अक्षर, और test पर एक बार नापा हुआ आख़िरी number।",
+  "dataset": "Devanagari Handwritten Character Dataset: 92,000 grayscale तस्वीरें, 46 classes (36 अक्षर और 10 अंक), 32x32 pixels, licence CC BY 4.0। Kaggle की तस्वीरों वाली copy; folders के नाम copy के हिसाब से बदलते हैं, इसलिए खुद छापकर देखिए।",
+  "compute": "Kaggle notebook, बिना GPU के। हिसाब हल्का है; सबसे ज़्यादा समय हज़ारों छोटी files पढ़ने में लगता है।",
+  "stretch": "काग़ज़ पर मोटे pen से एक अक्षर लिखिए, phone से photo खींचिए, और उसे dataset जैसा बनाइए: अक्षर के आसपास crop, `.convert('L')`, `.resize((32, 32))`, और ज़रूरत हो तो negative। फिर अपने classifier से पहचान करवाइए। दूसरा रास्ता: औसत तस्वीरों की जगह training की 100-100 तस्वीरों से सीधी दूरी निकालकर सबसे क़रीबी तस्वीर का label दीजिए और accuracy मिलाइए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "Notebook, dataset और पहली file का पता",
+     "minutes": 15,
+     "detail": "Kaggle में नई notebook बनाइए और नाम रखिए `p1m4-letters-as-numbers`। इस module में GPU नहीं चाहिए: **Session options** में **Accelerator** को `None` रहने दीजिए, ताकि GPU का free कोटा p1m5 के लिए बचे।\n\nअब dataset जोड़िए। दाईं panel में **Add Input** (दिसंबर 2026 तक यही नाम; न दिखे तो panel में Input या Data वाला हिस्सा ढूँढिए) दबाकर `devanagari handwritten character` खोजिए। Kaggle पर इसकी कई copies हैं; सही copy वह है जिसमें **तस्वीरों के folders** हों (`.png` files), 46 classes हों और कुल लगभग 92,000 तस्वीरें हों। सिर्फ़ एक CSV file वाली copy मत लीजिए। सही वाली के आगे जोड़ने का निशान (`+`) दबाइए।\n\nफिर पहली cell में यह type कीजिए और चलाइए:\n\n```python\nfrom pathlib import Path\n\nfirst = next(Path('/kaggle/input').rglob('*.png'))\nprint(first)\n\nbase = first.parents[2]\nfor folder in sorted(base.iterdir()):\n    print(folder)\n```\n\n`Path` files और folders के पते सँभालने का औज़ार है। `rglob('*.png')` सारे अंदरूनी folders में png files ढूँढता है और `next(...)` उनमें से पहली उठा लेता है। `parents[2]` का मतलब है: इस file से तीन folder ऊपर।\n\nअब अगली cell में उसी पहली file को आँख से देखिए:\n\n```python\nfrom PIL import Image\n\nImage.open(first).resize((256, 256))\n```\n\n`Image.open` तस्वीर की file खोलता है और `resize` उसे सिर्फ़ देखने के लिए 256x256 का बना देता है; असली तस्वीर 32x32 की है, इसलिए बड़ी होकर धुँधली दिखेगी।\n\nहो गया जब: एक तस्वीर का पूरा पता छपे, उसके नीचे दो folders दिखें, एक training का और एक test का (आम तौर पर `Train` और `Test`), और हाथ से लिखा एक अक्षर या अंक screen पर हो।",
+     "res": "devanagari-dataset",
+     "part": "Dataset का परिचय: 46 classes, 32x32 pixels, train और test का बँटवारा",
+     "tip": "`StopIteration` आए तो उस copy में png तस्वीरें नहीं हैं या dataset जुड़ा नहीं: दूसरी copy जोड़िए। दो folders न दिखें तो `parents[2]` की जगह `parents[1]` या `parents[3]` आज़माइए। Kaggle पर ठीक copy न मिले तो UCI के page से zip download करके Kaggle में अपना नया dataset बनाकर upload कीजिए।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "एक अक्षर: पहले तस्वीर, फिर उसके 1,024 numbers",
+     "minutes": 30,
+     "detail": "नई cell में type कीजिए। `'Train'` की जगह वही नाम लिखिए जो पिछले step में **आपकी** screen पर छपा था।\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\nfrom PIL import Image\n\nnp.set_printoptions(threshold=2000, linewidth=200)\n\ntrain_dir = base / 'Train'\nfolders = sorted(f for f in train_dir.iterdir() if f.is_dir())\nprint(len(folders), folders[0].name)\n\nfiles = sorted(folders[0].glob('*.png'))\nprint(len(files))\n\na = np.array(Image.open(files[0]).convert('L'))\nprint(a.shape, a.dtype, a.min(), a.max())\n\nplt.imshow(a, cmap='gray')\nplt.show()\n```\n\nयहाँ `PIL` तस्वीर खोलता है, `.convert('L')` उसे grayscale (सिर्फ़ रोशनी, रंग नहीं) बनाता है, `np.array(...)` उसे numbers की तालिका बना देता है और `plt.imshow` उन्हीं numbers को वापस तस्वीर की तरह दिखाता है।\n\n`print(a.shape, a.dtype, a.min(), a.max())` चार बातें बताता है: `shape` यानी कितनी rows और कितने columns, `dtype` यानी numbers किस तरह के हैं (`uint8` मतलब 0 से 255 तक के पूरे numbers), फिर सबसे छोटा और सबसे बड़ा number। `np.set_printoptions(...)` NumPy से कहता है कि बड़ी तालिका को बीच से `...` लगाकर न काटे, पूरी छापे, और हर row एक ही लंबी line में रखे।\n\nअब अगली cell में सिर्फ़ `print(a)` चलाइए। Notebook को थोड़ा दूर से देखिए: background के एक जैसे numbers के बीच अलग numbers अक्षर की शक्ल बनाते दिखेंगे। Computer के पास बस यही numbers हैं; 'अक्षर' आपको दिखता है, उसे नहीं।\n\nआख़िर में `folders[0]` की जगह `folders[5]` और `files[0]` की जगह `files[10]` रखकर दोबारा चलाइए।\n\nहो गया जब: पहली line में 46 छपे, `a.shape` में `(32, 32)` दिखे, और डायरी में इन तीन के जवाब हों: सबसे छोटा number क्या था, सबसे बड़ा क्या था, और कोने `a[0, 0]` में क्या है (यानी background काला है या सफ़ेद)।",
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor: code cells चलाना और जोड़ा हुआ dataset",
+     "tip": "46 से ज़्यादा या कम folders दिखें तो `print([f.name for f in folders])` से नाम देखिए; शायद आपने दूसरा dataset जोड़ लिया है या पता एक folder ऊपर-नीचे है।"
+    },
+    {
+     "id": "s3",
+     "type": "practice",
+     "title": "Lab: pixel बदलिए, अक्षर बिगाड़िए",
+     "minutes": 15,
+     "detail": "नीचे वाली lab खोलिए। इसमें एक Devanagari अक्षर 16x16 के grid में है और हर खाने का number दिखता है। तीन काम कीजिए, हर बार **पहले** अंदाज़ा लिखकर:\n\n1. Background का एक खाना बदलिए। क्या अक्षर अब भी पढ़ा जा रहा है? औसत (mean) कितना हिला?\n2. अक्षर की रेखा के खाने एक-एक करके मिटाइए। कितने खाने मिटने पर **आप** उसे पहचान नहीं पाते?\n3. Threshold (वह सीमा जिससे ऊपर का number सफ़ेद और नीचे का काला मान लिया जाता है) को बहुत नीचे और बहुत ऊपर ले जाइए। रेखा कब मोटी होती है, कब टूटती है?\n\nयह बात ध्यान में रखिए: आप कई खाने बिगड़ने पर भी अक्षर पहचान लेते हैं। आगे देखेंगे कि सिर्फ़ numbers की तुलना करने वाला classifier इसमें कैसा है।\n\nहो गया जब: डायरी में तीनों का अंदाज़ा और असली नतीजा लिखा हो।",
+     "lab": "lab-pixels"
+    },
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "पूरा खेल एक बार: 3 अक्षरों का classifier, सिर्फ़ औसत और दूरी से",
+     "minutes": 45,
+     "detail": "अब एक चलता हुआ classifier बनाइए, बिना fastai और बिना [[Neural network]] के। तरीका दो line का है: हर अक्षर की 200 तस्वीरों का **औसत** निकालिए, फिर नई तस्वीर जिस औसत तस्वीर के सबसे **क़रीब** हो, वही जवाब। Code खुद type कीजिए। हर line अभी समझ न आए तो ठीक है; अगले steps इसी को खोलेंगे।\n\n```python\ndef load_class(folder, n):\n    files = sorted(folder.glob('*.png'))[:n]\n    images = [np.array(Image.open(f).convert('L')) for f in files]\n    return np.stack(images) / 255\n\ndef show(images, titles):\n    fig, axes = plt.subplots(1, len(images), figsize=(2.2 * len(images), 2.6))\n    for ax, image, title in zip(axes, images, titles):\n        ax.imshow(image, cmap='gray', vmin=0, vmax=1)\n        ax.set_title(title, fontsize=8)\n        ax.axis('off')\n    plt.show()\n\nchosen = folders[:3]\ndata = [load_class(f, 250) for f in chosen]\nmeans = np.stack([x[:200].mean(axis=0) for x in data])\nprint(data[0].shape, means.shape)\nshow(means, [f.name for f in chosen])\n```\n\nतीन तस्वीरें दिखनी चाहिए, धुँधली, पर पहचान में आने वाली: यही तीन अक्षरों की औसत शक्लें हैं। अब तुलना का नियम:\n\n```python\ndef predict(image):\n    distances = np.sqrt(((means - image) ** 2).mean(axis=(1, 2)))\n    return distances.argmin(), distances\n\nguess, distances = predict(data[0][200])\nprint(guess, distances.round(3))\n```\n\n`argmin()` सबसे छोटे number की **जगह** (0, 1 या 2) देता है। हर अक्षर की पहली 200 तस्वीरों से औसत बना और बाक़ी 50 परखने के लिए बचीं: वही [[Validation set]] वाला विचार जो आपने p1m1 में देखा।\n\nअब तीनों अक्षरों की 50-50 बची हुई तस्वीरों पर इसे परखना है। नीचे वाली cell चलाने से **पहले** लिखिए: आँख बंद करके तुक्का लगाने पर 50 में से लगभग कितने सही होंगे, और यह classifier कितने सही करेगा?\n\n```python\nfor c in range(3):\n    answers = np.array([predict(image)[0] for image in data[c][200:]])\n    print(chosen[c].name, (answers == c).mean())\n```\n\nछपा हुआ number सही जवाबों का हिस्सा है: 0.5 मतलब 50 में से 25 सही।\n\nहो गया जब: तीन औसत तस्वीरें दिखें, आपका अंदाज़ा पहले से लिखा हो, और तीनों अक्षरों के आगे 0 से 1 के बीच सही जवाबों का हिस्सा छपे।",
+     "res": "fastbook",
+     "part": "Chapter 4: 'First Try: Pixel Similarity' (यही तरीका वहाँ अंक 3 और 7 पर है; पढ़ना आगे एक step में है)",
+     "tip": "`NameError` आए तो ऊपर की कोई cell नहीं चली है। Kaggle notebook का code बचा रहता है, पर session बंद होने पर variables मिट जाते हैं: हर नई बैठक की शुरुआत में ऊपर से सारी cells फिर चलाइए (**Run All**) और उतनी देर में अपना Revision कर लीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s5",
+     "type": "predict",
+     "title": "छोटी तालिका पर 11 अंदाज़े",
+     "minutes": 35,
+     "detail": "32x32 की तस्वीर पर आँख से जाँचना मुश्किल है, इसलिए वही चीज़ें पहले 3 rows और 4 columns की तालिका पर कीजिए।\n\n```python\nb = np.array([[1,  2,  3,  4],\n              [5,  6,  7,  8],\n              [9, 10, 11, 12]])\n```\n\nपढ़ने का नियम: bracket में पहला number **row** (ऊपर से नीचे), दूसरा **column** (बाएँ से दाएँ), और गिनती 0 से। `start:stop:step` एक टुकड़ा है जिसमें `stop` वाली जगह शामिल नहीं होती; अकेले `:` का मतलब है 'इस दिशा में सब', और minus वाला `step` उल्टी दिशा में चलता है।\n\n`sum(axis=...)` पर सबसे ज़्यादा लोग अटकते हैं। नियम यह है: **जो axis आप लिखते हैं, वही दिशा सिमटकर ग़ायब हो जाती है।** Axis 0 rows वाली दिशा है (ऊपर से नीचे), axis 1 columns वाली (बाएँ से दाएँ)।\n\nScreen पर क्या दिखेगा: नई NumPy (2 और आगे) में अकेला number cell के नीचे `np.int64(25)` जैसा दिखता है। मतलब सीधा 25 है; `np.int64` सिर्फ़ यह बताता है कि यह NumPy का पूरा number है (`np.float64` हो तो दशमलव वाला)। वही चीज़ `print(...)` के अंदर लिखेंगे तो सिर्फ़ `25` छपेगा, और पुराने videos में भी सिर्फ़ number दिखेगा। इसी तरह `array([...])` में `array` नाम है; जवाब अंदर के numbers हैं।\n\nहर line के लिए **पहले** डायरी में जवाब लिखिए, **फिर** नई cell में चलाइए:\n\n1. `b.shape`\n2. `b[0]`\n3. `b[1, 2]`\n4. `b[-1, -1]`\n5. `b[:, 1]`\n6. `b[0:2, 1:3]`\n7. `b[:, ::-1]`\n8. `b.sum(axis=0)`\n9. `b.sum(axis=1)`\n10. `b > 6`\n11. `b[b > 6]`\n\nसब चलाने के बाद 8 और 9 को shape से जाँचिए: `b` की shape `(3, 4)` है; `axis=0` (rows की दिशा) सिमटी तो 4 numbers बचे, `axis=1` सिमटी तो 3 बचे।\n\nअब s4 की line `x[:200].mean(axis=0)` पर लौटिए। `x[:200]` की shape `(200, 32, 32)` है। लिखिए: कौन-सी दिशा सिमटी, और नतीजे की shape क्या है?\n\nहो गया जब: 11 अंदाज़े और असली output आमने-सामने हों, और आख़िरी सवाल का जवाब लिखा हो।",
+     "res": "numpy-beginners",
+     "part": "'Array attributes' और 'Indexing and slicing' वाले हिस्से (अटकने पर देखने के लिए)"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "CampusX से arrays, indexing और slicing (Hinglish)",
+     "minutes": 30,
+     "detail": "CampusX की playlist में **'Session 13 - Numpy Fundamentals'** खोलिए। यह live class की लंबी recording है (इस playlist के sessions अक्सर लगभग 2 घंटे के हैं); पूरी नहीं देखनी। सिर्फ़ ये तीन topic ढूँढकर 30 मिनट देखिए: array कैसे बनते हैं, array के attributes (`shape`, `dtype`), और 2D array में indexing तथा slicing। Video के description में समय की सूची हो तो उससे, नहीं तो video आगे बढ़ाकर screen पर चल रहे code से topic पहचानिए।\n\nदेखते हुए इन दो सवालों के जवाब ढूँढिए:\n\n1. `dtype` array के बारे में क्या बताता है? (जवाब मिलने पर अपनी `b` का `b.dtype` छापकर देखिए।)\n2. 2D array से 'बीच का टुकड़ा' निकालने के लिए comma के दोनों तरफ़ क्या लिखा जाता है?\n\nहर 8-10 मिनट पर रोकिए और उनकी लिखी एक line अपनी `b` पर खुद type करके चलाइए।\n\nहो गया जब: दोनों जवाब डायरी में हों और कम से कम 3 lines आपने अपनी notebook में चलाई हों।",
+     "res": "campusx-dsmp-free",
+     "part": "'Session 13 - Numpy Fundamentals': array बनाना, attributes, indexing और slicing",
+     "tip": "Recording 2022 की है, पर ये बुनियादी बातें NumPy में वैसी ही हैं। Session का number न मिले तो playlist में NumPy वाला पहला session खोलिए।"
+    },
+    {
+     "id": "s7",
+     "type": "practice",
+     "title": "अक्षर को काटिए, पलटिए, उलटिए",
+     "minutes": 40,
+     "detail": "अब वही औज़ार असली अक्षर पर। पहले एक तस्वीर की अलग copy लीजिए:\n\n```python\nimg = data[0][0].copy()\n```\n\nहर काम की line खुद सोचकर लिखिए, `show([img, result], ['original', 'result'])` से देखिए और `result.shape` छापिए। (`show` आपने s4 में बनाया था: उसमें `plt.subplots(1, n)` एक पंक्ति में `n` खाने बनाता है, और loop हर खाने में एक तस्वीर `imshow` से दिखाकर ऊपर उसका title लिखता है।)\n\n1. ऊपर का आधा हिस्सा; shape `(16, 32)` आनी चाहिए।\n2. सिर्फ़ बीच का 28x28 हिस्सा। Dataset के page के मुताबिक़ अक्षर इसी में है और चारों तरफ़ 2 pixels ख़ाली हैं। जाँचिए: ऊपर की 2 rows का `.max()` कितना है?\n3. दाएँ-बाएँ पलटी हुई तस्वीर, जैसे आईने में।\n4. ऊपर-नीचे पलटी हुई।\n5. Negative: काला सफ़ेद हो जाए और सफ़ेद काला। (इशारा: सब numbers 0 से 1 के बीच हैं।)\n6. हर दूसरी row और हर दूसरा column; shape `(16, 16)`। क्या अक्षर अब भी पढ़ा जाता है?\n7. कितने pixels 0.5 से ज़्यादा चमकीले हैं? यहाँ तस्वीर नहीं, एक number मिलेगा। (इशारा: `True` जोड़ने पर 1 गिना जाता है।)\n\nअब एक ज़रूरी जाल। चलाने से पहले बताइए कि दूसरी तस्वीर में क्या दिखेगा:\n\n```python\ntest = img.copy()\ncorner = test[:8, :8]\ncorner[:] = 1\nshow([img, test], ['img', 'test'])\n```\n\nचलाने के बाद: आपने `corner` बदला, पर `test` भी बदल गया। NumPy की slice नई copy नहीं होती, वह उसी array के एक हिस्से की खिड़की है (इसे **view** कहते हैं)। अलग चीज़ चाहिए तो `.copy()` लिखिए।\n\nहो गया जब: सातों results सही shape या सही तस्वीर के साथ दिखें, और view वाली बात एक वाक्य में लिखी हो।",
+     "res": "numpy-beginners",
+     "part": "'Indexing and slicing' और 'How to create an array from existing data' (view और copy)"
+    },
+    {
+     "id": "s8",
+     "type": "predict",
+     "title": "तीन जाल: uint8, बेमेल shapes और ग़लत दिशा",
+     "minutes": 45,
+     "detail": "**जाल 1: घटाने पर ग़लत number।** पहले हाथ से जवाब लिखिए, फिर चलाइए।\n\n```python\np = np.array([10, 200], dtype=np.uint8)\nq = np.array([20, 100], dtype=np.uint8)\nprint(p - q)\nprint(p + q)\n```\n\nचलाने के बाद: पहला number -10 नहीं आया, और कोई error भी नहीं आया। `uint8` (वही `dtype` जो s2 में आपकी तस्वीर का निकला था) सिर्फ़ 0 से 255 तक के पूरे numbers रख सकता है; 0 से नीचे जाते ही गिनती घूमकर 255 की तरफ़ से लौटती है, जैसे घड़ी में 1 बजे से 2 घंटे पीछे 11 बजते हैं। ऊपर भी यही होता है: 255 के बाद फिर 0, इसलिए 200 + 100 से 300 की जगह 44 मिला। `load_class` में `/ 255` ने इसी से बचाया: भाग देते ही dtype `float64` (दशमलव वाला) हो गया। `print((p / 255 - q / 255) * 255)` चलाकर मिलाइए।\n\n**जाल 2: shapes का मेल।** जब दो arrays की shape अलग हो, NumPy छोटी वाली को मन ही मन फैलाकर मिलाता है। यही [[Broadcasting]] है। नियम: दोनों shapes को **दाईं तरफ़ से** मिलाइए; हर जगह या तो numbers बराबर हों या उनमें से एक 1 हो (जो जगह है ही नहीं, उसे 1 मानिए)। हर line की shape पहले लिखिए; एक line error देगी, वह कौन-सी है?\n\n```python\nX = data[0][:200]        # (200, 32, 32)\nm = means                # (3, 32, 32)\nprint((X[0] - 0.5).shape)\nprint((X - m[0]).shape)\nprint((m - X[0]).shape)\nprint((X[:, None] - m).shape)\nprint((X - m).shape)\n```\n\n`X[:, None]` एक ख़ाली जगह जोड़कर shape को `(200, 1, 32, 32)` बनाता है। देखने के बाद error वाली line के आगे `#` लगा दीजिए, वरना अगली बार Run All वहीं रुक जाएगा।\n\n**जाल 3: कौन-सी दिशा फैली?** चलाने से पहले बताइए कि रोशनी किस तरफ़ बढ़ेगी:\n\n```python\nflat = np.ones((32, 32))          # पूरी सफ़ेद तस्वीर\nramp = np.linspace(0, 1, 32)      # 0 से 1 तक बराबर दूरी के 32 numbers\nshow([flat, flat * ramp, flat * ramp[:, None]], ['flat', 'A', 'B'])\n```\n\nहो गया जब: पाँचों lines के अंदाज़े (चार shapes और एक error) लिखे हों, error का कारण नियम के शब्दों में लिखा हो, और A तथा B का फ़र्क़ एक वाक्य में।",
+     "res": "numpy-beginners",
+     "part": "'Broadcasting' वाला हिस्सा",
+     "tip": "Error message `operands could not be broadcast together with shapes ...` में दोनों shapes लिखी होती हैं। उन्हें काग़ज़ पर ऊपर-नीचे, दाईं तरफ़ से सटाकर लिखिए; बेमेल जगह तुरंत दिख जाती है।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "काग़ज़ पर: औसत और दो तरह की दूरी",
+     "minutes": 30,
+     "detail": "इस page के **गणित** tab के तीनों hand tasks काग़ज़ पर कीजिए: औसत तस्वीर, L1 और L2 दूरी, और खिसकी हुई रेखा वाला सवाल। पहले पूरा हल खुद लिखिए, फिर जवाब खोलिए। वर्गमूल के लिए phone का calculator ठीक है।\n\nउसके बाद दूसरे task को NumPy से जाँचिए। दोनों दूरियों की line खुद लिखिए; औज़ार ये हैं: `np.abs`, `** 2`, `.mean()`, `np.sqrt`।\n\n```python\nnew = np.array([[5, 3], [2, 6]])\nmean_a = np.array([[1, 3], [2, 6]])\nmean_b = np.array([[3, 4], [1, 5]])\n```\n\nहो गया जब: काग़ज़ के चारों numbers (दो तस्वीरें, दो दूरियाँ) NumPy के जवाबों से मिल जाएँ, और आपने लिखा हो कि L1 ने कौन-सी तस्वीर चुनी, L2 ने कौन-सी, और क्यों।"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "Loop बनाम vectorized: कितना फ़र्क़ है, नापिए",
+     "minutes": 25,
+     "detail": "एक ही दूरी दो तरह से: एक बार हर pixel पर loop चलाकर, एक बार पूरे array पर एक साथ।\n\n```python\none, avg = data[0][0], means[1]\n\ndef slow(x, y):\n    total = 0\n    for r in range(32):\n        for c in range(32):\n            total = total + abs(x[r, c] - y[r, c])\n    return total / (32 * 32)\n\ndef fast(x, y):\n    return np.abs(x - y).mean()\n\nprint(slow(one, avg), fast(one, avg))\n```\n\nदोनों के जवाब लगभग एक ही होने चाहिए (आख़िरी दशमलव में मामूली फ़र्क़ चल सकता है, क्योंकि जोड़ने का क्रम अलग है)।\n\nअब दोनों को 300-300 बार चलाकर समय नापेंगे। अगली cell चलाने से **पहले** लिखिए: `fast` कितने गुना तेज़ होगा?\n\n```python\nimport time\n\nfor f in [slow, fast]:\n    start = time.perf_counter()\n    for _ in range(300):\n        f(one, avg)\n    print(f.__name__, time.perf_counter() - start, 'seconds')\n```\n\n`perf_counter()` एक घड़ी है; दो बार पढ़कर घटाने से बीता समय मिलता है। `f` पहली बार `slow` बनता है, दूसरी बार `fast`।\n\nअब हिसाब लगाइए। अगले stage में 4,600 तस्वीरों की 46 औसत तस्वीरों से दूरी निकालनी है, यानी 4,600 x 46 = 2,11,600 दूरियाँ। छपा हुआ समय 300 दूरियों का है, इसलिए:\n\n(छपे हुए seconds / 300) x 2,11,600 = कुल seconds\n\n`slow` और `fast` दोनों के लिए निकालिए। 60 से ज़्यादा आए तो 60 से भाग देकर मिनट बना लीजिए; कम आए तो भी ठीक है। अब सोचिए: पूरे training data में 78,200 तस्वीरें हैं, यानी यही काम 17 गुना।\n\nहो गया जब: दोनों नापे हुए समय, उनका अनुपात, और 2,11,600 दूरियों के लिए दोनों का अनुमानित समय डायरी में हों।",
+     "tip": "समय हर बार थोड़ा बदलता है क्योंकि machine पर और काम भी चल रहे होते हैं। अनुपात देखिए, सटीक seconds नहीं।"
+    },
+    {
+     "id": "s11",
+     "type": "read",
+     "title": "fastbook chapter 4: यही तरीका अंक 3 और 7 पर",
+     "minutes": 35,
+     "detail": "fastbook के chapter 4 में ये तीन हिस्से पढ़िए: 'Pixels: The Foundations of Computer Vision', 'First Try: Pixel Similarity' और 'Computing Metrics Using Broadcasting'। 'Stochastic Gradient Descent (SGD)' शुरू होते ही रुक जाइए; वह p1m6 और p2m4 का काम है।\n\nकिताब अंग्रेज़ी में है, पर code का विचार आप s4 में चला चुके हैं: हर code cell पर पहले पहचानिए कि यह आपकी किस line जैसा है, फिर ऊपर का paragraph पढ़िए। किताब NumPy array की जगह PyTorch का `tensor` इस्तेमाल करती है; अभी उसे 'array जैसी चीज़' मान लीजिए, पूरी बात p3m4 में आएगी।\n\nइन तीन सवालों के जवाब ढूँढिए:\n\n1. 3 और 7 वाले baseline की accuracy किताब में कितनी निकली? वहाँ सिर्फ़ तुक्के से कितनी मिलती? आपकी 46 classes में तुक्के से कितनी मिलेगी?\n2. किताब `mean((-1,-2))` लिखती है। यह आपके `mean(axis=(1, 2))` जैसा ही काम क्यों करता है? (इशारा: minus वाली गिनती पीछे से चलती है।)\n3. लेखक neural network से पहले यह सीधा-सादा तरीका क्यों बनाते हैं?\n\nहो गया जब: तीनों जवाब आपके अपने शब्दों में लिखे हों।",
+     "res": "fastbook",
+     "part": "Chapter 4: 'Pixels: The Foundations of Computer Vision', 'First Try: Pixel Similarity', 'Computing Metrics Using Broadcasting'",
+     "tip": "आप notebook को GitHub पर सिर्फ़ पढ़ सकते हैं; चलाना ज़रूरी नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "भरिए: 46 अक्षरों की औसत तस्वीरें",
+     "minutes": 50,
+     "detail": "अब 3 की जगह सारे 46 अक्षर। s4 को देखे बिना `____` वाली जगहें भरिए।\n\nपहले वह function, जो एक folder की तस्वीरों को numbers बनाता है। आगे खाली notebook से बनाते समय सबसे पहले इसी की ज़रूरत पड़ेगी:\n\n```python\ndef load_class(folder, n):\n    files = sorted(folder.glob(____))[:n]\n    images = [np.array(Image.____(f).convert(____)) for f in ____]\n    return np.stack(images) / ____\n\nsample = load_class(folders[0], 5)\nprint(sample.shape, sample.min(), sample.max())\n```\n\n`glob` folder में से वे files चुनता है जिनका नाम दिए हुए नमूने से मिले। दूसरी line हर file को खोलती है, grayscale करती है और array बनाती है। आख़िरी line सारी तस्वीरों को एक array में रखकर numbers को 0 से 1 के बीच लाती है। इसलिए यहाँ `(5, 32, 32)` और 0 से 1 के बीच के दो numbers छपने चाहिए।\n\nअब औसत तस्वीरें। हर अक्षर की 500 तस्वीरें लेंगे: पहली 400 औसत के लिए, बाक़ी 100 परखने के लिए।\n\n```python\nN, N_TRAIN = 500, 400\nnames = [f.name for f in folders]\nmeans, X_valid, y_valid = [], [], []\n\nfor c, folder in enumerate(folders):\n    x = load_class(folder, ____)\n    means.append(x[____].mean(axis=____))     # इस अक्षर की औसत तस्वीर\n    X_valid.append(x[____])                   # जो औसत में नहीं गईं\n    y_valid.append(np.full(len(x) - N_TRAIN, ____))   # सही जवाब\n\nmeans = np.stack(means)\nX_valid = np.concatenate(X_valid)\ny_valid = np.concatenate(y_valid)\nprint(means.shape, X_valid.shape, y_valid.shape)\n```\n\nनए औज़ार: `enumerate` हर चीज़ के साथ उसका क्रमांक देता है (0, 1, 2...)। `np.full(100, 7)` मतलब 100 बार 7। `np.stack` arrays को नई दिशा में एक के ऊपर एक रखता है; `np.concatenate` उन्हें मौजूदा दिशा में आगे जोड़ता है।\n\nपूरा loop चलाने से पहले समय का अंदाज़ा लगाइए: `time.perf_counter()` से एक folder के `load_class` का समय नापिए और 46 से गुणा कीजिए।\n\nफिर औसत तस्वीरें देखिए:\n\n```python\nfor start in range(0, 46, 8):\n    show(means[start:start + 8], names[start:start + 8])\n```\n\nहो गया जब: `(46, 32, 32) (4600, 32, 32) (4600,)` छपे, और आपने वे दो अक्षर चुन लिए हों जिनकी औसत तस्वीरें आपको सबसे ज़्यादा मिलती-जुलती लगीं। उनके नाम लिख लीजिए; s14 में जाँचेंगे।",
+     "tip": "Shape अलग आए तो loop के अंदर `print(x.shape)` लगाकर देखिए कि गड़बड़ कहाँ शुरू हुई। 10-15 मिनट खुद कोशिश के बाद `गुरु से पूछो` से hint लीजिए, पूरा code नहीं।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "भरिए: दूरी, जवाब और आपकी पहली baseline accuracy",
+     "minutes": 45,
+     "detail": "अब हर validation तस्वीर की हर औसत तस्वीर से दूरी। चाहें तो यह सब एक ही broadcasting line में हो सकता है, पर 4,600 x 46 x 32 x 32 दशमलव numbers को लगभग 1.7 GB memory चाहिए। इसलिए एक बार में एक औसत तस्वीर लेंगे:\n\n```python\ndef distance_table(X, means, kind='L2'):\n    table = np.zeros((len(X), len(means)))\n    for c in range(len(means)):\n        diff = X - means[c]\n        if kind == 'L1':\n            table[:, c] = ____(diff).mean(axis=____)\n        else:\n            table[:, c] = np.sqrt((diff ** ____).mean(axis=____))\n    return table\n\ntable = distance_table(X_valid, means)\nprint(table.shape)\npred = table.argmin(axis=____)\naccuracy = (pred == ____).mean()\n```\n\n`def` वाली line में `kind='L2'` का मतलब है: बुलाते समय कुछ न बताएँ तो L2 माना जाएगा; L1 चाहिए तो तीसरी जगह `'L1'` लिखिए, जैसे `distance_table(X_valid, means, 'L1')`।\n\n`table` की हर row एक तस्वीर है और हर column एक अक्षर। इसलिए सोचिए: हर **तस्वीर** के लिए सबसे छोटी दूरी चुननी हो तो कौन-सी दिशा सिमटेगी?\n\n**रुकिए।** `print(accuracy)` लिखने से पहले डायरी में तीन numbers लिखिए: (1) सिर्फ़ तुक्के से कितने प्रतिशत सही होंगे, (2) इस तरीके से आपका अंदाज़ा, (3) अंदाज़े के पीछे एक कारण। हमने यहाँ असली number जान-बूझकर नहीं लिखा है: वह आपको नापना है।\n\nअब छापिए और अंदाज़े से मिलाइए।\n\nहो गया जब: `table.shape` में `(4600, 46)` छपे, accuracy 0 और 1 के बीच का एक number हो, और डायरी में अंदाज़ा और असली number साथ-साथ लिखे हों।",
+     "tip": "Error में `(46,) (4600,)` shapes दिखें तो `argmin` की दिशा उल्टी है: हर तस्वीर का एक जवाब चाहिए, यानी `pred.shape` में `(4600,)`, `(46,)` नहीं। Error न आए पर accuracy 0 या लगभग 0.02 हो, तो जवाब तुक्के जैसे हैं। तीन चीज़ें छापकर देखिए: `pred.shape` में `(4600,)`, `means.shape` में `(46, 32, 32)`, और `np.unique(y_valid)` में 0 से 45 तक के सारे numbers।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "ग़लतियाँ देखिए: कौन-से अक्षर उलझते हैं और क्यों",
+     "minutes": 40,
+     "detail": "कुल accuracy एक औसत है; असली सीख ग़लतियों में है। हर अक्षर का अलग हिसाब निकालिए:\n\n```python\nper_class = np.array([(pred[y_valid == c] == c).mean() for c in range(46)])\norder = per_class.argsort()          # सबसे कमज़ोर अक्षर पहले\n\nfor c in order[:5]:\n    wrong = pred[(y_valid == c) & (pred != c)]\n    partner = np.bincount(wrong, minlength=46).argmax()\n    print(names[c], round(per_class[c], 2), '->', names[partner])\n```\n\n`pred[y_valid == c]` का मतलब है: सिर्फ़ वे जवाब जिनका सही अक्षर `c` था। `&` का मतलब 'और'। `np.bincount` गिनता है कि हर number कितनी बार आया; सबसे ज़्यादा बार आने वाला ग़लत जवाब `partner` है।\n\nअब सबसे कमज़ोर अक्षर की ग़लत पहचानी गई तस्वीरें देखिए। `np.where(...)` उन जगहों के क्रमांक देता है जहाँ शर्त `True` है; पीछे का `[0]` उसके जवाब में से वह सूची निकालता है और `[:5]` पहले पाँच लेता है।\n\n```python\nc = order[0]\nspots = np.where((y_valid == c) & (pred != c))[0][:5]\nshow([means[c]] + [X_valid[i] for i in spots],\n     ['mean'] + [names[pred[i]] for i in spots])\n```\n\nहर ग़लत तस्वीर के लिए एक कारण लिखिए: अक्षर खिसका हुआ है, टेढ़ा है, रेखा मोटी या पतली है, या वह सचमुच दूसरे अक्षर जैसा दिखता है?\n\nफिर खिसकने का असर सीधे नापिए। `shifted = np.roll(X_valid[0], 3, axis=1)` पहली validation तस्वीर को 3 pixels दाईं तरफ़ खिसकाता है (जो column दाएँ किनारे से निकलता है, वह बाईं तरफ़ लौट आता है)। उस पर `print(names[distance_table(shifted[None], means).argmin()])` चलाइए (`[None]` एक तस्वीर को 'एक तस्वीर वाली सूची' बनाता है, और `names[...]` जवाब के number को folder का नाम)। खिसकाव 1, 2, 3, 5 रखकर देखिए कि जवाब कब बदलता है।\n\nहो गया जब: पाँच सबसे कमज़ोर अक्षर और उनके साथी लिखे हों, 5 ग़लतियों के कारण लिखे हों, और यह भी कि s12 में आपकी चुनी जोड़ी इनमें निकली या नहीं।",
+     "tip": "`object is not iterable` वाला error आए तो `spots` ख़ाली है, यानी उस अक्षर पर एक भी ग़लती नहीं मिली, और `show` को सिर्फ़ एक तस्वीर मिली। `order` में सबसे कमज़ोर अक्षर सबसे पहले है, इसलिए `c = order[0]` ही रखिए और देखिए कि `pred` और `y_valid` s13 वाले ही हैं; शक हो तो **Run All** कीजिए। Titles में folder के नाम रखे हैं, क्योंकि matplotlib के आम font में Devanagari अक्षर नहीं हैं; उनकी जगह ख़ाली डिब्बे छपते।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "L1 या L2, और ज़्यादा data से क्या बदला?",
+     "minutes": 40,
+     "detail": "दो सवाल, दोनों का फ़ैसला validation पर।\n\n**1. दूरी चुनिए।** पहले अंदाज़ा लिखिए, फिर भरकर चलाइए:\n\n```python\nfor kind in ['L1', 'L2']:\n    p = distance_table(X_valid, means, ____).argmin(axis=1)\n    print(kind, (p == ____).mean())\n```\n\nदोनों में बड़ा फ़र्क़ निकले तो एक कारण यह है: औसत वह number है जिससे वर्ग-फ़र्क़ों का जोड़ सबसे छोटा रहता है, इसलिए औसत और L2 एक-दूसरे के साथी हैं। L1 का साथी median है, यानी numbers को क्रम से लगाने पर बीच वाला।\n\n**2. ज़्यादा data से फ़र्क़ पड़ता है?** Training folder में हर अक्षर की 1,700 तस्वीरें होनी चाहिए (अपनी copy में `len(files)` से जाँचिए)। s12 की औसत तस्वीरों वाली cell को मत बदलिए, वरना 400 तस्वीरों वाला नतीजा notebook से मिट जाएगा। उसकी एक copy यहाँ नई cell में बनाइए और उसमें `N, N_TRAIN = 1700, 1360` रखिए। चलाने से पहले सोचिए: 400 तस्वीरों का औसत और 1,360 का औसत कितना अलग दिखेगा? फिर बेहतर वाली दूरी से validation accuracy छापिए। (Loading लगभग साढ़े तीन गुना लंबी होगी।)\n\nइस cell के बाद `means`, `X_valid` और `y_valid` में नए numbers हैं। इसलिए s13 या s14 की कोई एक cell अकेली दोबारा मत चलाइए; ज़रूरत पड़े तो पूरी notebook ऊपर से चलाइए।\n\nध्यान रहे: हर अक्षर की validation तस्वीरें भी अब 100 की जगह 340 हो गईं, इसलिए एक-दो प्रतिशत के फ़र्क़ से बड़ा नतीजा मत निकालिए।\n\nहो गया जब: डायरी की छोटी table में तीन rows भरी हों (L1, L2, ज़्यादा data), और एक वाक्य हो कि test के लिए आपने कौन-सी दूरी चुनी और क्यों।",
+     "tip": "Memory का error आए या session अपने-आप दोबारा शुरू हो जाए तो नई cell में N को 1000 और N_TRAIN को 800 कीजिए।"
+    },
+    {
+     "id": "s16",
+     "type": "do",
+     "title": "Test पर एक बार, फिर notebook सहेजना",
+     "minutes": 35,
+     "detail": "नई बैठक हो तो पहले **Run All** से notebook ऊपर से चलाइए। अब s15 की बड़ी loading भी साथ चलेगी, इसलिए कुछ मिनट लगेंगे; उतनी देर में Revision कर लीजिए।\n\nअब तक आपने test folder छुआ नहीं। दूरी और N का चुनाव हो चुका है, इसलिए अब test ईमानदार नाप दे सकता है:\n\n```python\ntest_dir = base / 'Test'             # अपनी copy वाला नाम\ntest_data = [load_class(test_dir / name, 300) for name in names]\nX_test = np.concatenate(test_data)\ny_test = np.concatenate([np.full(len(x), c) for c, x in enumerate(test_data)])\n```\n\nTest की accuracy निकालने वाली दो lines खुद लिखिए: पहली में s15 में चुनी दूरी से जवाब, दूसरी में सही जवाबों का हिस्सा।\n\nनापना **सिर्फ़ एक बार** है। Test देखने के बाद वापस जाकर दूरी या N मत बदलिए: वैसा करते ही test भी चुनाव का हिस्सा बन जाता है और उसका number भरोसे लायक़ नहीं रहता। (वही code Run All में दोबारा चले तो कोई बात नहीं; मनाही नतीजा देखकर कुछ बदलने की है।)\n\nअब project को सहेजिए:\n\n1. s8 की error वाली line के आगे `#` लगा है, यह देख लीजिए।\n2. **Save Version** में **Save & Run All** चुनिए। Kaggle पूरी notebook को नए session में ऊपर से नीचे चलाकर सहेजता है। हज़ारों files दोबारा खुलेंगी, इसलिए इसमें कई मिनट लग सकते हैं; तब तक डायरी की table पूरी कीजिए।\n3. Version बिना error पूरा हो जाए तो Kaggle के **File** menu में **Download Notebook** से notebook की `.ipynb` file अपने laptop पर उतारिए।\n4. GitHub पर अपनी `ai-sadhana` repo खोलिए, **Add file → Upload files** में वही file चुनिए, एक छोटा message लिखिए (जैसे `Add pixel baseline notebook`) और **Commit changes** दबाइए।\n\nहो गया जब: डायरी की table में test वाली row भरी हो; यह वाक्य पूरा हो: 'p1m5 के neural network को मेरे ___% वाले baseline से जीतना है।'; saved version बिना error पूरा हुआ हो; और GitHub की `ai-sadhana` repo में notebook की `.ipynb` file दिखे।",
+     "res": "devanagari-dataset",
+     "part": "Train और test के बँटवारे वाला परिचय",
+     "tip": "Version के आगे error दिखे तो उसे खोलकर देखिए कि कौन-सी cell पर रुका। दो आम कारण हैं: s8 की वह line जो जान-बूझकर error देती है, या कोई cell जो सिर्फ़ इसलिए चल रही थी कि आपने cells अलग क्रम में चलाई थीं। Kaggle से GitHub का एक सीधा रास्ता भी है: **File** menu में **Link to GitHub**, पर इसे Save Version से **पहले** करना पड़ता है। Link करने से file GitHub पर नहीं जाती; copy तब जाती है जब आप उसके बाद कोई version सहेजते हैं और Kaggle के पूछने पर repo चुनते हैं। Menu के नाम बदलते रहते हैं; नाम अलग दिखे तो यही काम करने वाला विकल्प ढूँढिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s17",
+     "type": "build",
+     "title": "खाली notebook से 10 अंकों का pixel baseline",
+     "minutes": 50,
+     "aiFree": true,
+     "detail": "**बिल्कुल खाली** Kaggle notebook खोलिए, वही dataset जोड़िए और 45 मिनट का timer लगाइए। इस बार सिर्फ़ अंकों वाले 10 folders (० से ९) पर पूरा classifier बनाइए; folders के नाम पहले खुद छापकर पहचानिए।\n\nआख़िर में ये चार चीज़ें होनी चाहिए:\n\n1. 10 औसत तस्वीरें, एक पंक्ति में दिखाई हुई।\n2. L1 या L2 में से एक दूरी, `np.abs` या वर्ग से खुद लिखी हुई।\n3. ऐसी validation तस्वीरों पर accuracy जो औसत में शामिल नहीं थीं।\n4. एक वाक्य: 10 classes में तुक्के की accuracy क्या होती, और आपकी उससे कितनी आगे है।\n\nनियम: AI नहीं, पुरानी notebook नहीं। NumPy, Matplotlib, Pillow (`PIL`, यानी `Image.open` और `.convert`) और Python के `pathlib` के official docs देख सकते हैं। Search में ऊपर AI का लिखा जवाब दिखे तो उसे छोड़कर official page खोलिए। 45 मिनट पर रुक जाइए और बाक़ी 5 मिनट में लिखिए कि क्या याद था, क्या देखना पड़ा और कहाँ अटके।\n\nहो गया जब: चारों चीज़ें notebook में हों, या आपने साफ़ लिख लिया हो कि कौन-सी line याद नहीं आई।",
+     "res": "matplotlib-tutorials",
+     "part": "Quick start guide: figure और axes (सिर्फ़ तस्वीर दिखाने वाला हिस्सा भूलने पर)"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s18",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए; code वाले सवालों का output काग़ज़ पर निकालिए, चलाकर नहीं। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s19",
+     "type": "explain",
+     "title": "समझाइए: model = numbers + तुलना का नियम",
+     "minutes": 15,
+     "detail": "डायरी में, बिना कुछ देखे, 6-8 वाक्यों में किसी ऐसे client को समझाइए जो coding नहीं जानता: 'मेरे program ने अक्षर कैसे पहचाने, और वह कहाँ चूकता है?'\n\nये पाँच बातें आनी चाहिए: pixel, औसत तस्वीर, दूरी, baseline, और खिसके हुए अक्षर वाली कमज़ोरी। फिर एक वाक्य और: यहाँ 'training' में क्या हुआ, और model के अंदर कौन-से numbers जमा हैं?\n\nलिखने के बाद Concepts tab से मिलाइए और जो छूटा या ग़लत था उसे अलग रंग में जोड़िए।\n\nहो गया जब: पाँचों बातें सही अर्थ में आ चुकी हों और कोई भी शब्द बिना मतलब समझाए न छूटा हो।"
+    },
+    {
+     "id": "s20",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो cards खुद बनाइए: एक उस shape या axis पर जहाँ आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला, और एक अपने baseline के नतीजे पर (आगे: 'मेरे pixel baseline की test accuracy?', पीछे: आपका number)।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Array",
+   "hi": "एक ही तरह के numbers की तालिका",
+   "oneLine": "एक ही तरह के numbers की क्रम से सजी तालिका, जिस पर पूरा हिसाब एक साथ किया जा सकता है।",
+   "explain": "`np.array(Image.open(...))` ने तस्वीर को जिस चीज़ में बदला, वह NumPy का array है: numbers की तालिका जिसमें rows और columns होते हैं, और ज़रूरत हो तो और दिशाएँ भी।\n\nPython की list और array में दो बड़े फ़र्क़ हैं। पहला, array में सब numbers एक ही तरह (एक ही `dtype`) के होते हैं, जैसे सब `uint8` या सब `float64`; list में number, text, कुछ भी साथ रह सकता है। दूसरा, हिसाब का मतलब अलग है: `[1, 2] * 2` list को दोहराकर `[1, 2, 1, 2]` बनाता है, जबकि `np.array([1, 2]) * 2` हर number को दोगुना करके `[2 4]` देता है।\n\nएक ही dtype होने की वजह से numbers memory में सटकर रखे जा सकते हैं और NumPy उन पर एक साथ तेज़ हिसाब कर पाता है। आगे हर चीज़ array बनेगी: तस्वीर, आवाज़, शब्द, और model के अंदर के weights भी।",
+   "analogy": "अंडे की tray: हर खाना एक ही नाप का है और हर खाने में एक ही तरह की चीज़ है, इसलिए पूरी tray एक बार में उठ जाती है। List उस थैले जैसी है जिसमें आलू, साबुन और किताब साथ पड़े हैं; हर चीज़ अलग से निकालकर देखनी पड़ती है।",
+   "misconception": "ग़लतफ़हमी: array बस list का दूसरा नाम है। नहीं; `+` और `*` का मतलब ही बदल जाता है। दो lists का `+` उन्हें आगे-पीछे जोड़ता है, दो arrays का `+` एक जैसी जगह के numbers जोड़ता है।",
+   "deep": [
+    {
+     "res": "numpy-beginners",
+     "part": "'What is an array?' और 'Array fundamentals'"
+    },
+    {
+     "res": "google-ultraquick",
+     "part": "NumPy UltraQuick Tutorial (Colab): arrays बनाना और दो छोटे tasks; और अभ्यास चाहिए तो"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Shape",
+   "hi": "array का नाप",
+   "oneLine": "Array की हर दिशा में कितनी चीज़ें हैं, इसकी सूची; जैसे `(200, 32, 32)`।",
+   "explain": "एक अक्षर की shape `(32, 32)` थी: 32 rows, 32 columns। एक अक्षर की 200 तस्वीरें एक साथ रखीं तो `(200, 32, 32)`: पहली जगह बताती है कौन-सी तस्वीर, दूसरी कौन-सी row, तीसरी कौन-सा column। Shape को वाक्य की तरह पढ़िए: '200 तस्वीरें, हर एक 32 गुणा 32'।\n\nइन दिशाओं को **axis** कहते हैं और गिनती 0 से चलती है। `x.mean(axis=0)` ने `(200, 32, 32)` में से पहली दिशा समेट दी: 200 तस्वीरों का औसत लिया और एक `(32, 32)` तस्वीर बची। `mean(axis=(1, 2))` इसका उल्टा है: हर तस्वीर के अंदर के pixels समेट देता है और हर तस्वीर का एक number बचता है।\n\nDeep learning के बहुत सारे errors असल में shape के errors होते हैं। इसलिए आदत बनाइए: हर बड़े क़दम के बाद `print(x.shape)`, और चलाने से पहले अपना अंदाज़ा।",
+   "analogy": "एक society का पता: 5 towers, हर tower में 10 मंज़िलें, हर मंज़िल पर 4 flats, तो shape `(5, 10, 4)`। हर tower का कुल बिजली बिल जोड़ें तो मंज़िल और flat वाली दिशाएँ सिमट जाती हैं और 5 numbers बचते हैं।",
+   "misconception": "ग़लतफ़हमी: `axis=0` का मतलब है कि row वाला जवाब मिलेगा। असल में `axis=0` वह दिशा है जो **ग़ायब** होती है। `(3, 4)` की तालिका पर `sum(axis=0)` से 4 numbers आते हैं, 3 नहीं।",
+   "deep": [
+    {
+     "res": "numpy-beginners",
+     "part": "'Array attributes' और 'How do you know the shape and size of an array?'"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Pixel",
+   "hi": "तस्वीर का सबसे छोटा खाना",
+   "oneLine": "तस्वीर का एक खाना, जिसकी रोशनी एक number से लिखी जाती है।",
+   "explain": "आपने `print(a)` चलाया तो 32 rows और 32 columns में numbers दिखे। हर number एक pixel है, यानी तस्वीर का एक छोटा खाना। Grayscale में 0 का मतलब काला, 255 का मतलब सफ़ेद, और बीच के numbers grey के हल्के-गहरे shades।\n\n32 x 32 की तस्वीर में 1,024 pixels हैं। Computer के लिए 'क' की तस्वीर यही 1,024 numbers हैं, इससे ज़्यादा कुछ नहीं। 'शिरोरेखा' या 'घुमाव' जैसी कोई चीज़ उसमें लिखी नहीं है; ऐसा कोई भी मतलब किसी को इन numbers से निकालना पड़ता है।\n\nपता लिखने का क्रम याद रखिए: `a[row, column]`, यानी पहले ऊपर से कितना नीचे, फिर बाएँ से कितना दाएँ। `/ 255` करने के बाद वही pixels 0 से 1 के बीच आ जाते हैं; तस्वीर वही रहती है, सिर्फ़ नाप की इकाई बदलती है।",
+   "analogy": "Cricket stadium में दर्शक रंगीन कार्ड उठाकर एक बड़ी तस्वीर बनाते हैं। हर दर्शक सिर्फ़ अपना कार्ड जानता है; तस्वीर दूर बैठे इंसान को दिखती है। Pixel एक दर्शक है, और उसका number उसके कार्ड का रंग।",
+   "misconception": "ग़लतफ़हमी: ज़्यादा pixels मतलब model को ज़्यादा समझ। ज़्यादा pixels से बारीकी बढ़ती है और हिसाब भी; पर pixel अपने-आप यह नहीं बताता कि तस्वीर में क्या है। s7 में आपने 32x32 को 16x16 किया था: देखिए कि एक-चौथाई pixels में भी कितना कुछ पढ़ा जा सका।",
+   "lab": "lab-pixels",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 4: 'Pixels: The Foundations of Computer Vision'"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Grayscale",
+   "hi": "सिर्फ़ रोशनी वाली तस्वीर",
+   "oneLine": "ऐसी तस्वीर जिसमें हर pixel का एक ही number होता है: वह कितना चमकीला है।",
+   "explain": "Phone की रंगीन तस्वीर में हर pixel के तीन numbers होते हैं: लाल, हरा और नीला (RGB)। इसलिए 32 x 32 की रंगीन तस्वीर की shape `(32, 32, 3)` होती है। Grayscale में सिर्फ़ रोशनी बचती है, इसलिए shape `(32, 32)` है और numbers एक-तिहाई।\n\n`.convert('L')` यही करता है। वह तीनों का सीधा औसत नहीं लेता: हरे को सबसे ज़्यादा और नीले को सबसे कम वज़न देता है, क्योंकि हमारी आँख को हरा रंग ज़्यादा चमकीला लगता है। शुद्ध हरा pixel लगभग 150 बनता है और शुद्ध नीला सिर्फ़ 29।\n\nअक्षर पहचानने में रंग से कोई मदद नहीं मिलती: नीली स्याही का 'म' भी 'म' ही है। इसलिए grayscale ठीक है। पर पका और कच्चा टमाटर अलग करना हो तो रंग फेंकना सबसे काम की जानकारी फेंकना होगा।",
+   "analogy": "रंगीन तस्वीर तीन पन्नों की file है: लाल, हरा, नीला। Grayscale उन तीनों का एक पन्ने का सार है। सार छोटा है और जल्दी पढ़ा जाता है, पर उससे मूल रंग वापस नहीं बनाए जा सकते।",
+   "misconception": "ग़लतफ़हमी: `cmap='gray'` लिखने से तस्वीर grayscale बनती है। नहीं; `cmap` सिर्फ़ यह तय करता है कि एक-number वाले pixels screen पर किन रंगों में **दिखें**। उसे हटा दें तो तस्वीर रंग-बिरंगी दिखेगी, पर array के numbers वही रहेंगे।"
+  },
+  {
+   "id": "c5",
+   "term": "Indexing",
+   "hi": "पते से एक चीज़ उठाना",
+   "oneLine": "Array में किसी जगह का पता लिखकर वहाँ का number या हिस्सा निकालना।",
+   "explain": "`b[1, 2]` का मतलब है: row 1, column 2 वाला number। गिनती 0 से है, इसलिए यह दूसरी row और तीसरा column हुआ। `b[-1, -1]` आख़िरी row का आख़िरी number है।\n\nपता अधूरा लिखें तो पूरा हिस्सा मिलता है। `data[0]` की shape `(250, 32, 32)` है; `data[0][5]` उसमें से छठी तस्वीर है, shape `(32, 32)`। हर बार जब आप एक number से पता लिखते हैं, shape में से एक दिशा कम हो जाती है।\n\nएक और तरीका आपने s14 में इस्तेमाल किया: `pred[y_valid == c]`। यहाँ पता number नहीं, `True`/`False` की सूची है, और सिर्फ़ `True` वाली जगहें निकलती हैं। इसे **boolean mask** (हाँ-ना की छलनी) कहते हैं। 'सिर्फ़ ग़लत वाले', 'सिर्फ़ इस client वाले' जैसे हर सवाल का यही औज़ार है; p2m1 में pandas की filtering इसी विचार पर चलती है।",
+   "analogy": "Train की seat: coach S4, seat 23। दोनों बताएँ तो एक मुसाफ़िर मिलता है; सिर्फ़ coach बताएँ तो पूरा डिब्बा। Boolean mask वैसा है जैसे TTE कहे, \"जिनके पास waiting ticket है, वे सब आगे आएँ\"।",
+   "misconception": "ग़लतफ़हमी: `a[5, 20]` में 5 बाएँ से दाएँ वाली दूरी है, जैसे graph में x पहले आता है। Array में row पहले आती है: 5 ऊपर से नीचे है और 20 बाएँ से दाएँ।",
+   "deep": [
+    {
+     "res": "campusx-dsmp-free",
+     "part": "'Session 13 - Numpy Fundamentals' में indexing वाला हिस्सा (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Slicing",
+   "hi": "टुकड़ा काटना",
+   "oneLine": "`start:stop:step` लिखकर array का एक पूरा टुकड़ा निकालना।",
+   "explain": "`x[:200]` का मतलब है शुरू से 200 तस्वीरें (जगह 0 से 199), और `x[200:]` मतलब जगह 200 से आख़िर तक। `stop` वाली जगह खुद शामिल नहीं होती, इसलिए `:200` और `200:` मिलकर सब तस्वीरें देते हैं: न कोई छूटती है, न दोहराई जाती है। आपने इसी से training और validation अलग किए।\n\nहर दिशा का टुकड़ा अलग लिखा जाता है: `img[2:30, 2:30]` बीच का 28 x 28 है। तीसरा हिस्सा क़दम है: `img[::2, ::2]` हर दूसरा pixel, और `img[:, ::-1]` उल्टे क़दम से चलकर आईने वाली तस्वीर।\n\nSlicing में दिशा बनी रहती है, indexing में नहीं: `x[0:1]` की shape `(1, 32, 32)` है और `x[0]` की `(32, 32)`।\n\nऔर वह जाल याद रखिए: slice एक view है, उसी memory की खिड़की। उसमें बदलाव करेंगे तो मूल array बदलेगा। अलग चाहिए तो `.copy()`।",
+   "analogy": "Bread की loaf में से \"slice 3 से 7 तक\" निकालना: आप एक-एक टुकड़े का नाम नहीं लेते, शुरुआत और अंत बताते हैं। फ़र्क़ बस इतना है कि NumPy टुकड़ा काटकर अलग नहीं करता, वह उसी loaf के उतने हिस्से पर उँगली रख देता है।",
+   "misconception": "ग़लतफ़हमी: slice बदलने से मूल data सुरक्षित रहता है, जैसा Python की list में होता है। List की slice नई list है; NumPy की slice उसी array का हिस्सा है, इसलिए `corner[:] = 1` ने पूरी तस्वीर का कोना सफ़ेद कर दिया।",
+   "deep": [
+    {
+     "res": "numpy-beginners",
+     "part": "'Indexing and slicing'"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Broadcasting",
+   "hi": "छोटी shape को फैलाकर मिलाना",
+   "oneLine": "अलग shape के arrays पर हिसाब करते समय NumPy का छोटी वाली को अपने-आप फैलाकर मिला देना।",
+   "explain": "`means - image` में `means` की shape `(3, 32, 32)` थी और `image` की `(32, 32)`। फिर भी घटाव चला: NumPy ने एक ही तस्वीर को तीनों औसत तस्वीरों में से घटाया, जैसे उसकी तीन copies हों। असल में copies नहीं बनतीं, इसलिए memory बचती है। यही broadcasting है।\n\nनियम एक ही है। दोनों shapes को दाईं तरफ़ से मिलाइए। हर जगह या तो numbers बराबर हों, या एक 1 हो, या वह जगह हो ही नहीं। `(200, 32, 32)` और `(32, 32)` चलता है। `(200, 32, 32)` और `(3, 32, 32)` नहीं चलता: 200 और 3 न बराबर हैं, न उनमें से कोई 1 है। `X[:, None]` से shape `(200, 1, 32, 32)` हुई तो 1 फैलकर 3 बन गया और नतीजा `(200, 3, 32, 32)` आया।\n\n`img / 255` भी broadcasting है: एक अकेला number पूरे array पर फैल गया।",
+   "analogy": "दुकानदार हर चीज़ पर एक ही 18% GST लगाता है। वह GST की 200 पर्चियाँ नहीं छापता; एक ही दर हर चीज़ पर लग जाती है। पर अगर 200 चीज़ें हों और 3 अलग दरें, तो वह पूछेगा: कौन-सी दर किस पर?",
+   "misconception": "ग़लतफ़हमी: error न आए तो हिसाब सही है। Broadcasting कई बार चुपचाप ग़लत दिशा में फैल जाता है: `flat * ramp` और `flat * ramp[:, None]` दोनों चले, पर एक में रोशनी बाएँ से दाएँ बढ़ी और दूसरे में ऊपर से नीचे। इसलिए shape के साथ नतीजा भी देखिए।",
+   "deep": [
+    {
+     "res": "numpy-beginners",
+     "part": "'Broadcasting'"
+    },
+    {
+     "res": "fastbook",
+     "part": "Chapter 4: 'Computing Metrics Using Broadcasting'"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Vectorization",
+   "hi": "पूरे array पर एक साथ हिसाब",
+   "oneLine": "हर number पर Python का loop चलाने की जगह पूरे array पर एक ही operation लिखना।",
+   "explain": "`slow` ने 1,024 pixels पर एक-एक करके loop चलाया; `fast` ने एक line में वही जवाब दिया: `np.abs(x - y).mean()`। आपने खुद नापा कि फ़र्क़ कितना बड़ा है।\n\nवजह यह है: loop में हर बार Python को देखना पड़ता है कि यह चीज़ किस तरह की है, इस पर `-` का क्या मतलब है, और नतीजा कहाँ रखना है। Array में सब numbers एक ही तरह के हैं और सटकर रखे हैं, इसलिए NumPy यह जाँच एक बार करता है और फिर पहले से बने तेज़ code (ज़्यादातर C भाषा में) से सारे numbers निपटा देता है।\n\nLoop पूरी तरह बुरा नहीं है। s13 में हमने 46 औसत तस्वीरों पर loop रखा, ताकि memory न भरे, और अंदर के लाखों pixels का काम NumPy को दिया। नियम यह बनाइए: **बाहर का छोटा loop ठीक है, pixels वाला अंदर का loop नहीं।** GPU इसी विचार को और आगे ले जाता है।",
+   "analogy": "100 parcels भेजने हैं। एक तरीका: हर parcel के लिए अलग से courier office जाना। दूसरा: सबको एक गाड़ी में रखकर एक चक्कर लगाना। हर parcel का काम उतना ही है; बचत बार-बार आने-जाने की है।",
+   "misconception": "ग़लतफ़हमी: vectorized code में loop होता ही नहीं। Loop होता है, पर Python के बाहर, तेज़ compiled code में। इसलिए दोनों का जवाब एक ही आता है; सिर्फ़ रफ़्तार बदलती है।",
+   "deep": [
+    {
+     "res": "campusx-dsmp-free",
+     "part": "NumPy वाले sessions में array और list की रफ़्तार की तुलना (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Distance (L1/L2)",
+   "hi": "दो arrays के बीच की दूरी",
+   "oneLine": "दो तस्वीरें कितनी अलग हैं, इसे एक number में बताने का तरीका।",
+   "explain": "दो तस्वीरों को मिलाने के लिए पहले हर pixel का फ़र्क़ निकालिए। सीधे उनका औसत नहीं ले सकते, क्योंकि +5 और -5 मिलकर 0 बन जाते हैं और अलग तस्वीरें एक जैसी लगने लगती हैं। इसलिए minus हटाना ज़रूरी है, और उसके दो तरीके हैं।\n\n**L1:** हर फ़र्क़ का absolute value (minus का निशान हटाकर) लीजिए, फिर औसत: `np.abs(x - y).mean()`।\n\n**L2:** हर फ़र्क़ का वर्ग लीजिए, औसत निकालिए, फिर वर्गमूल: `np.sqrt(((x - y) ** 2).mean())`।\n\nफ़र्क़ यह है कि वर्ग बड़े फ़र्क़ को बहुत बड़ा बना देता है: 4 का वर्ग 16, पर 1 का वर्ग 1। इसलिए एक-दो pixels बहुत अलग हों तो L2 ज़्यादा सज़ा देता है; L1 सब फ़र्क़ सीधे अनुपात में गिनता है।\n\nकई किताबों में L1 और L2 में औसत की जगह जोड़ होता है। सब तस्वीरों में pixels की गिनती बराबर हो तो इससे जवाब नहीं बदलता: जोड़ लें या औसत, सबसे क़रीब वही तस्वीर निकलती है।",
+   "analogy": "दुकान के हिसाब में हर ग्राहक के बिल की ग़लती जोड़नी है। L1: \"कुल कितने ₹ की गड़बड़ हुई\"। L2 वह सख़्त मालिक है जिसे ₹1 की चार ग़लतियों से कम, पर एक ही ₹4 की ग़लती से बहुत ज़्यादा परेशानी है।",
+   "misconception": "ग़लतफ़हमी: दूरी कम मतलब चीज़ वही। दूरी सिर्फ़ एक ही जगह के pixels मिलाती है। वही अक्षर दो pixels खिसक जाए तो दूरी बहुत बढ़ सकती है, हालाँकि आपके लिए कुछ नहीं बदला।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 4: 'First Try: Pixel Similarity' में L1 और L2 (RMSE) वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "term": "Baseline",
+   "hi": "तुलना का पहला पैमाना",
+   "oneLine": "सबसे सीधा तरीका जिसका नतीजा पहले नाप लिया जाता है, ताकि हर बड़े model को उससे तौला जा सके।",
+   "explain": "आपका 'औसत और दूरी' वाला classifier एक baseline है: बनाने में कम मेहनत, समझने में साफ़, और उसका number नापा हुआ। अब p1m5 में neural network कोई भी accuracy दे, आपके पास पूछने को सवाल है: baseline से कितना आगे?\n\nएक baseline और भी नीचे है: शुद्ध तुक्का। 46 बराबर classes में तुक्के से लगभग $1/46 \\approx 2.2\\%$ सही होते हैं। अक्षर पहचानने के आपके पहले model की असली क़ीमत इन दोनों से तुलना करके दिखती है।\n\nयह सीधा-सादा तरीका भी सचमुच एक [[Model]] है। उसके अंदर 46 x 1,024 = 47,104 numbers जमा हैं (औसत तस्वीरें), जो data से निकले; और एक नियम है: सबसे कम दूरी वाले को चुनना। **Model = numbers + तुलना का नियम।** (किसी समूह के औसत को centroid भी कहते हैं; p2m8 में यह फिर मिलेगा।) Neural network में भी numbers data से ही आते हैं; फ़र्क़ यह है कि वे सीधे औसत से नहीं, धीरे-धीरे ग़लती घटाकर मिलते हैं।",
+   "analogy": "महँगा ad campaign चलाने से पहले आप देखते हैं कि बिना किसी campaign के रोज़ कितने leads आते हैं। वही baseline है। उसके बिना \"campaign से 50 leads आए\" का कोई मतलब नहीं निकलता।",
+   "misconception": "ग़लतफ़हमी: baseline कमज़ोर तरीका है, इसलिए उस पर समय लगाना बेकार है। कई बार बड़ा model baseline से मुश्किल से ही आगे निकलता है; यह बात baseline नापे बिना पता ही नहीं चलती, और ख़र्च पहले हो जाता है।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 4: 'First Try: Pixel Similarity' में baseline की व्याख्या"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "औसत तस्वीर: जगह-जगह का mean",
+   "need": "s4 और s12 में `x.mean(axis=0)` ने सैकड़ों तस्वीरों से एक तस्वीर बनाई। यहाँ वही काम तीन बहुत छोटी तस्वीरों पर हाथ से।",
+   "explain": "औसत यानी mean: सब numbers जोड़िए और गिनती से भाग दीजिए। 3, 5 और 10 का mean $(3 + 5 + 10) / 3 = 6$ है।\n\nतस्वीरों के औसत में हर **जगह** का अलग mean निकलता है: सब तस्वीरों के ऊपर-बाएँ वाले pixels का mean नई तस्वीर का ऊपर-बाएँ वाला pixel बनता है, और इसी तरह हर जगह। इसलिए जवाब एक number नहीं, उसी नाप की एक तस्वीर है।\n\n$$\\text{mean}[r, c] = \\frac{\\text{img}_1[r, c] + \\text{img}_2[r, c] + \\dots + \\text{img}_n[r, c]}{n}$$\n\nयहाँ $r$ row है, $c$ column और $n$ तस्वीरों की गिनती।",
+   "res": "campusx-dsmp-free",
+   "part": "'Session 13 - Numpy Fundamentals' में mean और axis वाला हिस्सा",
+   "handTask": "2x2 की तीन तस्वीरें हैं (numbers 0 से 9 तक):\n\n```python\nimg1 = [[0, 9], [0, 9]]\nimg2 = [[0, 9], [3, 6]]\nimg3 = [[3, 6], [0, 9]]\n```\n\n(क) औसत तस्वीर के चारों numbers निकालिए। (ख) तीनों को stack करने पर shape क्या होगी, और `mean(axis=0)` के बाद? (ग) बिना axis के `mean()` क्या देगा?",
+   "answer": "(क) ऊपर-बाएँ: $(0 + 0 + 3)/3 = 1$। ऊपर-दाएँ: $(9 + 9 + 6)/3 = 8$। नीचे-बाएँ: $(0 + 3 + 0)/3 = 1$। नीचे-दाएँ: $(9 + 6 + 9)/3 = 8$। औसत तस्वीर: `[[1, 8], [1, 8]]`। तीनों में दाईं तरफ़ चमकीली खड़ी रेखा थी; औसत में वही बची और बीच के छोटे फ़र्क़ धुँधले हो गए।\n\n(ख) Stack की shape `(3, 2, 2)`; `mean(axis=0)` के बाद `(2, 2)`।\n\n(ग) सब 12 numbers का एक ही औसत: $54 / 12 = 4.5$। यह तस्वीर नहीं, एक number है; इसमें रेखा कहाँ थी, यह जानकारी मिट गई।"
+  },
+  {
+   "id": "m2",
+   "topic": "दो तस्वीरों की दूरी: L1 और L2",
+   "need": "`predict` ने नई तस्वीर की हर औसत तस्वीर से दूरी निकालकर सबसे छोटी चुनी। Classifier का पूरा फ़ैसला इसी हिसाब पर टिका है।",
+   "explain": "Absolute value का मतलब है minus का निशान हटाना: $|-3| = 3$ और $|3| = 3$। वर्ग मतलब number को उसी से गुणा: $(-3)^2 = 9$। दोनों का काम यही है कि ऊपर और नीचे के फ़र्क़ एक-दूसरे को काट न दें।\n\n$n$ pixels वाली तस्वीरों $x$ और $y$ के लिए, जहाँ $\\sum$ का मतलब है सब pixels पर जोड़ना:\n\n$$\\text{L1} = \\frac{1}{n}\\sum |x_i - y_i| \\qquad \\text{L2} = \\sqrt{\\frac{1}{n}\\sum (x_i - y_i)^2}$$\n\nL2 में आख़िर का वर्गमूल number को वापस pixel की इकाई में ले आता है। L2 के इस औसत वाले रूप को RMSE भी कहते हैं (root mean squared error)।",
+   "res": "fastbook",
+   "part": "Chapter 4: 'First Try: Pixel Similarity' में L1 और L2 का हिसाब",
+   "handTask": "नई तस्वीर और दो औसत तस्वीरें:\n\n```python\nnew    = [[5, 3], [2, 6]]\nmean_a = [[1, 3], [2, 6]]\nmean_b = [[3, 4], [1, 5]]\n```\n\nदोनों औसत तस्वीरों से L1 और L2 निकालिए। L1 किसे चुनेगा, L2 किसे?",
+   "answer": "**A से फ़र्क़:** $5-1=4$, $3-3=0$, $2-2=0$, $6-6=0$।\n\nL1 $= (4 + 0 + 0 + 0)/4 = 1$\n\nL2 $= \\sqrt{(16 + 0 + 0 + 0)/4} = \\sqrt{4} = 2$\n\n**B से फ़र्क़:** $5-3=2$, $3-4=-1$, $2-1=1$, $6-5=1$।\n\nL1 $= (2 + 1 + 1 + 1)/4 = 5/4 = 1.25$\n\nL2 $= \\sqrt{(4 + 1 + 1 + 1)/4} = \\sqrt{1.75} \\approx 1.32$\n\nL1 में A क़रीब है ($1 < 1.25$), L2 में B क़रीब है ($1.32 < 2$)। कारण: A से सिर्फ़ एक pixel अलग है पर बहुत ज़्यादा, और वर्ग उस एक बड़े फ़र्क़ को 16 बना देता है। B से चारों pixels थोड़े-थोड़े अलग हैं। कौन-सी दूरी बेहतर है, यह गणित से नहीं, validation पर नापकर तय होता है।"
+  },
+  {
+   "id": "m3",
+   "topic": "खिसकी हुई रेखा: दूरी की सबसे बड़ी कमज़ोरी",
+   "need": "s14 में अक्षर को कुछ pixels खिसकाने पर जवाब बदल सकता है। इस छोटे हिसाब से कारण दिखता है।",
+   "explain": "L1 और L2 सिर्फ़ **एक ही जगह** के pixels की तुलना करते हैं: row 2 column 1 की row 2 column 1 से। उन्हें यह नहीं पता कि बगल का pixel 'लगभग वही जगह' है। इसलिए रेखा एक column खिसक जाए तो ग़लती दो बार गिनी जाती है: जहाँ रेखा थी वहाँ भी, और जहाँ आ गई वहाँ भी।\n\nनीचे के हिसाब में एक ख़ाली तस्वीर से भी तुलना कीजिए। जवाब चौंका सकता है।",
+   "handTask": "4x4 की तस्वीर में एक खड़ी रेखा है: column 1 के चारों pixels 1 हैं, बाक़ी सब 0 (columns की गिनती 0 से)। दूसरी तस्वीर में वही रेखा column 2 में है। तीसरी तस्वीर पूरी ख़ाली है (सब 0)।\n\nपहली तस्वीर की L1 और L2 दूरी (क) खिसकी हुई रेखा से और (ख) ख़ाली तस्वीर से निकालिए। Classifier पहली तस्वीर को किसके ज़्यादा क़रीब मानेगा?",
+   "answer": "(क) खिसकी हुई रेखा से: column 1 के 4 और column 2 के 4, कुल 8 pixels में फ़र्क़ 1 है; बाक़ी 8 में 0। L1 $= 8/16 = 0.5$। L2 $= \\sqrt{8/16} = \\sqrt{0.5} \\approx 0.707$।\n\n(ख) ख़ाली तस्वीर से: सिर्फ़ column 1 के 4 pixels अलग हैं। L1 $= 4/16 = 0.25$। L2 $= \\sqrt{4/16} = 0.5$।\n\nदोनों दूरियों में ख़ाली तस्वीर ज़्यादा क़रीब निकली, जबकि आपकी नज़र में खिसकी हुई रेखा 'वही चीज़' है। इसी कमज़ोरी का एक बड़ा इलाज convolution है, जो p3m6 में आएगा: वह छोटे-छोटे आकार को तस्वीर में हर जगह ढूँढता है।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "predict",
+   "q": "यह code क्या छापेगा? पहले तीनों shapes काग़ज़ पर लिखिए।",
+   "code": "import numpy as np\nx = np.zeros((200, 32, 28))\nprint(x[0].shape)\nprint(x[:, 0].shape)\nprint(x.mean(axis=0).shape)",
+   "answer": "(32, 28)\n(200, 28)\n(32, 28)",
+   "why": "`x[0]` पहली दिशा (तस्वीर) को एक number से पकड़ता है, इसलिए वह दिशा हट जाती है। `x[:, 0]` में सब तस्वीरें रहती हैं पर row वाली दिशा हटती है: हर तस्वीर की पहली row। `mean(axis=0)` तस्वीरों वाली दिशा समेटकर एक औसत तस्वीर देता है। पहली और तीसरी shape एक है, पर मतलब अलग: एक असली तस्वीर है, दूसरी औसत तस्वीर।"
+  },
+  {
+   "id": "q2",
+   "type": "predict",
+   "q": "दोनों arrays `uint8` हैं (0 से 255 तक के पूरे numbers)। Output क्या होगा?",
+   "code": "import numpy as np\na = np.array([50, 120], dtype=np.uint8)\nb = np.array([60, 100], dtype=np.uint8)\nprint(a - b)",
+   "answer": "[246  20]",
+   "why": "$50 - 60 = -10$, पर `uint8` में minus वाले numbers नहीं होते; गिनती घूमकर $256 - 10 = 246$ बन जाती है। दूसरा $120 - 100 = 20$ ठीक है। कोई error नहीं आता, इसलिए यह जाल ख़तरनाक है। तस्वीरें घटाने से पहले `/ 255` या `.astype(float)` कीजिए।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "q": "नई तस्वीर `[[9, 0], [9, 0]]` है और एक औसत तस्वीर `[[6, 1], [8, 4]]`। दोनों के बीच L1 दूरी (absolute फ़र्क़ों का औसत) कितनी है?",
+   "answer": 2.25,
+   "tolerance": 0.01,
+   "unit": "",
+   "why": "फ़र्क़: $9-6=3$, $0-1=-1$, $9-8=1$, $0-4=-4$। Minus हटाकर $3+1+1+4=9$, और $9/4 = 2.25$। अगर आपका जवाब $-0.25$ आया तो आपने minus हटाए बिना औसत ले लिया; 9 आया तो भाग देना छूट गया।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "q": "`X` की shape `(4600, 32, 32)` है और `means` की `(46, 32, 32)`। `X - means` लिखने पर क्या होगा?",
+   "options": [
+    "`(4600, 46, 32, 32)` shape का array मिलेगा, जिसमें हर तस्वीर से हर औसत तस्वीर घटी होगी",
+    "Error आएगा, क्योंकि 4600 और 46 न बराबर हैं और न उनमें से कोई 1 है",
+    "हर तस्वीर से उसी के सही अक्षर वाली औसत तस्वीर घट जाएगी",
+    "पहली 46 तस्वीरों से औसत तस्वीरें घटेंगी और बाक़ी वैसी ही रहेंगी"
+   ],
+   "answer": 1,
+   "why": "Broadcasting दाईं तरफ़ से मिलाता है: 32 और 32 ठीक, फिर 32 और 32 ठीक, फिर 4600 और 46: बेमेल। 4600 ठीक 46 का 100 गुना है, पर NumPy ऐसे नहीं फैलाता; सिर्फ़ 1 फैलता है। पहले विकल्प वाला नतीजा `X[:, None] - means` से मिलता है, जिसमें shape `(4600, 1, 32, 32)` हो जाती है। और NumPy को सही अक्षर का पता ही नहीं है, इसलिए तीसरा विकल्प हो ही नहीं सकता।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "q": "Client के product की रंगीन photo का array `photo` है, shape `(600, 800, 3)`: 600 rows, 800 columns, 3 रंग। आपको तस्वीर का सिर्फ़ **बायाँ आधा** हिस्सा चाहिए। कौन-सी line सही है?",
+   "options": [
+    "`photo[:300]`",
+    "`photo[:400]`",
+    "`photo[:, :400]`",
+    "`photo[:, 400]`"
+   ],
+   "answer": 2,
+   "why": "बायाँ आधा मतलब सारी rows (`:`) और पहले 400 columns (`:400`); रंग वाली दिशा अपने-आप पूरी रहती है और shape `(600, 400, 3)` आती है। `photo[:300]` ऊपर का आधा है, `photo[:400]` ऊपर की 400 rows। `photo[:, 400]` टुकड़ा नहीं, सिर्फ़ एक column है; `:` छूटने से यही भूल होती है।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "q": "3-3 pixels की तीन औसत तस्वीरों वाला छोटा classifier। दोनों lines में क्या छपेगा?",
+   "code": "import numpy as np\nmeans = np.array([[0, 0, 0], [9, 9, 9], [0, 9, 0]])\nimg = np.array([2, 9, 1])\nd = np.abs(means - img).mean(axis=1)\nprint(d)\nprint(d.argmin())",
+   "answer": "[4. 5. 1.]\n2",
+   "why": "पहली औसत तस्वीर से $(2+9+1)/3 = 4$, दूसरी से $(7+0+8)/3 = 5$, तीसरी से $(2+0+1)/3 = 1$। `axis=1` ने हर औसत तस्वीर के तीनों pixels समेटे, इसलिए तीन दूरियाँ बचीं। `argmin()` सबसे छोटा number (1) नहीं, उसकी **जगह** देता है: जगह 2, यानी तीसरी औसत तस्वीर, क्योंकि गिनती 0 से है।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "q": "10 अंकों का dataset है और हर अंक की बराबर तस्वीरें हैं। Validation में 1,500 तस्वीरें हैं। जो program तस्वीर देखे बिना हर बार random अंक बोल दे, वह औसतन कितनी तस्वीरों पर सही होगा?",
+   "answer": 150,
+   "tolerance": 0,
+   "unit": "तस्वीरें",
+   "why": "10 बराबर classes में तुक्का सही होने की संभावना $1/10$ है: $1500 \\times 0.1 = 150$। यही सबसे निचला पैमाना है। 46 classes में यही हिस्सा $1/46$, यानी लगभग 2.2% होता है; इसलिए class की गिनती जाने बिना किसी accuracy को अच्छा या बुरा नहीं कहा जा सकता।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "q": "एक client चाहता है कि scan किए हुए दस्तावेज़ों में उसका logo पहचाना जाए। आपने logo की औसत तस्वीर और L2 दूरी से classifier बनाया। वही साफ़ logo कुछ scans में 6 pixels दाईं तरफ़ है और वहाँ जवाब ग़लत आ रहा है। सबसे सही कारण क्या है?",
+   "options": [
+    "L2 हर pixel की तुलना सिर्फ़ उसी जगह के pixel से करता है; खिसकने पर रेखाएँ बेमेल हो जाती हैं",
+    "L2 में वर्ग होता है; L1 लगाने से खिसकने का असर ख़त्म हो जाएगा",
+    "खिसकने से pixels के numbers बदलकर 255 से ऊपर चले जाते हैं",
+    "औसत में तस्वीरें कम हैं; वैसी ही और सीधी तस्वीरें जोड़ने से यह ठीक हो जाएगा"
+   ],
+   "answer": 0,
+   "why": "दूरी को जगह का पता है, आकार का नहीं: logo वही है, पर उसके चमकीले pixels अब उन खानों में हैं जहाँ औसत तस्वीर में background था। L1 में भी तुलना जगह-से-जगह की ही है, इसलिए समस्या बनी रहती है। खिसकाने से numbers की क़ीमत नहीं, सिर्फ़ जगह बदलती है। और सीधी तस्वीरें जोड़ने से औसत तस्वीर उसी जगह और पक्की होती है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "q": "एक vendor कहता है: \"हमारा AI model हाथ से लिखे अंकों पर 84% सही है, ₹40,000 महीना।\" उन्हीं validation तस्वीरों पर आपका औसत-तस्वीर वाला baseline 82% सही है। सबसे समझदार निष्कर्ष क्या है?",
+   "options": [
+    "84% ऊँचा number है, इसलिए model ले लेना चाहिए",
+    "Baseline का 82% आना बताता है कि baseline के code में गड़बड़ है",
+    "Baseline AI नहीं है, इसलिए दोनों की तुलना नहीं की जा सकती",
+    "Model इस नाप पर baseline से सिर्फ़ 2 percentage points आगे है; पूछना चाहिए कि इतना फ़ायदा ₹40,000 महीने के लायक़ है या नहीं"
+   ],
+   "answer": 3,
+   "why": "84% अकेले कुछ नहीं बताता; मतलब तुलना से निकलता है। Baseline का काम ही यह दिखाना है कि महँगे तरीके ने कितना **अतिरिक्त** दिया। दोनों एक ही तस्वीरों पर एक ही काम कर रहे हैं, इसलिए तुलना जायज़ है। सीधा तरीका अच्छा निकले तो वह bug का सबूत नहीं; हो सकता है काम ही उतना मुश्किल न हो।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "q": "औसत तस्वीर बनाते समय आपने हर अक्षर के लिए `x.mean(axis=0)` की जगह ग़लती से `x.mean()` लिख दिया। फिर `X_valid - means[c]` वाला बाक़ी code चलाया। क्या होगा?",
+   "options": [
+    "Shape का error आएगा और code रुक जाएगा",
+    "Accuracy वही रहेगी, क्योंकि औसत तो औसत है",
+    "Code चलेगा, पर हर अक्षर की पहचान एक ही grey number रह जाएगी, इसलिए शक्ल की जानकारी मिट जाएगी और accuracy गिरेगी",
+    "Code चलेगा और सिर्फ़ धीमा होगा"
+   ],
+   "answer": 2,
+   "why": "`x.mean()` पूरे array का एक number देता है। अकेला number किसी भी shape पर फैल जाता है (broadcasting), इसलिए कोई error नहीं आता: `means[c]` मानो एक रंग की सपाट तस्वीर बन गई। अब तुलना यह नहीं रही कि रेखाएँ कहाँ हैं, मोटे तौर पर इतनी ही रही कि तस्वीर कुल मिलाकर कितनी चमकीली है। Error न आना सही होने का सबूत नहीं है; `means.shape` छापते तो `(46,)` देखकर पकड़ लेते।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "q": "अपने शब्दों में लिखिए: आपके pixel baseline के अंदर कौन-से numbers जमा हैं, वे कहाँ से आए, और नई तस्वीर आने पर वह जवाब कैसे चुनता है? इसे model क्यों कहा जा सकता है?",
+   "rubric": [
+    "जमा numbers: हर अक्षर की एक औसत तस्वीर (46 औसत तस्वीरें, हर एक में 32 x 32 pixels)",
+    "ये numbers training की तस्वीरों से निकले, किसी ने हाथ से नहीं लिखे",
+    "नई तस्वीर की हर औसत तस्वीर से दूरी निकाली जाती है (L1 या L2)",
+    "सबसे छोटी दूरी वाला अक्षर जवाब बनता है",
+    "Model = data से मिले numbers + उन्हें इस्तेमाल करने का नियम"
+   ],
+   "model": "मेरे baseline में 46 औसत तस्वीरें जमा हैं, हर एक में 32 x 32 यानी 1,024 numbers। ये मैंने हाथ से नहीं लिखीं: हर अक्षर की training वाली तस्वीरों का जगह-जगह औसत लेने से बनीं। नई तस्वीर आती है तो program हर औसत तस्वीर से उसका pixel-दर-pixel फ़र्क़ निकालकर एक दूरी बनाता है, और जिस अक्षर की दूरी सबसे छोटी हो वही जवाब देता है। यह model है क्योंकि इसमें दोनों चीज़ें हैं: data से आए numbers, और उनसे जवाब निकालने का एक तय नियम।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "q": "औसत तस्वीर धुँधली क्यों दिखती है, और जो अक्षर लोग कई अलग तरीकों से लिखते हैं उस पर यह classifier ज़्यादा क्यों चूक सकता है? एक ठोस मिसाल दीजिए।",
+   "rubric": [
+    "हर इंसान रेखा थोड़ी अलग जगह, मोटाई या झुकाव में लिखता है",
+    "औसत तस्वीर में जिस pixel पर कुछ ही तस्वीरों में रेखा है, वहाँ बीच का grey number बनता है",
+    "लिखने के दो अलग ढंग हों तो औसत तस्वीर दोनों के बीच की ऐसी शक्ल बनती है जो किसी एक से ठीक नहीं मिलती",
+    "इसलिए सही अक्षर से भी दूरी बढ़ जाती है और कोई दूसरा अक्षर ज़्यादा क़रीब निकल सकता है"
+   ],
+   "model": "हर इंसान अक्षर थोड़ा अलग लिखता है: रेखा कभी एक pixel बाएँ, कभी मोटी, कभी टेढ़ी। जिस pixel पर आधी तस्वीरों में रेखा है और आधी में नहीं, उसका औसत बीच का grey number बनता है, इसलिए किनारे धुँधले दिखते हैं। अगर किसी अक्षर को आधे लोग एक ढंग से लिखें और आधे दूसरे ढंग से, जैसे ९ की पूँछ कोई सीधी और कोई घुमाकर बनाए, तो औसत तस्वीर में दोनों ढंग हल्के-हल्के दिखेंगे और वह किसी असली तस्वीर जैसी नहीं होगी। तब सही अक्षर की तस्वीर भी अपनी औसत तस्वीर से दूर निकलती है और कोई दूसरा अक्षर बाज़ी मार सकता है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "32x32 की grayscale तस्वीर computer के लिए क्या है?",
+   "back": "1,024 numbers की तालिका; हर number एक pixel की रोशनी।",
+   "concept": "c3"
+  },
+  {
+   "id": "k2",
+   "front": "`a[5, 20]` में 5 क्या है और 20 क्या?",
+   "back": "5 = row (ऊपर से नीचे), 20 = column (बाएँ से दाएँ)।",
+   "concept": "c5"
+  },
+  {
+   "id": "k3",
+   "front": "Shape `(200, 32, 32)` पर `mean(axis=0)` की shape क्या होगी?",
+   "back": "`(32, 32)`: जो axis लिखते हैं, वही दिशा ग़ायब होती है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "`[1, 2] * 2` और `np.array([1, 2]) * 2` में क्या फ़र्क़ है?",
+   "back": "List दोहराती है: `[1, 2, 1, 2]`। Array हर number दोगुना करता है: `[2 4]`।",
+   "concept": "c1"
+  },
+  {
+   "id": "k5",
+   "front": "तस्वीरें घटाने से पहले `/ 255` या float में बदलना क्यों ज़रूरी है?",
+   "back": "`uint8` में 0 से नीचे जाने पर number घूम जाता है: 10 - 20 = 246, बिना किसी error के।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "`img[:, ::-1]` तस्वीर के साथ क्या करता है?",
+   "back": "दाएँ-बाएँ पलट देता है, जैसे आईने में।",
+   "concept": "c6"
+  },
+  {
+   "id": "k7",
+   "front": "NumPy की slice बदली तो मूल array भी क्यों बदल गया?",
+   "back": "Slice नई copy नहीं, उसी memory की खिड़की (view) है। अलग चाहिए तो `.copy()`।",
+   "concept": "c6"
+  },
+  {
+   "id": "k8",
+   "front": "Broadcasting कब चलता है?",
+   "back": "दाईं तरफ़ से मिलाने पर हर जगह numbers बराबर हों, या एक 1 हो, या वह जगह हो ही नहीं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k9",
+   "front": "Vectorized code Python loop से तेज़ क्यों है?",
+   "back": "एक ही dtype के सटे हुए numbers पर पूरा काम तेज़ compiled code में होता है; हर number पर Python की जाँच नहीं होती।",
+   "concept": "c8"
+  },
+  {
+   "id": "k10",
+   "front": "L1 और L2 में बड़े फ़र्क़ को ज़्यादा सज़ा कौन देता है, और क्यों?",
+   "back": "L2, क्योंकि वह फ़र्क़ का वर्ग लेता है: 4 का 16, पर 1 का 1।",
+   "concept": "c9"
+  },
+  {
+   "id": "k11",
+   "front": "वही अक्षर 3 pixels खिसका और pixel-दूरी वाला classifier चूक गया। क्यों?",
+   "back": "दूरी सिर्फ़ एक ही जगह के pixels मिलाती है; आकार वही है, यह उसे पता नहीं चलता।",
+   "concept": "c9"
+  },
+  {
+   "id": "k12",
+   "front": "कोई कहे \"हमारा model 90% सही है\", तो पहला सवाल क्या?",
+   "back": "उसी data पर सीधे-सादे baseline (और तुक्के) की accuracy कितनी है?",
+   "concept": "c10"
+  },
+  {
+   "id": "k13",
+   "front": "Pixel baseline में model के दो हिस्से कौन-से हैं?",
+   "back": "Data से मिले numbers (औसत तस्वीरें) और तुलना का नियम (सबसे कम दूरी)।",
+   "concept": "c10"
+  },
+  {
+   "id": "k14",
+   "front": "PNG तस्वीर की file को grayscale NumPy array में कैसे बदलते हैं?",
+   "back": "`from PIL import Image`, फिर `np.array(Image.open(पता).convert('L'))`।",
+   "concept": "c1"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Kaggle notebook से 10 Devanagari अंकों का classifier बनाइए जो सिर्फ़ औसत तस्वीर और pixel की दूरी से चले, और ऐसी तस्वीरों पर accuracy छापिए जो औसत में शामिल नहीं थीं।",
+  "criteria": [
+   "AI और पुरानी notebook के बिना (NumPy, Matplotlib, Pillow और `pathlib` के official docs देख सकते हैं)",
+   "45 मिनट के अंदर",
+   "10 औसत तस्वीरें दिखाई गई हों और `means.shape` में `(10, 32, 32)` छपे",
+   "दूरी का code खुद लिखा हो और pixels पर Python loop न हो",
+   "Accuracy के साथ तुक्के की accuracy (10%) से तुलना का एक वाक्य",
+   "अंत में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "Pixels से फ़ैसले तक, बिना सहारे",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s17) नियमों के साथ पूरा कीजिए।",
+   "काग़ज़ पर: नई तस्वीर `[[2, 7], [6, 1]]`, औसत तस्वीर A `[[1, 8], [4, 3]]`, औसत तस्वीर B `[[2, 5], [6, 2]]`। दोनों से L1 और L2 निकालिए और बताइए कि जवाब A है या B। पूरा लिख लेने के बाद ही NumPy से जाँचिए।",
+   "बिना चलाए लिखिए कि `(500, 32, 32)` में से `(32, 32)` घटाने पर, और फिर `mean(axis=(1, 2))` लेने पर shape क्या होगी। लिख लेने के बाद `np.zeros` से array बनाकर जाँचिए।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "Rebuild चलता है (या साफ़ लिखा है कि कौन-सी एक line देखनी पड़ी); काग़ज़ की चारों दूरियाँ, A या B का फ़ैसला और दोनों shapes पहले लिखी गईं, फिर NumPy से मेल खाईं; और quiz में 12 में से कम से कम 10 सही।"
+ },
+ "tutorPrompts": [
+  "मुझे NumPy का यह shape error मिला है। हल मत बताइए। पहले मुझसे दोनों arrays की shape पूछिए, फिर मुझसे broadcasting का नियम दाईं तरफ़ से लगवाइए और एक-एक hint दीजिए: [error यहाँ चिपकाइए]",
+  "मुझसे indexing, slicing और axis पर एक-एक करके 6 सवाल पूछिए। हर बार एक shape और एक line दीजिए; मैं नतीजे की shape बताऊँगा/बताऊँगी। ग़लत होने पर जवाब की जगह एक इशारा दीजिए।",
+  "मैं समझा रहा/रही हूँ कि मेरा pixel baseline अक्षर कैसे पहचानता है और कहाँ चूकता है। बताइए क्या ग़लत है या क्या छूटा, पर पूरा सही जवाब खुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]",
+  "मेरे baseline के सबसे कमज़ोर अक्षर और उनके साथी ये हैं: [सूची]। कारण मत बताइए; मुझसे ऐसे सवाल पूछिए जिनसे मैं औसत तस्वीरें देखकर कारण खुद पकड़ सकूँ।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`uint8` तस्वीरें सीधे घटा देना; दूरियाँ अजीब आती हैं और कोई error नहीं दिखता।",
+   "fix": "पहले `/ 255` या `.astype(float)` कीजिए। शक हो तो `print(x.dtype)` से जाँचिए।"
+  },
+  {
+   "trap": "`axis` को उल्टा समझना: `table.argmin(axis=0)` से 4,600 तस्वीरों के जवाब की जगह सिर्फ़ 46 numbers मिलते हैं, यानी हर अक्षर की सबसे क़रीबी तस्वीर का क्रमांक।",
+   "fix": "लिखने से पहले पूछिए कि कौन-सी दिशा ग़ायब होनी चाहिए, और हर क़दम के बाद `print(x.shape)` कीजिए।"
+  },
+  {
+   "trap": "उन्हीं तस्वीरों पर accuracy नापना जिनसे औसत तस्वीर बनी, या test को बार-बार देखकर चुनाव बदलना।",
+   "fix": "औसत तस्वीर `x[:N_TRAIN]` से, परख `x[N_TRAIN:]` से; test सिर्फ़ आख़िर में एक बार।"
+  },
+  {
+   "trap": "अगले दिन notebook खोलकर बीच की cell चलाना और `NameError` में उलझना।",
+   "fix": "Session बंद होने पर variables मिट जाते हैं। पहले Run All कीजिए; जान-बूझकर error देने वाली cells के आगे `#` लगा रखिए, वरना Run All वहीं रुकेगा।"
+  },
+  {
+   "trap": "`show(...)` में एक ही तस्वीर देना; `axes` पर error आता है।",
+   "fix": "`show` कम से कम दो तस्वीरों के लिए है। अकेली तस्वीर के लिए `plt.imshow(img, cmap='gray')` लिखिए।"
+  },
+  {
+   "trap": "पहले ही दिन सारी तस्वीरें load करके इंतज़ार में बैठे रहना।",
+   "fix": "छोटे से शुरू कीजिए: 3 अक्षर, फिर 46 अक्षर x 500 तस्वीरें, और पूरा data सिर्फ़ s15 में। हर बार एक folder का समय नापकर कुल का अंदाज़ा लगाइए।"
+  }
+ ],
+ "refresh": "NumPy की ये बुनियादी बातें सालों से वैसी ही हैं। बदलने वाली चीज़ें Kaggle की हैं: panel और menu के नाम, जोड़े गए dataset का पता और dataset की कौन-सी copies मौजूद हैं (ये बातें दिसंबर 2026 तक की जानकारी पर लिखी हैं)। इसीलिए s1 में पता लिखा नहीं गया, code से ढूँढा गया है। Screen अलग दिखे तो लक्ष्य याद रखिए: तस्वीरों वाली copy को notebook के input में जोड़ना।"
+}

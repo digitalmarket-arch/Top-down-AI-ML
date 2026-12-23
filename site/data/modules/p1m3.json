@@ -1,0 +1,719 @@
+{
+ "id": "p1m3",
+ "phase": "p1",
+ "title": "Python sprint B: dictionaries, files, errors और text",
+ "tagline": "एक श्लोक के शब्द गिनिए, एक गंदी CSV सुलझाइए, और errors को पढ़ना सीखिए।",
+ "hours": 12,
+ "kind": "foundation",
+ "prereq": [
+  "p1m2"
+ ],
+ "outcomes": [
+  "खाली notebook से, AI के बिना, ऐसा program लिख सकेंगे जो किसी text file के शब्द गिनकर सबसे ज़्यादा आने वाले शब्द छापे।",
+  "Leads की गंदी CSV पढ़कर, ख़राब values पर रुके बिना, client को दिखाने लायक summary बना सकेंगे।",
+  "कई functions से गुज़रने वाला traceback नीचे से ऊपर पढ़कर बता सकेंगे कि program कहाँ रुका और असली कारण कहाँ है।",
+  "समझा सकेंगे कि `len(\"श्री\")` 4 क्यों है, और code points को जोड़कर दिखने वाले अक्षर गिनने वाला function लिख सकेंगे।",
+  "PyTorch की छोटी class पढ़कर बता सकेंगे कि model के हिस्से कहाँ बनते हैं और input किस रास्ते से जाता है।"
+ ],
+ "why": "p1m2 में आपने छोटे programs लिखे जिनका सारा data code के अंदर ही था। असली काम में data बाहर से आता है: files में, गंदा, और अक्सर Hindi में। यह module वही चार चीज़ें देता है जो इसके लिए चाहिए: गिनने और खोजने के लिए dictionary, data के लिए files, गड़बड़ के लिए errors पढ़ना और सँभालना, और text को computer की नज़र से देखना। आपकी संस्कृत यहाँ सीधे काम आएगी: वर्णमाला और छंद से आप अपने program को परखेंगे, और यही program आगे p4m4 में आपके tokenizer की नींव बनेगा (tokenizer यानी text को model के लिए छोटे टुकड़ों में बाँटने वाला हिस्सा)।",
+ "project": {
+  "name": "दो programs: श्लोक के शब्दों की गिनती और leads की summary",
+  "brief": "पहला program किसी भी text file के शब्द और अक्षर गिनता है; आप उसे एक Sanskrit श्लोक और एक Hindi paragraph पर चलाएँगे। दूसरा client leads की CSV पढ़ता है, गंदे budgets सँभालता है और एक summary छापकर file में रखता है। दोनों का दिल एक ही है: [[Dictionary]] से गिनना।",
+  "deliverable": "GitHub पर दो notebooks: `p1m3-text-counter` (श्लोक के 13 शब्द और 32 अक्षर गिने) और `p1m3-leads-summary` (गंदी CSV से पाँच lines की summary)। `summary.txt` यही program बनाता है; अपने पास रखनी हो तो Files panel से download कर लीजिए।",
+  "dataset": "एक सुभाषित, एक छोटा Hindi paragraph और नक़ली leads; सब इसी page पर दिए हैं। असली client का data इस्तेमाल मत कीजिए।",
+  "compute": "Colab का साधारण free runtime। GPU की ज़रूरत नहीं।",
+  "stretch": "अपना कोई और श्लोक लीजिए जिसका छंद आपको पता हो, और अक्षरों की गिनती छंद से मिलाइए। न मिले तो कारण ढूँढिए: शब्द के अंत का हलन्त, या छपाई का फ़र्क़? फिर `p1m3-text-counter` में `%%writefile textkit.py` से `clean_words`, `count_items` और `split_aksharas` को एक module में रखिए। साथ में `MARKS = ...` और `import unicodedata` वाली lines भी उसी file में हों, क्योंकि module के functions नाम अपनी ही file में ढूँढते हैं, आपकी notebook में नहीं। हर notebook का runtime अलग होता है, इसलिए `textkit.py` को Files panel से download करके किसी नई notebook में upload कीजिए और वहाँ import करके चलाइए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "पहला program: एक श्लोक के शब्द गिनिए",
+     "minutes": 25,
+     "detail": "Colab में नई notebook बनाइए और नाम रखिए `p1m3-python`। पहली cell में नीचे का code लिखिए। श्लोक का text आप यहाँ से copy कर सकते हैं; बाक़ी हर line **खुद type कीजिए**।\n\n```python\nshlok = \"\"\"उद्यमेन हि सिध्यन्ति कार्याणि न मनोरथैः ।\nन हि सुप्तस्य सिंहस्य प्रविशन्ति मुखे मृगाः ॥\"\"\"\n\ncounts = {}\nfor word in shlok.split():\n    counts[word] = counts.get(word, 0) + 1\n\nprint(counts)\n```\n\nयह प्रसिद्ध सुभाषित पंचतन्त्र और हितोपदेश, दोनों में मिलता है: काम मेहनत से पूरे होते हैं, सिर्फ़ चाहने से नहीं; सोते हुए शेर के मुँह में हिरन खुद नहीं आते।\n\nनई चीज़ें तीन हैं। तीन quotes `\"\"\"` से कई lines वाली string बनती है। `.split()` string को ख़ाली जगहों पर काटकर शब्दों की list देता है। `{}` एक ख़ाली **dictionary** है: ऐसी तालिका जिसमें हर नाम (यहाँ शब्द) के आगे एक value (यहाँ गिनती) रहती है। Loop वाली line कहती है: इस शब्द की अब तक की गिनती लो, न हो तो 0, और 1 जोड़कर वापस रख दो।\n\n**चलाने से पहले** श्लोक पढ़कर डायरी में लिखिए: कौन-से शब्द दो बार आए हैं, और कुल कितने अलग शब्द छपेंगे? फिर चलाइए।\n\nअब एक गड़बड़ ढूँढिए: छपी हुई तालिका में दो चीज़ें ऐसी हैं जो शब्द हैं ही नहीं। अभी ठीक मत कीजिए; s17 में आप इन्हें हटाएँगे।\n\nहो गया जब: `'हि': 2` और `'न': 2` दिखें, और आपने वे दो चीज़ें लिख ली हों जो शब्द नहीं हैं।",
+     "res": "colab",
+     "part": "नई notebook बनाना और code cell चलाना (p0m2 वाला तरीका)",
+     "tip": "कुछ किताबों में 'न हि' को 'नहि' साथ छापा जाता है। तब गिनती बदल जाएगी, क्योंकि Python के लिए शब्द वही है जिसके दोनों तरफ़ ख़ाली जगह हो। Colab का AI सुझाव बंद रखिए, जैसे p1m2 में किया था।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "दूसरा program: leads की file से summary",
+     "minutes": 30,
+     "detail": "अब agency का काम। p1m2 में आपने पाँच clients को चार अलग lists में रखा था। असल दुनिया में यह data एक file में आता है। पहले वह file खुद बनाइए (नई cell):\n\n```python\nrows = \"\"\"name,city,source,budget\nAsha Sweets,Pune,Instagram,30000\nVerma Gym,Mumbai,Referral,12000\nKiran Travels,Pune,Instagram,45000\nNila Books,Pune,Google,25000\nOm Dental,Delhi,Referral,60000\n\"\"\"\n\nwith open(\"leads.csv\", \"w\", encoding=\"utf-8\") as f:\n    f.write(rows)\n```\n\nकुछ नहीं छपेगा। Colab की बाईं पट्टी में folder के निशान पर click कीजिए: वहाँ `leads.csv` दिखनी चाहिए (न दिखे तो उसी panel में refresh कीजिए)। अब उसके अंदर का असली text देखिए। नई cell में यह चलाइए:\n\n```python\n!cat leads.csv\n```\n\n`!` से शुरू होने वाली line Python नहीं, runtime के computer को दिया गया आदेश है; `cat` file को जैसी है वैसी छाप देता है। यह **CSV** है: हर line एक client, और खाने comma से अलग। Files panel में double-click करने पर Colab इसी text को सजी हुई तालिका बनाकर दिखा सकता है; file के अंदर तालिका नहीं, यही text है।\n\nअब नई cell में उसे पढ़िए:\n\n```python\nimport csv\n\nwith open(\"leads.csv\", encoding=\"utf-8\", newline=\"\") as f:\n    leads = list(csv.DictReader(f))\n\nby_source = {}\ntotal = 0\nfor lead in leads:\n    source = lead[\"source\"]\n    by_source[source] = by_source.get(source, 0) + 1\n    total = total + int(lead[\"budget\"])\n\nprint(\"Leads:\", len(leads))\nprint(\"Source:\", by_source)\nprint(f\"कुल budget: ₹{total}\")\n```\n\n`csv.DictReader` हर line को एक dictionary बना देता है, जिसमें column के नाम से value मिलती है; इसीलिए `lead[\"source\"]` चलता है। `with open(...)` वाली lines s11 में खुलेंगी। अभी यह देखिए: गिनने वाली line वही है जो श्लोक में थी। वहाँ शब्द गिने, यहाँ source।\n\nअब दो बदलाव, हर एक से पहले अंदाज़ा: (1) `rows` में अपनी एक नक़ली lead जोड़कर **दोनों** cells चलाइए। (2) `int(lead[\"budget\"])` से `int` हटाइए, error की आख़िरी line पढ़िए, फिर वापस लगाइए।\n\nहो गया जब: पहली बार में 5 leads, `{'Instagram': 2, 'Referral': 2, 'Google': 1}` और ₹172000 छपें, और आपकी जोड़ी हुई lead से तीनों नतीजे बदलें।",
+     "res": "colab",
+     "part": "बाईं तरफ़ का Files panel",
+     "tip": "`with` वाली line के नीचे की line दाईं तरफ़ खिसकी होनी चाहिए। Panel की जगह या निशान बदला हो (दिसंबर 2026 तक बाईं पट्टी में है) तो नई cell में `!ls` चलाइए: वह मौजूदा folder की files के नाम छापता है। असली client का data यहाँ मत डालिए।"
+    },
+    {
+     "id": "s3",
+     "type": "predict",
+     "title": "चौंकाने वाला सवाल: 'कि' में कितने अक्षर हैं?",
+     "minutes": 20,
+     "detail": "p1m2 में आपने `len(\"Pune\")` का जवाब 4 पाया था। अब Devanagari पर वही सवाल। पहले डायरी में हर शब्द के आगे अपना अंदाज़ा लिखिए, **फिर** `p1m3-python` की नई cell में चलाइए:\n\n```python\nfor w in [\"कमल\", \"राम\", \"कि\", \"श्री\", \"हिन्दी\", \"क्षत्रिय\"]:\n    print(w, len(w))\n```\n\nकोई अंदाज़ा ग़लत निकला हो तो उस पर निशान लगाइए; इस step का मक़सद वही है। अब देखिए कि Python को अंदर क्या दिख रहा है:\n\n```python\nfor w in [\"कि\", \"राम\", \"श्री\"]:\n    print(w, list(w))\n```\n\n`list(...)` string को उन टुकड़ों में खोल देता है जिन्हें Python एक-एक गिनता है। 'कि' के दो टुकड़े हैं: `क` और छोटी इ की मात्रा `ि`। 'श्री' के चार: `श`, हलन्त `्`, `र`, `ी`। अकेली मात्रा screen पर अजीब दिख सकती है, अक्सर एक बिंदुओं वाले गोले के साथ; वह गोला सिर्फ़ यह बताता है कि यहाँ कोई व्यंजन होना चाहिए था।\n\nआपने संस्कृत में पढ़ा है कि क = क् + अ। Computer का हिसाब थोड़ा अलग है: वहाँ `क` पूरा एक टुकड़ा है जिसमें 'अ' शामिल है, और हलन्त `्` उस 'अ' को हटाने वाला **अलग** टुकड़ा है।\n\nअब बिना चलाए लिखिए कि `len(\"धर्म\")` और `len(\"विद्या\")` क्या होंगे, हर टुकड़ा अलग-अलग लिखकर। उसी तरह 'क्षत्रिय' के सारे टुकड़े भी काग़ज़ पर लिखिए। फिर `len(...)` और `list(...)` चलाकर मिलाइए।\n\nहो गया जब: काग़ज़ पर लिखे 'क्षत्रिय' के टुकड़े `list(\"क्षत्रिय\")` से मिल जाएँ, और 'धर्म' तथा 'विद्या' का अंदाज़ा सही निकले या पता हो कि कौन-सा टुकड़ा छूटा।",
+     "tip": "Devanagari type करना धीमा लगे तो यहाँ शब्द copy कर लीजिए। Phone या computer में Hindi keyboard जोड़ लेना अभी सही समय है: आगे के कई modules में काम आएगा।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "predict",
+     "title": "Dictionary: number से नहीं, नाम से खोजिए",
+     "minutes": 35,
+     "detail": "[Python Tutor](res:python-tutor) खोलिए। तीनों टुकड़ों में हर `print` का अंदाज़ा पहले लिखिए, फिर एक-एक क़दम चलाइए।\n\n**पहला:** एक client, सारी बातें एक जगह। `:` से पहले वाली चीज़ **key** है, बाद वाली **value**। `lead[\"budget\"] = ...` पुरानी value बदलता है; key मौजूद न हो तो नई जोड़ी बना देता है।\n\n```python\nlead = {\"name\": \"Asha Sweets\", \"city\": \"Pune\", \"budget\": 30000}\nprint(lead[\"city\"])\nlead[\"budget\"] = 35000\nlead[\"replied\"] = True\nprint(len(lead))\nprint(\"city\" in lead, \"Pune\" in lead)\nprint(lead.get(\"email\", \"not found\"))\nprint(lead[\"email\"])\n```\n\nचलाने के बाद दो बातें अपने शब्दों में लिखिए: `in` keys में ढूँढता है या values में? और आख़िरी line पर program क्यों रुका, जबकि `email` तो उससे ऊपर `.get(...)` वाली line में भी नहीं था?\n\n**दूसरा:** गिनती को अपनी आँखों से देखिए। काग़ज़ पर तीन columns बनाइए: `ch`, 'पुरानी गिनती', 'इसके बाद `counts`'। छहों चक्कर भरकर चलाइए।\n\n```python\ncounts = {}\nfor ch in \"banana\":\n    counts[ch] = counts.get(ch, 0) + 1\nprint(counts)\n```\n\n**तीसरा:** p1m2 की चार lists का बेहतर रूप। अब एक client की कोई बात छूटने से बाक़ी सब नहीं खिसकते।\n\n```python\nleads = [\n    {\"name\": \"Asha Sweets\", \"city\": \"Pune\", \"budget\": 30000},\n    {\"name\": \"Verma Gym\", \"city\": \"Mumbai\", \"budget\": 12000},\n    {\"name\": \"Nila Books\", \"city\": \"Pune\", \"budget\": 25000},\n]\nfor lead in leads:\n    if lead[\"city\"] == \"Pune\" and lead[\"budget\"] >= 25000:\n        print(lead[\"name\"])\n```\n\n`csv.DictReader` ने s2 में आपको ठीक यही ढाँचा दिया था: dictionaries की list।\n\nआख़िर में **Concepts** tab में [[Dictionary]] पढ़िए।\n\nहो गया जब: 'banana' वाली table मिल जाए, और आप लिख सकें कि `lead[\"email\"]` और `lead.get(\"email\", \"not found\")` में से कब कौन-सा चुनेंगे।",
+     "res": "python-tutor",
+     "part": "Code लिखकर एक-एक क़दम चलाने वाला मुख्य page",
+     "tip": "कब कौन-सा, यह तय करने के लिए दो मामले सोचिए: invoice बनाते समय client का budget ही न मिले, और गिनती में कोई शब्द पहली बार आए। किसमें program का रुक जाना अच्छा है? अपना जवाब लिखने के बाद Dictionary वाले concept से मिलाइए।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "Hinglish video: dictionary",
+     "minutes": 25,
+     "detail": "p1m2 में आपने जो एक course चुना था ([Apna College](res:apna-python) या [CodeWithHarry](res:cwh-python)), उसी में dictionary वाला हिस्सा खोलिए। नया course शुरू मत कीजिए। Apna College में यह 'Dictionary & Set' वाले lecture में है; set वाला हिस्सा अभी छोड़ सकते हैं। (Set यानी ऐसा संग्रह जिसमें कोई चीज़ दो बार नहीं रहती।)\n\nहर उदाहरण पर रोकिए, अंदाज़ा लगाइए और `p1m3-python` में type कीजिए। वे VS Code में लिखते हैं; code वही है।\n\nदेखते समय इनके जवाब ढूँढिए:\n\n1. एक ही key दो बार लिख दें, जैसे `{\"city\": \"Pune\", \"city\": \"Delhi\"}`, तो क्या बचता है?\n2. `.keys()`, `.values()` और `.items()` क्या-क्या देते हैं?\n3. Dictionary के अंदर dictionary का कोई एक उदाहरण।\n\nतीसरे के लिए अपनी agency से एक उदाहरण बनाइए: एक client, और उसके अंदर `\"services\"` नाम की key जिसकी value खुद एक dictionary हो (service का नाम और रकम)।\n\nहो गया जब: तीनों जवाब लिखे हों, और आपका अपना client वाला उदाहरण चलकर किसी एक service की रकम छापे।",
+     "res": "apna-python",
+     "part": "Dictionary वाला हिस्सा (या चुने हुए course में इसी topic का हिस्सा)",
+     "tip": "अंदर वाली value तक दो बार `[ ]` लगाकर पहुँचते हैं: `client[\"services\"][\"SEO audit\"]`। 25 मिनट पर रुक जाइए; अभ्यास आगे Kaggle पर है।"
+    },
+    {
+     "id": "s6",
+     "type": "predict",
+     "title": "Tuple: बँधी हुई जोड़ी, और सबसे ज़्यादा आने वाला शब्द",
+     "minutes": 30,
+     "detail": "**Tuple** list जैसा क्रम है, पर बनने के बाद बदला नहीं जा सकता, और गोल brackets में लिखा जाता है। `p1m3-python` में, हर line पर पहले अंदाज़ा:\n\n```python\nlead = (\"Asha Sweets\", \"Pune\", 30000)\nname, city, budget = lead\nprint(city, budget)\n\na = \"Instagram\"\nb = \"YouTube\"\na, b = b, a\nprint(a, b)\n\nlead[2] = 35000\n```\n\nदूसरी line तीनों चीज़ों को एक साथ तीन नाम देती है; इसे **unpacking** कहते हैं। p1m2 में दो नाम आपस में बदलने के लिए तीसरा variable चाहिए था; `a, b = b, a` वही काम एक line में करता है। आख़िरी line पर program रुकेगा। Error की आख़िरी line पढ़कर लिखिए कि किस्म क्या है और Python को क्या पसंद नहीं आया।\n\nअब फ़र्क़ का दूसरा पहलू। `x = [1, 2]`, फिर `y = x`, फिर `y.append(3)`: `print(x)` क्या देगा? चलाकर देखिए। `y = x` से list की copy नहीं बनती, उसी list पर दूसरी पर्ची लगती है (p1m2 का s4 याद कीजिए)।\n\nअब काम की चीज़: dictionary की `.items()` हर key और value को **tuple** की जोड़ी बनाकर देती है।\n\n```python\ncounts = {\"मुखे\": 1, \"हि\": 2, \"काम\": 5}\n\nfor word, n in counts.items():\n    print(n, word)\n\ndef by_count(pair):\n    return pair[1]\n\ntop = sorted(counts.items(), key=by_count, reverse=True)\nprint(top[0])\nprint(top[:2])\n```\n\n`sorted` चीज़ों को क्रम में लगाकर नई list देता है। `key=by_count` उसे बताता है कि तुलना किस चीज़ पर करनी है: जोड़ी के दूसरे हिस्से पर। `reverse=True` से बड़ा पहले आता है। `[:2]` यानी शुरू के दो।\n\nअब यही code श्लोक पर। पहले s1 की cell दोबारा चलाइए, ताकि `counts` में फिर श्लोक की गिनती आ जाए। फिर ऊपर वाली cell की पहली line (`counts = {...}`) **हटाकर** उसे चलाइए; वह line रह गई तो श्लोक की गिनती मिट जाएगी और वही तीन शब्द फिर छपेंगे।\n\nआख़िर में **Concepts** tab में [[Tuple]] पढ़िए।\n\nहो गया जब: पहली बार `('काम', 5)` सबसे ऊपर आए, और दूसरी बार वे दो शब्द छपें जो s1 में दो-दो बार आए थे।",
+     "tip": "`key=by_count` में function के आगे `()` नहीं है। आप उसे बुला नहीं रहे, `sorted` को सौंप रहे हैं; हर जोड़ी पर वह खुद बुलाएगा। दो lists को जोड़ियों में साथ-साथ चलाने के लिए `zip` है: `for name, budget in zip(names, budgets):`। वह भी tuples ही देता है और p1m4 में काम आएगा।"
+    },
+    {
+     "id": "s7",
+     "type": "practice",
+     "title": "Kaggle Python: lists और tuples",
+     "minutes": 35,
+     "detail": "[Kaggle का Python course](res:kaggle-python) खोलिए। p1m2 में आप पहले तीन lessons कर चुके हैं; अब lists वाला। पाठ अंग्रेज़ी में है: 10 मिनट में पढ़िए, हर code के नीचे का output ढककर अंदाज़ा लगाइए।\n\nपाठ में तीन चीज़ें पकड़िए: उल्टी तरफ़ से गिनना (`planets[-1]` आख़िरी चीज़ है), list को काटना, और अंत में tuples। Tuple वाला हिस्सा s6 से मिलाइए।\n\nफिर exercise। तरीका वही: ऊपर की setup cell चलाइए, 10 मिनट खुद, फिर hint, solution सबसे आख़िर में। हर सवाल से पहले एक छोटी list काग़ज़ पर लेकर जवाब निकालिए।\n\nहो गया जब: कम से कम 3 सवाल बिना solution देखे सही हों, और आपने लिखा हो कि `x[-1]` और `x[len(x) - 1]` एक ही चीज़ क्यों देते हैं।",
+     "res": "kaggle-python",
+     "part": "Lists वाला lesson: पाठ और exercise",
+     "tip": "35 मिनट में सारे सवाल पूरे न हों तो आगे बढ़िए। छूटे सवालों के number error log में लिखिए; हफ़्ते की समीक्षा में एक उठाइए।"
+    },
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "List comprehension, फिर Kaggle: loops",
+     "minutes": 50,
+     "detail": "**पहले 15 मिनट `p1m3-python` में।** यह loop आप कई बार लिख चुके हैं: ख़ाली list, चक्कर, `append`।\n\n```python\ntexts = [\"30000\", \"12000\", \"45000\"]\n\nbudgets = []\nfor t in texts:\n    budgets.append(int(t))\nprint(budgets)\n```\n\nPython में यही काम एक line में लिखा जाता है, और machine learning के code में यह हर जगह मिलेगा:\n\n```python\nbudgets = [int(t) for t in texts]\nprint(budgets)\nprint([b for b in budgets if b >= 25000])\nprint([len(w) for w in [\"कि\", \"राम\", \"श्री\"]])\n```\n\nइसे बीच से पढ़िए: पहले `for t in texts` (किसमें से), फिर `if ...` (कौन-से रखने हैं, हो तो), और आख़िर में सबसे आगे वाला हिस्सा (हर चीज़ का क्या बनाना है)। आख़िरी दो lines का अंदाज़ा पहले लिखिए। चलाकर मिलाने के बाद **Concepts** tab में [[List comprehension]] पढ़िए।\n\n**फिर [Kaggle Python](res:kaggle-python)** का loops और list comprehensions वाला lesson: 10 मिनट पाठ, 25 मिनट exercise। पाठ में एक line में ठूँसे हुए लंबे comprehension भी दिखेंगे। वे चलते हैं, पर नियम यह रखिए: बोलकर एक साँस में न पढ़ा जाए तो साधारण loop लिखिए।\n\nहो गया जब: कम से कम 2 सवाल बिना solution सही हों, और उनमें से एक का जवाब आपने loop और comprehension दोनों तरह लिखकर देखा हो।",
+     "res": "kaggle-python",
+     "part": "Loops and List Comprehensions वाला lesson: पाठ और exercise",
+     "tip": "Exercise का कोई सवाल जानबूझकर टूटा हुआ function दे सकता है। वहाँ code बदलने से पहले उसे एक छोटी list पर Python Tutor में चलाइए। Casino की slot machine वाला सवाल बाक़ी से कठिन है; उसे अभी छोड़ सकते हैं। समय ख़त्म हो जाए तो छूटे सवाल का number error log में लिखकर आगे बढ़िए।"
+    },
+    {
+     "id": "s9",
+     "type": "predict",
+     "title": "Unicode: हर टुकड़े का अपना number",
+     "minutes": 35,
+     "detail": "**Lab (10 मिनट).** नीचे वाली lab खोलिए। इसमें `कि`, फिर `राम`, फिर `श्री`, फिर `A` लिखिए। हर बार तीन गिनतियाँ देखिए: **bytes** (file में घेरी गई जगह की इकाई), **code points** (Python के टुकड़े) और **अक्षर** (जो आँख को एक दिखता है)। `श्री` से पहले तीनों का अंदाज़ा लिखिए। देखिए कि Devanagari का हर code point 3 bytes लेता है और `A` सिर्फ़ 1। Merges वाला हिस्सा अभी छोड़ दीजिए; वह p4m4 का काम है।\n\n**Notebook (20 मिनट), `p1m3-python` में।** आज इस्तेमाल होने वाली लगभग हर लिपि के हर चिह्न को एक पक्का number मिला हुआ है। इस सूची का नाम **Unicode** है और हर number **code point** कहलाता है।\n\n```python\nimport unicodedata\n\nfor ch in \"श्री\":\n    print(ch, ord(ch), hex(ord(ch)), unicodedata.name(ch), unicodedata.category(ch))\n\nfor i in range(5):\n    print(chr(ord(\"क\") + i))\n```\n\n`ord` चिह्न से number देता है, `chr` number से चिह्न। `hex` उसी number को 16 के हिसाब में लिखता है, क्योंकि Unicode की सूचियाँ वैसे ही छपती हैं: 0x915 यानी U+0915। दूसरे loop का अंदाज़ा पहले लिखिए; वर्णमाला जानने वाले के लिए उसमें इनाम है।\n\nआख़िरी column देखिए: `Lo` यानी अक्षर, और `M` से शुरू होने वाला (`Mn`, `Mc`) यानी **mark**, जो अपने से पहले वाले से जुड़ता है। मात्राएँ, हलन्त, अनुस्वार और विसर्ग सब marks हैं। s18 में इसी एक बात से आप अक्षर जोड़ने वाला program लिखेंगे।\n\nअब [Unicode का Devanagari chart](res:unicode-devanagari) खोलिए (अंग्रेज़ी PDF, पहले तालिका, फिर नामों की सूची) और ढूँढिए: हलन्त का code point क्या है, और नुक़्ता `़` का? वहाँ हलन्त का नाम VIRAMA लिखा है।\n\nआख़िर में **Concepts** tab में [[Unicode]] पढ़िए।\n\nहो गया जब: lab में दिखी `श्री` की तीनों गिनतियाँ आपके अंदाज़े के आगे लिखी हों, chart से दोनों codes लिखे हों, और `print(\"\\u094d\" == \"्\")` से `True` आए। (`\"\\u094d\"` यानी 'वह चिह्न जिसका code 094D है'; हलन्त अकेला type करना मुश्किल हो तो यही लिखते हैं।)",
+     "lab": "lab-tokenizer",
+     "res": "unicode-devanagari",
+     "part": "तालिका और उसके बाद नामों की सूची: व्यंजन, मात्राएँ, virama, nukta",
+     "tip": "'श्री' जैसे संयुक्ताक्षर को कोई औज़ार एक अक्षर गिनता है, कोई दो (`श्` और `री`), क्योंकि Unicode का यह नियम बाद में बदला और हर browser एक साथ नहीं बदलता। Code points की गिनती हर जगह एक ही रहती है।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "Kaggle Python: strings और dictionaries",
+     "minutes": 45,
+     "detail": "[Kaggle Python](res:kaggle-python) का strings और dictionaries वाला lesson: 15 मिनट पाठ, 30 मिनट exercise।\n\nपाठ में चार चीज़ें अलग से लिखिए, हर एक अपने एक उदाहरण के साथ:\n\n1. `\\n`: string के अंदर 'यहाँ से नई line'।\n2. `.split(\",\")`: ख़ाली जगह की जगह किसी और चिह्न पर काटना।\n3. `\", \".join(names)`: split का उल्टा, list को जोड़कर एक string बनाना।\n4. Dictionary पर loop: `for k in d:` keys देता है, `for k, v in d.items():` दोनों।\n\nExercise में एक सवाल ढेर सारे documents में शब्द ढूँढने का है। s1 में दंड `।` अलग शब्द बनकर गिना गया था; यहाँ विराम चिह्न शब्दों से चिपके हुए मिलेंगे। उसे हल करने से पहले काग़ज़ पर तीन चीज़ें लिखिए: input क्या है, output क्या है, और कौन-सा मामला सबसे पहले धोखा देगा।\n\nहो गया जब: कम से कम 2 सवाल सही हों, और documents वाले सवाल पर आपने कम से कम 15 मिनट खुद कोशिश की हो।",
+     "res": "kaggle-python",
+     "part": "Strings and Dictionaries वाला lesson: पाठ और exercise",
+     "tip": "Exercise के सवाल बदल सकते हैं। Documents वाला न मिले तो जो सवाल string और dictionary दोनों माँगता हो, उसी पर यह तरीका लगाइए।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "File: वह data जो program के बाद भी बचे",
+     "minutes": 35,
+     "detail": "Variables session के साथ मिट जाते हैं; file बची रहती है। `p1m3-python` में (paragraph copy कर सकते हैं):\n\n```python\npara = \"\"\"हमारी agency छोटे दुकानदारों के लिए काम करती है। दुकानदार के पास समय कम है, इसलिए काम साफ़ होना चाहिए।\nसाफ़ काम का मतलब है: समय पर जवाब, सही हिसाब और सच्ची report।\nजो काम समय पर होता है, वही काम भरोसा बनाता है।\"\"\"\n\nwith open(\"para.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(para)\n\nwith open(\"para.txt\", encoding=\"utf-8\") as f:\n    text = f.read()\n\nprint(text == para)\nprint(len(text.split()))\n```\n\n`True` और 44 छपना चाहिए। `open` file खोलता है। `\"w\"` यानी लिखने के लिए (write); कुछ न लिखें तो पढ़ने के लिए। `with` का काम है कि अंदर की lines पूरी होते ही file बंद हो जाए, और `as f` खुली हुई file को `f` नाम देता है। `f.write(...)` उसमें text लिखता है; `f.read()` उसका सारा text एक string में लौटाता है। `encoding=\"utf-8\"` बताता है कि अक्षरों को bytes में बदलने का कौन-सा नियम चलेगा: लिखते और पढ़ते समय एक ही होना चाहिए, और Hindi के लिए `utf-8` रखिए।\n\ns2 में file पढ़ते समय `newline=\"\"` भी था। वह CSV के लिए है: `open` line के अंत वाले चिह्नों को छुए बिना आगे देता है, ताकि `csv` module खुद तय करे कि row कहाँ ख़त्म हुई, क्योंकि quotes में बंद किसी खाने के अंदर भी नई line हो सकती है। Python के official docs CSV के लिए यही लिखने को कहते हैं; सादे text की file में इसकी ज़रूरत नहीं।\n\nअब तीन प्रयोग, हर एक से पहले अंदाज़ा:\n\n1. `test.txt` में `\"w\"` से 'पहला' लिखिए, फिर दोबारा `\"w\"` से 'दूसरा'। पढ़ने पर क्या मिलेगा? अब दोनों क़दम शुरू से दोहराइए, पर 'दूसरा' इस बार `\"a\"` (append) से लिखिए।\n2. `open(\"paraa.txt\", encoding=\"utf-8\")` चलाइए और आख़िरी line पढ़िए।\n3. s1 वाले loop से `para` के शब्द गिनकर `counts` में रखिए और `print(counts[\"है\"])` चलाइए। आँख को 'है' पाँच जगह दिख रहा है, फिर भी `KeyError` आएगा। `print(counts)` देखकर कारण लिखिए।\n\nआख़िर में **Concepts** tab में [[File]] पढ़िए।\n\nहो गया जब: तीनों के आगे अंदाज़ा और असली नतीजा लिखा हो, और आप बता सकें कि 'है' की पाँचों गिनतियाँ कहाँ चली गईं।",
+     "res": "python-tutorial",
+     "part": "'Input and Output' में files पढ़ने-लिखने वाला हिस्सा, सिर्फ़ अटकने पर",
+     "tip": "Colab में बनी files भी session के runtime पर रहती हैं: runtime हटते ही वे चली जाती हैं, जबकि notebook का code बचा रहता है। इसलिए file बनाने वाली cell notebook में सबसे ऊपर रखिए, और काम की file को Files panel से download कर लीजिए।"
+    },
+    {
+     "id": "s12",
+     "type": "do",
+     "title": "Module और import: दूसरों का code, और आपका अपना",
+     "minutes": 30,
+     "detail": "Python के साथ बहुत-सा तैयार code आता है, काम के हिसाब से अलग-अलग हिस्सों में बँटा हुआ। ऐसा हर हिस्सा एक **module** है (आम तौर पर code की एक file) और `import` उसे आपके program में लाता है। s1 की cell चलाकर `shlok` को memory में ले आइए, फिर अंदाज़ा लगाकर यह चलाइए:\n\n```python\nimport math\nfrom collections import Counter\n\nprint(math.sqrt(144))\nprint(Counter(\"banana\").most_common(1))\nprint(Counter(shlok.split()).most_common(2))\n```\n\n`import math` पूरा module लाता है; उसकी चीज़ बिंदु लगाकर मिलती है। `from collections import Counter` एक ही चीज़ सीधे लाता है। `Counter` वही गिनती करता है जो आपने s1 और s6 में हाथ से लिखी। अब यह जादू नहीं है, क्योंकि आप इसे खुद बना चुके हैं।\n\n**`csv` module क्यों, `split(\",\")` क्यों नहीं?** दोनों नतीजों का अंदाज़ा लिखिए:\n\n```python\nimport csv\n\nline = '\"Shah, Mehta & Co\",Mumbai,Google,40000'\nprint(len(line.split(\",\")))\nfor row in csv.reader([line]):\n    print(len(row), row[0])\n```\n\n**अब अपना module।** नई cell में (पहली line सबसे ऊपर ही रहे; यह Colab को कहती है कि cell चलाओ मत, इस नाम की file में लिख दो):\n\n```python\n%%writefile textkit.py\ndef count_items(items):\n    counts = {}\n    for item in items:\n        counts[item] = counts.get(item, 0) + 1\n    return counts\n```\n\nफिर अगली cell में:\n\n```python\nfrom textkit import count_items\n\nprint(count_items(\"banana\"))\n```\n\nFiles panel में `textkit.py` देखिए। जो fastai आपने p1m1 में import किया था, वह भी ऐसी ही बहुत-सी files का संग्रह है।\n\nआख़िर में **Concepts** tab में [[Module]] पढ़िए।\n\nहो गया जब: आप एक वाक्य में लिख सकें कि `split(\",\")` और `csv` के खानों की गिनती अलग क्यों आई, और `count_items` आपकी अपनी file से चले।",
+     "res": "python-tutorial",
+     "part": "'Modules' अध्याय का शुरू का हिस्सा, सिर्फ़ अटकने पर",
+     "tip": "`textkit.py` बदलकर दोबारा import करने पर पुराना code ही चलता रहता है, क्योंकि Python एक session में module को एक ही बार पढ़ता है। Runtime menu से session restart कीजिए और cells ऊपर से चलाइए।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "Kaggle Python: बाहर की libraries",
+     "minutes": 35,
+     "detail": "[Kaggle Python](res:kaggle-python) का आख़िरी lesson, external libraries पर: 15 मिनट पाठ, बाक़ी समय exercise।\n\nपाठ में `import` के अलग-अलग रूप मिलेंगे। डायरी में तीनों के आगे लिखिए कि square root किस नाम से बुलाया जाएगा:\n\n1. `import math`\n2. `import math as mt`\n3. `from math import *`\n\nतीसरा रूप आपने p1m1 में देखा था: `from fastai.vision.all import *`। छोटे प्रयोग में ठीक है, पर लंबे program में पता नहीं चलता कि कौन-सा नाम कहाँ से आया।\n\nपाठ में अनजानी चीज़ को पहचानने के तीन औज़ार भी हैं: `type(x)` (यह क्या है), `dir(x)` (इसके साथ क्या-क्या कर सकते हैं) और `help(x.method)` (वह काम कैसे करता है)। `counts = {\"a\": 1}` बनाकर तीनों चलाइए, आख़िरी `help(counts.get)`।\n\nNumPy वाले उदाहरण सरसरी नज़र से देखिए; p1m4 पूरा उसी पर है।\n\nआख़िर में **Concepts** tab में [[Import]] पढ़िए।\n\nहो गया जब: कम से कम 1 सवाल सही हो, तीनों रूप लिखे हों, और `help(counts.get)` की एक line आपने अपने शब्दों में लिखी हो। इसके साथ Kaggle का Python course पूरा होता है।",
+     "res": "kaggle-python",
+     "part": "Working with External Libraries वाला lesson: पाठ और exercise",
+     "tip": "इस exercise में दूसरों के लिखे code को थोड़ा-सा बदलना होता है। पूरा समझने की कोशिश मत कीजिए; `dir` और `help` से सिर्फ़ उतना ढूँढिए जितना सवाल माँगता है।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "लंबा traceback नीचे से ऊपर पढ़िए, और चुप bug पकड़िए",
+     "minutes": 45,
+     "detail": "**पहला हिस्सा (15 मिनट).** `p1m3-python` में type कीजिए और चलाइए:\n\n```python\ndef to_paise(text):\n    return int(text) * 100\n\ndef total_paise(leads):\n    total = 0\n    for lead in leads:\n        total = total + to_paise(lead[\"budget\"])\n    return total\n\ndef make_report(leads):\n    return \"कुल: ₹\" + str(total_paise(leads) // 100)\n\nleads = [\n    {\"name\": \"Asha Sweets\", \"budget\": \"30000\"},\n    {\"name\": \"Verma Gym\", \"budget\": \"12,000\"},\n]\nprint(make_report(leads))\n```\n\nTraceback में चार पड़ाव होंगे। **नीचे से ऊपर** पढ़ते हुए लिखिए:\n\n1. आख़िरी line: किस्म क्या है, और कौन-सी value पसंद नहीं आई?\n2. उसके ठीक ऊपर: किस function की कौन-सी line पर रुका?\n3. उस function को किसने बुलाया? फिर उसे किसने?\n4. वह value असल में आई कहाँ से?\n\nचारों जवाब लिखने के बाद उन्हें परखिए: `return int(text) * 100` से पहले `print(repr(text))` जोड़कर दोबारा चलाइए। Error से ठीक पहले जो value छपी, उसे ऊपर की `leads` list में ढूँढिए: क्या वह वहीं है जहाँ आपने चौथे जवाब में लिखा था? `repr` value को quotes के साथ दिखाता है, इसलिए छिपी हुई space भी पकड़ में आती है।\n\n**दूसरा हिस्सा (10 मिनट).** Error log में ये पाँच खुद पैदा करके लिखिए (किस्म, और अपने शब्दों में कारण): `{\"a\": 1}[\"b\"]`, `open(\"nahi.txt\")`, `import panda`, `int(\"\")`, `{}.append(5)`।\n\n**तीसरा हिस्सा (15 मिनट).** इसमें कोई error नहीं आता, पर जवाब ग़लत है:\n\n```python\ndef count_words(text):\n    counts = {}\n    for word in text.split():\n        counts[word] = counts.get(word, 1) + 1\n    return counts\n\nprint(count_words(\"a b a\"))\n```\n\nपहले लिखिए कि सही जवाब क्या होना चाहिए। फिर loop के अंदर `print(word, counts)` जोड़िए, पहला चक्कर ढूँढिए जहाँ बात बिगड़ी, और **एक** चीज़ बदलकर ठीक कीजिए।\n\nआख़िर में **Concepts** tab में [[Debugging]] पढ़िए और पहले हिस्से के जवाब उससे मिलाइए।\n\nहो गया जब: चारों सवालों के जवाब और पाँचों errors लिखे हों, और तीसरे हिस्से का output उस सही जवाब से मिले जो आपने पहले लिखा था।",
+     "res": "python-tutorial",
+     "part": "'Errors and Exceptions' का शुरू का हिस्सा, सिर्फ़ किस्म न समझ आने पर",
+     "tip": "Colab error के पास AI से समझाने वाला बटन दिखा सकता है (दिसंबर 2026 तक)। इस step में उसे मत दबाइए; यहाँ सीखनी वही चीज़ है जो वह आपकी जगह कर देगा।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "Exception: गंदी line आए तो program रुके नहीं",
+     "minutes": 35,
+     "detail": "असली file साफ़ नहीं होती। नई notebook `p1m3-leads-summary` बनाइए। पहली cell (data है, copy कर सकते हैं):\n\n```python\nrows = \"\"\"name,city,source,budget\nAsha Sweets,Pune,Instagram,30000\nVerma Gym,Mumbai,Referral,\"12,000\"\nKiran Travels, pune,Instagram,₹45000\nNila Books,PUNE,Google,\nOm Dental,Delhi,referral,60000\n\"Shah, Mehta & Co\",Mumbai,Google,पता नहीं\n\"\"\"\n\nwith open(\"leads_raw.csv\", \"w\", encoding=\"utf-8\") as f:\n    f.write(rows)\n```\n\nचलते समय आने वाला error Python में **exception** कहलाता है। `try` कहता है 'यह करके देखो', और `except` कहता है 'इस किस्म का error आए तो रुको मत, यह करो'। दूसरी cell:\n\n```python\ndef parse_budget(text):\n    cleaned = text.replace(\",\", \"\").replace(\"₹\", \"\").strip()\n    try:\n        return int(cleaned)\n    except ValueError:\n        return None\n\nfor t in [\"30000\", \"12,000\", \"₹45000\", \"\", \"पता नहीं\", \"2.5 lakh\"]:\n    print(repr(t), parse_budget(t))\n```\n\nछहों का अंदाज़ा पहले लिखिए। `.replace(a, b)` string में `a` की जगह `b` रखता है।\n\n**`None` क्यों, 0 क्यों नहीं?** काग़ज़ पर निकालिए: file की जिन चार leads का budget पता है, उनका औसत क्या है? और बाक़ी दो को 0 मानकर छह से भाग दें तो? 'पता नहीं' और 'शून्य' अलग बातें हैं; p2m1 में यही बात missing values के नाम से लौटेगी।\n\nकोई value `None` है या नहीं, यह `x is None` से पूछते हैं, और उल्टा सवाल `x is not None` से। दोनों का जवाब `True` या `False` होता है। अंदाज़ा लगाकर चलाइए:\n\n```python\nprint(parse_budget(\"\") is None)\nprint(parse_budget(\"12,000\") is not None)\n```\n\n**अब एक जाल देखिए.** `int(cleaned)` की जगह ग़लती से `int(cleand)` लिखिए और चलाइए: NameError आकर बता देगा। अब `except ValueError:` की जगह सिर्फ़ `except:` कीजिए और दोबारा चलाइए। छहों `None`, कोई शिकायत नहीं: आपकी अपनी spelling की ग़लती छिप गई। दोनों वापस ठीक कीजिए।\n\nआख़िर में **Concepts** tab में [[CSV]] और [[Exception]] पढ़िए; अपने दोनों औसत Exception वाले concept की आख़िरी lines से मिलाइए।\n\nहो गया जब: पहले तीन numbers और बाक़ी तीन `None` छपें, दोनों औसत काग़ज़ पर निकालकर मिला लिए हों, और `except:` वाला जाल एक वाक्य में लिखा हो।",
+     "res": "python-tutorial",
+     "part": "'Errors and Exceptions' में exceptions को सँभालने वाला हिस्सा, सिर्फ़ अटकने पर",
+     "tip": "\"2.5 lakh\" पर `None` आना सही है: program ने अंदाज़ा नहीं लगाया, बस बता दिया कि यह value इंसान को देखनी होगी। चाहें तो `parse_budget(\"४५०००\")` भी चलाइए; `int` Devanagari के अंक समझता है।"
+    },
+    {
+     "id": "s16",
+     "type": "predict",
+     "title": "Class: पढ़ना सीखिए, अभी बनाना नहीं",
+     "minutes": 40,
+     "detail": "PyTorch के model आम तौर पर class के रूप में लिखे जाते हैं। आपको अभी class design नहीं करनी; बस देखकर बताना है कि क्या कहाँ हो रहा है।\n\n**पहला हिस्सा (20 मिनट).** `p1m3-python` में:\n\n```python\nclass WordCounter:\n    def __init__(self, ignore):\n        self.ignore = ignore\n        self.counts = {}\n\n    def add(self, word):\n        if word not in self.ignore:\n            self.counts[word] = self.counts.get(word, 0) + 1\n\nhindi = WordCounter([\"।\"])\nsanskrit = WordCounter([])\nhindi.add(\"काम\")\nhindi.add(\"।\")\nhindi.add(\"काम\")\nsanskrit.add(\"।\")\nprint(hindi.counts)\nprint(sanskrit.counts)\n```\n\n**Class** एक साँचा है जिसमें data और उस data के functions साथ रहते हैं। `WordCounter([...])` लिखते ही उस साँचे से एक चीज़ बनती है, जिसे **object** कहते हैं, और `__init__` अपने-आप चलकर उसकी शुरुआती चीज़ें रख देता है। `self` यानी 'यही वाला object'। दोनों `print` का अंदाज़ा लिखकर चलाइए। गिनतियाँ आपस में क्यों नहीं मिलीं?\n\n**दूसरा हिस्सा (15 मिनट).** Colab में PyTorch पहले से है। नई cell में type करके चलाइए:\n\n```python\nimport torch\nfrom torch import nn\n\nclass TinyModel(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layer = nn.Linear(3, 2)\n\n    def forward(self, x):\n        return self.layer(x)\n\nmodel = TinyModel()\nprint(model)\nprint(model(torch.ones(1, 3)).shape)\n```\n\n`class TinyModel(nn.Module)` का मतलब है: PyTorch की `nn.Module` में जो कुछ है वह सब ले लो, और नीचे लिखा जोड़ दो। `super().__init__()` पहले `nn.Module` की अपनी तैयारी पूरी करवाता है। `nn.Linear(3, 2)` एक ऐसा हिस्सा है जो 3 numbers लेकर 2 देता है; अंदर का गणित p3m1 में। `model(...)` लिखने पर PyTorch `forward` चलाता है।\n\n`torch.ones(1, 3)` एक नक़ली input है: 1 row, जिसमें तीन बार 1 है। अब output पढ़िए। `print(model)` ने हिस्सों की सूची छापी: `in_features=3` यानी 3 numbers अंदर, `out_features=2` यानी 2 बाहर; `bias=True` को अभी छोड़ दीजिए, वह p3m1 में खुलेगा। `.shape` आकार बताता है (p1m4 में विस्तार से): `torch.Size([1, 2])` यानी 1 row और उसमें 2 numbers, ठीक उतने जितने `nn.Linear(3, 2)` ने कहे थे।\n\n**आख़िरी 5 मिनट:** **Concepts** tab में [[Class]] पढ़िए।\n\nहो गया जब: डायरी में तीन जवाब हों: model के हिस्से कहाँ बनते हैं, input का रास्ता कहाँ लिखा है, और `self.layer` में `self` न लिखें तो `forward` को वह हिस्सा क्यों नहीं मिलेगा।",
+     "tip": "तीन से ज़्यादा बार पढ़कर भी साफ़ न हो तो अपने चुने हुए Hinglish course का OOP वाला हिस्सा शुरू से 15 मिनट देखिए (class, object, `__init__`, `self` तक)। OOP यानी classes से program बनाने का तरीका। बाक़ी बातें p3m3 और p3m4 में, जब ज़रूरत होगी।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "भरिए: किसी भी text file के शब्द गिनने वाला program",
+     "minutes": 40,
+     "detail": "नई notebook `p1m3-text-counter` बनाइए। पहली cell में दोनों texts की files बनाइए। श्लोक और paragraph s1 और s11 से copy कीजिए, files के नाम ये रखिए: `shlok.txt` और `para.txt`।\n\nदूसरी cell में ढाँचा type कीजिए और हर `____` **पुरानी notebook देखे बिना** भरिए:\n\n```python\nMARKS = \"।॥,.:;?!'()\"\n\ndef read_text(path):\n    with open(path, encoding=\"utf-8\") as f:\n        return f.____()\n\ndef clean_words(text):\n    for mark in MARKS:\n        text = text.____(mark, \" \")\n    return text.____()\n\ndef count_items(items):\n    counts = ____\n    for item in items:\n        counts[item] = counts.____(item, ____) + 1\n    return counts\n\ndef by_count(pair):\n    return pair[____]\n\ndef report(path, how_many):\n    words = clean_words(read_text(path))\n    counts = count_items(words)\n    top = sorted(counts.____(), key=by_count, reverse=____)\n    print(path, \"| कुल शब्द:\", len(words), \"| अलग शब्द:\", len(counts))\n    for word, n in top[:how_many]:\n        print(n, word)\n\nreport(\"shlok.txt\", 3)\nreport(\"para.txt\", 3)\n```\n\nसही भरने पर:\n\n```\nshlok.txt | कुल शब्द: 13 | अलग शब्द: 11\n2 हि\n2 न\n1 उद्यमेन\npara.txt | कुल शब्द: 44 | अलग शब्द: 31\n5 काम\n5 है\n3 समय\n```\n\ns1 में 15 'शब्द' थे, अब 13; और s11 में जो 'है' मिल ही नहीं रहा था, वह अब 5 पर है। दोनों का कारण एक ही line है। कौन-सी?\n\n`MARKS` से वही चिह्न हटते हैं जो आपने उसमें लिखे हैं। अपनी किसी और file में `“`, `”` या `–` जैसे चिह्न हों तो उन्हें भी इसमें जोड़िए। सीधा double quote जोड़ना हो तो `\\\"` लिखिए, वरना Python समझेगा कि string वहीं ख़त्म हो गई।\n\nहो गया जब: आठों lines मिलें, और आपने लिखा हो कि विराम चिह्न को `\"\"` (कुछ नहीं) की जगह `\" \"` (space) से क्यों बदला। संकेत: `\"काम,समय\"` पर दोनों आज़माइए।",
+     "tip": "संख्या न मिले तो `print(clean_words(read_text(\"para.txt\")))` से list देखिए; छूटा हुआ चिह्न वहीं दिखेगा। श्लोक खुद type किया हो तो विसर्ग `ः` की जगह colon `:` मत लगाइए। दोनों एक-से दिखते हैं, पर colon को यह program हटा देगा और 'मृगाः' की जगह 'मृगा' बचेगा।"
+    },
+    {
+     "id": "s18",
+     "type": "practice",
+     "title": "भरिए: Python को 'अक्षर' गिनना सिखाइए",
+     "minutes": 40,
+     "detail": "`len` code points गिनता है, आँख अक्षर गिनती है। अब वह program लिखिए जो आँख की तरह गिने। नियम, जो वर्णमाला जानने वाला पहले से जानता है:\n\n1. **Mark** (मात्रा, हलन्त, अनुस्वार, विसर्ग) अपने से पहले वाले टुकड़े में जुड़ता है।\n2. पिछला टुकड़ा हलन्त पर ख़त्म हुआ हो और अब कोई अक्षर आए, तो वह भी उसी में जुड़ता है (`स्` + `त` = `स्त`)।\n3. बाक़ी हर चिह्न नया टुकड़ा शुरू करता है।\n\nपहले काग़ज़ पर 'हिन्दी' के 6 code points एक-एक करके चलाइए और हर क़दम पर list लिखिए। फिर `p1m3-text-counter` खोलिए और सबसे पहले s17 की दोनों cells ऊपर से चलाइए, क्योंकि नई session में `clean_words` जैसे functions और `shlok.txt`, दोनों मिट चुके होते हैं। अब उनके नीचे नई cell में:\n\n```python\nimport unicodedata\n\ndef split_aksharas(text):\n    aksharas = []\n    for ch in text:\n        is_mark = unicodedata.category(ch).startswith(\"____\")\n        after_halant = len(aksharas) > 0 and aksharas[-1].endswith(\"____\")\n        if len(aksharas) > 0 and (____ or (____ and ch.isalpha())):\n            aksharas[-1] = aksharas[-1] + ____\n        else:\n            aksharas.____(ch)\n    return aksharas\n\nfor w in [\"कि\", \"श्री\", \"हिन्दी\", \"संस्कृत\", \"वाक्\"]:\n    print(split_aksharas(w), len(w), len(split_aksharas(w)))\n```\n\n`.startswith` और `.endswith` पूछते हैं कि string किससे शुरू या ख़त्म होती है। `aksharas[-1]` list की आख़िरी चीज़ है। पाँचों शब्दों के अक्षर क्रम से 1, 1, 2, 3, 2 आने चाहिए।\n\n**अब पक्की परख।** यह श्लोक अनुष्टुप् छंद में है: 4 चरण, हर एक में 8 अक्षर।\n\n```python\nall_aksharas = []\nfor word in clean_words(read_text(\"shlok.txt\")):\n    all_aksharas = all_aksharas + split_aksharas(word)\n\nprint(len(all_aksharas))\nprint(count_items(all_aksharas))\n```\n\nकितना आना चाहिए, यह छंद ने आपको चलाने से पहले ही बता दिया है।\n\nहो गया जब: कुल अक्षर 32 आएँ, और `count_items` बिना एक भी अक्षर बदले शब्दों की जगह अक्षर गिन दे।",
+     "tip": "हलन्त अकेला type न हो तो quotes के अंदर `\\u094d` लिखिए (s9)। 32 न आए तो हर शब्द के टुकड़े अलग छापिए और पहला ग़लत शब्द ढूँढिए। 'वाक्' में आख़िरी 'क्' को यह program अलग अक्षर गिनता है; छंद की गिनती में बिना स्वर वाला 'क्' अलग नहीं गिना जाता। इस श्लोक में ऐसा कोई शब्द नहीं, इसलिए दोनों गिनतियाँ मिलती हैं।"
+    },
+    {
+     "id": "s19",
+     "type": "practice",
+     "title": "भरिए: leads की file से client वाली summary",
+     "minutes": 40,
+     "detail": "`p1m3-leads-summary` खोलिए और `leads_raw.csv` बनाने वाली पहली cell चलाइए (s15 वाली)। उसके नीचे की `parse_budget` वाली cells बिना पढ़े **मिटा दीजिए** (cell के delete निशान से); वह function अब आपको याद से लिखना है।\n\nअब पूरा program। `parse_budget` का अंदर वाला हिस्सा **s15 देखे बिना** खुद लिखिए, बाक़ी `____` भरिए:\n\n```python\nimport csv\n\ndef read_leads(path):\n    with open(path, encoding=\"utf-8-sig\", newline=\"\") as f:\n        return list(csv.____(f))\n\ndef parse_budget(text):\n    ____\n\ndef count_by(leads, column):\n    counts = {}\n    for lead in leads:\n        value = lead[____].strip().title()\n        counts[value] = ____\n    return counts\n\nleads = read_leads(\"leads_raw.csv\")\nbudgets = [parse_budget(____) for lead in leads]\nknown = [b for b in budgets if b is not None]\ncheck = [lead[\"name\"] for lead in leads if ____ is None]\n\nlines = [\n    f\"कुल leads: {len(leads)}\",\n    f\"Budget पता: {len(known)}, जोड़ ₹{____}, औसत ₹{sum(known) // len(known)}\",\n    \"Budget पूछना है: \" + \"; \".join(____),\n    f\"शहर: {count_by(leads, 'city')}\",\n    f\"Source: {____}\",\n]\nsummary = \"\\n\".join(lines)\nprint(summary)\n\nwith open(\"summary.txt\", ____, encoding=\"utf-8\") as f:\n    f.write(summary)\n```\n\n`.title()` English शब्द का पहला अक्षर बड़ा और बाक़ी छोटे करता है, इसलिए ` pune` और `PUNE` दोनों `Pune` बनते हैं। नतीजा:\n\n```\nकुल leads: 6\nBudget पता: 4, जोड़ ₹147000, औसत ₹36750\nBudget पूछना है: Nila Books; Shah, Mehta & Co\nशहर: {'Pune': 3, 'Mumbai': 2, 'Delhi': 1}\nSource: {'Instagram': 2, 'Referral': 2, 'Google': 2}\n```\n\nहो गया जब: पाँचों lines मिलें और `summary.txt` Files panel में दिखे।",
+     "tip": "`parse_budget` 10 मिनट में याद न आए तो s15 का code इसी page पर एक बार पढ़िए, बंद कीजिए, और फिर याद से लिखिए। `utf-8-sig` इसलिए कि Excel की कुछ CSV files के शुरू में एक अदृश्य चिह्न होता है; सादे `utf-8` से पढ़ने पर पहला column `name` की जगह `\\ufeffname` बन जाता है और `lead[\"name\"]` पर KeyError आता है। सारे budget ख़ाली हों तो औसत वाली line पर क्या होगा? सोचकर फिर चलाकर देखिए।"
+    },
+    {
+     "id": "s20",
+     "type": "practice",
+     "title": "असली रास्ता: अपनी Google Sheet से वही summary",
+     "minutes": 20,
+     "detail": "अब data वहाँ से आए जहाँ से असल काम में आता है। `p1m3-leads-summary` खोलिए और सारी cells ऊपर से चलाइए; s19 वाली पाँचों lines फिर छपनी चाहिए।\n\n1. Google Sheets में नई sheet बनाइए। पहली row में ठीक यही चार नाम, छोटे अक्षरों में: `name`, `city`, `source`, `budget`।\n2. उसके नीचे 6 **नक़ली** leads भरिए, कुछ जानबूझकर गंदी: एक शहर बड़े अक्षरों में, एक budget comma के साथ, और एक budget ऐसा जिससे number बन ही न सके, जैसे 'बाद में बताएँगे'।\n3. Sheet देखकर अंदाज़ा लिखिए: कितने budgets पता निकलेंगे, और किन clients से पूछना पड़ेगा?\n4. File menu के Download से CSV लीजिए। उस file का नाम `my_leads.csv` रखिए और Colab के Files panel से upload कीजिए।\n5. Program में `read_leads(\"leads_raw.csv\")` को `read_leads(\"my_leads.csv\")` कीजिए और वही cell चलाइए। और कुछ बदलना नहीं है।\n\n**आख़िर में** file का नाम वापस `leads_raw.csv` करके वह cell एक बार और चलाइए। `\"w\"` ने `summary.txt` की पुरानी summary मिटाकर उसमें आपकी sheet वाली लिख दी थी, और GitHub पर वही पाँच lines जानी हैं जिन्हें इस page से मिलाया जा सकता है।\n\nहो गया जब: आपकी अपनी sheet की 6 leads की summary बिना error छपी हो, कम से कम एक नाम 'Budget पूछना है' वाली line में दिखा हो, और आख़िर में फिर s19 वाली पाँच lines छपी हों।",
+     "tip": "`KeyError` आए तो पहली row के नाम मिलाइए: `Budget` और `budget` अलग keys हैं। Sheet ने budget को पैसों के साथ लिख दिया हो, जैसे `45,000.00`, तो `int` उस पर रुकता है और वह client भी 'पूछना है' में चला जाता है; यह चुपचाप ग़लत जोड़ से अच्छा है।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "खाली notebook से: client की पूछताछ का विश्लेषण",
+     "minutes": 45,
+     "detail": "एक **बिल्कुल खाली** Colab notebook खोलिए, 45 मिनट का timer लगाइए। AI बंद, पुरानी notebooks बंद। [Official Python tutorial](res:python-tutorial) देख सकते हैं (अंग्रेज़ी में), और notebook के अंदर `dir(...)` और `help(...)` भी।\n\nपहली cell का data copy कर लीजिए:\n\n```python\nrows = \"\"\"name,budget,message\nMeera Bakery,\"₹15,000\",हमारी bakery के लिए reel चाहिए।\nJoshi Clinic,40000,\"clinic की website चाहिए, जल्दी चाहिए।\"\nTara Boutique,,boutique के लिए reel और photo चाहिए।\nBose Academy,25000,academy की website और reel चाहिए।\nRao Motors,call करें,website कब तक बनेगी?\n\"\"\"\n\nwith open(\"enquiries.csv\", \"w\", encoding=\"utf-8\") as f:\n    f.write(rows)\n```\n\nबाक़ी सब खुद लिखिए। आपका program `enquiries.csv` पढ़कर ये पाँच नतीजे छापे:\n\n1. कुल कितनी पूछताछ आई: **5**\n2. जिनका budget पता है उनका जोड़: **₹80000**\n3. किनसे budget पूछना है: **Tara Boutique** और **Rao Motors**\n4. सारे messages मिलाकर कुल शब्द, विराम चिह्न हटाकर: **29**\n5. सबसे ज़्यादा आने वाले तीन शब्द, गिनती के साथ: **चाहिए 5**, फिर **reel 3** और **website 3**\n\nशर्तें: गिनने का काम एक function करे, budget पढ़ने का काम दूसरा; ख़राब budget पर program रुके नहीं; `except` के आगे error की किस्म लिखी हो।\n\nइस क्रम में चलिए: पहले file पढ़कर पहली dictionary छापिए, फिर गिनती, फिर budget, फिर शब्द। हर टुकड़े के बाद चलाइए। समय बचे तो 'चाहिए' के अक्षर गिनने वाला `split_aksharas` भी याद से लिखिए (जवाब 3)।\n\n45 मिनट पर रुक जाइए और लिखिए कि क्या याद नहीं आया।\n\nहो गया जब: पाँचों नतीजे मिलें, या आपने साफ़ लिखा हो कि कौन-सा नहीं मिला और किस line पर अटके।",
+     "res": "python-tutorial",
+     "part": "'Data Structures', 'Input and Output' और 'Errors and Exceptions', सिर्फ़ अटकने पर",
+     "aiFree": true,
+     "tip": "Messages को एक string में जोड़ने के दो रास्ते हैं: loop में space के साथ जोड़ते जाइए, या `\" \".join(...)`। दोनों ठीक हैं। CSV को dictionaries में पढ़ने वाली चीज़ tutorial के इन तीन अध्यायों में नहीं है। उसका नाम याद न आए तो `import csv` के बाद `dir(csv)` की सूची में पहचानिए और `help(...)` से पढ़िए। `sorted` के लिए भी `help(sorted)` है।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s22",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "detail": "इसी page का Quiz वाला हिस्सा खोलिए। Notes, notebook और AI सब बंद। Code वाले सवाल काग़ज़ पर चलाइए: हर चक्कर के बाद dictionary या list में क्या है, यह लिखते जाइए। Devanagari वाले सवाल में हर टुकड़ा अलग-अलग लिखकर गिनिए।\n\nहर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए: मैंने क्या सोचा था, और असल में क्या होता है।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s23",
+     "type": "explain",
+     "title": "समझाइए: computer Hindi को कैसे देखता है",
+     "minutes": 20,
+     "detail": "बिना कुछ देखे डायरी में 6-8 वाक्य लिखिए, किसी ऐसे दोस्त के लिए जो संस्कृत जानता है पर coding नहीं। सवाल यह है: **'श्री' एक अक्षर है, फिर computer उसे 4 क्यों गिनता है, और आपने उसे 1 गिनना कैसे सिखाया?**\n\nये चार शब्द सही मतलब में आने चाहिए: Unicode, code point, हलन्त, dictionary (शब्द या अक्षर गिनने के लिए)।\n\nफिर **Concepts** tab में [[Unicode]] और [[Dictionary]] से मिलाइए। जो छूटा उसे दूसरे रंग से जोड़िए, और जो वाक्य गोल-मोल लगे उसे दोबारा लिखिए।\n\nआख़िर में checkpoint का तीसरा काम: 'लक्ष्मी' और 'विद्यार्थी' को काग़ज़ पर पहले code points में, फिर दिखने वाले अक्षरों में तोड़िए। **उसके बाद ही** `p1m3-text-counter` में `split_aksharas` वाली cell तक की cells ऊपर से चलाइए और नई cell में दोनों शब्दों को `list(...)` और `split_aksharas(...)` से मिलाइए।\n\nहो गया जब: चारों शब्द सही मतलब में आएँ; आपने सबसे कमज़ोर वाक्य दोबारा लिखा हो, या लिखा हो कि मिलाने पर कुछ बदलना नहीं पड़ा; और दोनों शब्दों के टुकड़े notebook से मिला लिए हों।",
+     "aiFree": true
+    },
+    {
+     "id": "s24",
+     "type": "review",
+     "title": "Cards, GitHub और आगे का रास्ता",
+     "minutes": 15,
+     "detail": "1. इस module के cards Revision में जोड़िए और 2 अपने बनाइए: एक उस error पर जिसने सबसे ज़्यादा समय लिया, एक Unicode की उस बात पर जिसने सबसे ज़्यादा चौंकाया।\n2. `p1m3-text-counter` और `p1m3-leads-summary` को Colab के File menu से अपनी GitHub repo में सहेजिए। देख लीजिए कि उनमें किसी असली client का नाम या number नहीं है।\n3. डायरी में एक line लिखिए: इन दो programs में से कौन-सा आप अपनी agency में सच में चलाएँगे, और उसमें एक क्या बदलना पड़ेगा?\n\nPython की पढ़ाई यहाँ इस course के लिए काफ़ी है; बाक़ी हर चीज़ projects के साथ आएगी। ज़्यादा कड़ा अभ्यास चाहिए तो [CS50P](res:cs50p) (Harvard, अंग्रेज़ी में, free) अच्छा है, पर अभी नहीं: दूसरे से चौथे महीने में, हफ़्ते में एक हिस्सा, और सिर्फ़ मन हो तो। उससे पहले p1m4 आपका इंतज़ार कर रहा है।\n\nहो गया जब: दोनों notebooks GitHub पर दिखें और cards Revision में आ जाएँ।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Dictionary",
+   "hi": "key से value की तालिका",
+   "oneLine": "Key और value की जोड़ियों का संग्रह, जिसमें key बताते ही उसकी value सीधे मिल जाती है।",
+   "explain": "s1 में `counts` एक dictionary थी: हर शब्द एक **key**, उसकी गिनती एक **value**। s2 में हर lead भी dictionary थी: `\"city\"` key, `\"Pune\"` value। [[List]] में चीज़ जगह के number से मिलती है, dictionary में नाम से।\n\nएक key एक ही बार रहती है। `counts[\"हि\"] = 2` लिखने पर नई जोड़ी नहीं बनी, पुरानी value बदली। इसी वजह से गिनती का ढाँचा चलता है:\n\n```python\ncounts[word] = counts.get(word, 0) + 1\n```\n\n`.get(word, 0)` का मतलब है: हो तो उसकी value, न हो तो 0। सीधे `counts[word]` लिखते तो पहली बार आए शब्द पर KeyError आता।\n\nकब कौन-सा? Key का न होना सामान्य बात है (शब्द पहली बार आया), तो `.get`। Key का होना ज़रूरी है (invoice के लिए budget), तो `[ ]`, ताकि program तुरंत रुककर बताए कि कुछ छूटा है।\n\nKey ठीक-ठीक मिलनी चाहिए। `\"Pune\"` और `\"pune\"` दो अलग keys हैं।\n\nKey string, number या tuple हो सकती है, list नहीं, क्योंकि list बाद में बदल सकती है। आगे language model में भी dictionary मिलेगी: text के हर टुकड़े के आगे उसका number। Model उसी number को देखता है।",
+   "analogy": "रेलवे का cloak room: token (key) दिखाइए, उसी token वाला सामान (value) मिलता है; सारे bags एक-एक करके नहीं देखने पड़ते। एक token पर एक ही जगह होती है: वहाँ नया bag रखेंगे तो पुराना हटाना पड़ेगा।",
+   "misconception": "ग़लतफ़हमी: `\"Pune\" in lead` पूछने से पता चल जाएगा कि client Pune का है। असल में `in` dictionary की keys में ढूँढता है, values में नहीं। सही सवाल है `lead[\"city\"] == \"Pune\"`।",
+   "deep": [
+    {
+     "res": "kaggle-python",
+     "part": "Strings and Dictionaries वाला lesson"
+    },
+    {
+     "res": "python-tutor",
+     "part": "गिनती वाला loop एक-एक क़दम चलाकर"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Tuple",
+   "hi": "बँधा हुआ क्रम",
+   "oneLine": "List जैसा क्रम, जिसे बनाने के बाद बदला नहीं जा सकता।",
+   "explain": "`(\"Asha Sweets\", \"Pune\", 30000)` एक tuple है: तीन चीज़ें, तय क्रम, गोल brackets। `lead[2]` से तीसरी चीज़ पढ़ सकते हैं, पर `lead[2] = 35000` पर TypeError आता है।\n\nबदल न पाना यहाँ फ़ायदा है। जिन चीज़ों का मतलब उनकी जगह से तय होता है (पहला नाम, दूसरा शहर), उनमें चुपके से कुछ जुड़ने या हटने का डर नहीं रहता।\n\nTuples आपको अक्सर बिना माँगे मिलेंगे। `.items()` हर जोड़ी tuple में देता है, और `for word, n in counts.items():` उसे उसी जगह दो नामों में खोल देता है। इस खोलने को unpacking कहते हैं। Function भी `return a, b` लिखकर दो जवाब एक tuple में लौटा सकता है।\n\np1m4 में तस्वीर का आकार `(32, 32)` भी tuple में आएगा। और p4m4 में, जब आप गिनेंगे कि कौन-से दो टुकड़े सबसे ज़्यादा साथ आते हैं, तब `(\"क\", \"ि\")` जैसी जोड़ी ही dictionary की key बनेगी।",
+   "analogy": "छपा हुआ railway ticket: नाम, coach और seat एक तय क्रम में हैं और उन पर कुछ बदला नहीं जा सकता; बदलाव चाहिए तो नया ticket बनता है। List whiteboard है: जब चाहें जोड़िए, मिटाइए।",
+   "misconception": "ग़लतफ़हमी: Tuple बस गोल brackets वाली list है, चाहे जो इस्तेमाल कर लो। असली फ़र्क़ बदल सकने का है: list में `append` होता है, tuple में नहीं, और इसी वजह से tuple dictionary की key बन सकता है, list नहीं।",
+   "deep": [
+    {
+     "res": "kaggle-python",
+     "part": "Lists वाले lesson के अंत में tuples"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "List comprehension",
+   "hi": "एक line में नई list",
+   "oneLine": "किसी क्रम की हर चीज़ से नई list बनाने का छोटा रूप, चाहें तो शर्त के साथ।",
+   "explain": "s8 में तीन lines का loop (ख़ाली list, चक्कर, `append`) एक line बन गया:\n\n```python\nbudgets = [int(t) for t in texts]\n```\n\nइसके तीन हिस्से पहचानिए। `for t in texts`: चीज़ें कहाँ से आएँगी। `int(t)`: हर एक का क्या बनेगा। बाहर के `[ ]`: नतीजा एक नई list है; पुरानी `texts` वैसी ही रहती है।\n\nछाँटना हो तो आख़िर में शर्त लगती है: `[b for b in budgets if b >= 25000]`। जो शर्त पर खरा न उतरे वह नई list में आता ही नहीं, इसलिए नई list छोटी हो सकती है।\n\nयह कोई नई ताक़त नहीं है; हर comprehension को आप loop में लिख सकते हैं। फ़ायदा यह है कि 'एक list से दूसरी list' एक नज़र में दिख जाता है। Machine learning के code में यह हर जगह मिलेगा: p1m4 में सैकड़ों files से तस्वीरों की list आप ठीक ऐसे ही बनाएँगे।\n\nजहाँ हर चक्कर में दो-तीन काम हों या कुछ छापना हो, वहाँ साधारण [[Loop]] ही साफ़ रहता है।",
+   "analogy": "सब्ज़ी की टोकरी से एक-एक आलू उठाइए (`for`), सड़ा हो तो छोड़ दीजिए (`if`), बाक़ी को छीलिए (सबसे आगे वाला हिस्सा) और नई टोकरी में डालिए (`[ ]`)। पुरानी टोकरी के आलू अपनी जगह वैसे ही हैं।",
+   "misconception": "ग़लतफ़हमी: `if` वाला हिस्सा चीज़ों को 0 या ख़ाली से बदल देता है। नहीं; जो शर्त पर पूरा न उतरे वह नई list में होता ही नहीं, इसलिए दोनों lists के index आपस में नहीं मिलते।",
+   "deep": [
+    {
+     "res": "kaggle-python",
+     "part": "Loops and List Comprehensions वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Module",
+   "hi": "code की एक file",
+   "oneLine": "Python code की एक file, जिसके functions और दूसरी चीज़ें कोई और program ले सकता है।",
+   "explain": "s12 में आपने `textkit.py` नाम की file बनाई और उसका `count_items` दूसरी cell में चलाया। वही file एक module है। इसमें कोई और राज़ नहीं है: Python code की कोई भी file module की तरह import हो सकती है।\n\n`csv` और `math` भी modules हैं, जो Python के साथ आते हैं। (कुछ modules, जैसे `math`, Python की file नहीं होते बल्कि Python के साथ ही बने-बनाए मिलते हैं; इस्तेमाल का तरीका वही है।) `math.sqrt` में बिंदु का मतलब है '`math` module का `sqrt`'। इसी से दो modules में एक ही नाम के functions आपस में नहीं टकराते।\n\np1m1 में आपने [[Library]] शब्द सीखा था। रिश्ता यह है: बहुत सारे modules को एक साथ बाँटा जाए तो वह library या package कहलाता है। fastai और PyTorch ऐसे ही बड़े संग्रह हैं।\n\nModule में काम बाँटने का फ़ायदा वही है जो [[Function]] का था, बस बड़े पैमाने पर। गिनने का code एक जगह रहे, और श्लोक, client के messages और आगे चलकर आपका tokenizer, सब उसी को बुलाएँ। Bug ठीक करना हो तो एक ही file छूनी पड़े।",
+   "analogy": "Electrician के औज़ारों का बक्सा: बाहर लिखा है 'बिजली का काम', अंदर एक ही तरह के काम के औज़ार। हर घर में नए औज़ार नहीं बनाए जाते, वही बक्सा जाता है। Library यानी ऐसे बहुत-से बक्सों वाली पूरी van।",
+   "misconception": "ग़लतफ़हमी: Module कोई ख़ास चीज़ है जो सिर्फ़ बड़ी कंपनियाँ बनाती हैं। आपकी 5 lines वाली `textkit.py` भी उतनी ही पूरी module है जितनी `csv`।",
+   "deep": [
+    {
+     "res": "python-tutorial",
+     "part": "'Modules' अध्याय का शुरू का हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Import",
+   "hi": "module को अपने program में लाना",
+   "oneLine": "वह line जो किसी module या उसकी किसी एक चीज़ को आपके program में इस्तेमाल के लिए लाती है।",
+   "explain": "Module disk पर रखी file है; `import` उसे आपके चल रहे program तक लाता है। चार रूप बार-बार मिलेंगे:\n\n- `import csv`: पूरा module; चीज़ें `csv.DictReader` की तरह बुलाई जाती हैं।\n- `from collections import Counter`: सिर्फ़ एक चीज़, सीधे नाम से।\n- `import numpy as np`: पूरा module, छोटे नाम के साथ। p1m4 में NumPy इसी तरह आएगा।\n- `from fastai.vision.all import *`: सब कुछ, सीधे नामों से।\n\nपहली बार import होने पर Python module की file को ऊपर से नीचे एक बार चलाता है और याद रख लेता है। उसी session में दोबारा import करने पर वह file फिर से नहीं पढ़ता। इसीलिए `textkit.py` बदलने के बाद session restart करना पड़ता है।\n\n`ModuleNotFoundError` के दो आम कारण हैं: नाम की spelling ग़लत है (`panda` की जगह `pandas`), या वह library इस runtime पर install नहीं है। दूसरे मामले में `!pip install नाम` चाहिए होता है, जैसे p1m1 में fastai के लिए देखा था। Install एक बार हर नए runtime पर, import हर notebook में।",
+   "analogy": "Agency में freelancers बुलाना: `import csv` पूरी team को project में लेना है, और काम देते समय team का नाम साथ बोलना पड़ता है। `from ... import` एक व्यक्ति को सीधे बुलाना है। `as np` उसका छोटा नाम रख देना है।",
+   "misconception": "ग़लतफ़हमी: एक notebook में `import csv` कर दिया तो सारी notebooks में हो गया। हर notebook की अपनी memory है, और हर नई session ख़ाली शुरू होती है; import वाली cell हर बार चलानी पड़ती है।",
+   "deep": [
+    {
+     "res": "kaggle-python",
+     "part": "Working with External Libraries वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "File",
+   "hi": "memory से बाहर बचा data",
+   "oneLine": "नाम के साथ सहेजा हुआ data, जो program ख़त्म होने के बाद भी रहता है।",
+   "explain": "[[Variable]] program की memory में रहता है और session के साथ चला जाता है। File disk पर रहती है। `open(\"para.txt\", \"w\", encoding=\"utf-8\")` ने उसे लिखने के लिए खोला, `f.write(para)` ने text डाला, और `with` का हिस्सा पूरा होते ही वह बंद हो गई।\n\nखोलने का दूसरा हिस्सा बताता है कि इरादा क्या है। `\"w\"` नई शुरुआत करता है और पुराना सब मिटा देता है। `\"a\"` आख़िर में जोड़ता है। कुछ न लिखें तो पढ़ने के लिए खुलती है।\n\nFile में असल में अक्षर नहीं, **bytes** होते हैं: 0 से 255 तक के numbers। `encoding` वह नियम है जो अक्षरों को bytes में और वापस बदलता है। लिखने और पढ़ने का नियम अलग हो तो Hindi की जगह बेमतलब चिह्न दिखते हैं या UnicodeDecodeError आता है। `utf-8` के अंदर क्या होता है, यह p4m4 में।\n\nColab का एक जाल: वहाँ disk भी किराये की है। Runtime हटते ही आपकी बनाई files चली जाती हैं, जबकि notebook का code Google Drive में बचा रहता है। Training किए हुए model की file पर भी यही लागू होगा।",
+   "analogy": "Whiteboard और register: variable whiteboard पर लिखा हिसाब है, दुकान बंद होते ही पुँछ जाता है। File register है। `\"w\"` register के पुराने पन्ने फाड़कर नए सिरे से लिखना है, `\"a\"` आख़िरी पन्ने के नीचे जोड़ना।",
+   "misconception": "ग़लतफ़हमी: `open(..., \"w\")` पुरानी file में आगे जोड़ देता है। असल में वह खोलते ही पुराना सब मिटा देता है, बिना पूछे और बिना error के। जोड़ना हो तो `\"a\"`।",
+   "deep": [
+    {
+     "res": "python-tutorial",
+     "part": "'Input and Output' में files वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "CSV",
+   "hi": "comma से अलग किए खाने",
+   "oneLine": "सादे text की तालिका: हर line एक row, और खाने comma से अलग।",
+   "explain": "CSV यानी comma-separated values। s2 में `!cat leads.csv` से आपने देखा कि उसमें सिर्फ़ text है: पहली line में columns के नाम, फिर हर line एक lead। Google Sheets, Excel, ad platforms और ज़्यादातर business software इसमें data दे और ले सकते हैं, इसलिए agency के काम में यह file बार-बार हाथ आएगी।\n\n`csv.DictReader` हर row को एक [[Dictionary]] बनाकर देता है जिसमें keys पहली line से आती हैं। दो बातें याद रखिए।\n\nपहली, **CSV में type नहीं होता**। हर value string बनकर आती है। `\"30000\"` पर हिसाब से पहले `int(...)` चाहिए, और `max([\"30000\", \"9000\"])` का जवाब `\"9000\"` आता है, क्योंकि strings अक्षर-दर-अक्षर मिलाई जाती हैं और `\"9\"` `\"3\"` से बड़ा है।\n\nदूसरी, value के अंदर भी comma हो सकता है: `\"Shah, Mehta & Co\"`। ऐसी value quotes में रखी जाती है। `split(\",\")` यह नहीं जानता और row को ग़लत काटता है; `csv` module जानता है।\n\np2m1 से यही काम pandas करेगा, एक line में और लाखों rows पर। अंदर का ढाँचा यही रहेगा।",
+   "analogy": "हाथ से लिखी delivery सूची जिसमें हर line एक parcel है और खाने comma से अलग हैं। जिस पते में खुद comma हो, उसे उद्धरण चिह्नों में बाँध देते हैं ताकि पढ़ने वाला उसे दो खाने न समझ ले।",
+   "misconception": "ग़लतफ़हमी: CSV एक Excel file है, इसलिए numbers वहाँ numbers ही होंगे। CSV सिर्फ़ text है: न type, न formula, न रंग। Number बनाना पढ़ने वाले program का काम है।"
+  },
+  {
+   "id": "c8",
+   "term": "Exception",
+   "hi": "चलते समय की रुकावट",
+   "oneLine": "चलते समय उठने वाला error, जिसे program पकड़कर दूसरा रास्ता ले सकता है।",
+   "explain": "`int(\"पता नहीं\")` चलते ही Python एक ValueError उठाता है। चलते समय उठने वाली ऐसी रुकावट exception है। कोई न पकड़े तो program रुक जाता है और [[Traceback]] छपता है। s15 में आपने उसे पकड़ा:\n\n```python\ntry:\n    return int(cleaned)\nexcept ValueError:\n    return None\n```\n\n`try` की line चल गई तो `except` छोड़ दिया जाता है। ValueError आया तो `except` वाला हिस्सा चलता है और program आगे बढ़ता है। किसी और किस्म का error आया तो वह पकड़ा नहीं जाता, और यही सही है।\n\nपकड़िए वही जो **अपेक्षित** है और जिसका जवाब आपके पास है: बाहर से आया गंदा data, या file का न मिलना। अपनी spelling की ग़लती को पकड़कर दबाना नहीं चाहिए; उसे दिखने दीजिए।\n\nपकड़ने के बाद क्या करना है, यह भी फ़ैसला है। हमने 0 नहीं, `None` लौटाया और उन clients के नाम अलग छापे। 0 लौटाते तो औसत चुपचाप ₹36,750 से गिरकर ₹24,500 हो जाता, और किसी को पता न चलता।",
+   "analogy": "Delivery वाला एक घर पर ताला पाता है। निर्देश हो कि 'ताला मिले तो पर्ची छोड़ो और अगले घर जाओ' (`except`), तो बाक़ी parcel पहुँच जाते हैं। निर्देश न हो तो वह वहीं से लौट आता है और बाक़ी घर भी रह जाते हैं।",
+   "misconception": "ग़लतफ़हमी: सब कुछ `try / except:` में डाल दो तो program 'मज़बूत' हो जाता है। असल में बिना किस्म वाला `except:` आपकी अपनी ग़लतियाँ भी निगल लेता है; program चलता रहता है और ग़लत जवाब देता है।",
+   "deep": [
+    {
+     "res": "python-tutorial",
+     "part": "'Errors and Exceptions' अध्याय"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Debugging",
+   "hi": "गड़बड़ी ढूँढने का तरीका",
+   "oneLine": "गड़बड़ी को दोहराकर, अंदाज़े को जाँचकर और एक-एक चीज़ बदलकर उसका असली कारण ढूँढना।",
+   "explain": "p1m2 में आपने [[Bug]] पहचाने थे। Debugging उन्हें ढूँढने का क्रम है:\n\n1. **दोहराइए:** सबसे छोटा input ढूँढिए जिस पर गड़बड़ हर बार दिखे। पूरी file नहीं, `\"a b a\"`।\n2. **सही जवाब पहले लिखिए:** वरना पता कैसे चलेगा कि बिगड़ा कहाँ।\n3. **एक अंदाज़ा:** एक वाक्य में, जैसे 'पहली बार आए शब्द की गिनती 2 से शुरू हो रही है'।\n4. **अंदाज़ा जाँचिए:** बीच की values को `print(repr(x))` से देखिए।\n5. **एक चीज़ बदलिए,** फिर वही छोटा input दोबारा चलाइए।\n\nTraceback हो तो शुरुआत नीचे से कीजिए। आख़िरी line बताती है **क्या** हुआ, उसके ऊपर वाला पड़ाव **कहाँ**, और उससे ऊपर के पड़ाव **किसके बुलाने पर**। s14 में रुकने की जगह `to_paise` थी, पर कारण data में था। रुकने की जगह और कारण की जगह अक्सर अलग होती हैं।\n\nTraceback न हो तो बीच में print लगाकर वह **पहली** जगह ढूँढिए जहाँ value आपके काग़ज़ से अलग हुई। Model की training में आपको यह दूसरी किस्म अक्सर मिलेगी।",
+   "analogy": "नल में पानी नहीं आ रहा। Plumber पूरी pipe नहीं बदलता: टंकी से नल की तरफ़ एक-एक जोड़ पर देखता है कि पानी है या नहीं। पहला सूखा जोड़ मिलते ही गड़बड़ उसी टुकड़े में है।",
+   "misconception": "ग़लतफ़हमी: Debugging यानी चीज़ें बदल-बदलकर चलाते रहना, जब तक error हट न जाए। Error हटना और कारण मिलना अलग बातें हैं; बिना समझे हटाया गया error अक्सर ग़लत जवाब बनकर लौटता है।",
+   "deep": [
+    {
+     "res": "python-tutor",
+     "part": "बीच की values को एक-एक क़दम देखना"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "term": "Class",
+   "hi": "data और उसके काम का साँचा",
+   "oneLine": "एक साँचा जिसमें data और उस data पर चलने वाले functions साथ रहते हैं; उससे कई objects बनते हैं।",
+   "explain": "s16 में `WordCounter` एक class थी। `hindi = WordCounter([\"।\"])` और `sanskrit = WordCounter([])` से दो अलग **objects** बने। दोनों के काम एक ही जगह लिखे हैं, पर हर एक की अपनी `counts` है।\n\nपढ़ने के लिए चार पहचान काफ़ी हैं:\n\n- `__init__`: object बनते ही अपने-आप चलता है और शुरुआती चीज़ें रखता है।\n- `self`: यही वाला object। `self.counts` यानी 'इस object की counts'। जो `self.` के साथ रखा जाए, वही object के दूसरे methods को बाद में मिलता है।\n- Method: class के अंदर लिखा function। `hindi.add(\"काम\")` लिखने पर `self` की जगह `hindi` खुद पहुँच जाता है।\n- `class B(A)`: B को A का सब कुछ मिलता है, ऊपर से अपना।\n\nआप objects से पहले दिन से काम ले रहे हैं: p1m1 का `learn` एक object था और `learn.fine_tune(3)` उसका method।\n\nPyTorch में ढाँचा तय है: `__init__` में model के हिस्से बनते हैं, `forward` में input का रास्ता लिखा जाता है। p3m3 में आप पहली class खुद लिखेंगे और p3m4 में [[nn.Module]] वाली।",
+   "analogy": "छपा हुआ ख़ाली booking form class है: कौन-से खाने होंगे और उन्हें कैसे भरना है, सब तय। हर client के लिए भरा हुआ form एक object है। एक form पर तारीख़ बदलने से दूसरे client का form नहीं बदलता। `self` यानी 'यही वाला form'।",
+   "misconception": "ग़लतफ़हमी: `model = TinyModel()` लिखते ही `forward` चल जाता है। नहीं; उस समय सिर्फ़ `__init__` चलता है और हिस्से तैयार होते हैं। `forward` तब चलता है जब आप `model(x)` लिखकर input देते हैं।",
+   "deep": [
+    {
+     "res": "apna-python",
+     "part": "OOP वाला lecture: class, object, `__init__` और `self` तक"
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "term": "Unicode",
+   "hi": "हर चिह्न का पक्का number",
+   "oneLine": "दुनिया की लिपियों के चिह्नों की एक साझा सूची, जिसमें हर चिह्न का अपना number है।",
+   "explain": "Computer अक्षर नहीं, numbers रखता है। Unicode वह साझा सूची है जो तय करती है कि कौन-सा number किस चिह्न का है: `क` का 2325, जिसे U+0915 लिखा जाता है। ऐसे हर number को **code point** कहते हैं, और Python की string code points का क्रम है। `len` उन्हीं को गिनता है।\n\nDevanagari में आँख को दिखने वाला एक अक्षर अक्सर कई code points से बनता है:\n\n- 'कि' = `क` + `ि`: 2\n- 'श्री' = `श` + `्` + `र` + `ी`: 4\n\nदिखने वाले अक्षर को Unicode में **grapheme cluster** कहते हैं। s18 में आप `split_aksharas` लिखेंगे, जो उसी का एक सरल रूप है, और एक श्लोक के छंद से उसे परखेंगे।\n\nदो जगह यह अभी काम आएगा। Hindi text की लंबाई की सीमा कोई औज़ार code points में गिनता है, कोई bytes में, कोई अक्षरों में; इसलिए मानने से पहले परखिए। दूसरा, एक ही दिखने वाला अक्षर कभी दो तरह से लिखा होता है (नुक़्ते वाला 'क़' एक code point में भी है और दो में भी), और `==` उन्हें अलग मानता है। इलाज p4m4 में है, जहाँ आप Devanagari के लिए अपना tokenizer बनाएँगे।",
+   "analogy": "दुकान का board बनाने वाला कटे हुए टुकड़े लगाता है: `क` एक टुकड़ा, छोटी इ की मात्रा दूसरा। राह चलता आदमी एक अक्षर 'कि' पढ़ता है, पर board वाला बिल में 2 टुकड़े गिनता है। `len` board वाले की गिनती है।",
+   "misconception": "ग़लतफ़हमी: Python Hindi को ठीक से नहीं समझता, इसलिए `len(\"कि\")` ग़लत है। जवाब सही है, सवाल दूसरा है: `len` code points गिनता है, दिखने वाले अक्षर नहीं। English में दोनों गिनतियाँ आम तौर पर बराबर होती हैं, इसलिए वहाँ फ़र्क़ दिखता नहीं।",
+   "lab": "lab-tokenizer",
+   "deep": [
+    {
+     "res": "unicode-devanagari",
+     "part": "Devanagari की तालिका और नामों की सूची"
+    }
+   ]
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "predict",
+   "q": "अक्षर गिने जा रहे हैं, पर dictionary ख़ाली शुरू नहीं हुई। क्या छपेगा?",
+   "code": "score = {\"a\": 1}\nfor ch in \"abcad\":\n    score[ch] = score.get(ch, 0) + 1\nprint(score[\"a\"], len(score))",
+   "answer": "3 4",
+   "why": "`a` की गिनती 1 से शुरू हुई और दो बार और बढ़ी: 3। Keys चार हैं: a, b, c, d। `len` dictionary की keys गिनता है, चक्कर नहीं; चक्कर तो 5 थे।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "q": "`len(\"स्त्री\")` क्या देगा? बिना चलाए, हर code point अलग लिखकर गिनिए।",
+   "answer": 6,
+   "tolerance": 0,
+   "unit": "code points",
+   "why": "स, हलन्त, त, हलन्त, र, ी: कुल 6। आँख को एक अक्षर दिखता है। 4 का जवाब आया तो शायद दोनों हलन्त छूट गए; वे भी अलग code points हैं।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "q": "Client के Hindi feedback में आँख से 'अच्छा' 5 बार दिखता है। Program `text.split()` से शब्द गिनता है और `counts[\"अच्छा\"]` 3 देता है। कोई error नहीं। सबसे संभावित कारण?",
+   "options": [
+    "Python 'च्छ' जैसे संयुक्ताक्षर को बीच से काट देता है",
+    "`counts.get(word, 0)` पहली बार 0 देता है, इसलिए हर गिनती कम रह जाती है",
+    "दो जगह शब्द से विराम चिह्न चिपका है, जैसे 'अच्छा,' और 'अच्छा।'",
+    "Dictionary एक key को ज़्यादा से ज़्यादा 3 बार गिन सकती है"
+   ],
+   "answer": 2,
+   "why": "`split()` सिर्फ़ ख़ाली जगह पर काटता है, इसलिए 'अच्छा।' अलग key बनती है। इलाज: गिनने से पहले विराम चिह्नों को space से बदलना। `get` का 0 उसी line में 1 बन जाता है, इसलिए गिनती कम नहीं होती, और `split()` संयुक्ताक्षर को नहीं छूता।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "q": "यह traceback आया:\n\n```\nTraceback (most recent call last):\n  File \"report.py\", line 9, in <module>\n    send_report(rows)\n  File \"report.py\", line 6, in send_report\n    avg = average(rows)\n  File \"report.py\", line 2, in average\n    return sum(rows) / len(rows)\nZeroDivisionError: division by zero\n```\n\n`average` सही लिखा हुआ है। अगला क़दम क्या हो?",
+   "options": [
+    "सबसे ऊपर की line, `send_report(rows)`, हटा देना, क्योंकि गड़बड़ वहीं से शुरू होती है",
+    "पीछे चलकर देखना कि `rows` ख़ाली क्यों आई: वह बनी कहाँ थी",
+    "`/` की जगह `//` लिखना, ताकि शून्य से भाग की दिक़्क़त न रहे",
+    "`average` के अंदर `except:` लगाकर 0 लौटाना"
+   ],
+   "answer": 1,
+   "why": "आख़िरी line कहती है कि `len(rows)` 0 था, यानी list ख़ाली पहुँची। रुकने की जगह `average` है, कारण वहाँ है जहाँ `rows` बनी, शायद file ख़ाली थी या छाँटते समय सब निकल गया। `//` भी 0 पर रुकता है। 0 लौटाना असली गड़बड़ को 'औसत 0' के पीछे छिपा देगा।"
+  },
+  {
+   "id": "q5",
+   "type": "predict",
+   "q": "क्या छपेगा? हर शब्द के code points पहले लिखिए।",
+   "code": "words = [\"न\", \"कि\", \"श्री\", \"राम\"]\nprint([len(w) for w in words if len(w) > 2])",
+   "answer": "[4, 3]",
+   "why": "लंबाइयाँ 1, 2, 4 और 3 हैं। शर्त पर सिर्फ़ 'श्री' और 'राम' खरे उतरते हैं, और नई list में सबसे आगे वाला हिस्सा, यानी `len(w)`, जाता है, शब्द नहीं। जो छूटे उनकी जगह ख़ाली नहीं रहती।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "q": "10 leads में से 6 का budget ₹30,000 है और 4 का ख़ाली। Program ख़ाली budget पर `except ValueError: return 0` करता है, फिर दसों का जोड़ और औसत निकालता है। Client को क्या दिखेगा?",
+   "options": [
+    "जोड़ सही, पर औसत ₹30,000 की जगह ₹18,000",
+    "जोड़ और औसत दोनों सही",
+    "जोड़ कम, पर औसत सही",
+    "TypeError, क्योंकि 0 और ख़ाली value साथ नहीं जुड़ते"
+   ],
+   "answer": 0,
+   "why": "जोड़ ₹1,80,000 ही रहता है, क्योंकि 0 जोड़ने से फ़र्क़ नहीं पड़ता। पर भाग 6 की जगह 10 से होता है: ₹18,000। `None` लौटाकर उन्हें अलग रखने से औसत उन्हीं का निकलता है जिनका budget पता है। 'पता नहीं' को 0 मान लेना बिना error वाला bug है।"
+  },
+  {
+   "id": "q7",
+   "type": "predict",
+   "q": "एक ही class से दो objects बने हैं। क्या छपेगा?",
+   "code": "class Cart:\n    def __init__(self):\n        self.items = []\n\n    def add(self, x):\n        self.items.append(x)\n\na = Cart()\nb = Cart()\na.add(\"logo\")\na.add(\"reel\")\nb.add(\"ad\")\nprint(len(a.items), len(b.items))",
+   "answer": "2 1",
+   "why": "हर `Cart()` पर `__init__` चलता है और उस object की अपनी नई list बनती है। `a.add` में `self` का मतलब `a` है, इसलिए `b` की list पर असर नहीं पड़ता। '3 3' का जवाब तब आता जब दोनों एक ही list बाँट रहे होते।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "q": "एक program रोज़ शाम उस दिन की leads `open(\"all_leads.csv\", \"w\", encoding=\"utf-8\")` से file में लिखता है। 30 दिन बाद file में क्या होगा?",
+   "options": [
+    "तीसों दिन की leads, क्रम से",
+    "दूसरे दिन से FileExistsError, इसलिए सिर्फ़ पहला दिन",
+    "तीसों दिन की leads, पर नई सबसे ऊपर",
+    "सिर्फ़ तीसवें दिन की leads"
+   ],
+   "answer": 3,
+   "why": "`\"w\"` हर बार खोलते ही पुराना सब मिटाकर नए सिरे से लिखता है, और कोई चेतावनी नहीं देता। रोज़ जोड़ना हो तो `\"a\"` चाहिए (और column के नामों वाली line सिर्फ़ पहली बार)।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "q": "CSV से `budgets = [lead[\"budget\"] for lead in leads]` बनाया। File में budgets 30000, 9000, 12000 और 5000 हैं। `print(max(budgets))` ने 9000 छापा। क्यों?",
+   "options": [
+    "`max` सबसे बड़ी नहीं, सबसे छोटी value देता है",
+    "CSV से हर value string बनकर आती है, और strings अक्षर-दर-अक्षर मिलाई जाती हैं",
+    "List comprehension values का क्रम बदल देता है",
+    "`DictReader` सिर्फ़ 4 अंकों तक की संख्या पढ़ता है"
+   ],
+   "answer": 1,
+   "why": "`\"9000\"` का पहला अक्षर `9`, `\"30000\"` के `3` से बड़ा है, इसलिए string की तुलना में वही सबसे बड़ा है। Error नहीं आता, क्योंकि strings की तुलना जायज़ है। इलाज: `[int(lead[\"budget\"]) for lead in leads]`। `max` सबसे छोटी value देता तो 5000 छपता; और क्रम बदलने से सबसे बड़ी value नहीं बदलती।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "q": "यह code पहली बार देख रहे हैं:\n\n```python\nclass PriceModel(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.step1 = nn.Linear(4, 8)\n        self.step2 = nn.Linear(8, 1)\n\n    def forward(self, x):\n        return self.step2(self.step1(x))\n```\n\nकौन-सी बात सही है?",
+   "options": [
+    "`PriceModel()` लिखते ही `forward` चलता है और जवाब मिल जाता है",
+    "`forward` में लिखा है कि input पहले step2 से, फिर step1 से गुज़रेगा",
+    "`PriceModel()` से दोनों हिस्से बनते हैं; input का रास्ता `forward` में है: पहले step1, फिर step2",
+    "`nn.Module` वह input है जो model को दिया जा रहा है"
+   ],
+   "answer": 2,
+   "why": "`__init__` हिस्से बनाता है, `forward` रास्ता बताता है और `model(x)` पर चलता है। अंदर वाला brackets पहले चलता है, इसलिए step1 का नतीजा step2 को मिलता है; बाईं तरफ़ से पढ़ने पर उल्टा लगता है। Class के नाम के आगे brackets में लिखी चीज़ input नहीं, वह class है जिसकी ख़ूबियाँ ली जा रही हैं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "q": "एक website form में शीर्षक की सीमा 20 characters है। आपका Hindi शीर्षक गिनने पर 13 अक्षरों का है, फिर भी form कहता है कि वह लंबा है। Client को समझाइए कि यह कैसे हो सकता है, 'श्री' के उदाहरण के साथ, और आप आगे क्या करेंगे।",
+   "rubric": [
+    "एक दिखने वाला अक्षर कई code points से बन सकता है",
+    "'श्री' का सही हिसाब: श + हलन्त + र + ी = 4 code points",
+    "Form शायद code points (या bytes) गिन रहा है, दिखने वाले अक्षर नहीं",
+    "व्यावहारिक क़दम: `len(...)` से नापना और उसी गिनती पर शीर्षक छोटा करना, या form की गिनती का तरीका छोटे शब्द से परखना"
+   ],
+   "model": "हम अक्षर आँख से गिनते हैं, form computer के टुकड़े गिनता है। 'श्री' हमें एक अक्षर दिखता है, पर अंदर चार चिह्न हैं: श, हलन्त, र और बड़ी ई की मात्रा। हर एक का अपना Unicode number है और गिनती में हर एक जुड़ता है। इसलिए 13 अक्षरों का Hindi शीर्षक 20 से ज़्यादा code points का हो सकता है। पहला काम है शीर्षक को Python के `len` से नापना। अगर वह संख्या 20 से ज़्यादा है, तो कारण यही लगता है और शीर्षक इसी गिनती पर छोटा होगा। 'श्री' जैसा छोटा शब्द डालकर यह भी परखा जा सकता है कि form 1 गिनता है, 4, या 12 (bytes)।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "q": "आपका leads वाला program बिना error चलता है, पर छपा हुआ कुल budget sheet के जोड़ से ₹12,000 कम है। आप कारण कैसे ढूँढेंगे? क़दम लिखिए, और एक ठोस संभावित कारण भी।",
+   "rubric": [
+    "Error न आने का मतलब सही जवाब नहीं है; यहाँ traceback मदद नहीं करेगा",
+    "गड़बड़ को छोटा करना: कम rows पर चलाना या वे rows छापना जिनका budget `None` बना",
+    "बीच की value देखना: कच्ची value `repr` से और उसका `parse_budget` वाला नतीजा साथ-साथ",
+    "ठोस संभावित कारण: कोई ₹12,000 वाली row जो चुपचाप छोड़ी गई, जैसे '12 हज़ार' या '12,000/-'",
+    "एक चीज़ ठीक करके दोबारा जोड़ मिलाना"
+   ],
+   "model": "Program चला, इसलिए traceback नहीं मिलेगा; मुझे वह row ढूँढनी है जहाँ हिसाब sheet से अलग हुआ। फ़र्क़ ठीक ₹12,000 का है, तो पहला शक यह है कि इतने budget वाली एक row छूट गई। हर row के लिए नाम, `repr(lead[\"budget\"])` और `parse_budget` का नतीजा साथ छापकर देखना है कि `None` कहाँ आया। मान लीजिए वहाँ '12,000/-' लिखा निकला: comma हट गया, पर `/-` बचा, `int` ने ValueError दिया और `except` ने `None` लौटा दिया। फिर सिर्फ़ उसी एक मामले की सफ़ाई जोड़कर उसी row पर परखना है, और आख़िर में पूरा जोड़ sheet से मिलाना है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "`counts[w] = counts.get(w, 0) + 1` में `.get(w, 0)` की जगह `counts[w]` लिखें तो क्या होगा?",
+   "back": "जो शब्द पहली बार आएगा उस पर KeyError, क्योंकि वह key अभी है ही नहीं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "`\"Pune\" in lead` dictionary में कहाँ ढूँढता है?",
+   "back": "सिर्फ़ keys में, values में नहीं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "`for word, n in counts.items():` हर चक्कर में क्या देता है?",
+   "back": "एक (key, value) tuple, जो उसी जगह दो नामों में खुल जाता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "Tuple dictionary की key बन सकता है, list नहीं। क्यों?",
+   "back": "Tuple बनने के बाद बदलता नहीं; list बाद में बदल सकती है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "Loop के बिना: `texts` की हर string को `int` बनाकर नई list कैसे लिखेंगे?",
+   "back": "`[int(t) for t in texts]`",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "`textkit.py` बदला, दोबारा import किया, फिर भी पुराना code चल रहा है। क्यों?",
+   "back": "एक session में Python module को एक ही बार पढ़ता है; session restart कीजिए।",
+   "concept": "c5"
+  },
+  {
+   "id": "k7",
+   "front": "File खोलने में `\"w\"` और `\"a\"` का फ़र्क़?",
+   "back": "`\"w\"` पुराना सब मिटाकर लिखता है; `\"a\"` आख़िर में जोड़ता है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k8",
+   "front": "CSV की value पर हिसाब से पहले क्या करना पड़ता है और क्यों?",
+   "back": "`int(...)` या `float(...)`, क्योंकि CSV से हर value string बनकर आती है।",
+   "concept": "c7"
+  },
+  {
+   "id": "k9",
+   "front": "Budget पढ़ा न जा सके तो 0 की जगह `None` क्यों लौटाते हैं?",
+   "back": "0 असली संख्या की तरह औसत में गिना जाता है और उसे चुपचाप गिरा देता है।",
+   "concept": "c8"
+  },
+  {
+   "id": "k10",
+   "front": "सिर्फ़ `except:` की जगह `except ValueError:` क्यों लिखते हैं?",
+   "back": "ताकि अपेक्षित गड़बड़ ही पकड़ी जाए और अपनी spelling जैसी ग़लतियाँ न छिपें।",
+   "concept": "c8"
+  },
+  {
+   "id": "k11",
+   "front": "कई functions वाला traceback किस क्रम में पढ़ेंगे?",
+   "back": "नीचे से ऊपर: पहले क्या हुआ, फिर कहाँ, फिर किसके बुलाने पर।",
+   "concept": "c9"
+  },
+  {
+   "id": "k12",
+   "front": "PyTorch की class में `__init__` और `forward` में क्या-क्या मिलता है?",
+   "back": "`__init__` में model के हिस्से; `forward` में input का रास्ता।",
+   "concept": "c10"
+  },
+  {
+   "id": "k13",
+   "front": "`len(\"कि\")` 2 क्यों है?",
+   "back": "`len` code points गिनता है: क और ि। दिखने वाला अक्षर एक ही है।",
+   "concept": "c11"
+  },
+  {
+   "id": "k14",
+   "front": "Hindi paragraph में सबसे ज़्यादा आने वाले शब्द गिनने हैं। `split()` से पहले क्या करेंगे?",
+   "back": "विराम चिह्नों (। , ?) को space से बदलेंगे, वरना 'है' और 'है।' अलग गिने जाएँगे।",
+   "concept": "c11"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Colab notebook से ऐसा program लिखिए जो `enquiries.csv` पढ़े (data s21 में है), budgets साफ़ करके जोड़े, जिनका budget न पढ़ा जाए उनके नाम छापे, और सारे messages में सबसे ज़्यादा आने वाले तीन शब्द गिनती के साथ बताए।",
+  "criteria": [
+   "AI और पुरानी notebooks के बिना; सिर्फ़ official Python tutorial और notebook के अंदर `dir(...)`, `help(...)`",
+   "45 मिनट के अंदर",
+   "नतीजे: 5 पूछताछ, ₹80000, Tara Boutique और Rao Motors, 29 शब्द, चाहिए 5 / reel 3 / website 3",
+   "गिनने और budget पढ़ने के काम अलग functions में; `except` के आगे error की किस्म",
+   "आख़िर में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "बिना सहारे: file से जवाब तक",
+  "tasks": [
+   "s21 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "'लक्ष्मी' और 'विद्यार्थी' को काग़ज़ पर code points में और फिर दिखने वाले अक्षरों में तोड़िए, बाद में `list(...)` और `split_aksharas` से मिलाइए।"
+  ],
+  "pass": "Rebuild के पाँचों नतीजे मिलते हैं, quiz में 12 में से कम से कम 10 सही हैं, और दोनों शब्दों के काग़ज़ वाले टुकड़े `list(...)` और `split_aksharas(...)` के नतीजों से मिलते हैं। न मिलें तो लिखिए कि कौन-सा चिह्न छूटा। कम रहे तो सिर्फ़ उन्हीं concepts के steps दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मेरा यह traceback कई functions से गुज़रता है। हल मत बताइए। मुझसे एक-एक करके पूछिए: आख़िरी line क्या कहती है, किस function में रुका, उसे किसने बुलाया, और वह value कहाँ बनी: [पूरा traceback यहाँ चिपकाइए]",
+  "मुझे dictionary, list comprehension और `.get` वाले 5 छोटे code टुकड़े एक-एक करके दीजिए (हर एक 6 lines से कम)। मैं output का अंदाज़ा लिखूँगा/लिखूँगी; ग़लत होने पर सही जवाब से पहले बताइए कि किस line को दोबारा देखूँ।",
+  "मुझे एक-एक करके Devanagari के शब्द दीजिए, मैं उनके code points लिखूँगा/लिखूँगी। हर जवाब के बाद बताइए कि कौन-सा चिह्न छूटा। अंत में मुझसे कहिए कि मैं `len` से खुद जाँचूँ, क्योंकि आपकी गिनती ग़लत हो सकती है।",
+  "यह एक PyTorch class है। इसका गणित मत समझाइए। मुझसे पूछिए कि कौन-सा हिस्सा कहाँ बन रहा है और input किस क्रम में जाएगा, फिर मेरे जवाब की जाँच कीजिए: [class यहाँ चिपकाइए]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Files बनाने वाली cell छोड़कर सीधे नीचे वाली चलाना; FileNotFoundError आता है, जबकि कल file वहीं थी।",
+   "fix": "Runtime नया मिलने पर पुरानी files नहीं रहतीं। File बनाने वाली cell सबसे ऊपर रखिए और हर बैठक वहीं से शुरू कीजिए; upload की हुई file दोबारा upload करनी पड़ेगी।"
+  },
+  {
+   "trap": "अपनी file का नाम `csv.py`, `random.py` या `torch.py` रख देना।",
+   "fix": "`import csv` तब Python के module की जगह आपकी file उठा सकता है और अजीब AttributeError आता है। File का नाम कुछ और रखिए, पुरानी file हटाइए और session restart कीजिए।"
+  },
+  {
+   "trap": "`with` के बाहर जाकर `f` से पढ़ना; ValueError कहता है कि file बंद है।",
+   "fix": "`csv.DictReader(f)` को `with` के अंदर ही `list(...)` में बदल लीजिए, जैसे s2 में। बाहर list बची रहती है, खुली हुई file नहीं।"
+  },
+  {
+   "trap": "`.replace(...)` या `.strip()` लिखना पर नतीजे को नाम न देना; text वैसा का वैसा रहता है।",
+   "fix": "String के methods नई string लौटाते हैं। `text = text.replace(\"।\", \" \")` लिखिए।"
+  },
+  {
+   "trap": "Kaggle का एक मुश्किल सवाल पकड़कर दो-तीन दिन वहीं रह जाना।",
+   "fix": "15 मिनट खुद, फिर hint, फिर solution पढ़कर बंद कीजिए और दोबारा लिखिए। हर lesson से 2-3 पक्के सवाल काफ़ी हैं; छूटे हुए error log में लिखकर आगे बढ़िए।"
+  },
+  {
+   "trap": "Class समझने के लिए OOP के घंटों लंबे videos में उतर जाना।",
+   "fix": "अभी सिर्फ़ पढ़ना आना चाहिए: हिस्से `__init__` में, रास्ता `forward` में, `self` यानी यही object। लिखना p3m3 और p3m4 में आएगा।"
+  }
+ ],
+ "refresh": "Colab के Files panel और menus की जगह, Google Sheets का download वाला menu और Kaggle lessons के सवाल बदलते रहते हैं (यहाँ दिसंबर 2026 तक का हाल है); नाम न मिले तो उसी काम वाला विकल्प ढूँढिए। संयुक्ताक्षर को एक अक्षर गिनें या दो, इस पर औज़ारों का जवाब उनके Unicode version के साथ बदल सकता है। Python की बुनियादी बातें और Devanagari के code points वही रहते हैं।"
+}
