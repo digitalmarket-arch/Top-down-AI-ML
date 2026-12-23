@@ -264,13 +264,13 @@ function firstRebuildDay(mid) {
   for (const s of rs) { const r = p.steps[s[0]]; if (!r || !r.d) return ''; if (r.day > last) last = r.day; }
   return last;
 }
-/** Next repeat of a module's rebuild: {mid, due, round (1-4)} or null when not started or all four are done. */
+/** Next repeat of a module's rebuild: {mid, due, round (1-4)} or null when not started or all four are done. A day counts once, however often it was logged. */
 export function rebuildDue(mid) {
   const first = firstRebuildDay(mid);
   if (!first) return null;
-  const ok = rebuilds(mid).filter((r) => r.ok && r.day > first); // the first build itself is not one of the four repeats
+  const ok = [...new Set(rebuilds(mid).filter((r) => r.ok && r.day > first).map((r) => r.day))]; // the first build itself is not one of the four repeats
   if (ok.length >= REBUILD_GAPS.length) return null;
-  const from = ok.length ? ok[ok.length - 1].day : first;
+  const from = ok.length ? ok[ok.length - 1] : first;
   return { mid, due: addDays(from, REBUILD_GAPS[ok.length]), round: ok.length + 1 };
 }
 /** The delayed repeat of a module quiz: due one week after the first attempt, until a later attempt exists. */
@@ -281,6 +281,18 @@ export function quizDue(mid) {
   const due = addDays(first, QUIZ_GAP);
   if (a.some((x) => (x.day || dayKey(x.t)) >= due)) return null;
   return { mid, due };
+}
+/** The repeats that were done on `day`: { rebuilds: [{ mid, ok }], quizzes: [mid] }. A rebuild that got stuck is one too. */
+export function repeatsDoneOn(day) {
+  const out = { rebuilds: [], quizzes: [] };
+  for (const mid of order()) {
+    const first = firstRebuildDay(mid);
+    const tries = first && day > first ? rebuilds(mid).filter((r) => r.day === day) : [];
+    if (tries.length) out.rebuilds.push({ mid, ok: tries.some((r) => r.ok) });
+    const quizDays = quizAttempts(mid).map((a) => a.day || dayKey(a.t));
+    if (quizDays.length && quizDays.find((d) => d >= addDays(quizDays[0], QUIZ_GAP)) === day) out.quizzes.push(mid);
+  }
+  return out;
 }
 export function dueWork(today = dayKey()) {
   const rb = [], qz = [];

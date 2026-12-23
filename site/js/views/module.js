@@ -12,6 +12,7 @@ import { renderQuiz } from './quiz.js';
 import { renderTutor } from './tutor.js';
 
 const NOTE_CAP = 1000; // characters of a rebuild note
+const TWICE = 400;     // ms: a second press this soon belongs to a double click
 
 export const LANG = { hinglish: 'Hinglish', hindi: 'Hindi', english: 'English', 'hindi-dub': 'English, Hindi audio के साथ', multi: 'कई भाषाएँ' };
 
@@ -262,13 +263,23 @@ export async function moduleView(el, route) {
   };
 
   // ---------- rebuild + checkpoint ----------
+  let pressed = -Infinity; // time of the last press on one of the two rebuild buttons, also one that was ignored
   const rebuild = () => {
     const log = rebuilds(id);
     const due = rebuildDue(id);
     const cp = checkpoint(id);
     const tdy = dayKey();
     const note = h('input', { type: 'text', id: 'rb-note', maxlength: String(NOTE_CAP), placeholder: 'कहाँ अटके, क्या देखना पड़ा (एक line)', value: uiGet('draft:rb:' + id, ''), oninput: (e) => uiSet('draft:rb:' + id, e.target.value) });
-    const add = (ok) => { const text = cut(note.value.trim(), NOTE_CAP); note.value = ''; uiSet('draft:rb:' + id, ''); addRebuild(id, ok, text); toast(!ok ? 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।' : rebuildDue(id) ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'Rebuild दर्ज हुआ।'); };
+    const add = (e, ok) => {
+      const again = e.detail > 1 || e.timeStamp - pressed < TWICE;
+      pressed = e.timeStamp;
+      if (again) return;
+      const text = cut(note.value.trim(), NOTE_CAP);
+      note.value = '';
+      uiSet('draft:rb:' + id, '');
+      addRebuild(id, ok, text);
+      toast(!ok ? 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।' : rebuildDue(id) ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'Rebuild दर्ज हुआ।');
+    };
     body.append(
       h('div', { class: 'overview' },
         h('div', null,
@@ -278,9 +289,9 @@ export async function moduleView(el, route) {
         h('div', { class: 'proj' },
           h('h3', { text: 'दोहराने का क्रम' }),
           h('p', { class: 'small', text: `पहली बार के बाद यही rebuild ${REBUILD_GAPS.join(', ')} दिन के फ़ासले पर चार बार और। हर बार कम देखना पड़े, यही लक्ष्य है।` }),
-          h('p', null, due ? h('b', { text: `अगला rebuild (${due.round}/4): ${dueLabel(due.due, tdy)}, ${fmtDate(due.due)}` }) : log.filter((r) => r.ok).length >= 4 ? h('b', { text: 'चारों repeats हो चुके हैं।' }) : h('span', { class: 'muted', text: 'क्रम तब शुरू होगा जब आप "खुद बनाओ" वाले steps पूरे कर लेंगे।' })),
+          h('p', null, due ? h('b', { text: `अगला rebuild (${due.round}/4): ${dueLabel(due.due, tdy)}, ${fmtDate(due.due)}` }) : new Set(log.filter((r) => r.ok).map((r) => r.day)).size >= 4 ? h('b', { text: 'चारों repeats हो चुके हैं।' }) : h('span', { class: 'muted', text: 'क्रम तब शुरू होगा जब आप "खुद बनाओ" वाले steps पूरे कर लेंगे।' })),
           h('div', { class: 'form' }, h('label', { class: 'field', for: 'rb-note' }, h('span', { text: 'आज का rebuild' }), note),
-            h('div', { class: 'row' }, h('button', { class: 'btn small primary', type: 'button', id: 'rb-ok', text: 'पूरा बन गया', onclick: () => add(true) }), h('button', { class: 'btn small', type: 'button', id: 'rb-no', text: 'अटक गए', onclick: () => add(false) }))),
+            h('div', { class: 'row' }, h('button', { class: 'btn small primary', type: 'button', id: 'rb-ok', text: 'पूरा बन गया', onclick: (e) => add(e, true) }), h('button', { class: 'btn small', type: 'button', id: 'rb-no', text: 'अटक गए', onclick: (e) => add(e, false) }))),
           log.length ? h('ul', { class: 'attempts' }, log.slice().reverse().map((r) => h('li', { text: `${fmtDate(r.day)}: ${r.ok ? 'पूरा बना' : 'अटके'}${r.note ? ` (${r.note})` : ''}` }))) : null)),
       h('section', { class: 'sec' }, h('h2', { text: `Checkpoint: ${m.checkpoint.title}` }),
         h('ol', { class: 'md' }, m.checkpoint.tasks.map((t) => inline(t, h('li')))),

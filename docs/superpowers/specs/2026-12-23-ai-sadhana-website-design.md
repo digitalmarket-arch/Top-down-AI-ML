@@ -551,8 +551,10 @@ blocks as in B3; `updated` shown under the title; a load failure shows the stand
 | `error` | क्या ग़लत हुआ या मैंने क्या ग़लत माना था · सही क्या है और ग़लती क्यों हुई · अगली बार क्या करूँगा | `text`, `cause`, `fix` |
 | `weekly` | इस हफ़्ते क्या बना · कहाँ अटका · अगले हफ़्ते का एक लक्ष्य | `text`, `cause`, `fix` |
 
-A kind switch, an optional module, `#jn-text`, `#jn-save`. The draft lives in the `ui` object and is cleared
-before the redraw that follows a save. List (`.entries`): newest first, grouped by month, filter by kind and
+A kind switch, an optional module, `#jn-text`, `#jn-save`. The drafts live in the `ui` object and are cleared
+before the redraw that follows a save: one key for each kind (`draft:jn:note`, `:error`, `:weekly`), one for the
+open edit and card forms (`draft:jn:open`), and `jkind` for the chosen kind. A tab writes a key only when that part
+changed in it, so it cannot wipe a text that is being written in another tab. List (`.entries`): newest first, grouped by month, filter by kind and
 module, edit, delete behind an in-page confirm (both pass the `{ id, doc }` that `journalEntries()` returned).
 An `error` entry has `इसे card बनाइए`, which opens the own-card
 form filled from the entry (`saveOwnCard`). The ui key `jform` preselects a kind when the page is opened from
@@ -591,8 +593,19 @@ query: a line on what can be searched; nothing found: "कुछ नहीं �
 - Today: a short day is 10 minutes of cards and 5 of diary; the step row stays as optional with no minutes
   added. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
   it is not written yet, shows no step row and offers Revision. On Saturday and Sunday a 30-minute
-  weekly-review row shows until a `weekly` entry exists in the current Monday-to-Sunday week; it opens `#journal`
-  with `jform = 'weekly'`.
+  weekly-review row shows until a `weekly` entry exists in the current Monday-to-Sunday week, but only when an
+  earlier day of that week has some activity (minutes, cards or a diary entry): on a first visit there is nothing
+  to look back on. It opens `#journal` with `jform = 'weekly'`.
+- Today, a full day: the rows with minutes never ask for more than `settings.minutes`. They are filled in this
+  order: cards, diary, the weekly review (shorter when fewer than 30 minutes are left; with extra weekend hours its
+  30 minutes come on top), one rebuild and one delayed quiz, the longer waiting one first, then new steps. A
+  rebuild or a step that is longer than the time left is begun when 10 minutes or more remain, and shows those
+  minutes; any other repeat that does not fit stands last, as "कल भी चलेगा", with a line that it may wait. Work done
+  today keeps its share, a stuck rebuild and the saved review too, so that doing the work never adds more of it:
+  a rebuild or quiz logged today is struck out like a ticked step and no other is offered that day. "आज का नया काम
+  पूरा हुआ" shows only when no step fits and fewer than 10 minutes are left.
+- Rebuild schedule: a day counts for one successful repeat at most, however often it was logged, and a second press
+  on the two rebuild buttons within 400 ms is ignored.
 - Module page, unwritten module: also says the module will be written with its phase and shows when the learner
   would reach it (`forecast`). Checkpoint modules: the tutor tab is replaced by the notice in B8.
 - The defects in B14.

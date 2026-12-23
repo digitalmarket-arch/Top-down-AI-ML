@@ -99,6 +99,34 @@ const phone = {
       t.eq(s.page, 0, `${tab}: the page does not scroll sideways`);
     }
     await t.shot('module-phone');
+
+    // On a touch screen the Copy button is always there: it must not lie on the code.
+    const touch = await page.context().browser().newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    try {
+      const phone = await touch.newPage();
+      await phone.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+      const site = new URL(page.url()).origin;
+      for (const id of ['s1', 'p1m2', 'p1m3']) {
+        await phone.goto(`${site}/#m-${id}-steps`);
+        await phone.locator('.steps').first().waitFor();
+        const seen = await phone.evaluate(() => {
+          document.querySelectorAll('.step').forEach((s) => { s.dataset.open = '1'; });
+          const out = { blocks: 0, shown: 0, covered: [] };
+          for (const wrap of document.querySelectorAll('.codewrap')) {
+            const copy = wrap.querySelector('.copy'), b = copy.getBoundingClientRect();
+            if (!b.width) continue;
+            out.blocks++;
+            if (getComputedStyle(copy).opacity === '1') out.shown++;
+            const range = document.createRange();
+            range.selectNodeContents(wrap.querySelector('code'));
+            if ([...range.getClientRects()].some((r) => r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)) out.covered.push(wrap.querySelector('code').textContent.slice(0, 40));
+          }
+          return out;
+        });
+        t.ok(seen.blocks > 0 && seen.shown === seen.blocks, `${id}: every code block shows its Copy button (${seen.shown} of ${seen.blocks})`);
+        t.eq(seen.covered, [], `${id}: no character of code lies under it`);
+      }
+    } finally { await touch.close(); }
   },
 };
 
@@ -184,6 +212,7 @@ const work = {
     t.eq(await toast(), 'Rebuild दर्ज हुआ।', 'without a schedule the message promises no date');
     t.eq([await page.inputValue('#rb-note'), await focused(page)], ['', 'rb-ok'], 'the note is empty and the focus is on the button');
     t.eq(Object.values((await t.store('prog-p1m1')).rebuild).map((r) => r.note.length), [1000], 'the note is cut at 1,000');
+    await page.waitForTimeout(450); // an honest second press; one that comes sooner belongs to a double click
     await page.locator('#rb-no').click();
     t.eq(await toast(), 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।', 'after a failed rebuild it says what to aim at');
 
@@ -206,6 +235,30 @@ const work = {
     await page.locator('#rb-note').blur();
     await page.locator('.attempts').getByText('दूसरे tab से').waitFor();
     t.eq(await page.inputValue('#rb-note'), 'अटके', 'and the unsent note is still there');
+  },
+};
+
+// Two presses on a rebuild button: one record for a double click, one round of the schedule for a day.
+const twice = {
+  name: 'module-rebuild-twice',
+  state: { [DOC + 'prog-p0m1']: work.state[DOC + 'prog-p0m1'] },
+  async run(page, t) {
+    await page.clock.install({ time: new Date(2026, 11, 23, 10, 0) }); // a clock that runs: a record is known by its millisecond
+    await t.go('#m-p0m1-rebuild');
+    const logged = () => page.locator('.attempts li').count();
+    const next = () => page.locator('.proj b').innerText();
+    t.ok((await next()).startsWith('अगला rebuild (1/4)'), `the first repeat is waiting: ${await next()}`);
+    await page.locator('#rb-ok').dblclick();
+    t.eq(await logged(), 1, 'a double click logs one rebuild');
+    t.eq(await next(), 'अगला rebuild (2/4): 7 दिन बाद, 30 दिसंबर 2026', 'and moves the schedule by one round');
+    await page.waitForTimeout(450);
+    await page.locator('#rb-no').focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+    t.eq(await logged(), 2, 'keys that follow at once are one press too');
+    await page.waitForTimeout(450);
+    await page.locator('#rb-ok').click();
+    t.eq(await logged(), 3, 'a later press on the same day is logged');
+    t.eq(await next(), 'अगला rebuild (2/4): 7 दिन बाद, 30 दिसंबर 2026', 'but a day counts for one round only');
   },
 };
 
@@ -235,4 +288,4 @@ const opened = [{ width: 390, height: 844 }, { width: 1280, height: 800 }].map((
   },
 }));
 
-module.exports = [address, phone, labs, work, ...opened];
+module.exports = [address, phone, labs, work, twice, ...opened];

@@ -1,5 +1,5 @@
 // Today: the rows of a session, the short day, the weekly review, ticking, and the page of a module not written yet
-// (spec B6.9; defects V5, V25, V27).
+// (spec B6.9; defects V5, V25, V27), and a full day: what it holds, and that doing the work never makes it longer.
 const index = require('../../../site/data/index.json');
 
 const DOC = 'aisadhana:v1:doc:';
@@ -7,12 +7,22 @@ const M = index.modules.p1m1;
 const ticked = (id, day, only) => ({ u: 1, steps: Object.fromEntries(index.modules[id].steps.filter((s) => !only || only.includes(s[0])).map((s) => [s[0], { u: 1, d: 1, t: 1, day }])) });
 const minutes = (page) => page.locator('.plan .t').evaluateAll((all) => all.map((x) => Number((/^(\d+) मिनट$/.exec(x.textContent) || [0, 0])[1])));
 const sum = (list) => list.reduce((a, b) => a + b, 0);
+const DUE = '2026-12-26'; // a Saturday
+const worked = (...days) => ({ u: 1, days: Object.fromEntries(days.map((d) => [d + '@x', { u: 1, min: 30, steps: 2, cards: 0 }])) });
+const steps = (id, stages) => index.modules[id].steps.filter((s) => stages.includes(s[1])).map((s) => s[0]);
+/** The rows of the plan: [time, title, done], without the card row and the row that only says something. */
+const plan = (page) => page.locator('.plan > li').evaluateAll((all) => all.map((li) => [li.querySelector('.t').textContent, li.querySelector('h3').textContent, li.dataset.done === '1' ? 'done' : '']).filter((r) => r[0]));
+/** The minutes that the page still asks for. */
+const asked = async (page) => sum((await plan(page)).filter((r) => !r[2]).map((r) => Number((/^(\d+) मिनट$/.exec(r[0]) || [0, 0])[1])));
+const at = (page, day) => page.clock.setFixedTime(new Date(day + 'T10:00:00'));
+const title = (id) => index.modules[id].title;
+const step = (id, sid) => index.modules[id].steps.find((s) => s[0] === sid)[4];
 const focused = (page) => page.evaluate(() => document.activeElement.id);
 
 module.exports = [
   {
     name: 'today',
-    state: { [DOC + 'prog-p0m1']: ticked('p0m1', '2026-12-25'), [DOC + 'srs-p0m1']: { u: 1, on: { u: 1, v: 1 } } },
+    state: { [DOC + 'act-2026']: worked('2026-12-25'), [DOC + 'prog-p0m1']: ticked('p0m1', '2026-12-25'), [DOC + 'srs-p0m1']: { u: 1, on: { u: 1, v: 1 } } },
     async run(page, t) {
       await page.clock.setFixedTime(new Date(2026, 11, 26, 10, 0)); // a Saturday
       await t.go('#today');
@@ -30,13 +40,15 @@ module.exports = [
       await t.shot('today-short');
       await page.locator('#td-short').click();
 
-      // The review row opens the diary with its kind, and is gone after the entry.
+      // The review row opens the diary with its kind, and is gone after the entry. Its minutes are spent.
+      const before = (await plan(page)).filter((r) => r[1] !== 'हफ़्ते का review');
       await weekly.locator('a').click();
       await page.getByLabel('इस हफ़्ते क्या बना').fill('पहला module पूरा हुआ।');
       t.ok(/#journal$/.test(page.url()), 'the review row leads to the diary');
       await page.click('#jn-save');
       await t.go('#today');
       t.eq(await weekly.count(), 0, 'after the entry the row is gone');
+      t.eq(await plan(page), before, 'and nothing else changes: writing the review does not make the day longer');
       await page.clock.setFixedTime(new Date(2026, 11, 27, 10, 0));
       await t.go('#review');
       await t.go('#today');
@@ -44,7 +56,11 @@ module.exports = [
       await page.clock.setFixedTime(new Date(2027, 0, 2, 10, 0));
       await t.go('#review');
       await t.go('#today');
-      t.eq(await weekly.count(), 1, 'and it is back a week later');
+      t.eq(await weekly.count(), 0, 'a week in which nothing was done has nothing to review');
+      await page.evaluate(() => import('./js/course.js').then((c) => c.logActivity('2026-12-30', { cards: 3 })));
+      await t.go('#review');
+      await t.go('#today');
+      t.eq(await weekly.count(), 1, 'and it is back at the end of the next week with work in it');
 
       // A module that is not written yet: when the learner gets there.
       const [from, to] = await page.evaluate(async () => {
@@ -119,4 +135,105 @@ module.exports = [
       t.eq(await side.locator('.big').textContent(), '1दिन', 'a day with only a rebuild is a study day');
     },
   },
+  {
+    // The very first visit is on a Saturday: there is no week to look back on.
+    name: 'today-first-saturday',
+    viewport: { width: 390, height: 844 },
+    async run(page, t) {
+      await at(page, DUE);
+      await t.go('#today');
+      const review = page.locator('.plan li', { hasText: 'हफ़्ते का review' });
+      t.eq(await review.count(), 0, 'no review is asked for');
+      t.eq(await page.locator('.plan .btn').first().getAttribute('href'), '#m-p0m1-steps', 'the first action is the first step');
+      const before = await plan(page);
+      await page.locator('.plan input[type="checkbox"]').first().click();
+      t.eq(await review.count(), 0, 'nor is it after the first step of that day');
+      t.eq((await plan(page)).slice(0, before.length).map((r) => r[1]), before.map((r) => r[1]), 'which leaves the rows as they were');
+      await t.shot('today-first-saturday');
+      await at(page, '2026-12-27');
+      await t.go('#review');
+      await t.go('#today');
+      t.eq(await review.count(), 1, 'on Sunday there is a day to look back on');
+    },
+  },
+  ...[true, false].map((ok) => ({
+    // Two rebuilds and a quiz are waiting: one rebuild a day, done or stuck, and the rest of the day stays as it was.
+    name: ok ? 'today-rebuild-done' : 'today-rebuild-stuck',
+    viewport: { width: 390, height: 844 },
+    state: {
+      [DOC + 'prog-p0m1']: { ...ticked('p0m1', '2026-12-17'), quiz: { 1: { u: 1, day: '2026-12-20', score: 1, total: 2, wrong: [] } } },
+      [DOC + 'prog-p0m2']: ticked('p0m2', '2026-12-18'),
+      [DOC + 'prog-p0m3']: ticked('p0m3', '2026-12-18'),
+    },
+    async run(page, t) {
+      await at(page, '2026-12-28'); // a Monday
+      await t.go('#today');
+      const before = await plan(page);
+      t.eq(before.slice(0, 2), [['20 मिनट', `दोबारा बनाइए: ${title('p0m1')}`, ''], ['15 मिनट', `एक हफ़्ते बाद का quiz: ${title('p0m1')}`, '']], 'the longest waiting rebuild, one of three, and the quiz');
+      t.eq([before.length, await asked(page)], [5, 60], `with new steps and the diary they fill the hour: ${JSON.stringify(before)}`);
+
+      await t.go('#m-p0m1-rebuild');
+      await page.locator(ok ? '#rb-ok' : '#rb-no').click();
+      await t.go('#today');
+      t.eq(await plan(page), [[...before[0].slice(0, 2), 'done'], ...before.slice(1)], 'the rebuild is struck out, no other takes its place, and the rest of the day is unchanged');
+      t.ok((await page.locator('.plan li[data-done="1"]').innerText()).includes(ok ? 'पूरा बना' : 'अटके'), 'the row says how it went');
+      await t.shot(ok ? 'today-rebuild-done' : 'today-rebuild-stuck');
+
+      await page.evaluate(() => import('./js/course.js').then((c) => c.addQuizAttempt('p0m1', { score: 2, total: 2, wrong: [] })));
+      t.eq(await plan(page), [...before.slice(0, 2).map((r) => [...r.slice(0, 2), 'done']), ...before.slice(2)], 'the same after the quiz');
+      for (const id of await page.locator('.plan input[type="checkbox"]').evaluateAll((all) => all.map((x) => x.id))) await page.locator('#' + id).click();
+      t.eq(await asked(page), 5, 'after the steps only the diary is left: the day comes to an end');
+
+      await at(page, '2026-12-29');
+      await t.go('#review');
+      await t.go('#today');
+      t.eq((await plan(page))[0][1], `दोबारा बनाइए: ${title(ok ? 'p0m2' : 'p0m1')}`, ok ? 'the next one comes on the next day' : 'the one that got stuck is back on the next day');
+    },
+  })),
+  {
+    // A step that is longer than the time left is begun; the day ends only when nothing worth it is left.
+    name: 'today-begin',
+    state: Object.fromEntries(['p0m1', 'p0m2', 'p0m3', 's1', 'p1m1'].map((id) => [`${DOC}prog-${id}`, ticked(id, '2026-12-28')])),
+    async run(page, t) {
+      await at(page, '2026-12-29'); // a Tuesday; the first repeats are due on the 30th
+      await t.go('#today');
+      const [s1, s2] = [step('p1m2', 's1'), step('p1m2', 's2')];
+      const rows = [['25 मिनट', s1, ''], ['30 मिनट', s2, ''], ['5 मिनट', 'डायरी: आज की तीन lines', '']];
+      t.eq(await plan(page), rows, 'the hour is used up: the second step of 35 minutes is begun');
+      t.ok((await page.locator('.plan li', { hasText: s2 }).innerText()).includes('पूरा step 35 मिनट का है; आज जितना हो पाए'), 'and the row says so');
+      await t.shot('today-begin');
+      await page.locator('#td-p1m2-s1').click();
+      t.eq(await plan(page), [[...rows[0].slice(0, 2), 'done'], ...rows.slice(1)], 'after the first step the second is still to be begun');
+      t.ok(!(await page.locator('.plan').innerText()).includes('पूरा हुआ'), 'the new work is not called finished while half of the hour is left');
+      await page.locator('#td-p1m2-s2').click();
+      t.ok((await page.locator('.plan').innerText()).includes('आज का नया काम पूरा हुआ'), 'after the second it is');
+      t.eq(await asked(page), 5, 'and only the diary is left');
+    },
+  },
+  ...[30, 45, 60, 90, 120].map((day) => ({
+    // Everything is due at once, on a Saturday: the page asks for no more than the time it names.
+    name: `today-full-${day}`,
+    viewport: { width: 390, height: 844 },
+    state: {
+      [DOC + 'meta']: { u: 1, settings: { minutes: { u: 1, v: day }, onboarded: { u: 1, v: 1 } } },
+      [DOC + 'act-2026']: worked('2026-12-24'),
+      [DOC + 'srs-p0m1']: { u: 1, on: { u: 1, v: 1 } },
+      [DOC + 'prog-p1m1']: { ...ticked('p1m1', '2026-12-10', steps('p1m1', [3])), quiz: { 1: { u: 1, day: '2026-12-14', score: 1, total: 2, wrong: [] } } },
+    },
+    async run(page, t) {
+      await at(page, DUE);
+      await t.go('#today');
+      const rows = await plan(page);
+      t.ok(await asked(page) <= day, `the rows stay within ${day} minutes: ${JSON.stringify(rows)}`);
+      t.ok(await asked(page) > day - 10, 'and leave no time worth using');
+      const review = rows.find((r) => r[1] === 'हफ़्ते का review');
+      t.eq(review[0], day === 30 ? '22 मिनट' : '30 मिनट', 'the review has its place, shorter on the shortest day');
+      const quiz = page.locator('.plan li', { hasText: 'एक हफ़्ते बाद का quiz' });
+      t.eq(await quiz.locator('.t').innerText(), day === 120 ? '15 मिनट' : 'कल भी चलेगा', 'the quiz waits when there is no room for it');
+      t.eq(await quiz.getByText('आज इसे छोड़ सकते हैं').count(), day === 120 ? 0 : 1, 'and the page says that it may');
+      const rebuild = { 30: 'कल भी चलेगा', 45: 'कल भी चलेगा', 60: '22 मिनट', 90: '45 मिनट', 120: '45 मिनट' }[day];
+      t.eq(await page.locator('.plan li', { hasText: 'दोबारा बनाइए' }).locator('.t').innerText(), rebuild, 'the rebuild of 45 minutes gets the time that is left, or waits');
+      await t.shot(`today-full-${day}`);
+    },
+  })),
 ];

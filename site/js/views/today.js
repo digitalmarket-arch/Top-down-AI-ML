@@ -1,23 +1,77 @@
 // Today: one session planned from what is due and what comes next.
 import { h, clear, bus, dayKey, dayNum, addDays, fmtDate, fmtWeekday, fmtMin, fmtWd, fmtMonth, toast } from '../core.js';
-import { STAGES, STEP_TYPE, settings, nextSteps, stepsDoneOn, cardCounts, dueWork, mod, setStep, streak, week, overall, forecast, phaseOf, currentModule, weeklyMinutes, saveEntry, journalEntries, progress, rebuildMinutes, REBUILD_GAPS } from '../course.js';
+import { STAGES, STEP_TYPE, settings, nextSteps, stepsDoneOn, repeatsDoneOn, cardCounts, dueWork, activity, mod, setStep, streak, week, overall, forecast, phaseOf, currentModule, weeklyMinutes, saveEntry, journalEntries, progress, rebuildMinutes, REBUILD_GAPS } from '../course.js';
 import { QUIZ_REPEAT, WEEKLY_REVIEW } from '../plan.js';
 import { uiGet, uiSet } from '../store.js';
 import { keepFocus, redrawer } from '../ui/redraw.js';
 
 const DIARY = 5;        // minutes for the three lines of the diary
 const SHORT_CARDS = 10; // minutes of cards on a short day; with the diary that is the promised quarter of an hour
-const WORTH = 10;       // minutes left after the repeats that are enough to begin a longer step
+const WORTH = 10;       // minutes left that are enough to begin something longer
+const MAX_STEPS = 4;    // open steps on the page at one time
 const OPTIONAL = 'चाहें तो';
+const LATER = 'कल भी चलेगा';
 
 const sum = (steps) => steps.reduce((n, s) => n + s.minutes, 0);
 /** Minutes for `n` cards: four a minute, at least 3 and at most 15. */
 const cardMinutes = (n) => (n ? Math.min(15, Math.max(3, Math.ceil(n / 4))) : 0);
-/** Is the weekly review open on `day`? It is offered on Saturday and Sunday, once in a week from Monday to Sunday. */
-function reviewOpen(day) {
+/**
+ * The weekly review on `day`: 'open', 'done' (written today) or ''. It is offered on Saturday and Sunday, once in a week
+ * from Monday to Sunday, when an earlier day of that week has something to look back on.
+ */
+function weeklyReview(day) {
   const wd = (dayNum(day) + 3) % 7; // Monday is 0
+  if (wd < 5) return '';
   const monday = addDays(day, -wd);
-  return wd >= 5 && !journalEntries().some((e) => e.kind === 'weekly' && e.day >= monday && e.day <= day);
+  const entries = journalEntries().filter((e) => e.day >= monday && e.day <= day);
+  const written = entries.filter((e) => e.kind === 'weekly');
+  if (written.length) return written.some((e) => e.day === day) ? 'done' : '';
+  for (let d = monday; d < day; d = addDays(d, 1)) {
+    const a = activity(d);
+    if (a.min || a.cards || entries.some((e) => e.day === d)) return 'open';
+  }
+  return '';
+}
+
+/**
+ * A full day in the learner's minutes `s.minutes`, filled in a fixed order: cards (`cards` minutes) and diary, the weekly
+ * review, one rebuild and one delayed quiz (the longer waiting one first), new steps. What is done today keeps its share,
+ * so doing the work never adds more of it. A rebuild or a step that is longer than what is left is begun when WORTH
+ * minutes remain; other repeats that do not fit wait for the next day. A step that is done does not push a repeat out.
+ *   review    { state, time }
+ *   done      the repeats of today: [{ kind, mid, time, ok }]      steps ticked today: stepsDoneOn()
+ *   now       repeats to do: [{ kind, mid, round, full, time }]    later   those that wait
+ *   steps     [{ …step, time }]; the time is less than its minutes when it is only begun
+ *   offer     the next step when no time is left for one, or null
+ */
+function planDay(day, s, cards, doneSteps) {
+  let left = s.minutes - DIARY - cards; // 10 or more: the shortest day has 30 minutes, the cards take 15 at most
+  const review = { state: weeklyReview(day), time: WEEKLY_REVIEW };
+  if (review.state && !s.weekend) left -= review.time = Math.min(WEEKLY_REVIEW, left); // extra weekend hours have room for it
+
+  const back = repeatsDoneOn(day), due = dueWork(day);
+  const done = [...back.rebuilds.map((r) => ({ kind: 'rebuild', time: rebuildMinutes(r.mid), ...r })), ...back.quizzes.map((mid) => ({ kind: 'quiz', mid, time: QUIZ_REPEAT }))];
+  left -= done.reduce((n, r) => n + r.time, 0);
+  const [rebuild] = back.rebuilds.length ? [] : due.rebuildsNow, [quiz] = back.quizzes.length ? [] : due.quizzesNow;
+  const waiting = [rebuild && { kind: 'rebuild', full: rebuildMinutes(rebuild.mid), ...rebuild }, quiz && { kind: 'quiz', full: QUIZ_REPEAT, ...quiz }]
+    .filter(Boolean).sort((a, b) => a.due.localeCompare(b.due));
+  const now = [], later = [];
+  for (const r of waiting) {
+    const time = r.full <= left ? r.full : r.kind === 'rebuild' && left >= WORTH ? left : 0;
+    if (time) now.push({ ...r, time }); else later.push(r);
+    left -= time;
+  }
+
+  left -= sum(doneSteps);
+  const next = nextSteps(Infinity, MAX_STEPS);
+  const steps = [];
+  for (const st of next) {
+    const time = Math.min(st.minutes, left);
+    if (time < st.minutes && time < WORTH) break;
+    steps.push({ ...st, time });
+    left -= time;
+  }
+  return { review, done, now, later, steps, offer: steps.length ? null : next[0] || null };
 }
 
 export function today(el) {
@@ -27,7 +81,6 @@ export function today(el) {
     const day = drawnOn = dayKey();
     const short = !!uiGet('minday:' + day, 0);
     const cc = cardCounts(day);
-    const due = dueWork(day);
     const act = week(day);
     const todayAct = act[act.length - 1];
     const target = short ? SHORT_CARDS + DIARY : s.minutes;
@@ -36,25 +89,15 @@ export function today(el) {
     const cur = currentModule();
     const curReady = mod(cur).ready;
 
-    // The time for new steps is what the rest of the day leaves: cards, diary, the repeats that are due and those
-    // already done today. Steps done today stay in the list and keep their share, so the day does not grow by working.
     const done = stepsDoneOn(day);
-    const rebuildNow = short ? null : due.rebuildsNow[0];
-    const quizNow = short ? null : due.quizzesNow[0];
-    const weekly = !short && reviewOpen(day);
-    const repeats = (rebuildNow ? rebuildMinutes(rebuildNow.mid) : 0) + (quizNow ? QUIZ_REPEAT : 0) + Math.max(0, todayAct.min - sum(done));
-    const reviewTime = weekly && !s.weekend ? WEEKLY_REVIEW : 0; // extra weekend hours have room for it
-    const left = s.minutes - DIARY - cardMinutes(todayAct.cards + cc.now) - repeats - reviewTime - sum(done);
-    const steps = nextSteps(Math.max(1, left));
-    // One step is always offered. When the repeats leave less time than it takes, it is begun today or only optional.
-    const tooLong = steps.length > 0 && steps[0].minutes > left;
-    const begin = !short && tooLong && !done.length && repeats + reviewTime > 0 && left >= WORTH;
-    const optional = short || (tooLong && !begin && (done.length > 0 || repeats + reviewTime > 0));
+    const plan = planDay(day, s, cardMinutes(todayAct.cards + cc.now), done);
+    if (short) { plan.offer = nextSteps(1)[0] || null; plan.steps = []; }
+    const next = plan.steps[0] || plan.offer; // null when every written module is finished
 
     const items = [];
     const row = (time, ...kids) => items.push(h('li', null, h('div', { class: 't', text: time }), h('div', null, kids)));
 
-    // 1. what comes back: cards, the weekly review, rebuild, quiz
+    // 1. what comes back: cards, the weekly review, a rebuild and a quiz
     if (cc.now) {
       const parts = [cc.due ? `${cc.due} दोहराने ${cc.due === 1 ? 'का' : 'के'}` : '', cc.freshToday ? `${cc.freshToday} ${cc.freshToday === 1 ? 'नया' : 'नए'}` : ''].filter(Boolean).join(', ');
       const n = short ? Math.min(cc.now, 10) : cc.now;
@@ -67,20 +110,22 @@ export function today(el) {
         h('p', { text: todayAct.cards ? 'आज के cards हो चुके हैं। अगले cards अपने दिन पर लौटेंगे।' : cc.total ? 'अगले cards अपने दिन पर लौटेंगे।' : 'Cards तब शुरू होंगे जब आप किसी module के cards Revision में जोड़ेंगे।' }));
       if (todayAct.cards) items[0].dataset.done = '1';
     }
-    if (rebuildNow) {
-      row(fmtMin(rebuildMinutes(rebuildNow.mid)), h('h3', { text: `दोबारा बनाइए: ${mod(rebuildNow.mid).title}` }),
-        h('p', { text: `${REBUILD_GAPS[rebuildNow.round - 1]} दिन वाला rebuild (${rebuildNow.round}/4): शून्य से, बिना देखे और बिना AI के। आज इसे नए step की जगह कर सकते हैं।` }),
-        h('a', { class: 'btn small', href: `#m-${rebuildNow.mid}-rebuild`, text: 'Rebuild खोलिए' }));
-    }
-    if (quizNow) {
-      row(fmtMin(QUIZ_REPEAT), h('h3', { text: `एक हफ़्ते बाद का quiz: ${mod(quizNow.mid).title}` }),
-        h('p', { text: 'वही quiz, बिना notes और बिना AI के। इससे पता चलता है कि क्या सच में टिका।' }),
-        h('a', { class: 'btn small', href: `#m-${quizNow.mid}-quiz`, text: 'Quiz खोलिए' }));
-    }
-    if (weekly) {
-      row(fmtMin(WEEKLY_REVIEW), h('h3', { text: 'हफ़्ते का review' }),
-        h('p', { text: 'पहले बिना कुछ देखे याद कीजिए कि इस हफ़्ते क्या-क्या किया, फिर लिखिए: क्या बना, कहाँ अटके और अगले हफ़्ते का एक लक्ष्य। शनिवार या रविवार, एक बार काफ़ी है।' }),
+    if (plan.review.state === 'open' && !short) {
+      const less = plan.review.time < WEEKLY_REVIEW ? ' आज समय कम है, इसलिए इसे छोटा रखिए।' : s.weekend ? ' इसका समय weekend के लंबे session से है, रोज़ के समय से नहीं।' : '';
+      row(fmtMin(plan.review.time), h('h3', { text: 'हफ़्ते का review' }),
+        h('p', { text: `पहले बिना कुछ देखे याद कीजिए कि इस हफ़्ते क्या-क्या किया, फिर लिखिए: क्या बना, कहाँ अटके और अगले हफ़्ते का एक लक्ष्य। शनिवार या रविवार, एक बार काफ़ी है।${less}` }),
         h('a', { class: 'btn small', href: '#journal', text: 'Review लिखिए', onclick: () => uiSet('jform', 'weekly') }));
+    }
+    const repeatTitle = (r) => h('h3', { text: `${r.kind === 'quiz' ? 'एक हफ़्ते बाद का quiz' : 'दोबारा बनाइए'}: ${mod(r.mid).title}` });
+    const repeatLink = (r) => h('a', { class: 'btn small', href: `#m-${r.mid}-${r.kind}`, text: r.kind === 'quiz' ? 'Quiz खोलिए' : 'Rebuild खोलिए' });
+    for (const r of plan.done) {
+      row(fmtMin(r.time), repeatTitle(r), h('p', { text: r.kind === 'quiz' ? 'आज हो गया।' : r.ok ? 'आज दर्ज हुआ: पूरा बना।' : 'आज दर्ज हुआ: अटके। आज के लिए इतना काफ़ी है; यह rebuild आगे के दिनों में फिर आएगा।' }));
+      items[items.length - 1].dataset.done = '1';
+    }
+    for (const r of short ? [] : plan.now) {
+      const text = r.kind === 'quiz' ? 'वही quiz, बिना notes और बिना AI के। इससे पता चलता है कि क्या सच में टिका।'
+        : `${REBUILD_GAPS[r.round - 1]} दिन वाला rebuild (${r.round}/4): शून्य से, बिना देखे और बिना AI के।${r.time < r.full ? ` पूरा rebuild ${fmtMin(r.full)} का है; आज जितना हो पाए उतना काफ़ी है, बाक़ी कल वहीं से।` : ''}`;
+      row(fmtMin(r.time), repeatTitle(r), h('p', { text }), repeatLink(r));
     }
 
     // 2. the steps: those done today, then the next ones
@@ -90,7 +135,7 @@ export function today(el) {
       row(fmtMin(st.minutes), h('h3', { text: st.title }), h('div', { class: 'row' }, tickLabel(st, true)));
       items[items.length - 1].dataset.done = '1';
     }
-    if (!steps.length) {
+    if (!next) {
       if (curReady) {
         row('', h('h3', { text: 'पूरा course हो चुका है' }),
           h('p', { text: 'सारे modules के steps पूरे हैं। अब Revision और दोबारा बनाना जारी रखिए, ताकि सीखा हुआ टिका रहे।' }),
@@ -101,20 +146,21 @@ export function today(el) {
           h('div', { class: 'row' }, cc.now ? null : h('a', { class: 'btn small', href: '#review', text: 'Revision खोलिए' }), h('a', { class: 'small', href: '#m-' + cur, text: 'इस module में क्या आएगा' })));
       }
     }
-    if (optional && !short && steps.length) {
+    if (plan.offer && !short) {
       row('', h('h3', { text: done.length ? 'आज का नया काम पूरा हुआ' : 'आज का समय दोहराने में जाएगा' }),
         h('p', { text: 'समय और मन हो, तभी अगला step शुरू कीजिए। न हो, तो सीधे डायरी लिखिए; यह step कल यहीं मिलेगा।' }));
     }
-    const note = short ? '; आज सिर्फ़ शुरू करना भी ठीक है, बाक़ी कल वहीं से' : begin ? '; आज जितना हो पाए उतना काफ़ी है, बाक़ी कल वहीं से' : optional ? '' : null;
-    steps.slice(0, note === null ? undefined : 1).forEach((st, i) => {
-      row(optional ? OPTIONAL : fmtMin(begin ? left : st.minutes), h('h3', { text: st.title }),
-        h('p', null, mod(st.mid).title, h('br'), h('span', { class: 'small', text: `${STAGES[st.stage].name} (${st.stage + 1}/5), ${STEP_TYPE[st.type] || st.type}${note === null ? '' : `। पूरा step ${fmtMin(st.minutes)} का है${note}।`}` })),
+    for (const st of plan.offer ? [plan.offer] : plan.steps) {
+      const full = `। पूरा step ${fmtMin(st.minutes)} का है`;
+      const note = short ? `${full}; आज सिर्फ़ शुरू करना भी ठीक है, बाक़ी कल वहीं से।` : plan.offer ? `${full}।` : st.time < st.minutes ? `${full}; आज जितना हो पाए उतना काफ़ी है, बाक़ी कल वहीं से।` : '';
+      row(plan.offer ? OPTIONAL : fmtMin(st.time), h('h3', { text: st.title }),
+        h('p', null, mod(st.mid).title, h('br'), h('span', { class: 'small', text: `${STAGES[st.stage].name} (${st.stage + 1}/5), ${STEP_TYPE[st.type] || st.type}${note}` })),
         h('div', { class: 'row' },
-          h('a', { class: 'btn small' + (i || optional || cc.now ? '' : ' primary'), href: `#m-${st.mid}-steps`, text: 'यह step खोलिए', onclick: () => uiSet('open:' + st.mid, st.sid) }), tickLabel(st, false)));
-    });
+          h('a', { class: 'btn small' + (st !== next || plan.offer || cc.now ? '' : ' primary'), href: `#m-${st.mid}-steps`, text: 'यह step खोलिए', onclick: () => uiSet('open:' + st.mid, st.sid) }), tickLabel(st, false)));
+    }
 
     // 3. diary
-    const about = done[done.length - 1] || steps[0];
+    const about = done[done.length - 1] || next;
     const ta = h('textarea', { id: 'td-diary', maxlength: '4000', placeholder: 'आज क्या किया, क्या समझ आया, कहाँ अटके?', value: uiGet('draft:diary', ''), oninput: (e) => uiSet('draft:diary', e.target.value) });
     const save = () => {
       const text = ta.value.trim();
@@ -129,6 +175,9 @@ export function today(el) {
       h('div', { class: 'form' }, h('label', { class: 'sr', for: 'td-diary', text: 'आज की डायरी' }), ta,
         h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', id: 'td-save', text: 'डायरी में सहेजिए', onclick: save }),
           h('a', { class: 'small', href: '#journal', text: 'पूरी डायरी' }))));
+
+    // 4. repeats that are due but do not fit into today
+    for (const r of short ? [] : plan.later) row(LATER, repeatTitle(r), h('p', { text: 'आज के समय में इसकी जगह नहीं है, इसलिए आज इसे छोड़ सकते हैं। यह आगे के दिनों में फिर यहाँ मिलेगा।' }), repeatLink(r));
 
     const curPhase = phaseOf(cur);
     const pr = progress(cur);

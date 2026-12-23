@@ -221,4 +221,46 @@ const meanwhile = {
   },
 };
 
-module.exports = [write, older, meanwhile];
+// Two tabs: what one of them never touched must not overwrite what is being written in the other.
+const tabs = {
+  name: 'journal-tabs',
+  state: { 'aisadhana:v1:doc:journal-2026-12': { u: 1, entries: { a: entry('2026-12-24', { text: 'पुरानी entry' }) } } },
+  async run(page, t) {
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 10, 0)); // a Saturday: Today offers the weekly review
+    await t.go('#today');
+    const other = await page.context().newPage(); // opened before anything is written
+    await other.goto(page.url());
+    await other.getByRole('link', { name: 'Review लिखिए' }).waitFor();
+
+    await t.go('#journal');
+    await page.fill('#jn-text', 'आज का आधा note');
+    await press(page.locator('li[data-id="a"]'), 'बदलिए');
+    await page.fill('#je-a-text', 'पुरानी entry, आधा बदलाव');
+    await page.waitForTimeout(400);
+
+    const back = async (what) => {
+      await page.reload();
+      await page.locator('#jn-text').waitFor();
+      await press(page, 'रोज़ की डायरी');
+      t.eq([await page.inputValue('#jn-text'), await page.inputValue('#je-a-text')], ['आज का आधा note', 'पुरानी entry, आधा बदलाव'], `the unsent text is still there after the other tab has ${what}`);
+    };
+    await other.getByRole('link', { name: 'Review लिखिए' }).click();
+    await other.getByLabel('इस हफ़्ते क्या बना').waitFor();
+    await other.waitForTimeout(400);
+    await back('opened the weekly review');
+    await other.evaluate(() => { location.hash = '#today'; });
+    await other.locator('.plan').waitFor();
+    await other.waitForTimeout(400);
+    await back('left the diary');
+
+    await other.evaluate(() => { location.hash = '#journal'; });
+    await other.locator('#jn-text').waitFor();
+    await press(other, 'हफ़्ते का review');
+    await other.fill('#jn-text', 'हफ़्ते की बात');
+    await other.click('#jn-save');
+    await other.waitForTimeout(400);
+    await back('written and saved a review');
+  },
+};
+
+module.exports = [write, older, meanwhile, tabs];

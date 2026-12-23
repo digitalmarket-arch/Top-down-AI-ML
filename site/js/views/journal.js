@@ -81,32 +81,40 @@ function modulePicker(id, vals, onChange) {
 }
 
 export function journal(el) {
-  // Unsent text: { kind, note: {…}, error: {…}, weekly: {…}, open: { <entry id>: {…} } }. Each kind has its own
-  // draft, so changing the kind loses nothing; `open` holds the entries whose edit or card form is open.
-  const draft = { kind: 'note', open: {}, ...uiGet('draft:jn', {}) };
-  const asked = uiGet('jform');
-  if (KINDS[asked]) draft.kind = asked;
-  uiSet('jform', ''); // for this visit only
+  // Unsent text: { note: {…}, error: {…}, weekly: {…}, open: { <entry id>: {…} } }. Each kind has its own draft, so
+  // changing the kind loses nothing; `open` holds the entries whose edit or card form is open. Each part has its own
+  // ui key and is written only when it changes here: another tab may hold a text that this one has never seen.
+  const draft = Object.fromEntries([...Object.keys(KINDS), 'open'].map((part) => [part, { ...uiGet('draft:jn:' + part, {}) }]));
   const known = new Set(journalEntries().map((e) => e.id));
   for (const id of Object.keys(draft.open)) if (!known.has(id)) delete draft.open[id]; // deleted on another device meanwhile
-  const typed = (name) => !!draft[name] && KINDS[name].fields.some(([key]) => draft[name][key]);
-  const begun = () => Object.keys(draft.open).length > 0 || Object.keys(KINDS).some(typed);
-  // The kind alone is kept too: a reload must not lose it. Leaving the page with nothing written in it ends it.
-  const keep = () => uiSet('draft:jn', begun() || draft.kind !== 'note' ? draft : '');
+  const typed = (name) => KINDS[name].fields.some(([key]) => draft[name][key]);
+  const keep = (name) => uiSet('draft:jn:' + name, typed(name) ? draft[name] : '');
+  const keepOpen = () => uiSet('draft:jn:open', Object.keys(draft.open).length ? draft.open : '');
+
+  // The kind: the one asked for from elsewhere, else the one of the last visit, else one with unsent text. It is kept
+  // at once, since a reload must not lose it. Leaving the page with nothing written in it ends it.
+  let kindNow = 'note';
+  const setKind = (name) => { kindNow = name; uiSet('jkind', name === 'note' ? '' : name); };
+  const asked = uiGet('jform');
+  uiSet('jform', ''); // for this visit only
+  if (KINDS[asked]) setKind(asked);
+  else kindNow = KINDS[uiGet('jkind')] ? uiGet('jkind') : Object.keys(KINDS).find(typed) || 'note';
   const filter = { kind: '', mod: '' };
   const form = h('div', { class: 'form' });
   const list = h('section', { class: 'sec' });
 
   const drawForm = () => {
-    const kind = KINDS[draft.kind];
-    const vals = (draft[draft.kind] ||= {});
-    const boxes = entryBoxes(kind, vals, 'jn', keep);
+    const name = kindNow;
+    const kind = KINDS[name];
+    const vals = draft[name];
+    const kept = () => keep(name);
+    const boxes = entryBoxes(kind, vals, 'jn', kept);
     const save = () => {
       if (boxes.missing()) return;
-      const made = { kind: draft.kind, mod: vals.mod || '', ...boxes.read() };
+      const made = { kind: name, mod: vals.mod || '', ...boxes.read() };
       // The draft goes first: saving redraws, and what is still in it would come back into the box (V1).
-      delete draft[draft.kind];
-      keep();
+      draft[name] = {};
+      kept();
       filter.kind = filter.mod = ''; // the new entry must be seen
       saveEntry(made);
       drawForm();
@@ -115,27 +123,26 @@ export function journal(el) {
       toast('डायरी में सहेज लिया।');
     };
     clear(form).append(
-      h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === draft.kind), text: k.name, onclick: () => {
-        draft.kind = key;
-        keep();
+      h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === name), text: k.name, onclick: () => {
+        setKind(key);
         drawForm();
         $('#jn-k-' + key).focus();
       } })))),
       h('p', { class: 'muted', style: { margin: 0 }, text: kind.hint }),
       ...boxes.els.flat(),
-      modulePicker('jn-mod', vals, keep),
+      modulePicker('jn-mod', vals, kept),
       h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'jn-save', text: 'डायरी में सहेजिए', onclick: save })));
   };
 
   // ---------- one entry: as text, with its edit form, or with its card form ----------
-  const close = (e) => { delete draft.open[e.id]; keep(); };
+  const close = (e) => { delete draft.open[e.id]; keepOpen(); };
   const focusOn = (id) => { const x = document.getElementById(id); if (x) x.focus({ preventScroll: true }); };
 
   const editForm = (e) => {
     const vals = draft.open[e.id];
-    const boxes = entryBoxes(kindOf(e), vals, 'je-' + e.id, keep);
+    const boxes = entryBoxes(kindOf(e), vals, 'je-' + e.id, keepOpen);
     const leave = () => { drawList(); focusOn('jb-edit-' + e.id); };
-    return h('div', { class: 'form' }, boxes.els, modulePicker(`je-${e.id}-mod`, vals, keep),
+    return h('div', { class: 'form' }, boxes.els, modulePicker(`je-${e.id}-mod`, vals, keepOpen),
       h('div', { class: 'row' },
         h('button', { class: 'btn small primary', type: 'button', text: 'बदलाव सहेजिए', onclick: () => {
           if (boxes.missing()) return;
@@ -150,7 +157,7 @@ export function journal(el) {
   const sides = (e) => ({ front: e.text, back: e.cause || e.fix });
   const cardForm = (e) => {
     const vals = draft.open[e.id];
-    const side = (key, full) => cardSide(key, `jc-${e.id}-${key}`, vals[key], (v) => { vals[key] = v; keep(); }, full).els;
+    const side = (key, full) => cardSide(key, `jc-${e.id}-${key}`, vals[key], (v) => { vals[key] = v; keepOpen(); }, full).els;
     const leave = () => { close(e); drawList(); focusOn('jb-card-' + e.id); };
     return h('div', { class: 'form' },
       h('p', { class: 'small muted', style: { margin: 0 }, text: 'सामने वाली बात को सवाल में बदलिए और जवाब छोटा रखिए। एक card में एक ही बात।' }),
@@ -216,7 +223,6 @@ export function journal(el) {
     }
   };
 
-  keep();
   drawForm();
   drawList();
   clear(el).append(h('div', { class: 'page narrow' },
@@ -226,5 +232,5 @@ export function journal(el) {
   // A change from another tab or device. The form is never touched, nor the list while something in it is being typed.
   const redraw = redrawer(list, drawList);
   const off = bus.on('data', (id) => { if (id === '*' || id.startsWith('journal-')) redraw.ask(); });
-  return () => { off(); redraw.stop(); if (!typed(draft.kind)) draft.kind = 'note'; keep(); };
+  return () => { off(); redraw.stop(); if (!typed(kindNow)) setKind('note'); };
 }

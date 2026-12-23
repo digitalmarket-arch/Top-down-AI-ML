@@ -532,6 +532,26 @@ await scenario('rebuild schedule: logging the first build itself is not one of t
   for (const s of ['s1', 's2', 's3', 's4', 's5']) { tick(); c3.setStep('a1', s, true); }
   go('2026-12-02', '10:00'); c3.addRebuild('a1', true, 'a day early');
   check.same(c3.rebuildDue('a1'), { mid: 'a1', due: '2026-12-09', round: 2 }, 'a repeat done a day early does count, and the next gap runs from the day it was done');
+  tick(); c3.addRebuild('a1', true, 'pressed twice');
+  check.same(c3.rebuildDue('a1'), { mid: 'a1', due: '2026-12-09', round: 2 }, 'a second success on the same day is not a second round: the 7-day repeat is not skipped');
+  go('2026-12-09', '10:00'); c3.addRebuild('a1', true, '');
+  check.same(c3.rebuildDue('a1'), { mid: 'a1', due: '2027-01-08', round: 3 }, 'the next day with a success is the second round');
+});
+
+await scenario('repeatsDoneOn: the repeats of a day, not the first pass', async () => {
+  go('2026-12-01', '10:00');
+  const { course: c } = await mini();
+  doAll(c, 'a1');
+  tick(); c.addRebuild('a1', true, ''); tick(); c.addQuizAttempt('a1', { score: 1, total: 2 });
+  check.same(c.repeatsDoneOn('2026-12-01'), { rebuilds: [], quizzes: [] }, 'the first build and the first quiz are steps of the module');
+  go('2026-12-03'); c.addRebuild('a1', false, 'stuck');
+  check.same(c.repeatsDoneOn('2026-12-03'), { rebuilds: [{ mid: 'a1', ok: false }], quizzes: [] }, 'a rebuild that got stuck was worked on');
+  tick(); c.addRebuild('a1', true, ''); tick(); c.addQuizAttempt('a1', { score: 1, total: 2 });
+  check.same(c.repeatsDoneOn('2026-12-03'), { rebuilds: [{ mid: 'a1', ok: true }], quizzes: [] }, 'one entry a day, and a quiz before its day is practice');
+  go('2026-12-09'); c.addQuizAttempt('a1', { score: 2, total: 2 });
+  check.same([c.repeatsDoneOn('2026-12-09').quizzes, c.repeatsDoneOn('2026-12-03').quizzes], [['a1'], []], 'the delayed quiz belongs to the day it was taken');
+  go('2026-12-10'); c.addQuizAttempt('a1', { score: 2, total: 2 });
+  check.same(c.repeatsDoneOn('2026-12-10').quizzes, [], 'a quiz after that is practice again');
 });
 
 await scenario('dueWork: every module, soonest first', async () => {
