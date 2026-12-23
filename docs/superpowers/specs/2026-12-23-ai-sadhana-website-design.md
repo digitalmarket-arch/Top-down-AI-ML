@@ -359,8 +359,8 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    `sync` on the `bus`. A problem ends with what cures it. A problem of the connection (`unreachable`,
    `stopped`): a server snapshot. A problem of one document: `unreachable` when it is sent again, `too-big`
    when it measures under the cap again, `full` and `stopped` when that document is saved (another document's
-   success does not end them: a full database still takes writes to documents that exist). Of several, `problem()` gives the first of `stopped`, `full`, `too-big`,
-   `unreachable`.
+   success does not end them: a full database still takes writes to documents that exist). Of
+   several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
    `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. Settings shows the
    same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
