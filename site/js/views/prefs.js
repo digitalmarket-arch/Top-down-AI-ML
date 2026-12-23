@@ -134,7 +134,7 @@ function syncPart() {
     const p = s === 'error' ? problem() : null;
     say(line, problemText(none ? null : p), 'bad');
     const focused = document.activeElement === again;
-    again.hidden = s !== 'error' || (p && p.kind === 'too-big'); // sync.js measures by itself: a new try would find the same size
+    again.hidden = !(p && p.retry); // a big or a refused document alone: the line above says what helps
     if (focused && again.hidden) words.focus({ preventScroll: true });
   };
   draw();

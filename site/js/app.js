@@ -117,8 +117,7 @@ function drawSync() {
   const el = $('#sync');
   const s = nowhere() ? 'nowhere' : status();
   const p = problem();
-  // A document that is too big or was refused stays so, however often it is sent.
-  const explain = s === 'nowhere' || (s === 'error' && !!p && !!p.doc);
+  const explain = s === 'nowhere' || (s === 'error' && !(p && p.retry));
   const key = s + (explain ? '?' : '');
   const was = el.dataset.key || 'local';
   if (key === was) return;

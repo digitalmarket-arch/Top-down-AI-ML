@@ -321,9 +321,11 @@ const sync = {
     const big = (name) => `${name} इतना बड़ा हो गया है कि account में नहीं सहेजा जा सकता। वह इस browser में है; backup ले लीजिए।`;
     const title = await page.evaluate(() => import('./js/course.js').then((c) => c.mod('p1m1').title));
     for (const [p, text] of [
-      [{ kind: 'unreachable' }, 'Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में सुरक्षित है; जुड़ते ही account में चला जाएगा।'],
-      [{ kind: 'full' }, 'Account का database भर गया है। नया काम सिर्फ़ इस browser में है; backup ले लीजिए।'],
-      [{ kind: 'stopped' }, 'Sync रुक गया है। आपका काम इस browser में सहेजा जा रहा है; backup ले लीजिए और page दोबारा खोलकर देखिए।'],
+      [{ kind: 'unreachable', retry: true }, 'Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में सुरक्षित है; जुड़ते ही account में चला जाएगा।'],
+      [{ kind: 'full', retry: true }, 'Account का database भर गया है। नया काम सिर्फ़ इस browser में है; backup ले लीजिए।'],
+      [{ kind: 'stopped', retry: true }, 'Sync रुक गया है। आपका काम इस browser में सहेजा जा रहा है; backup ले लीजिए और page दोबारा खोलकर देखिए।'],
+      [{ kind: 'stopped', doc: 'prog-p1m1', retry: false }, 'Sync रुक गया है। आपका काम इस browser में सहेजा जा रहा है; backup ले लीजिए और page दोबारा खोलकर देखिए।'],
+      [{ kind: 'too-big', doc: 'journal-2026-12', retry: true }, big('डायरी का दिसंबर 2026 वाला हिस्सा')],
       [{ kind: 'too-big', doc: 'journal-2026-12' }, big('डायरी का दिसंबर 2026 वाला हिस्सा')],
       [{ kind: 'too-big', doc: 'own-cards-2026-11' }, big('आपके बनाए cards का नवंबर 2026 वाला हिस्सा')],
       [{ kind: 'too-big', doc: 'prog-p1m1' }, big(`Module "${title}" का data`)],
@@ -331,13 +333,13 @@ const sync = {
       [{ kind: 'too-big', doc: 'act-2026' }, big('रोज़ के काम का 2026 वाला हिसाब')],
     ]) {
       await set('error', p);
-      t.eq(await seen(), ['error', 'Sync रुका है', text, p.kind !== 'too-big'], `error, ${p.kind} ${p.doc || ''}`);
+      t.eq(await seen(), ['error', 'Sync रुका है', text, !!p.retry], `error, ${p.kind} ${p.doc || ''} ${p.retry ? 'with something to try again' : ''}`);
     }
     t.eq([await page.inputValue('#pf-text-in'), await focused(page)], ['{"app":', 'pf-text-in'], 'the half-typed text and the focus have stayed');
     await t.shot('prefs-sync-error');
 
     // Retry, by keyboard: the button goes away under the focus when it has worked.
-    await set('error', { kind: 'unreachable' });
+    await set('error', { kind: 'unreachable', retry: true });
     await retry.focus();
     await page.keyboard.press('Enter');
     t.eq(await page.evaluate(() => window.__retries), 1, 'the button calls retry()');
@@ -347,7 +349,7 @@ const sync = {
     await page.evaluate(() => { window.__starts = false; });
     await page.keyboard.press('Enter');
     t.eq(await toasts.textContent(), 'अभी यहाँ से नई कोशिश नहीं हो सकती। थोड़ी देर बाद page दोबारा खोलकर देखिए।', 'but not when none has');
-    await set('error', { kind: 'unreachable' });
+    await set('error', { kind: 'unreachable', retry: true });
     t.eq(await focused(page), 'pf-retry', 'the focus stays on the button while it is there');
     await set('saving');
     t.eq(await focused(page), 'pf-sync-now', 'and goes to the status when it is not');

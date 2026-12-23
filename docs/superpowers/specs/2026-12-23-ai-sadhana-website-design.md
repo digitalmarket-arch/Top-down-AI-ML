@@ -309,7 +309,7 @@ caps.js   cap(name, ms = 60000) → Promise<capability | null>     null when the
                                                                  one `use` call per name; `ms = Infinity` waits without a limit
 sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for cap, setTimeout, clearTimeout, online
           status()  → 'local' | 'saving' | 'synced' | 'error'
-          problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId> }
+          problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId>, retry: boolean }
           retry()   → boolean     false when the call has started nothing
 ```
 
@@ -382,14 +382,16 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    (by the timer or while the page is being hidden: when it is saved, so that the text does not flicker),
    `too-big` when it measures under the cap again, `full` and `stopped` when that document is saved (another
    document's success does not end them: a full database still takes writes to documents that exist).
-   Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
+   Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`. Its `retry` is about all of
+   them: true when a new try can help something, because the connection is `unreachable` or `stopped`, or a document is
+   waiting as `unreachable` or `full`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
-   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. When a new try cannot
-   help, because one document is `too-big` or was refused (`stopped` while the listener is alive; `problem()`
-   then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
+   `error` "Sync रुका है" (a button that calls `retry()` while `problem().retry` is true), `local` as above. When a
+   new try cannot help, because all that is wrong is a document that is `too-big` or was refused (`stopped` while the
+   listener is alive; `problem()` then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
    there is no account copy it is "सहेजा नहीं जा रहा", in the look of `error`, also a link to `#prefs`. A hidden
    `role="status"` line in the rail says when the keeping stops ("Sync रुका है", "सहेजा नहीं जा रहा") and when it is
-   back (`synced`), and nothing else: not that a new try has begun, for it can fail again. Settings shows the same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
+   back (`synced`), and nothing else: not that a new try has begun, for it can fail again. Settings shows the same, with a button for a new try exactly while `problem().retry` is true, and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
    सुरक्षित है; जुड़ते ही account में चला जाएगा।"; `too-big` "<नाम> इतना बड़ा हो गया है कि account में नहीं सहेजा
    जा सकता। वह इस browser में है; backup ले लीजिए।" (the document named in words: the diary or the own cards of
    a month, a module by its title); `full` "Account का database भर गया है। नया काम सिर्फ़ इस browser में है;
@@ -399,7 +401,7 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    `new TextEncoder().encode(JSON.stringify(doc)).length`. Over 250,000 bytes it is not sent (the database's
    limit is 262,144 bytes and 32 levels of nesting): `too-big` with its id. Its data stays in the browser and
    the other documents keep syncing. It is measured again whenever it changes, also from another tab or by an
-   erase, and with `retry()`; so Settings shows no button for it: a new try would find the same size.
+   erase, and with `retry()`; so alone it gets no button in Settings: a new try would find the same size.
 
 **Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`, called
 straight from the button's click (the capability is fetched when the view opens, not in the click), with the
