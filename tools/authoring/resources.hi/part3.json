@@ -84,7 +84,7 @@
   "hours": null,
   "tier": "S",
   "level": "intermediate",
-  "what": "Ramayana और Mahabharata से लिए गए लगभग 93,000 Sanskrit श्लोक और उनके English अनुवाद के जोड़े; तीन splits 75,162 / 6,149 / 11,722 के हैं और licence Apache-2.0 दर्ज है। इसके पीछे peer-reviewed paper है, और यह datasets library से एक ही line में load हो जाता है।",
+  "what": "Ramayana और Mahabharata से लिए गए लगभग 93,000 Sanskrit श्लोक और उनके English अनुवाद के जोड़े; तीन splits 75,162 / 6,149 / 11,722 के हैं और licence Apache-2.0 दर्ज है। इसके पीछे peer-reviewed paper है।",
   "use": "यह course का बार-बार लौटने वाला text corpus है: Sanskrit वाला हिस्सा makemore, tokenizer और mini-GPT वाले projects में, और Sanskrit-English जोड़े LoRA translation वाले project में काम आते हैं। पहली बार load करके splits के आकार और कुछ नमूने खुद देख लीजिए।",
   "caveat": "एक line वाला load_dataset अब शायद न चले: इस dataset में पुराने ढंग की loading script है, और datasets library ने version 4.0 से ऐसी scripts का support हटा दिया है। Error आए तो page के Files हिस्से से CSV files सीधे लीजिए, जैसे train.sn.csv (Sanskrit) और train.en.csv (English) (दिसंबर 2026 तक)। English वाला हिस्सा M. N. Dutt के 19वीं सदी के translations हैं, इसलिए भाषा पुरानी है। अब तक के सबसे अच्छे published models भी सिर्फ़ 7-8 BLEU तक पहुँचे हैं, इसलिए translation से उम्मीद उसी हिसाब से रखिए। OCR और alignment की गड़बड़ियाँ होने की संभावना है।",
   "urlConcern": ""

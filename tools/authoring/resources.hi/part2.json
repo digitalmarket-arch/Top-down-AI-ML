@@ -512,7 +512,7 @@
   "kind": "dataset",
   "lang": "multi",
   "cost": "free",
-  "costNote": "Hindi वाला dataset JSON format में है और बड़ा है: page पर दिखाया गया हिस्सा ही 1.7 GB का है, इसलिए शुरुआत छोटे हिस्से से कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।",
+  "costNote": "Hindi वाला dataset JSON format में है और बड़ा है: Hugging Face का अपने-आप बनाया Parquet रूप, जिसमें data के सिर्फ़ पहले 5 GB हैं, 1.7 GB का है। पूरी JSON files का आकार नहीं मिला, इसलिए शुरुआत छोटे हिस्से से कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",

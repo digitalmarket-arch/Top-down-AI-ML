@@ -194,7 +194,8 @@ point at a real problem.
 ## Practical notes
 
 - Find resources in `tools/authoring/resources.index.txt` (one line each). Print full entries, including
-  `use_en` and `caveats_en`, with `python3 tools/authoring/res.py <id> [<id> ...]`.
+  `use_en`, `caveats_en` and `later`, with `python3 tools/authoring/res.py <id> [<id> ...]`. `later` is what the link
+  check found after the research; where it differs from the other fields, `later` is right.
 - A concept `term` must be the term from `briefs.json`. You may drop a trailing parenthetical qualifier such
   as `(पहली झलक)` or `(विस्तार से)`: `Gradient descent (पहली झलक)` may be written as `Gradient descent`.
 - `[[Term]]` links may point at any concept term of any module in `briefs.json` (with or without its
