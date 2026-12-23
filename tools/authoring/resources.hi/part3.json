@@ -463,7 +463,7 @@
   "tier": "S",
   "level": "beginner",
   "what": "Kaggle का समुदाय वाला पहलू: शुरुआती लोगों की competitions (जैसे Titanic), हर महीने आने वाली tabular Playground Series (2026 में Season 6 चल रहा है), दूसरों की public notebooks और चर्चा के forums।",
-  "use": "लगभग तीसरे महीने से इसे अपनी जवाबदेही का मुख्य तरीक़ा बनाइए: हर महीने एक Playground submission (लगभग 4-8 घंटे), फिर top public notebooks पढ़ना। अपनी notebooks को public learning log की तरह publish कीजिए।",
+  "use": "Classical ML के modules पूरे होने के बाद इसे अपनी जवाबदेही का मुख्य तरीक़ा बनाइए: हर महीने एक Playground submission (लगभग 4-8 घंटे), फिर top public notebooks पढ़ना। अपनी notebooks को public learning log की तरह publish कीजिए।",
   "caveat": "Season 6 का official page सीधे नहीं देखा गया, इसलिए मौजूदा episodes की सूची unconfirmed है। Leaderboard के पीछे भागने में समझ पीछे छूट सकती है।",
   "urlConcern": ""
  },

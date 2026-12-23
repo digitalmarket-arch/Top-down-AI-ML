@@ -121,7 +121,7 @@
   "tier": "S",
   "level": "intermediate",
   "what": "एक researcher का essay कि वे technical material समझने के लिए Anki कैसे इस्तेमाल करते हैं: ML papers को कई passes में पढ़ना और atomic सवाल लिखना (हर सवाल में एक ही बात)। Technical fields में Anki के लिए यह reference essay है।",
-  "use": "Anki शुरू करते समय (हफ़्ता 2-3) इसे एक बार पढ़िए; लगभग 1.5 घंटे रखिए। बाद में, advanced stage पर जब आप ML papers पढ़ना शुरू करें, तब इसका paper पढ़ने वाला तरीका दोबारा इस्तेमाल कीजिए।",
+  "use": "Revision cards शुरू करते समय इसे एक बार पढ़िए; लगभग 1.5 घंटे रखिए। बाद में, advanced stage पर जब आप ML papers पढ़ना शुरू करें, तब इसका paper पढ़ने वाला तरीका दोबारा इस्तेमाल कीजिए।",
   "caveat": "यह लेखक का निजी अभ्यास है, कोई study नहीं। Essay में हर card पर लगने वाले समय के जो आँकड़े हैं, वे इस library की जाँच में दोबारा confirm नहीं हो पाए, इसलिए यहाँ नहीं लिखे गए।",
   "urlConcern": ""
  },
@@ -229,7 +229,7 @@
   "tier": "A",
   "level": "beginner",
   "what": "Coursera पर मिलने वाला video course, जो उन लोगों को ध्यान में रखकर बना है जो खुद को 'maths में कमज़ोर' मानते हैं। इसमें सोचने के focused और diffuse modes, chunking, procrastination (काम टालना), recall, spacing और नींद पर बात होती है।",
-  "use": "यह हफ़्ता 0 का optional primer (शुरुआती तैयारी) है, उन बड़ों के लिए जिनकी maths छूटे बरसों हो गए हैं। Videos 1.25-1.5x रफ़्तार पर देखिए और इस Coursera course के सिर्फ़ chunking, recall और procrastination वाले modules लीजिए।",
+  "use": "यह course शुरू करने से पहले का optional primer (शुरुआती तैयारी) है, उन बड़ों के लिए जिनकी maths छूटे बरसों हो गए हैं। Videos 1.25-1.5x रफ़्तार पर देखिए और इस Coursera course के सिर्फ़ chunking, recall और procrastination वाले modules लीजिए।",
   "caveat": "यह खुद एक passive video course है और इसकी कुछ बातें सरल बनाए गए रूपक (metaphor) हैं। इसकी वजह से project 1 में देरी मत होने दीजिए। Hindi subtitles की बात Class Central की listing से है, Coursera पर confirm नहीं हुई। लगभग 15 घंटे की लंबाई भी unconfirmed है।",
   "urlConcern": ""
  },

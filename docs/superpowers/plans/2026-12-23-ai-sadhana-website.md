@@ -399,16 +399,16 @@ git commit -m "Add the diary with error log and weekly review"
 
 **Interfaces:**
 - Consumes: `loadResources`, `course.index` (`glossary`, `labs`), `currentModule`, `mod` (course.js); `mountLab` (kit.js); resource fields in the reference, section 7.
-- Produces: `resources(el)`, `glossary(el)`, `labs(el)`, `labView(el, route)`, each returning a cleanup. `resources.json` entries carry `checked` (`'YYYY-MM-DD'` or `''`) from `tools/authoring/resource-fixes.json` (`{ <id>: { url?, checked?, note? } }`).
+- Produces: `resources(el)`, `glossary(el)`, `labs(el)`, `labView(el, route)`, each returning a cleanup. `resources.json` entries carry `checked` (`'YYYY-MM-DD'` or `''`) from `tools/authoring/resource-fixes.json` (`{ <id>: { url?, checked?, note? } }`); an entry whose Hinglish source has a `urlConcern` and no record in that file gets `url: ''`; `urlConcern` itself is not written to `resources.json` (B3).
 - Defect V2: `.resrow` and `.inl` are styled wherever they appear. Defect V6: a lab whose file arrives after its root was removed is stopped at once and never mounted. Defect V34: `mountLab` reports an import error with `console.warn`; for a lab the index marks `ready` the slot reads "यह lab खुल नहीं पाया।" with a retry button, otherwise "यह lab अभी तैयार नहीं है।"।
 
 - [ ] **Step 1: Write the flow `library`**
 
-Reads `site/data/resources.json` and `site/data/index.json` for expected counts. `#resources`: the visible count equals the file's length; choosing the Hinglish language filter shows exactly the entries with `lang === 'hinglish'`; typing a title's first word into `#rs-q` shows that entry; a resource with an empty `url` shows its search phrase and no link; one without `checked` shows "Link अभी जाँचा नहीं गया"। Reload: the filter is still set. `#glossary`: typing `gradient` into `#gl-q` leaves at least one entry and each visible entry contains the word; a letter button scrolls without changing `location.hash`. `#labs`: 17 entries. `#lab-first-model` then at once `#today`, wait one second: no `.lab` element in the document. With a lab file of one `ready` lab answered by a script that throws (`page.route`; in this task mark the lab ready by serving a changed `index.json` the same way): the slot shows the retry button (V34).
+Reads `site/data/resources.json` and `site/data/index.json` for expected counts. `#resources`: the visible count equals the file's length; choosing the Hinglish language filter shows exactly the entries with `lang === 'hinglish'`; typing a title's first word into `#rs-q` shows that entry; a resource with an empty `url` shows its search phrase and no link (`3b1b-hindi` is one: its source entry has a `urlConcern`); one without `checked` shows "Link अभी जाँचा नहीं गया"; no entry of the file has a `urlConcern` key. Reload: the filter is still set. `#glossary`: typing `gradient` into `#gl-q` leaves at least one entry and each visible entry contains the word; a letter button scrolls without changing `location.hash`. `#labs`: 17 entries. `#lab-first-model` then at once `#today`, wait one second: no `.lab` element in the document. With a lab file of one `ready` lab answered by a script that throws (`page.route`; in this task mark the lab ready by serving a changed `index.json` the same way): the slot shows the retry button (V34).
 
 - [ ] **Step 2: Run it and see it fail**
 
-- [ ] **Step 3: Write the four views (B6.4); fix V2 and V6; pass `checked` through `tools/build-index.mjs`; rebuild the index**
+- [ ] **Step 3: Write the four views (B6.4); fix V2 and V6; in `tools/build-index.mjs` write `checked`, blank the `url` of an entry with a `urlConcern` and no fixes record, and leave `urlConcern` out; rebuild the index**
 
 - [ ] **Step 4: Run it and see it pass**
 
@@ -769,16 +769,16 @@ git commit -m "Write the modules of Phase 0 and 1"
 - Modify: `site/data/resources.json` (generated), `docs/resources.md` (generated)
 
 **Interfaces:**
-- Consumes: `site/data/resources.json` (`mods`, `url`, `search`); web search and fetch.
-- Produces: `node tools/check-resources-checked.mjs p0 p1` exits 1 listing every resource used by those phases that has a `url` and no `checked` date.
+- Consumes: `site/data/resources.json` (`mods`, `url`, `search`); `tools/authoring/resources.hi/part*.json` (`urlConcern`); web search and fetch.
+- Produces: `node tools/check-resources-checked.mjs p0 p1` exits 1 listing every resource used by those phases that has no record in `tools/authoring/resource-fixes.json`, each with its address or search phrase and, where its source entry has one, the `urlConcern` text. A record is `{ "checked": "<date>" }`, `{ "url": "<corrected>", "checked": "<date>" }` or `{ "url": "", "note": "<why>" }`.
 
 - [ ] **Step 1: Write the checker and run it**
 
-Expected: FAIL listing the resources used by Phase 0 and 1.
+Expected: FAIL listing the 57 resources used by Phase 0 and 1; five of them carry a `urlConcern` (`3b1b-hindi`, `anthropic-docs`, `chai-python`, `cwh-python`, `make-it-stick`).
 
 - [ ] **Step 2: Check each listed resource**
 
-Open the link or search for it. Confirm that it is the named resource by the named author, that the part named in the modules exists, and whether it is free. Where the session's network cannot open a host, a web search result that shows the same title, author and address counts; where that fails too, leave `checked` empty and list the resource for the owner to open by hand. Record `{ "checked": "<today>" }`, a corrected `url`, or `"url": ""` with a `note` when it cannot be confirmed. Correct the `nanochat` cost note (the README quotes about US$48 on demand; the registry says about US$100).
+Open the link or search for it; for an entry with a `urlConcern`, try the address it suggests first. Confirm that it is the named resource by the named author, that the part named in the modules exists, and whether it is free. Where the session's network cannot open a host, a web search result that shows the same title, author and address counts; where that fails too, leave `checked` empty and list the resource for the owner to open by hand. Record `{ "checked": "<today>" }`, a corrected `url`, or `"url": ""` with a `note` when it cannot be confirmed. Correct the `nanochat` cost note (the README quotes about US$48 on demand; the registry says about US$100).
 
 - [ ] **Step 3: Rebuild and run the checker**
 

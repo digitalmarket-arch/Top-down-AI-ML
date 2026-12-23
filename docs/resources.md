@@ -425,7 +425,7 @@
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3, p2m4, p2m5, p3m2। Link जाँचा: हाँ।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
-- कैसे इस्तेमाल करें: शुरुआत में (week 0) Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
+- कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
 
 **[Khan Academy Hindi (गणित)](https://hi.khanacademy.org/math/math-by-grade)**, Khan Academy India
@@ -1116,7 +1116,7 @@
 **[Augmenting Long-term Memory](https://augmentingcognition.com/ltm.html)**, Michael Nielsen (2018)
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3। Link जाँचा: हाँ।
 - क्या है: एक researcher का essay कि वे technical material समझने के लिए Anki कैसे इस्तेमाल करते हैं: ML papers को कई passes में पढ़ना और atomic सवाल लिखना (हर सवाल में एक ही बात)। Technical fields में Anki के लिए यह reference essay है।
-- कैसे इस्तेमाल करें: Anki शुरू करते समय (हफ़्ता 2-3) इसे एक बार पढ़िए; लगभग 1.5 घंटे रखिए। बाद में, advanced stage पर जब आप ML papers पढ़ना शुरू करें, तब इसका paper पढ़ने वाला तरीका दोबारा इस्तेमाल कीजिए।
+- कैसे इस्तेमाल करें: Revision cards शुरू करते समय इसे एक बार पढ़िए; लगभग 1.5 घंटे रखिए। बाद में, advanced stage पर जब आप ML papers पढ़ना शुरू करें, तब इसका paper पढ़ने वाला तरीका दोबारा इस्तेमाल कीजिए।
 - ध्यान रखें: यह लेखक का निजी अभ्यास है, कोई study नहीं। Essay में हर card पर लगने वाले समय के जो आँकड़े हैं, वे इस library की जाँच में दोबारा confirm नहीं हो पाए, इसलिए यहाँ नहीं लिखे गए।
 
 **[Generative AI without guardrails can harm learning: Evidence from high school mathematics](https://papers.ssrn.com/abstract=4895486)**, Bastani, Bastani, Sungu, Ge, Kabakci, Mariman (2025), PNAS 122(26)
@@ -1177,7 +1177,7 @@
 **[Learning How to Learn: Powerful mental tools to help you master tough subjects](https://www.coursera.org/learn/learning-how-to-learn)**, Barbara Oakley and Terrence Sejnowski (Deep Teaching Solutions, on Coursera)
 - भाषा: English। खर्च: कुछ हिस्सा paid (देखना free है; certificate paid है और उसकी रुपये में कीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m3। Link जाँचा: हाँ।
 - क्या है: Coursera पर मिलने वाला video course, जो उन लोगों को ध्यान में रखकर बना है जो खुद को 'maths में कमज़ोर' मानते हैं। इसमें सोचने के focused और diffuse modes, chunking, procrastination (काम टालना), recall, spacing और नींद पर बात होती है।
-- कैसे इस्तेमाल करें: यह हफ़्ता 0 का optional primer (शुरुआती तैयारी) है, उन बड़ों के लिए जिनकी maths छूटे बरसों हो गए हैं। Videos 1.25-1.5x रफ़्तार पर देखिए और इस Coursera course के सिर्फ़ chunking, recall और procrastination वाले modules लीजिए।
+- कैसे इस्तेमाल करें: यह course शुरू करने से पहले का optional primer (शुरुआती तैयारी) है, उन बड़ों के लिए जिनकी maths छूटे बरसों हो गए हैं। Videos 1.25-1.5x रफ़्तार पर देखिए और इस Coursera course के सिर्फ़ chunking, recall और procrastination वाले modules लीजिए।
 - ध्यान रखें: यह खुद एक passive video course है और इसकी कुछ बातें सरल बनाए गए रूपक (metaphor) हैं। इसकी वजह से project 1 में देरी मत होने दीजिए। Hindi subtitles की बात Class Central की listing से है, Coursera पर confirm नहीं हुई। लगभग 15 घंटे की लंबाई भी unconfirmed है।
 
 **[Learning Versus Performance: An Integrative Review](https://pubmed.ncbi.nlm.nih.gov/25910388/)**, Soderstrom and Bjork (2015), Perspectives on Psychological Science 10(2)
@@ -1258,7 +1258,7 @@
 **[Kaggle (Getting Started competitions, Playground Series, discussions, free notebooks)](https://www.kaggle.com/competitions)**, Kaggle / Google
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m9। Link जाँचा: हाँ।
 - क्या है: Kaggle का समुदाय वाला पहलू: शुरुआती लोगों की competitions (जैसे Titanic), हर महीने आने वाली tabular Playground Series (2026 में Season 6 चल रहा है), दूसरों की public notebooks और चर्चा के forums।
-- कैसे इस्तेमाल करें: लगभग तीसरे महीने से इसे अपनी जवाबदेही का मुख्य तरीक़ा बनाइए: हर महीने एक Playground submission (लगभग 4-8 घंटे), फिर top public notebooks पढ़ना। अपनी notebooks को public learning log की तरह publish कीजिए।
+- कैसे इस्तेमाल करें: Classical ML के modules पूरे होने के बाद इसे अपनी जवाबदेही का मुख्य तरीक़ा बनाइए: हर महीने एक Playground submission (लगभग 4-8 घंटे), फिर top public notebooks पढ़ना। अपनी notebooks को public learning log की तरह publish कीजिए।
 - ध्यान रखें: Season 6 का official page सीधे नहीं देखा गया, इसलिए मौजूदा episodes की सूची unconfirmed है। Leaderboard के पीछे भागने में समझ पीछे छूट सकती है।
 
 **[fast.ai forums](https://forums.fast.ai/)**, fast.ai (Jeremy Howard)

@@ -194,7 +194,11 @@ storage and can be imported in Node. Only `caps.js` reads `window.claude` (besid
 `index.json` and `resources.json`: shapes in the reference, section 7. Three changes to `tools/build-index.mjs`:
 `totals.coreHours` counts the sprints that sit in phases p0 to p4 (457, not 443); each written module's entry
 carries `cardIds`, the ids of its cards; and each resource carries `checked` (`'YYYY-MM-DD'` or `''`) copied from
-`tools/authoring/resource-fixes.json`, whose entries may hold `url`, `checked` and `note`.
+`tools/authoring/resource-fixes.json`, whose entries may hold `url`, `checked` and `note`. A resource whose
+Hinglish entry has a `urlConcern` (22 today) and no record in that file is written with an empty `url`, so the
+library shows its search phrase; `tools/build-course-plan.py` already does the same in `docs/resources.md`.
+`urlConcern` is an authoring note, with the suggested address and the evidence for it; it is not written to
+`resources.json`.
 
 Article page, `site/data/pages/<name>.json`:
 
@@ -540,8 +544,9 @@ diary's error log and the difference between planned and logged minutes as input
 writing time and dated.
 
 Resource links: every resource used by a phase is opened or searched before that phase is published; the result
-goes into `resource-fixes.json` (`url`, `checked`, `note`). A link that cannot be confirmed loses its `url` and
-keeps its search phrase.
+goes into `resource-fixes.json` (`url`, `checked`, `note`), one record for every resource the phase uses. A
+link that cannot be confirmed loses its `url` and keeps its search phrase. An entry's `urlConcern` says what
+was doubted and which address a web search suggested: confirm that one first.
 
 ### B12. Publishing
 
