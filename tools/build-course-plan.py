@@ -5,7 +5,7 @@ Sources (edit these, never the generated files):
   tools/authoring/briefs.json                 course design: phases, modules, hours, projects, concepts, resources
   tools/authoring/resources.raw.json          resource registry (English research record)
   tools/authoring/resources.hi/*.json         the same resources described in Hinglish (used when present)
-  tools/authoring/resource-fixes.json         optional {id: {url, checked, note}}: the result of opening a link (website design, B3)
+  tools/authoring/resource-fixes.json         optional {id: {url, checked, note}}: the result of checking a link's address (website design, B3)
   tools/authoring/course-plan.template.md     the prose of the plan, with {{PLACEHOLDERS}}
   site/data/modules/<id>.json                 written modules (only their rebuild minutes are read here)
 
@@ -291,8 +291,8 @@ def main():
         """What is known about a resource's link, in the same three steps the website shows."""
         day = (fixes.get(rid) or {}).get('checked') or ''
         if day:
-            return f'Link जाँचा गया: {hdate(day)}'
-        return 'Search में दिखा: ' + ('हाँ' if raw[rid]['verified_by_search'] else 'नहीं')
+            return f'Link का पता जाँचा गया: {hdate(day)}'
+        return 'Search में दिखा था; link का पता अभी जाँचा नहीं गया' if raw[rid]['verified_by_search'] else 'Link अभी जाँचा नहीं गया'
 
     def res_lang(rid):
         if rid in hi:
@@ -360,7 +360,8 @@ def main():
            f'इस course में {len(raw)} resources चुनकर रखे गए हैं; इनमें से {len(used_in)} किसी न किसी module में सीधे इस्तेमाल होते हैं, बाक़ी वैकल्पिक या आगे पढ़ने के लिए हैं। चुनने का तरीका और "क्या नहीं चुना" `docs/course-plan.md` में है।', '',
            '**कैसे पढ़ें**', '',
            '- **दर्जा S** = course की रीढ़; **A** = मज़बूत सहारा; **B** = वैकल्पिक या ख़ास ज़रूरत के लिए।',
-           '- **Search में दिखा: हाँ** का मतलब है कि 23 दिसंबर 2026 की web search में यह resource और उसकी जानकारी दिखी थी; link खोलकर जाँचना तब भी बाक़ी है। **नहीं** का मतलब है कि link याद से लिखा गया है; न खुले तो नाम से search कीजिए। जिस resource का link खोलकर जाँच लिया गया है, उस पर **Link जाँचा गया** और तारीख़ लिखी मिलेगी।',
+           '- **Link का पता जाँचा गया** का मतलब है कि 23 दिसंबर 2026 की web search में यही पता उसी नाम और लेखक के साथ दिखा था; हर page खोलकर नहीं देखा गया। कोई link न खुले तो resource का नाम search कीजिए।',
+           '- **Search में दिखा था** का मतलब है कि resource और उसकी जानकारी उसी search में दिखी थी, पर link का पता मिलाना बाक़ी है। **Link अभी जाँचा नहीं गया** का मतलब है कि link याद से लिखा गया है।',
            '- क़ीमतें और free सीमाएँ बदलती रहती हैं। पैसे देने से पहले हमेशा official page देखिए।', '']
     if n_hi < len(raw):
         out += [f'> अभी {len(raw)} में से {n_hi} resources का विवरण Hinglish में है; बाक़ी का विवरण फ़िलहाल English में है।', '']
@@ -410,7 +411,8 @@ def main():
         'ROADMAP': roadmap,
         'N_MODULES': len(mods), 'N_PHASES': len(phases), 'N_SPRINTS': kinds['sprint'], 'N_PROJECTS': kinds['project'],
         'N_CHECKPOINTS': kinds['checkpoint'], 'N_FOUNDATIONS': kinds['foundation'], 'N_LABS': len(labs),
-        'N_UNVERIFIED': sum(1 for e in raw.values() if not e['verified_by_search']),
+        'N_CHECKED': sum(1 for rid in raw if (fixes.get(rid) or {}).get('checked')),
+        'N_UNVERIFIED': sum(1 for rid, e in raw.items() if not e['verified_by_search'] and not (fixes.get(rid) or {}).get('checked')),
         'H_TOTAL': f'{total_hours:g}', 'H_CORE': f'{core_hours:g}',
         'H_EXTRA_TOTAL': f'{round(repeat_minutes / 60 / 5) * 5:g}',
         'PCT_EXTRA': f'{round(repeat_minutes / 60 / total_hours * 100):g}',

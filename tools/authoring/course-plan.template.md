@@ -170,7 +170,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 | रोज़ का code | Google Colab (free) | Browser में Python; कुछ install नहीं करना। Free GPU मिलता है, पर पक्का नहीं; session कट सकता है |
 | लंबी training | Kaggle Notebooks (free) | हफ़्ते में लगभग 30 GPU घंटे बताए जाते हैं (असली संख्या आपकी Kaggle settings में दिखेगी); phone verification ज़रूरी |
 | काम सहेजना | GitHub (free) | शुरू में सिर्फ़ website से; कोई command नहीं |
-| AI गुरु | ChatGPT Study Mode, Gemini Guided Learning, या Claude का Learning style (free tiers) | पहले हफ़्ते में तीनों को एक ही सवाल दीजिए; जो Hinglish में सबसे साफ़ समझाए, वही रखिए |
+| AI गुरु | ChatGPT Study Mode, Gemini Guided Learning, या Claude को Socratic गुरु बनने को कहना (free tiers) | पहले हफ़्ते में तीनों को एक ही सवाल दीजिए; जो Hinglish में सबसे साफ़ समझाए, वही रखिए |
 | Revision | Website का अपना system | Website बनने तक, या पसंद हो तो, Anki (free; iPhone की app paid है) |
 | Demo दिखाना | Streamlit Community Cloud; जल्दी दिखाने के लिए Gradio का share link (अस्थायी; कुछ दिन ही चलता है) | Search के मुताबिक़ Hugging Face के free accounts पर अब नए Gradio apps नहीं बनते; पुराने guides यहाँ ग़लत हैं |
 
@@ -181,7 +181,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 1. एक AI plan: Google AI Plus या ChatGPT Go, दोनों लगभग ₹399 महीना दिखे।
 2. Colab के pay-as-you-go compute units (US$9.99 के 100 units, लगभग ₹950): सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT free GPU पर भी बन जाता है।
 3. किताबें वैकल्पिक हैं; course free सामग्री पर चलता है। अगर एक ही लेनी हो: *Make It Stick* (लगभग ₹350 से ₹600), सीखने के तरीके पर। Phase 5 में Chip Huyen की *AI Engineering* बार-बार काम आती है (paid; क़ीमत ख़रीदते समय देखिए)।
-4. एक वैकल्पिक बड़ा training run (`p4m8`): Karpathy के nanochat का पूरा run लगभग US$48 बताया गया है (क़रीब ₹4,500)। यह ज़रूरी नहीं है।
+4. एक वैकल्पिक बड़ा training run (`p4m8`): Karpathy के nanochat का पूरा run लगभग USD 48 बताया गया है (क़रीब ₹4,500)। यह ज़रूरी नहीं है।
 
 ज़्यादातर महीनों में खर्च ₹0 से ₹400 के बीच रहेगा।
 
@@ -260,7 +260,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 **जो पक्का नहीं है**
 
-- **Links:** किसी भी resource का link browser में खोलकर नहीं जाँचा गया (इस काम के दौरान YouTube जैसी sites तक पहुँच नहीं थी)। {{N_RES}} में से {{N_UNVERIFIED}} के link याद से लिखे हैं। Website बनाते समय इनकी जाँच एक अलग कदम है।
+- **Links:** {{N_RES}} में से {{N_CHECKED}} links का पता जाँचा गया है: 23 दिसंबर 2026 की web search में यही पता उसी नाम और लेखक के साथ दिखा। हर page खोलकर नहीं देखा गया (इस काम के दौरान YouTube जैसी sites तक पहुँच नहीं थी)। {{N_UNVERIFIED}} के links याद से लिखे हैं और अभी जाँचे नहीं गए। कोई link न खुले तो resource का नाम search कीजिए। हर phase के resources की जाँच उस phase से पहले एक अलग कदम है।
 - **क़ीमतें और free सीमाएँ:** search के नतीजों से; बदलती रहती हैं।
 - **घंटे:** हर module के घंटे अनुमान हैं, किसी असली सीखने वाले पर नापे नहीं गए।
 - **Modules का content:** {{N_MODULES}} में से अभी {{N_WRITTEN}} module पूरा लिखा है (`p1m1`, नमूने के तौर पर)। बाक़ी website बनाते समय लिखे जाएँगे। गुणवत्ता का पैमाना वही नमूना, लिखने की guide और अपने-आप चलने वाली जाँच (validator) है।

@@ -93,7 +93,7 @@
    "concepts": ["DataLoader", "Batch", "Learning rate", "Loss", "Metric", "Overfitting", "Confusion matrix", "Data augmentation", "Transfer learning", "Model export"],
    "resources": ["fastai-lesson2", "fastai-lesson1", "fastai-part1", "fastbook", "devanagari-dataset", "gradio", "kaggle-notebooks", "hf-hub"],
    "labs": ["lab-overfit"], "math": [],
-   "notes": "p1m4 के baseline से तुलना करवाइए (baseline बनाम neural net)। Loss और metric का फ़र्क़ साफ़ कीजिए। Free Hugging Face accounts पर अब Gradio Spaces नहीं बनते: Gradio share link (72 घंटे) या Kaggle notebook में demo बताइए। fastai की version दिक़्क़तें: Kaggle पर चलाइए; error आए तो पहले खुद पढ़ें, फिर tutor से hint।"},
+   "notes": "p1m4 के baseline से तुलना करवाइए (baseline बनाम neural net)। Loss और metric का फ़र्क़ साफ़ कीजिए। Free Hugging Face accounts पर अब Gradio Spaces नहीं बनते: Gradio share link (लगभग 1 हफ़्ता चलता है) या Kaggle notebook में demo बताइए। fastai की version दिक़्क़तें: Kaggle पर चलाइए; error आए तो पहले खुद पढ़ें, फिर tutor से hint।"},
   {"id": "p1m6", "phase": "p1", "title": "Classifier के अंदर झाँकना और Phase 1 checkpoint", "hours": 10, "kind": "checkpoint",
    "project": "Checkpoint: Indian food की तस्वीरों पर नया classifier खाली notebook से, AI के बिना; साथ में model की सीमाओं पर एक पन्ने का note।",
    "concepts": ["Neural network", "Weights", "Layer", "Gradient descent (पहली झलक)", "Generalization", "Dataset bias", "Model card"],

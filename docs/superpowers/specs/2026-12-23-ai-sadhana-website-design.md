@@ -109,7 +109,7 @@ button मिलेगा।
 - **नहीं बना है:** Quiz, गुरु, Revision, Labs, Resources, शब्दकोश, डायरी, Settings, खोज, account में सहेजना,
   17 labs। इन files के बिना site अभी खुलती नहीं है।
 - **Content:** 62 में से 1 module लिखा है (`p1m1`)। बाक़ी 61 का नक़्शा तैयार है।
-- **Resources:** 218 चुने जा चुके हैं। इनमें से 74 के links याद से लिखे गए हैं और अभी जाँचे नहीं गए।
+- **Resources:** 218 चुने जा चुके हैं। 57 links का पता web search से जाँचा गया है। 60 के links याद से लिखे गए हैं और अभी जाँचे नहीं गए।
 - लिखे हुए code की जाँच में लगभग 50 कमियाँ मिलीं, ज़्यादातर छोटी। वे हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें
   ठीक करेगा। इनमें से 18 कमियाँ प्रगति सहेजने और हिसाब वाले हिस्से की हैं: उनके लिए 394 जाँचें (tests) लिखी हैं, और
   उनके सुधार चार patch files में तैयार रखे हैं, जिन्हें लगाने पर सारी जाँचें pass होती हैं। ये सुधार अभी code में
@@ -218,9 +218,11 @@ storage and can be imported in Node. Only `caps.js` reads `window.claude` (besid
 `index.json` and `resources.json`: shapes in the reference, section 7. Changes to `tools/build-index.mjs`:
 `totals.coreHours` counts the sprints that sit in phases p0 to p4 (457, not 443); each written module's entry
 carries `cardIds`, the ids of its cards; each resource carries `checked` (`'YYYY-MM-DD'` or `''`) copied from
-`tools/authoring/resource-fixes.json`, whose records may hold `url`, `checked` and `note`; and each resource
-carries `seen`, true when the registry's `verified_by_search` is true (the resource showed up in the web search
-of December 2026, which is less than a link that was opened).
+`tools/authoring/resource-fixes.json`, whose records may hold `url`, `checked` and `note` (the `note` is for
+authors and is not written to `resources.json`); and each resource carries `seen`, true when the registry's
+`verified_by_search` is true. `checked` means that on that day a web search showed this address with the same
+name and author, or that the page was opened; it does not say that every page was opened. `seen` is less: the
+resource showed up in the web search of December 2026, but its address was not compared.
 
 One rule decides a resource's `url`, in `tools/build-index.mjs` and in `tools/build-course-plan.py` (which
 writes `docs/resources.md` and follows the rule already). A fix record's `url` wins, also when it is empty.
@@ -490,9 +492,10 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 - `resources(el)`: awaits `loadResources()`. Filters (`.filters`): text `#rs-q`, category (11), language, cost,
   tier, and "सिर्फ़ मेरे अभी के module के"। State in the `ui` key `resf`. Each `.res`: title, author, chips
   (language, cost, tier, hours), `what`, `use`, `caveat`, the modules that use it, and the link. With an empty
-  `url`: the `search` phrase with a Copy button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link जाँचा
-  गया: <date>"; otherwise with `seen`: "Search में दिखा था; link अभी खोलकर जाँचा नहीं गया"; otherwise "Link अभी
-  जाँचा नहीं गया"। `docs/resources.md` uses the same three steps. Entries with `draft: true` say that the
+  `url`: the `search` phrase with a Copy button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link का
+  पता जाँचा गया: <date>"; otherwise with `seen`: "Search में दिखा था; link का पता अभी जाँचा नहीं गया"; otherwise
+  "Link अभी जाँचा नहीं गया"। `docs/resources.md` uses the same three steps. Every resource with a link also shows,
+  small, "न खुले तो यह खोजिए:" with its `search` phrase and a Copy button. Entries with `draft: true` say that the
   description is still in English. The count of shown and total entries is always visible.
 - `glossary(el)`: text filter `#gl-q` over term, Hindi gloss and one-line meaning; grouped by first letter; the
   letter bar scrolls with `scrollIntoView` (a hash would be a route). An entry links to `#m-<m>-concepts`;
@@ -682,7 +685,9 @@ diary's error log and the difference between planned and logged minutes as input
 writing time and dated.
 
 Resource links: every resource used by a phase is opened or searched before that phase is published; the result
-goes into `resource-fixes.json` (`url`, `checked`, `note`), one record for every resource the phase uses. A
+goes into `resource-fixes.json` (`url`, `checked`, `note`), one record for every resource the phase uses. The
+site then says "Link का पता जाँचा गया", never that the page was opened, because a search result that shows the
+same address, name and author is enough for `checked`. A
 link that cannot be confirmed loses its `url` and keeps its search phrase. An entry's `urlConcern` says what
 was doubted and which address a web search suggested: confirm that one first.
 

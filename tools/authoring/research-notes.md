@@ -21,7 +21,7 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 
 - Spine toolchain at zero cost: Colab (daily work) + Kaggle (long GPU runs, backup) + GitHub (save everything) + Anki with FSRS switched on + one free AI tutor in its learning mode. Set all accounts up in week 1, including Kaggle phone verification.
 - Do not buy a GPU laptop. Any laptop with 8 GB RAM (16 GB is comfortable), an SSD, Chrome and stable broadband is enough; free cloud T4s have 16 GB VRAM, more than most gaming laptops under about Rs 1 lakh.
-- Do not plan deployment around free Hugging Face Gradio CPU Spaces: they now need PRO (US$9/month). Use Streamlit Community Cloud as the free default, Gradio share links (72 hours) for quick demos from Colab, and at most 2 free ZeroGPU Spaces for model demos.
+- Do not plan deployment around free Hugging Face Gradio CPU Spaces: they now need PRO (US$9/month). Use Streamlit Community Cloud as the free default, Gradio share links (1 week) for quick demos from Colab, and at most 2 free ZeroGPU Spaces for model demos.
 - Paid upgrades in order of value: (1) one Rs 399/month AI plan - Google AI Plus or ChatGPT Go; (2) Colab pay-as-you-go units only when a project needs them; (3) three printed books, about Rs 4,900 one-time (Geron PyTorch edition, StatQuest Illustrated Guide, Make It Stick).
 - Prefer rupee-priced plans paid by UPI or through Play/App Store billing. Avoid foreign-currency recurring card subscriptions where possible; under RBI e-mandate rules renewals often fail, and RuPay cards cannot set up mandates on Stripe-billed services.
 - Teach checkpointing early (save models to Google Drive / Kaggle outputs). Free Colab GPUs are not guaranteed and sessions disconnect; Kaggle is the fallback when Colab refuses a GPU.
@@ -69,10 +69,10 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 - [medium] ChatGPT in India: Go Rs 399/month, Plus Rs 1,999/month, reported GST-inclusive; UPI accepted for Go and Plus. The free 12-month Go promotion ended 21 Jan 2026. (as of 2026-12-23)
 - [high] ChatGPT Study Mode is available on the Free plan and launched with support for 11 Indian languages including Hindi. (as of 2026-12-23)
 - [medium] Claude rupee pricing (from Jul 2026): Pro about Rs 2,000/month billed annually, Rs 2,033-2,399 billed monthly (reports differ, including on GST); Max Rs 11,999 and Rs 23,999/month. (as of 2026-12-23)
-- [medium] Claude's Learning style has been available to all users since Aug 2025. (as of 2026-12-23)
+- [medium] Claude's Learning style has been available to all users since Aug 2025; styles were reported in mid-2026 to be moving to skills, so do not send the learner to a style menu. (as of 2026-12-23)
 - [medium] Google AI Plus is Rs 399/month and Google AI Pro Rs 1,950/month in India (third-party check of Google's page on 15 Dec 2026); the Rs 199 intro offer is no longer shown. (as of 2026-12-15)
 - [medium] The Jio free Google AI Pro offer is closed to new claims (redemption ended 29 Oct 2026; sign-ups reported ended 16 Nov 2026). The free AI Plus year for verified Indian college students closes 31 Dec 2026. (as of 2026-12-23)
-- [medium] NotebookLM Audio Overviews support Hindi (since Apr 2025); the free tier is listed at 3 audio and 3 video overviews per day. (as of 2026-12-23)
+- [medium] NotebookLM (renamed Gemini Notebook in July 2026) Audio Overviews support Hindi (since Apr 2025); the free tier is listed at 3 audio and 3 video overviews per day. (as of 2026-12-23)
 - [medium] Khanmigo learner/parent plans are US-only at US$4/month or US$44/year; no India pricing. (as of 2026-12-23)
 - [high] YouTube auto-dubbing covers 27 languages for all users (Feb 2026); Hindi is one of eight Expressive Speech languages. Viewer selects Settings > Audio track. (as of 2026-12-23)
 - [medium] Coursera ended free audit in Aug 2025; the first module of most courses is a free preview. Coursera Plus in India is Rs 2,099/month or Rs 13,999/year. Financial-aid review takes up to 16 days. (as of 2026-12-23)
@@ -84,7 +84,7 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 - [high] Deep Learning with Python, Third Edition (Chollet and Watson, Sep 2025) is free to read online at its official site. (as of 2026-12-23)
 - [medium] AnkiMobile is a one-time US$24.99 on the US App Store (India rupee price not found; no family sharing in India). AnkiDroid is free and ships FSRS-6 (v2.23). FSRS is built into Anki but is not the default scheduler. (as of 2026-12-23)
 - [medium] Mochi Pro is US$5/month (free tier without sync); RemNote Pro is about US$8/month billed yearly. (as of 2026-12-23)
-- [high] Streamlit Community Cloud apps sleep after 12 hours without traffic. Render free web services spin down after 15 minutes idle with 750 free instance hours/month. Gradio share links last 72 hours. (as of 2026-12-23)
+- [high] Streamlit Community Cloud apps sleep after 12 hours without traffic. Render free web services spin down after 15 minutes idle with 750 free instance hours/month. Gradio share links last 1 week (72 hours in older guides). (as of 2026-12-23)
 - [high] RBI's Digital Payments E-mandate Framework, 2026 (21 Apr 2026) governs recurring card and UPI charges including cross-border; Stripe registers mandates only on Visa and Mastercard. (as of 2026-12-23)
 - [low] Rupee conversions in this report use about Rs 95 per US dollar, inferred from vendor price pairs seen today (for example Rs 330.48 = US$3.49); not an official rate. (as of 2026-12-23)
 
@@ -251,7 +251,7 @@ Three caveats:
 - Q: 3. Best resources for NumPy, pandas, matplotlib and notebook basics (Hinglish first)?
   A [medium]: Hinglish: CampusX DSMP 2022-23 free sessions, 13-15 (NumPy), 16-22 (pandas), 23-24 (matplotlib). Deep, but about 2 h each and pre-pandas 3. English: Google's NumPy and pandas UltraQuick Colabs (fastest), Kaggle Learn Pandas and Data Visualization (about 4 h each, graded), Corey Schafer's playlists (clear but dated), McKinney's free book as reference. Notebook basics: I found no reputable Hinglish Colab primer; use Colab's own welcome notebook and write a one-page guide.
 - Q: 4. Best practice platforms with instant feedback for beginners?
-  A [medium]: Month 1: Kaggle Learn exercises (auto-checked in notebooks), futurecoder (free, in-browser, beginner-friendly tracebacks), Python Tutor (step-through visualisation, used by millions), CodingBat (tiny drills). Months 2-4: CS50P problem sets with check50, or Helsinki MOOC auto-tests; Exercism (17 concepts, 146 exercises, free human mentoring of variable speed). Avoid HackerRank and Codewars at first: reviewers say they assume coding mechanics and suit assessment and kata practice.
+  A [medium]: Month 1: Kaggle Learn exercises (auto-checked in notebooks), futurecoder (free, in-browser, beginner-friendly tracebacks), Python Tutor (step-through visualisation, used by millions), CodingBat (tiny drills). Months 2-4: CS50P problem sets with check50, or Helsinki MOOC auto-tests; Exercism (over 100 exercises grouped by concept, free human mentoring of variable speed). Avoid HackerRank and Codewars at first: reviewers say they assume coding mechanics and suit assessment and kata practice.
 - Q: 5a. What does the research say about beginners using AI coding assistants?
   A [high]: Delegation harms learning; tutoring-style use does not. Anthropic RCT (2026, n=52): AI group scored 50% vs 67% on a quiz, worst on debugging; those asking conceptual questions did fine. Bastani (PNAS 2025, about 1,000 students): plain GPT gave +48% practice but -17% on the unaided exam; guardrailed tutor showed no harm. Prather (ICER 2024): struggling novices gain an illusion of competence. Kestin (2025): a well-designed AI tutor doubled learning gains. Kazemitabaar (CHI 2023): no retention penalty in a structured setting.
 - Q: 5b. Expert practice and recommended AI policy?
@@ -278,7 +278,7 @@ Three caveats:
 - [medium] Automate the Boring Stuff with Python, 3rd edition, was published in 2025 (No Starch lists April 2025) under a Creative Commons licence. Which edition the free website serves was not confirmed. (as of 2026-12-23)
 - [medium] DeepLearning.AI lists 'AI Python for Beginners' as free for a limited time during its learning-platform beta; the certificate requires the PRO plan. (as of 2026-12-23)
 - [medium] freeCodeCamp launched a new free Python certification (5 projects plus a 50-question exam) in late 2025. (as of 2026-12-23)
-- [high] Exercism's Python track lists 17 concepts and 146 exercises, with automated analysis and human mentoring, all free. (as of 2026-12-23)
+- [high] Exercism's Python track lists over 100 exercises grouped by concept, with automated analysis and human mentoring, all free. (as of 2026-12-23)
 
 ### Rejected and why
 

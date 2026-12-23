@@ -1,5 +1,5 @@
 {
- "3b1b-hindi": {"url": "https://www.youtube.com/playlist?list=PLZHQObOWTQDNwUA5K8jpc5GSl335bX2vD", "checked": "2026-12-23", "note": "The playlist named in the title, instead of the separate Hindi channel. Address seen in a third-party index of the channel, not on YouTube itself."},
+ "3b1b-hindi": {"url": "https://www.youtube.com/@3blue1brown/playlists", "checked": "2026-12-23", "note": "Playlists page of the main channel; search shows the playlist named in the title on it. The playlist's own address (list=PLZHQObOWTQDNwUA5K8jpc5GSl335bX2vD) shows up only in a third-party index (github.com/tamnd/3blue1brown-index), which lists 82 videos: the neural-network, transformer and linear-algebra chapters among them."},
  "cs50p": {"checked": "2026-12-23"},
  "kaggle-python": {"checked": "2026-12-23"},
  "cwh-python": {"checked": "2026-12-23"},

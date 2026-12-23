@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Lists the resources used by the given phases whose link nobody has checked yet.
 // A record in tools/authoring/resource-fixes.json settles a resource when it has a `checked` date
-// (YYYY-MM-DD), or an empty `url` with a `note` saying why the link was left out.
+// (a real day, YYYY-MM-DD, not in the future), or an empty `url` with a `note` saying why the link was left out.
+// It also fails when site/data/resources.json was not rebuilt after a record changed.
 // Usage: node tools/check-resources-checked.mjs [--root <dir>] <phase id> [...]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,22 +32,49 @@ for (const f of fs.readdirSync(path.join(root, hiDir)).filter((x) => /^part.*\.j
   for (const r of read(`${hiDir}/${f}`)) if (r.urlConcern) doubt.set(r.id, r.urlConcern);
 }
 
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+if (!isObject(fixes)) fail(`${fixesFile}: the file must hold one object, { "<resource id>": { ... } }`);
+
 const unknown = args.filter((id) => !phases.has(id));
 if (unknown.length) fail(`unknown phase id: ${unknown.join(', ')} (known: ${[...phases.keys()].join(', ')})`);
 
-const ids = new Set(registry.map((r) => r.id));
+const isAddress = (v) => {
+  if (typeof v !== 'string' || /\s/.test(v) || !v.startsWith('https://')) return false;
+  try { return !!new URL(v).hostname; } catch { return false; }
+};
+// "Today" is taken in the time zone that is furthest ahead (UTC+14), so a date written in India is never "in the future".
+const today = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+const isDay = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v > today) return false;
+  const d = new Date(v + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+
+const entries = new Map(registry.map((r) => [r.id, r]));
 const errors = [];
 for (const [id, rec] of Object.entries(fixes)) {
-  if (!ids.has(id)) errors.push(`${id}: ${fixesFile} has a record, but the id is not in the registry`);
-  if (!rec || typeof rec !== 'object') errors.push(`${id}: the record must be an object`);
-  else if ('url' in rec && rec.url !== '' && !String(rec.url).startsWith('https://')) errors.push(`${id}: url does not start with https:// (${rec.url})`);
+  const entry = entries.get(id);
+  if (!entry) errors.push(`${id}: ${fixesFile} has a record, but the id is not in the registry`);
+  if (!isObject(rec)) { errors.push(`${id}: the record must be an object`); continue; }
+  if ('url' in rec && rec.url !== '' && !isAddress(rec.url)) {
+    errors.push(`${id}: url is not a usable address; it must start with https:// and have a host and no spaces (${JSON.stringify(rec.url)})`);
+    continue;
+  }
+  if (!entry) continue;
+  const stale = ['url', 'checked'].filter((k) => (k === 'checked' || k in rec) && JSON.stringify(rec[k] ?? '') !== JSON.stringify(entry[k] ?? ''));
+  if (stale.length) errors.push(`${id}: ${stale.join(' and ')} in site/data/resources.json differs from ${fixesFile}; run node tools/build-index.mjs`);
 }
 if (errors.length) fail(errors.join('\nERROR '));
 
-const settled = (rec) => !!rec && (/^\d{4}-\d{2}-\d{2}$/.test(rec.checked) || (rec.url === '' && !!String(rec.note || '').trim()));
+// An address that is empty needs a note, whether the record or the registry left it empty.
+const settled = (r) => {
+  const rec = fixes[r.id];
+  if (!rec || ('checked' in rec && !isDay(rec.checked))) return false;
+  return (rec.url ?? r.url) ? 'checked' in rec : typeof rec.note === 'string' && !!rec.note.trim();
+};
 const mods = new Set(args.flatMap((id) => phases.get(id).mods));
 const used = registry.filter((r) => r.mods.some((m) => mods.has(m)));
-const open = used.filter((r) => !settled(fixes[r.id])).sort((a, b) => (a.id < b.id ? -1 : 1));
+const open = used.filter((r) => !settled(r)).sort((a, b) => (a.id < b.id ? -1 : 1));
 
 for (const r of open) {
   const url = fixes[r.id]?.url ?? r.url;
