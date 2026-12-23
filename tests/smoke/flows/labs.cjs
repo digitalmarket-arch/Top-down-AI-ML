@@ -197,6 +197,55 @@ const lineFit = {
   },
 };
 
+const threshold = {
+  name: 'labs-threshold',
+  async run(page, t) {
+    const heading = () => page.locator('.lab h3').first().textContent();
+    const at = () => page.inputValue('#lth-t');
+    const cells = () => page.locator('.lab-cm td b').allTextContents();
+    await t.go('#lab-threshold');
+    await page.locator('#lth-t').waitFor();
+    t.eq([await heading(), await cells(), await readouts(page)], ['नफ़ा ₹9,750: 15 calls, 6 customer', ['6', '9', '3', '42'], ['40%', '67%', '80%']], 'opens at 0.50');
+
+    // The ends.
+    await page.focus('#lth-t');
+    await page.keyboard.press('Home');
+    t.eq([await cells(), await readouts(page)], [['9', '51', '0', '0'], ['15%', '100%', '15%']], 'threshold 0 calls everybody');
+    await page.keyboard.press('End');
+    t.eq([await cells(), await readouts(page)], [['0', '0', '9', '51'], ['0 ÷ 0', '0%', '85%']], 'threshold 1 calls nobody');
+    t.ok((await lab(page).innerText()).includes('precision निकल ही नहीं सकती'), 'and says why there is no precision');
+
+    // The line in the picture: a click brings it, a drag moves it, a drag that begins elsewhere does not.
+    for (const n of [0, 1]) {
+      const canvas = page.locator('.lab canvas').nth(n);
+      await canvas.scrollIntoViewIfNeeded();
+      const box = await canvas.boundingBox();
+      const x = (v) => box.x + 38 + v * (box.width - 52), y = box.y + box.height / 2;
+      await page.mouse.click(x(0.31), y);
+      t.eq(await at(), '0.31', `picture ${n}: a click`);
+      await page.mouse.move(x(0.31) + 3, y);
+      await page.mouse.down();
+      await page.mouse.move(x(0.6), y, { steps: 4 });
+      t.eq(await at(), '0.6', `picture ${n}: a drag`);
+      await page.mouse.move(box.x - 40, y, { steps: 4 });
+      t.eq(await at(), '0', `picture ${n}: past the end`);
+      await page.mouse.up();
+      await page.mouse.move(x(0.8), y);
+      t.eq(await at(), '0', `picture ${n}: let go`);
+      t.eq(await canvas.evaluate((el) => el.style.touchAction), 'pan-y', `picture ${n}: a finger still scrolls the page`);
+    }
+
+    // The money moves the best threshold.
+    await slide(page, '#lth-t', 0.31);
+    t.eq(await heading(), 'नफ़ा ₹11,800: 28 calls, 8 customer', 'the best threshold for these prices');
+    t.ok((await lab(page).innerText()).includes('इन दामों पर इससे ज़्यादा नफ़ा किसी और threshold पर नहीं।'), 'and the page says so');
+    await slide(page, '#lth-cost', 500);
+    t.ok((await lab(page).innerText()).includes('threshold 0.63 से 0.66 पर'), 'a dear call moves it');
+    await page.waitForTimeout(800);
+    t.ok((await page.locator('.lab .sr[role="status"]').textContent()).startsWith(await heading()), 'the result is read out once it stands still');
+  },
+};
+
 const loading = {
   name: 'labs-loading',
   allow: [/lab-neuron\.js/],
@@ -236,4 +285,4 @@ const loading = {
   },
 };
 
-module.exports = [every, words, lineFit, loading];
+module.exports = [every, words, lineFit, threshold, loading];

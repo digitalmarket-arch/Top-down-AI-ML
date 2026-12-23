@@ -222,6 +222,65 @@ const CHECKS = {
     assert.match(m.push('c', -0.004), /^लगभग 0/, 'shown as 0.00');
   },
 
+  'lab-threshold'(m, f, file) {
+    for (const c of f.cases) {
+      const cm = m.confusion(f.scores, f.labels, c.t);
+      assert.deepEqual(cm, c.cm, `threshold ${c.t}`);
+      near(m.metrics(cm), { precision: c.precision, recall: c.recall, accuracy: c.accuracy }, 1e-6, `threshold ${c.t}`);
+      assert.equal(m.profit(cm, f.gain, f.cost), c.profit);
+    }
+    assert.deepEqual(m.metrics({ tp: 0, fp: 0, fn: 2, tn: 8 }), { precision: null, recall: 0, accuracy: 0.8 }, 'nobody called: 0/0 is no number');
+    assert.equal(m.metrics({ tp: 0, fp: 3, fn: 0, tn: 1 }).recall, null, 'no customer at all: the same');
+
+    // The built-in leads.
+    const { SCORES, LABELS, START, COST, GAIN } = file;
+    assert.equal(SCORES.length, 60);
+    assert.equal(LABELS.length, 60);
+    assert.equal(LABELS.filter((y) => y === 1).length, 9);
+    for (const v of SCORES) assert.ok(v > 0 && v < 1 && v === Math.round(v * 100) / 100, `${v} has two decimals`);
+    const TS = Array.from({ length: 101 }, (_, i) => i / 100);
+    const at = (t) => m.confusion(SCORES, LABELS, t);
+    assert.deepEqual(at(0), { tp: 9, fp: 51, fn: 0, tn: 0 }, 'threshold 0 calls everybody');
+    assert.deepEqual(at(1), { tp: 0, fp: 0, fn: 9, tn: 51 }, 'threshold 1 calls nobody');
+
+    // The best threshold depends on the money, and moves the way the lab lets the learner find out.
+    const best = (cost, gain) => m.best(SCORES, LABELS, gain, cost);
+    const [cheap, usual, dear, poor] = [best(40, 2000), best(START.cost, START.gain), best(500, 2000), best(START.cost, 500)];
+    assert.ok(cheap.to < usual.from - 0.05 && usual.to < dear.from - 0.2 && usual.to < poor.from - 0.2, JSON.stringify([cheap, usual, dear, poor]));
+    const start = m.profit(at(START.t), START.gain, START.cost);
+    assert.ok(start > 0 && start < usual.profit, 'it opens with a profit that can be improved');
+    // Accuracy misleads: the best threshold is far less accurate than calling nobody.
+    assert.ok(m.metrics(at(usual.to)).accuracy < m.metrics(at(1)).accuracy - 0.1);
+
+    // Over all thresholds and much of the money: the best is the best, and every sentence agrees with the numbers.
+    for (const cost of [COST[0], 40, 150, 330, 500, COST[1]]) for (const gain of [GAIN[0], 600, 1000, 2000, GAIN[1]]) {
+      const top = best(cost, gain);
+      const profits = TS.map((t) => m.profit(at(t), gain, cost));
+      assert.equal(top.profit, Math.max(...profits), `cost ${cost}, gain ${gain}`);
+      TS.forEach((t, i) => {
+        if (t >= top.from && t <= top.to) assert.equal(profits[i], top.profit, `${t} is one of the best`);
+        if (t > top.to) assert.ok(profits[i] < top.profit, 'a tie goes to fewer calls');
+        const cm = at(t), calls = cm.tp + cm.fp, now = profits[i];
+        const { title, text, accuracy } = m.tell(SCORES, LABELS, t, gain, cost);
+        const msg = `threshold ${t}, cost ${cost}, gain ${gain}: ${JSON.stringify(cm)}, ${now}, best ${JSON.stringify(top)}\n${title}\n${text}\n${accuracy}`;
+        assert.doesNotMatch(title + text + accuracy, /NaN|undefined|Infinity|null|-\d|(^|[^\d,])0 (calls|leads|customer|बार)/, msg);
+        assert.equal(/^नफ़ा/.test(title), now > 0, msg);
+        assert.equal(/^नुक़सान/.test(title), now < 0, msg);
+        assert.equal(/सारे 60 leads को call/.test(text), calls === 60, msg);
+        assert.equal(/किसी को call नहीं/.test(text), calls === 0, msg);
+        assert.equal(/इससे ज़्यादा नफ़ा किसी और threshold पर नहीं/.test(text), now === top.profit && now > 0, msg);
+        assert.equal(/threshold [\d.]+ (से|पर)/.test(text), now < top.profit && top.profit > 0, msg);
+        assert.equal(/नफ़ा नहीं बनता/.test(text), top.profit === 0, msg);
+        // Accuracy is called misleading only where it is.
+        assert.equal(/फिर भी नफ़ा/.test(accuracy), calls > 0 && cm.tp + cm.tn <= 51 && now > 0, msg);
+      });
+    }
+
+    // Marks in one row never cover each other, and stay at their own score.
+    const xs = SCORES.map((v) => v * 200), levels = file.stack(xs, 11);
+    xs.forEach((x, i) => xs.forEach((x2, j) => { if (i < j && levels[i] === levels[j]) assert.ok(Math.abs(x - x2) >= 11); }));
+  },
+
   'lab-neuron'(m, f, file) {
     for (const [z, y] of f.sigmoid) near(m.sigmoid(z), y, 1e-6, `sigmoid(${z})`);
     f.out.forEach((c, i) => near(m.out(c.w, c.b, c.x), c.y, 1e-6, `case ${i}`));
