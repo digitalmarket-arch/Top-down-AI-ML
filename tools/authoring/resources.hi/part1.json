@@ -156,7 +156,7 @@
   "hours": 15,
   "tier": "B",
   "level": "beginner",
-  "what": "Google का Machine Learning Crash Course, Hindi interface में (text machine से अनुवाद किया हुआ है); लगभग 15 घंटे का शुरुआती course। इसमें regression, classification, data सँभालना, neural networks, embeddings और LLM का परिचय है, साथ में interactive visualisations (ऐसे चित्र जिन्हें आप खुद बदलकर देख सकते हैं) और Colab में exercises।",
+  "what": "Google का Machine Learning Crash Course, Hindi interface में (text machine से अनुवाद किया हुआ है); लगभग 15 घंटे का शुरुआती course। इसमें regression, classification, data सँभालना, neural networks, embeddings और LLM का परिचय है; साथ में interactive visualisations (ऐसे चित्र जिन्हें आप खुद बदलकर देख सकते हैं) और Colab में exercises हैं।",
   "use": "Projects के बीच-बीच में छोटी interactive जाँच और visualisations के लिए इस्तेमाल कीजिए। Text Devanagari में है, इसलिए अगर आप Hindi पढ़ने में सहज हैं तो यह आपके लिए ठीक बैठता है।",
   "caveat": "अनुवाद machine से हुआ है, इसलिए भाषा कहीं-कहीं अटपटी लग सकती है। Videos Hindi में हैं, यह confirm नहीं हुआ: Google के support pages video subtitles या dubbing की भाषाओं में Hindi नहीं गिनाते। गहराई सिर्फ़ परिचय के स्तर की है।",
   "urlConcern": ""
@@ -210,7 +210,7 @@
   "hours": null,
   "tier": "B",
   "level": "beginner",
-  "what": "Khan Academy पर Hindi में स्कूल का maths, अभ्यास के सवालों के साथ। भारत के Class 6 से 10 तक के courses Hindi में होने की पुष्टि हुई है।",
+  "what": "Khan Academy पर Hindi में स्कूल का maths है, अभ्यास के सवालों के साथ। भारत के Class 6 से 10 तक के courses Hindi में होने की पुष्टि हुई है।",
   "use": "सिर्फ़ तब इस्तेमाल कीजिए जब जाँच में स्कूल के स्तर की कमी निकले। तब algebra और functions की कमज़ोर जगहें Hindi में, अभ्यास के सवाल हल करके ठीक कीजिए। जितनी ज़रूरत हो उतना ही कीजिए।",
   "caveat": "Linear algebra, calculus या statistics के courses Hindi में होने का कोई सबूत नहीं मिला; वे English में ही हैं।",
   "urlConcern": ""
@@ -483,7 +483,7 @@
   "what": "English की दो video series, दोनों parts में बँटी हुई। Pandas वाली लगभग 11 parts की है: data load करना, indexing, filtering, grouping, data साफ़ करना, तारीख़ों के साथ काम और files पढ़ना-लिखना। Matplotlib वाली 10 parts की है: line, bar, pie, histogram और scatter plots, समय के साथ बदलता data (time series) और एक साथ कई plots (subplots)।",
   "use": "जब किसी एक pandas या matplotlib topic के लिए CampusX का 2 घंटे का session बहुत लंबा लगे, तब English में उसका विकल्प यहाँ है। पूरी series मत देखिए; जिस topic की अभी ज़रूरत है, सिर्फ़ उसका part देखिए।",
   "caveat": "Series लगभग 2019-2020 की हैं (यह साल unconfirmed है), यानी pandas 2 और 3 से पहले की; कुछ तरीके आज warning दे सकते हैं या चल ही न पाएँ। पढ़ाई notebook को केंद्र में रखकर नहीं होती। दोनों का कुल समय लगभग 8-10 घंटे है (unconfirmed)। Link सिर्फ़ Pandas वाली playlist का है; Matplotlib वाली playlist को नाम से खोजिए।",
-  "urlConcern": "Raw URL was a Class Central aggregator listing (https://classcentral.com/classroom/youtube-pandas-tutorials-54939). Replaced with Corey Schafer's own 'Pandas Tutorials' playlist, found by web search: several GitHub repositories link this playlist ID as Corey Schafer's pandas series, and it shares the playlist-ID prefix of his channel's other playlists. This is the weakest of the replaced links and is worth one click to confirm. A similarly titled playlist with a different ID prefix (list=PLSLQ7uyfNIItZf404-TviaeM01pnebr5K) also shows up in search and appears to be someone else's copy. The entry also covers his 'Matplotlib Tutorials' playlist, which this URL does not reach; web search returns it as https://www.youtube.com/playlist?list=PL-osiE80TeTvipOqomVEeZ1HRrcEvtZB_. Checked by web search only (2026-12-23); YouTube could not be opened from this environment."
+  "urlConcern": "Raw URL was a Class Central aggregator listing (https://classcentral.com/classroom/youtube-pandas-tutorials-54939). Replaced with Corey Schafer's own 'Pandas Tutorials' playlist, found by web search: several GitHub repositories link this playlist ID as Corey Schafer's pandas series, and it shares the playlist-ID prefix of his channel's other playlists. This is the weakest of the replaced links and is worth one click to confirm: a search restricted to youtube.com returns a different playlist, titled 'Corey Schafer - Pandas Tutorials' (list=PLSLQ7uyfNIItZf404-TviaeM01pnebr5K), whose ID prefix is not his channel's, so it appears to be someone else's copy. His channel's playlists tab is https://www.youtube.com/@coreyms/playlists. The entry also covers his 'Matplotlib Tutorials' playlist, which this URL does not reach; web search returns it as https://www.youtube.com/playlist?list=PL-osiE80TeTvipOqomVEeZ1HRrcEvtZB_. Checked by web search only (2026-12-23); YouTube could not be opened from this environment."
  },
  {
   "id": "fastai-part1",

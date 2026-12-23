@@ -59,13 +59,13 @@
 
 **[Khan Academy India (Hindi)](https://learn.khanacademy.org/khan-academy-india-hindi1)**, Khan Academy
 - भाषा: Hindi। खर्च: Free। दर्जा: B। Modules: वैकल्पिक। Link जाँचा: हाँ।
-- क्या है: Khan Academy पर Hindi में स्कूल का maths, अभ्यास के सवालों के साथ। भारत के Class 6 से 10 तक के courses Hindi में होने की पुष्टि हुई है।
+- क्या है: Khan Academy पर Hindi में स्कूल का maths है, अभ्यास के सवालों के साथ। भारत के Class 6 से 10 तक के courses Hindi में होने की पुष्टि हुई है।
 - कैसे इस्तेमाल करें: सिर्फ़ तब इस्तेमाल कीजिए जब जाँच में स्कूल के स्तर की कमी निकले। तब algebra और functions की कमज़ोर जगहें Hindi में, अभ्यास के सवाल हल करके ठीक कीजिए। जितनी ज़रूरत हो उतना ही कीजिए।
 - ध्यान रखें: Linear algebra, calculus या statistics के courses Hindi में होने का कोई सबूत नहीं मिला; वे English में ही हैं।
 
 **[Machine Learning Crash Course (Hindi interface)](https://developers.google.com/machine-learning/crash-course?hl=hi)**, Google
 - भाषा: Hindi। खर्च: Free। दर्जा: B। Modules: वैकल्पिक। Link जाँचा: हाँ।
-- क्या है: Google का Machine Learning Crash Course, Hindi interface में (text machine से अनुवाद किया हुआ है); लगभग 15 घंटे का शुरुआती course। इसमें regression, classification, data सँभालना, neural networks, embeddings और LLM का परिचय है, साथ में interactive visualisations (ऐसे चित्र जिन्हें आप खुद बदलकर देख सकते हैं) और Colab में exercises।
+- क्या है: Google का Machine Learning Crash Course, Hindi interface में (text machine से अनुवाद किया हुआ है); लगभग 15 घंटे का शुरुआती course। इसमें regression, classification, data सँभालना, neural networks, embeddings और LLM का परिचय है; साथ में interactive visualisations (ऐसे चित्र जिन्हें आप खुद बदलकर देख सकते हैं) और Colab में exercises हैं।
 - कैसे इस्तेमाल करें: Projects के बीच-बीच में छोटी interactive जाँच और visualisations के लिए इस्तेमाल कीजिए। Text Devanagari में है, इसलिए अगर आप Hindi पढ़ने में सहज हैं तो यह आपके लिए ठीक बैठता है।
 - ध्यान रखें: अनुवाद machine से हुआ है, इसलिए भाषा कहीं-कहीं अटपटी लग सकती है। Videos Hindi में हैं, यह confirm नहीं हुआ: Google के support pages video subtitles या dubbing की भाषाओं में Hindi नहीं गिनाते। गहराई सिर्फ़ परिचय के स्तर की है।
 
