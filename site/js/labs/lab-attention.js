@@ -125,7 +125,7 @@ export function mount(root, ctx) {
   const picks = Object.fromEntries(Object.entries(heads).map(([k, s]) => [k, ctx.choice({ id: `lat-${k}`, label: 'शब्द चुनिए', options: s.words.map((w, i) => [i, w]), value: chosen[k], onchange: (i) => { chosen[k] = i; paint(true); } })]));
   const mask = ctx.choice({ id: 'lat-mask', label: 'सिर्फ़ पीछे देखने दीजिए (causal mask)', options: [['off', 'बंद'], ['on', 'चालू']], value: 'off', onchange: (v) => { causal = v === 'on'; paint(true); } });
 
-  const who = h('b');
+  const who = h('b', { class: 'lab-who' });
   const why = ctx.caption('');
   const cut = ctx.caption('');
   const fans = ctx.caption('');
@@ -232,7 +232,7 @@ export function mount(root, ctx) {
       h('div', { class: 'lab-chart' }, picks.story.el, picks.own.el, who,
         h('table', { class: 'lab-odds lab-att' }, head(['शब्द', 'Score', '÷ √2', 'Weight', '']), rows)),
       h('div', { class: 'lab-side' },
-        only('story', h('div', { class: 'lab-controls lab-four' }, sliders.map((x) => x.el))),
+        only('story', h('div', { class: 'lab-controls lab-four lab-att-set' }, sliders.map((x) => x.el))),
         mask.el,
         back,
         ctx.readouts(total.el, mixed.el),

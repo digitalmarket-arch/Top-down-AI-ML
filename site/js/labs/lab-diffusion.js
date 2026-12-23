@@ -220,7 +220,7 @@ export function mount(root, ctx) {
         h('div', { class: 'lab-pics' }, figure(linear, ctx.readouts(numbers[0].map((r) => r.el))), figure(cosine, ctx.readouts(numbers[1].map((r) => r.el)))),
         slider.el, title),
       h('div', { class: 'lab-side' }, chart.el,
-        legend([['line', 'Linear'], ['dash', 'Cosine'], ['thin', 'मौजूदा step'], ['spot', 'नीचे के हिसाब वाला pixel']]),
+        legend([['linear', 'Linear'], ['cosine', 'Cosine'], ['thin', 'मौजूदा step'], ['spot', 'नीचे के हिसाब वाला pixel']]),
         line,
         ctx.controls(other, again))),
     ctx.caption('चित्र में −1 काला है, 0 बीच का धूसर और 1 सफ़ेद। इससे बाहर के numbers भी काले या सफ़ेद ही दिखते हैं।'),
