@@ -8,6 +8,7 @@ import { readLetter } from './lab-pixels.js';
 
 export const T = 1000;
 export const START = { t: 300, miss: 0 };
+const JUMP = 10; // one press of an arrow key: a single step changes nothing that can be seen
 export const SEED = 7;
 const N = 32;
 const LETTER = 'क';
@@ -140,7 +141,7 @@ export function mount(root, ctx) {
   const heard = ctx.live();
   const numbers = [linear, cosine].map(() => [ctx.readout('√ᾱ, अक्षर'), ctx.readout('√(1 − ᾱ), noise')]);
   const move = (v) => { t = v; paint(); heard.say(`${title.textContent}। ${line.textContent}`); };
-  const slider = ctx.slider({ id: 'ldi-t', label: 'Step t:', min: 0, max: T, value: t, oninput: move });
+  const slider = ctx.slider({ id: 'ldi-t', label: 'Step t:', min: 0, max: T, step: JUMP, value: t, oninput: move });
   const other = ctx.button('दूसरा noise डालिए', () => { seed++; throwDice(); paint(); heard.say('नया noise डाला गया। Step और दोनों हिस्से वही हैं।'); }, { id: 'ldi-noise' });
   const again = ctx.button('शुरू जैसा कीजिए', () => {
     ({ t, miss } = START);
@@ -184,7 +185,7 @@ export function mount(root, ctx) {
   const line2 = ctx.caption('');
   const heard2 = ctx.live();
   const tell2 = () => heard2.say(`${title2.textContent}। ${line2.textContent}`);
-  const slider2 = ctx.slider({ id: 'ldi-t2', label: 'Step t:', min: 0, max: T, value: t, oninput: (v) => { t = v; paint(); tell2(); } });
+  const slider2 = ctx.slider({ id: 'ldi-t2', label: 'Step t:', min: 0, max: T, step: JUMP, value: t, oninput: (v) => { t = v; paint(); tell2(); } });
   const error = ctx.slider({ id: 'ldi-miss', label: 'अंदाज़े में ग़लती:', min: 0, max: 0.5, step: 0.05, value: miss, fmt: (v) => `${Math.round(v * 100)}%`, oninput: (v) => { miss = v; paint(); tell2(); } });
 
   function paint() {
