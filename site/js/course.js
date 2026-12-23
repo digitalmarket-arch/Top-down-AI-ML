@@ -13,7 +13,7 @@ export const STAGES = [
   { key: 'run', name: 'चलाओ', what: 'पहले पूरा काम चलाकर देखिए। अभी हर line समझना ज़रूरी नहीं।' },
   { key: 'study', name: 'समझो', what: 'जो चलाया, उसे खोलकर पढ़िए: पहले अंदाज़ा, फिर जाँच।' },
   { key: 'fill', name: 'भरो', what: 'आधा बना हुआ काम पूरा कीजिए: ख़ाली जगहें खुद भरिए।' },
-  { key: 'rebuild', name: 'खुद बनाओ', what: 'खाली notebook से, बिना AI के, दोबारा बनाइए।' },
+  { key: 'rebuild', name: 'खुद बनाओ', what: 'ख़ाली पन्ने या ख़ाली notebook से, बिना देखे और बिना AI के, दोबारा बनाइए।' },
   { key: 'lock', name: 'पक्का करो', what: 'Quiz, अपने शब्दों में व्याख्या और cards, ताकि सीख टिके।' },
 ];
 export const KIND = { project: 'Project', foundation: 'नींव', checkpoint: 'Checkpoint', sprint: 'Agency sprint' };

@@ -145,14 +145,14 @@ export function journal(el) {
     const leave = () => { drawList(); focusOn('jb-edit-' + e.id); };
     return h('div', { class: 'form' }, boxes.els, modulePicker(`je-${e.id}-mod`, vals, keepOpen),
       h('div', { class: 'row' },
-        h('button', { class: 'btn small primary', type: 'button', text: 'बदलाव सहेजिए', onclick: () => {
+        h('button', { class: 'btn small primary', type: 'button', id: `je-${e.id}-save`, text: 'बदलाव सहेजिए', onclick: () => {
           if (boxes.missing()) return;
           close(e);
           saveEntry({ ...e, mod: vals.mod || '', ...boxes.read() });
           leave();
           toast('बदलाव सहेज लिया।');
         } }),
-        h('button', { class: 'btn small quiet', type: 'button', text: 'रहने दीजिए', onclick: () => { close(e); leave(); } })));
+        h('button', { class: 'btn small quiet', type: 'button', id: `je-${e.id}-cancel`, text: 'रहने दीजिए', onclick: () => { close(e); leave(); } })));
   };
 
   const sides = (e) => ({ front: e.text, back: e.cause || e.fix });
@@ -164,14 +164,14 @@ export function journal(el) {
       h('p', { class: 'small muted', style: { margin: 0 }, text: 'सामने वाली बात को सवाल में बदलिए और जवाब छोटा रखिए। एक card में एक ही बात।' }),
       side('front', sides(e).front), side('back', sides(e).back),
       h('div', { class: 'row' },
-        h('button', { class: 'btn small primary', type: 'button', text: 'Card सहेजिए', onclick: () => {
+        h('button', { class: 'btn small primary', type: 'button', id: `jc-${e.id}-save`, text: 'Card सहेजिए', onclick: () => {
           const [front, back] = [vals.front, vals.back].map((s) => cut(s, CARD_CAP).trim());
           if (!front || !back) { toast('सवाल और जवाब दोनों लिखिए।'); return; }
           saveOwnCard(uid(), front, back, e.mod);
           leave();
           toast('Card बन गया; यह Revision में आएगा।');
         } }),
-        h('button', { class: 'btn small quiet', type: 'button', text: 'रहने दीजिए', onclick: leave })));
+        h('button', { class: 'btn small quiet', type: 'button', id: `jc-${e.id}-cancel`, text: 'रहने दीजिए', onclick: leave })));
   };
 
   const remove = async (e) => {

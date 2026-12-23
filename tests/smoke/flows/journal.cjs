@@ -204,6 +204,24 @@ const meanwhile = {
     await press(a, 'बदलाव सहेजिए');
     t.eq([await a.locator('.txt').textContent(), await seen('एक और')], ['पुरानी entry, नया अंत', 1], 'a press on a button that ends the typing is not lost');
 
+    // A change that comes while a button of an open form has the focus: the button is replaced, the focus stays on it.
+    const focused = () => page.evaluate(() => document.activeElement.textContent);
+    for (const [id, open, box] of [['a', 'बदलिए', 'select'], ['b', 'इसे card बनाइए', '#jc-b-back']]) {
+      const li = page.locator(`li[data-id="${id}"]`);
+      await press(li, open);
+      await li.locator(id === 'a' ? 'textarea' : box).focus();
+      await page.keyboard.press('Tab');
+      if (id === 'a') await page.keyboard.press('Tab'); // past the choice of the module
+      for (const name of [id === 'a' ? 'बदलाव सहेजिए' : 'Card सहेजिए', 'रहने दीजिए']) {
+        t.eq(await focused(), name, `Tab leads to "${name}"`);
+        await elsewhere(`${id}: ${name}`);
+        await page.locator('#main .entries li', { hasText: `${id}: ${name}` }).waitFor();
+        t.eq(await focused(), name, 'and a change from elsewhere leaves the focus there');
+        if (name !== 'रहने दीजिए') await page.keyboard.press('Tab');
+      }
+      await page.keyboard.press('Enter');
+    }
+
     // A card from a long entry (X9).
     const b = page.locator('li[data-id="b"]');
     await press(b, 'इसे card बनाइए');

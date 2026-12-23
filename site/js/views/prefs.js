@@ -70,7 +70,7 @@ function settingsPart() {
   const segs = [
     ['minutes', seg('pf-min', 'रोज़ कितना समय', MIN_OPTS, now.minutes, pick('minutes'))],
     ['days', seg('pf-days', 'हफ़्ते में कितने दिन', DAY_OPTS, now.days, pick('days'))],
-    ['weekend', seg('pf-wk', 'Weekend पर अलग से लंबा session', WEEKEND_OPTS, now.weekend, pick('weekend'))],
+    ['weekend', seg('pf-wk', 'Weekend पर अलग से लंबा समय', WEEKEND_OPTS, now.weekend, pick('weekend'))],
     ['theme', seg('pf-theme', 'Site का रंग', THEME_OPTS, now.theme, pick('theme'))], // prefs() puts it on, as it does for a theme that comes from elsewhere
   ];
   const [minutes, days, weekend, theme] = segs.map(([, el]) => el);

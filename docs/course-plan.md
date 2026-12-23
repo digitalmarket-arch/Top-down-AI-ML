@@ -143,7 +143,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 **लक्ष्य:** पहले ही दिन एक model train करना, सारे free औज़ार चालू करना और याद रखने का system बैठाना।
 
-**सबूत (phase के आख़िर में आपके हाथ में):** Colab में चलती notebook, GitHub पर पहली repo, और पहला revision session पूरा।
+**सबूत (phase के आख़िर में आपके हाथ में):** Colab में चलती notebook, GitHub पर पहली repo, और Revision का पहला दिन पूरा।
 
 **समय:** इस phase के 9 घंटे। शुरू से यहाँ तक कुल 13 घंटे: "1 घंटा रोज़ + weekend पर 2 घंटे" पर लगभग 2 हफ़्ते, "सिर्फ़ 1 घंटा रोज़" पर लगभग 3 हफ़्ते।
 
@@ -169,7 +169,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 **`p0m3` सीखने का system: याद कैसे रहेगा**
 
-- क्या बनेगा: अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, पहला revision session, error log, और maths का छोटा diagnostic।
+- क्या बनेगा: अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, Revision का पहला दिन, error log, और maths का छोटा diagnostic।
 - Concepts: Retrieval practice, Spaced repetition, Desirable difficulty, Illusion of fluency, Feynman technique, Error log, Minimum day, Weekly review, Interleaving
 - मुख्य resources: Improving Students' Learning With Effective Learning Techniques [Dunlosky, Rawson, Marsh, Nathan, Willingham; English]; Make It Stick: The Science of Successful Learning [Peter C. Brown, Henry L. Roediger III और साथी; English, Paid]; How to write good prompts: using spaced repetition to create understanding [Andy Matuschak; English]; Augmenting Long-term Memory [Michael Nielsen; English]; और 8 (पूरी सूची `docs/resources.md` में)
 - गणित: छोटा diagnostic: भिन्न और प्रतिशत, ऋणात्मक संख्याएँ, सरल समीकरण हल करना, graph पढ़ना (ढलान), घात, और बुनियादी probability। जो हिस्सा कमज़ोर निकले, सिर्फ़ उसी की Khan Academy unit।

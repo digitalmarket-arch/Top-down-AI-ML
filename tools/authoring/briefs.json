@@ -15,7 +15,7 @@
   ]
  },
  "phases": [
-  {"id": "p0", "n": 0, "title": "तैयारी", "sub": "नक्शा, औज़ार और सीखने का system", "goal": "पहले ही दिन एक model train करना, सारे free औज़ार चालू करना और याद रखने का system बैठाना।", "proof": "Colab में चलती notebook, GitHub पर पहली repo, और पहला revision session पूरा।"},
+  {"id": "p0", "n": 0, "title": "तैयारी", "sub": "नक्शा, औज़ार और सीखने का system", "goal": "पहले ही दिन एक model train करना, सारे free औज़ार चालू करना और याद रखने का system बैठाना।", "proof": "Colab में चलती notebook, GitHub पर पहली repo, और Revision का पहला दिन पूरा।"},
   {"id": "p1", "n": 1, "title": "पहला पूरा खेल", "sub": "Image classifier और Python की नींव", "goal": "एक असली image classifier शुरू से आख़िर तक बनाना, और उतना Python सीखना कि code अँधेरा न लगे।", "proof": "Devanagari अक्षर पहचानने वाला model, जिसे आप खाली notebook से दोबारा बना सकें।"},
   {"id": "p2", "n": 2, "title": "Data और classical ML", "sub": "Tables, metrics और gradient descent", "goal": "Data को पढ़ना-परखना, tabular models बनाना, और gradient descent को हाथ से समझना।", "proof": "Client-जैसे data पर lead-scoring model, ईमानदार metrics के साथ; linear और logistic regression scratch से।"},
   {"id": "p3", "n": 3, "title": "Neural networks अंदर से", "sub": "Backprop, PyTorch और CNN", "goal": "Neural network का हर हिस्सा खुद बनाना: forward pass, backpropagation, training loop, CNN।", "proof": "NumPy में neural net, अपना autograd engine, और PyTorch में scratch से बना CNN।"},
@@ -58,7 +58,7 @@
    "labs": [], "math": [],
    "notes": "सब कुछ free और browser में; कोई local install नहीं। Kaggle पर GPU के लिए phone verification ज़रूरी है, यह बताइए। GitHub सिर्फ़ web UI से (upload file / Colab का 'Save a copy in GitHub')। AI tutor contract साफ़ लिखिए: पहले 10-15 मिनट खुद कोशिश; AI से hint और समझ, पूरा हल नहीं; हर line खुद type; चलाने से पहले output का अंदाज़ा; checkpoint AI के बिना। Research का हवाला: bastani-2025 और anthropic-skill-rct। Paid कुछ भी ज़रूरी नहीं।"},
   {"id": "p0m3", "phase": "p0", "title": "सीखने का system: याद कैसे रहेगा", "hours": 3, "kind": "foundation",
-   "project": "अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, पहला revision session, error log, और maths का छोटा diagnostic।",
+   "project": "अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, Revision का पहला दिन, error log, और maths का छोटा diagnostic।",
    "concepts": ["Retrieval practice", "Spaced repetition", "Desirable difficulty", "Illusion of fluency", "Feynman technique", "Error log", "Minimum day", "Weekly review", "Interleaving"],
    "resources": ["dunlosky-2013", "make-it-stick", "matuschak-prompts", "nielsen-ltm", "wozniak-20-rules", "anki", "soderstrom-bjork-2015", "deslauriers-2019", "rowland-2014", "cepeda-2008", "khan-hindi-maths", "learning-how-to-learn"],
    "labs": [], "math": ["Diagnostic: fractions/percent, negative numbers, solving a linear equation, reading a graph (slope), powers, basic probability. जो कमज़ोर निकले उसके लिए Khan Academy की सही unit बताइए।"],

@@ -46,6 +46,7 @@ const address = {
     const box = await st('s3').boundingBox();
     t.ok(box.y >= 0 && box.y < 400, `which is on the screen (${box.y})`);
     t.ok(await st('s3').locator('.step-t').evaluate((el) => el === document.activeElement), 'with the focus on its title');
+    await page.waitForTimeout(450); // a click right after another one counts as its second half
     await page.locator('#cb-p1m1-s2').click();
     t.eq(await page.locator('#cb-p1m1-s2').isChecked(), false, 'a tick can be taken back');
 
@@ -288,4 +289,151 @@ const opened = [{ width: 390, height: 844 }, { width: 1280, height: 800 }].map((
   },
 }));
 
-module.exports = [address, phone, labs, work, twice, ...opened];
+// The way in from the first tab: the first step that is not done, not the one that was opened last.
+const wayIn = {
+  name: 'module-way-in',
+  viewport: { width: 390, height: 844 },
+  async run(page, t) {
+    const steps = index.modules.p1m1.steps.map((s) => s[0]);
+    const open = () => page.locator('.step[data-open="1"]').evaluateAll((all) => all.map((x) => x.id));
+    const enter = async (name) => {
+      await t.go('#m-p1m1-about');
+      await page.getByRole('link', { name }).click();
+      await page.locator('.steps').first().waitFor();
+    };
+    const tick = (ids) => page.evaluate(([id, list]) => import('./js/course.js').then((c) => list.forEach((s) => c.setStep(id, s, true))), ['p1m1', ids]);
+    await t.go('#m-p1m1-steps');
+    await page.locator('#st-s6 .step-t').click();
+    await enter('पहला कदम खोलिए');
+    t.eq(await open(), ['st-s1'], 'nothing is done: the first step, though another one was opened last');
+    await tick(['s1', 's2', 's4']);
+    await page.locator('#st-s6 .step-t').click();
+    await enter('कदमों पर वापस चलिए');
+    t.eq(await open(), ['st-s3'], 'later the first one that is not done');
+    await page.waitForTimeout(300);
+    const top = await page.locator('#st-s3').evaluate((el) => el.getBoundingClientRect().top);
+    t.ok(top > 50 && top < 700, `which is on the screen (${top})`);
+    await tick(steps);
+    await enter('कदमों पर वापस चलिए');
+    t.eq(await open(), [], 'when all are done none is opened');
+  },
+};
+
+// After "हो गया" the list moves and another step stands under the pointer. The second click must not touch that one.
+const doubled = [['p0m3', { width: 1280, height: 800 }], ['p0m2', { width: 390, height: 844 }]].map(([id, viewport]) => ({
+  name: `module-double-click-${viewport.width}`,
+  viewport,
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go(`#m-${id}-steps`);
+    const ticked = () => page.locator('.step .check').evaluateAll((all) => all.filter((x) => x.checked).map((x) => x.id.split('-').pop()));
+    const all = index.modules[id].steps.map((s) => s[0]);
+    const twice = async (box, gap, nth) => {
+      await page.waitForTimeout(450);
+      await box.scrollIntoViewIfNeeded();
+      const b = await box.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(gap);
+      await page.mouse.down({ clickCount: nth });
+      await page.mouse.up({ clickCount: nth });
+    };
+    for (const [i, sid] of all.entries()) {
+      const row = page.locator('#st-' + sid);
+      if (await row.getAttribute('data-open') !== '1') await row.locator('.step-t').click();
+      await twice(i % 3 === 2 ? row.locator('.check') : row.locator('.finish'), i % 2 ? 120 : 30, i % 2 ? 1 : 2);
+      t.eq(await ticked(), all.slice(0, i + 1), `a double click on the ${i % 3 === 2 ? 'box' : 'button'} of ${sid} ticks this step only`);
+      if (i + 1 < all.length) t.eq(await page.locator('#st-' + all[i + 1]).getAttribute('data-open'), '1', `and leaves ${all[i + 1]} open`);
+    }
+    // Everything else in a step takes quick clicks, and so does the keyboard.
+    const last = page.locator('#st-' + all.at(-1));
+    await page.waitForTimeout(450);
+    for (const want of ['1', '0', '1']) { await last.locator('.step-t').click(); t.eq(await last.getAttribute('data-open'), want, 'each quick click on a title counts'); }
+    await last.locator('.check').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    t.eq(await ticked(), all, 'two quick presses with the keyboard are two presses');
+  },
+}));
+
+// "काम के बाद मिलाइए" is opened to compare the work with, and then the button below it is pressed.
+const compare = {
+  name: 'module-compare',
+  async run(page, t) {
+    await t.go('#m-p1m4-rebuild');
+    const box = page.locator('details.pass');
+    const isOpen = () => box.evaluate((d) => d.open);
+    t.eq(await isOpen(), false, 'closed at first');
+    await page.locator('#cp-how').click();
+    await page.waitForTimeout(100);
+    await page.locator('#cp-pass').click();
+    t.eq([await isOpen(), await page.locator('#cp-pass').getAttribute('class')], [true, 'btn'], 'it stays open when the button is pressed');
+    await page.locator('#cp-how').focus();
+    await page.evaluate(() => import('./js/course.js').then((c) => c.addRebuild('p1m4', false, 'दूसरे tab से')));
+    t.eq([await isOpen(), await focused(page)], [true, 'cp-how'], 'and when a change comes from elsewhere, which leaves the focus on its line');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    await page.locator('#cp-pass').click();
+    t.eq(await isOpen(), false, 'closed by the learner it stays closed');
+  },
+};
+
+// Rebuilding is work on paper as often as in a notebook, and concepts are read when a step asks for them.
+const wording = {
+  name: 'module-wording',
+  async run(page, t) {
+    await t.go('#m-p0m1-steps');
+    t.eq(await page.locator('.stage .what').nth(3).innerText(), 'ख़ाली पन्ने या ख़ाली notebook से, बिना देखे और बिना AI के, दोबारा बनाइए।', 'the fourth stage names paper too');
+    await t.go('#m-p0m1-concepts');
+    t.ok((await visible(page)).includes('जब कोई कदम इनमें से किसी को पढ़ने को कहे, तब पढ़िए'), 'the concepts say when they are read');
+    for (const route of ['#home', '#method']) {
+      await t.go(route);
+      const said = (await visible(page)).split('।').filter((s) => /[खख़]़?ाली notebook/.test(s) && !/पन्न|GPT|type|सबूत/.test(s));
+      t.eq(said, [], `${route}: nothing says that a rebuild always needs a notebook`);
+    }
+  },
+};
+
+// A formula that is wider than its place shows at the edge that it goes on, only on the side where there is more.
+const formulas = ['light', 'dark'].flatMap((colorScheme) => [320, 390].map((width) => ({
+  name: `module-formula-${width}-${colorScheme}`,
+  viewport: { width, height: 800 },
+  async run(page, t) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    /** How far the colour at the two edges of a formula is from the one in its middle: [left, right]. */
+    const edges = async (box) => {
+      const shot = (await box.screenshot({ animations: 'disabled' })).toString('base64');
+      return page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        g.drawImage(img, 0, 0);
+        const at = (x) => [...g.getImageData(x, 1, 1, 1).data]; // the top line has no part of the formula in it
+        const mid = at(Math.round(img.width / 2));
+        return [2, img.width - 3].map((x) => Math.max(...at(x).map((v, i) => Math.abs(v - mid[i]))));
+      }, shot);
+    };
+    let wide = 0, narrow = 0;
+    for (const route of ['#m-p1m4-math', '#m-p1m6-math', '#m-p1m6-concepts']) {
+      await t.go(route);
+      await page.locator('.katex-display').first().waitFor({ state: 'attached' });
+      await page.locator('[aria-expanded="false"]', { hasText: 'हल दिखाइए' }).evaluateAll((all) => all.forEach((b) => b.click()));
+      await page.evaluate(() => document.fonts.ready.then(() => null));
+      for (const box of await page.locator('.katex-display').all()) {
+        const more = await box.evaluate((el) => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); return el.scrollWidth - el.clientWidth; });
+        const [left, right] = await edges(box);
+        if (more <= 1) { narrow++; t.ok(left < 3 && right < 3, `${route}: a formula that fits has plain edges (${left}, ${right})`); continue; }
+        if (more < 30) continue; // almost all of it is there; the edge is only half drawn
+        wide++;
+        t.ok(left < 3 && right > 18, `${route}: at the start only the right edge says that there is more (${left}, ${right})`);
+        await box.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+        const [l, r] = await edges(box);
+        t.ok(l > 18 && r < 3, `${route}: at the end only the left one (${l}, ${r})`);
+      }
+      if (route === '#m-p1m4-math') await t.shot(`module-formula-${width}-${colorScheme}`);
+    }
+    t.ok(wide > 1 && narrow > 1, `both kinds were seen (${wide} wide, ${narrow} narrow)`);
+  },
+})));
+
+module.exports = [address, phone, labs, work, twice, ...opened, wayIn, ...doubled, compare, wording, ...formulas];

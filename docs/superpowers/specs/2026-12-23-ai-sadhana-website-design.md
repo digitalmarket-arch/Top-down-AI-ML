@@ -135,7 +135,7 @@ button मिलेगा।
 - **Patch file:** code के तैयार बदलावों की एक file, जिसे एक command से लगाया जाता है।
 - **Usage:** आपके Claude plan में तय समय के भीतर जितना काम Claude से लिया जा सकता है, उसकी गिनती।
 - **FSRS:** cards की अगली तारीख़ तय करने का तरीका: जो card आसान लगा वह देर से लौटता है, जो मुश्किल लगा वह जल्दी।
-- **Rebuild:** module का मुख्य काम खाली notebook से, बिना देखे, दोबारा बनाना।
+- **Rebuild:** module का मुख्य काम ख़ाली पन्ने या ख़ाली notebook से, बिना देखे, दोबारा बनाना।
 - **Checkpoint:** phase के अंत की बिना-AI वाली जाँच।
 
 ---
@@ -478,8 +478,9 @@ A forecast is not a schedule: real due dates come from `rebuildDue` and `quizDue
 
 Every view follows the view contract in the reference, section 1: fill `el`, replace rather than add, return a
 cleanup function, subscribe to `bus` for its own documents. Text is Hinglish and follows the voice rules in
-`GUIDE.md` (आप; short sentences; no hype, emoji or exclamation marks; `।`). Ids named below are fixed, because
-the smoke test uses them.
+`GUIDE.md` (आप; short sentences; no hype, emoji or exclamation marks; `।`). The learner's own sitting is never
+called a "session" ("आज का काम", "लंबा समय"): in the lessons that word means the running computer of a notebook.
+Ids named below are fixed, because the smoke test uses them.
 
 **B6.1 Quiz: `renderQuiz(body, m)` in `views/quiz.js`; helpers in `quizlogic.js`.**
 
@@ -527,7 +528,9 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 
 **B6.3 Revision: `review(el)` in `views/review.js`.**
 
-- Head counts (`.queues`): cards for today (`cardCounts().now`), rebuild repeats due, quiz repeats due.
+- Head counts (`.queues`): cards for today (`cardCounts().now`), rebuild repeats due, quiz repeats due. All that
+  wait are counted; since Today asks for one of each kind a day, with more than one the count says "बाक़ी हैं; एक दिन में
+  एक काफ़ी है", and a line above the list says that the longest waiting one is at its top.
 - Card session (`.flash`): `buildQueue()`; front, `#rv-show` ("जवाब दिखाइए"), back, four buttons
   `.rate button[data-g="1".."4"]` (फिर से, मुश्किल, ठीक, आसान), each with its next interval from
   `srs.preview(card, elapsed)` through `fmtIvl`. Keys: Space or Enter shows the answer, 1 to 4 rate.
@@ -648,8 +651,21 @@ its concept (B6.9). The matching is one pure function,
   published version must not lose. It is never written to `localStorage` and never synced. `app.js` adds it to
   the `hot` snapshot and copies `saved.session` back into it in `start`, before the first render. Its two keys:
   `quiz` (B6.1) and `tutor` (B8).
+- After a redraw the focus is on the control with the same id; when that one is gone, on something of the page that
+  stays, without scrolling (`keepFocus(root, draw, fallback)` in `ui/redraw.js`; on Today the list `#td-plan`, after the
+  pace dialog `#td-short`).
+- Where another control comes under the pointer after a press, a second click within 400 ms, or one that the browser
+  counts as part of a double click, does nothing (`onePress` in `ui/redraw.js`): the cards of Revision, Today, and
+  after "हो गया" the steps of a module. Presses with the keyboard always count.
+- The calculator of the start page and the pace dialog begin with the ui key `pace` until the learner has saved a pace
+  (`onboarded`), then with the settings.
+- The button on the first tab of a module opens the first step that is not done, not the one opened last.
+- "काम के बाद मिलाइए" of a checkpoint stays open when its tab is drawn again.
+- A display formula that is wider than its place has a shade at an edge while there is more of it on that side. It is
+  drawn in CSS over the colour of the ground, `--ground` (by default the page).
 - Today: a short day is 10 minutes of cards and 5 of diary; the step row stays as optional with no minutes
-  added. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
+  added. Once 10 cards were answered that day the row of Revision is struck out, also when more are waiting; it then says
+  how many, and that they are optional today. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
   it is not written yet, shows no step row and offers Revision. On Saturday and Sunday a 30-minute
   weekly-review row shows until a `weekly` entry exists in the current Monday-to-Sunday week, but only when an
   earlier day of that week has some activity (minutes, cards or a diary entry): on a first visit there is nothing

@@ -1,12 +1,13 @@
-// Today: one session planned from what is due and what comes next.
+// Today: the day's work, planned from what is due and what comes next.
 import { h, clear, bus, dayKey, dayNum, addDays, fmtDate, fmtWeekday, fmtMin, fmtWd, fmtMonth, toast } from '../core.js';
 import { STAGES, STEP_TYPE, settings, nextSteps, stepsDoneOn, repeatsDoneOn, cardCounts, dueWork, activity, mod, setStep, streak, week, overall, forecast, phaseOf, currentModule, weeklyMinutes, saveEntry, journalEntries, progress, rebuildMinutes, REBUILD_GAPS } from '../course.js';
 import { QUIZ_REPEAT, WEEKLY_REVIEW } from '../plan.js';
 import { uiGet, uiSet } from '../store.js';
-import { keepFocus, redrawer } from '../ui/redraw.js';
+import { keepFocus, onePress, redrawer } from '../ui/redraw.js';
+import { SHORT_DAY } from './review.js';
 
 const DIARY = 5;        // minutes for the three lines of the diary
-const SHORT_CARDS = 10; // minutes of cards on a short day; with the diary that is the promised quarter of an hour
+const SHORT_CARDS = 10; // minutes for the cards of a short day (SHORT_DAY); with the diary that is the promised quarter of an hour
 const WORTH = 10;       // minutes left that are enough to begin something longer
 const MAX_STEPS = 4;    // open steps on the page at one time
 const OPTIONAL = 'चाहें तो';
@@ -90,6 +91,7 @@ export function today(el) {
     const curReady = mod(cur).ready;
 
     const done = stepsDoneOn(day);
+    const enough = short && cc.now > 0 && todayAct.cards >= SHORT_DAY; // the cards of a short day are done, though more wait
     const plan = planDay(day, s, cardMinutes(todayAct.cards + cc.now), done);
     if (short) { plan.offer = nextSteps(1)[0] || null; plan.steps = []; }
     const next = plan.steps[0] || plan.offer; // null when every written module is finished
@@ -98,9 +100,14 @@ export function today(el) {
     const row = (time, ...kids) => items.push(h('li', null, h('div', { class: 't', text: time }), h('div', null, kids)));
 
     // 1. what comes back: cards, the weekly review, a rebuild and a quiz
-    if (cc.now) {
+    if (enough) {
+      const wait = cc.now === 1 ? '1 card अभी बाक़ी है; मन हो तभी आज कीजिए, न हो तो यह कल यहीं मिलेगा।' : `${cc.now} cards अभी बाक़ी हैं; मन हो तभी आज कीजिए, न हो तो ये कल यहीं मिलेंगे।`;
+      row(fmtMin(SHORT_CARDS), h('h3', { text: `Revision: ${todayAct.cards} cards` }),
+        h('p', { text: `आज के लिए Revision हो गया। ${wait}` }), h('a', { class: 'small', href: '#review', text: 'बाक़ी cards खोलिए' }));
+      items[0].dataset.done = '1';
+    } else if (cc.now) {
       const parts = [cc.due ? `${cc.due} दोहराने ${cc.due === 1 ? 'का' : 'के'}` : '', cc.freshToday ? `${cc.freshToday} ${cc.freshToday === 1 ? 'नया' : 'नए'}` : ''].filter(Boolean).join(', ');
-      const n = short ? Math.min(cc.now, 10) : cc.now;
+      const n = short ? Math.min(cc.now, SHORT_DAY) : cc.now;
       row(fmtMin(short ? SHORT_CARDS : cardMinutes(cc.now)),
         h('h3', { text: `Revision: ${n} ${n === 1 ? 'card' : 'cards'}` }),
         h('p', { text: cc.freshToday ? `${short ? '' : `${parts}। `}नया काम शुरू करने से पहले यह कीजिए; याददाश्त सबसे ज़्यादा यहीं बनती है।` : 'ये cards आज लौटे हैं क्योंकि आप इन्हें भूलने के क़रीब हैं। नया काम शुरू करने से पहले यह कीजिए।' }),
@@ -111,7 +118,7 @@ export function today(el) {
       if (todayAct.cards) items[0].dataset.done = '1';
     }
     if (plan.review.state === 'open' && !short) {
-      const less = plan.review.time < WEEKLY_REVIEW ? ' आज समय कम है, इसलिए इसे छोटा रखिए।' : s.weekend ? ' इसका समय weekend के लंबे session से है, रोज़ के समय से नहीं।' : '';
+      const less = plan.review.time < WEEKLY_REVIEW ? ' आज समय कम है, इसलिए इसे छोटा रखिए।' : s.weekend ? ' इसका समय weekend के अलग वाले समय में से है, रोज़ के समय में से नहीं।' : '';
       row(fmtMin(plan.review.time), h('h3', { text: 'हफ़्ते का review' }),
         h('p', { text: `पहले बिना कुछ देखे याद कीजिए कि इस हफ़्ते क्या-क्या किया, फिर लिखिए: क्या बना, कहाँ अटके और अगले हफ़्ते का एक लक्ष्य। शनिवार या रविवार, एक बार काफ़ी है।${less}` }),
         h('a', { class: 'btn small', href: '#journal', text: 'Review लिखिए', onclick: () => uiSet('jform', 'weekly') }));
@@ -196,20 +203,21 @@ export function today(el) {
         h('p', { class: 'small muted', style: { margin: 0 }, text: `Phase ${curPhase.n}: ${curPhase.title}। ${curReady ? `इस module के ${pr.done}/${pr.total} steps हो चुके हैं।` : 'यह module अभी लिखा नहीं गया है।'}` })));
 
     const lede = short
-      ? (cc.now ? 'छोटा दिन, 15 मिनट: पहले cards, फिर डायरी। नया step ज़रूरी नहीं।' : 'छोटा दिन: आज कोई card बाक़ी नहीं, इसलिए डायरी काफ़ी है। नया step ज़रूरी नहीं।')
+      ? (enough ? 'छोटा दिन: आज के cards हो चुके हैं, अब डायरी काफ़ी है। नया step ज़रूरी नहीं।' : cc.now ? 'छोटा दिन, 15 मिनट: पहले cards, फिर डायरी। नया step ज़रूरी नहीं।' : 'छोटा दिन: आज कोई card बाक़ी नहीं, इसलिए डायरी काफ़ी है। नया step ज़रूरी नहीं।')
       : `आपका रोज़ का समय ${fmtMin(s.minutes)} है: पहले Revision, फिर नया काम, आख़िर में डायरी।`;
     const page = h('div', { class: 'page' },
       h('div', { class: 'head', style: { '--p': String(Math.min(1, todayAct.min / Math.max(10, target - 15))) } }, h('div', { class: 'fill' }),
-        h('h1', { text: 'आज का session' }),
+        h('h1', { text: 'आज का काम' }),
         h('p', { class: 'lede', text: `${fmtWeekday(day)}, ${fmtDate(day)}। ${lede}` }),
         h('div', { class: 'row', style: { 'margin-top': '14px' } },
-          h('button', { class: 'btn small' + (short ? ' primary' : ''), type: 'button', id: 'td-short', 'aria-pressed': String(short), text: short ? 'पूरा session दिखाइए' : 'आज सिर्फ़ 15 मिनट हैं', onclick: () => { uiSet('minday:' + day, short ? 0 : 1); keepFocus(el, draw); } }),
-          s.onboarded ? null : h('button', { class: 'btn small', type: 'button', text: 'अपनी रफ़्तार चुनिए', onclick: () => bus.emit('onboard') }))),
-      h('div', { class: 'today' }, h('ol', { class: 'plan' }, items), side));
+          h('button', { class: 'btn small' + (short ? ' primary' : ''), type: 'button', id: 'td-short', 'aria-pressed': String(short), text: short ? 'पूरा काम दिखाइए' : 'आज सिर्फ़ 15 मिनट हैं', onclick: () => { uiSet('minday:' + day, short ? 0 : 1); keepFocus(el, draw); } }),
+          s.onboarded ? null : h('button', { class: 'btn small', type: 'button', id: 'td-pace', text: 'अपनी रफ़्तार चुनिए', onclick: () => bus.emit('onboard') }))),
+      h('div', { class: 'today' }, h('ol', { class: 'plan', id: 'td-plan', tabindex: '-1', 'aria-label': 'आज का काम' }, items), side));
     clear(el).append(page);
   };
   draw();
-  const page = redrawer(el, draw);
+  const page = redrawer(el, draw, '#td-plan'); // a control can go with its row
+  const free = onePress(el); // after a tick the rows move, and another box stands under the pointer
   const off = bus.on('data', page.ask);
   // On a phone the page can stay open overnight: when the learner comes back it must show the new day.
   const wake = () => { if (drawnOn !== dayKey()) page.ask(); };
@@ -217,6 +225,7 @@ export function today(el) {
   window.addEventListener('focus', wake);
   return () => {
     off();
+    free();
     page.stop();
     document.removeEventListener('visibilitychange', wake);
     window.removeEventListener('focus', wake);
