@@ -100,7 +100,7 @@
     [
      "3. एक किताब: [Make It Stick](res:make-it-stick), सीखने के तरीके पर",
      "लगभग ₹350 से ₹600",
-     "वैकल्पिक है; course free सामग्री पर चलता है। Phase 5 में [AI Engineering](res:huyen-ai-eng) भी बार-बार काम आती है (लगभग ₹2,250 से ₹2,500)।"
+     "वैकल्पिक है; course free सामग्री पर चलता है। Phase 5 में [AI Engineering](res:huyen-ai-eng) भी बार-बार काम आती है (लगभग ₹2,250 से ₹2,500)। दोनों किताबें English में हैं; Make It Stick का Hindi संस्करण पक्का नहीं हुआ।"
     ],
     [
      "4. एक बड़ा training run: [nanochat](res:nanochat)",
@@ -143,11 +143,11 @@
    "rows": [
     [
      "Colab के units की ₹ में क़ीमत",
-     "[Colab](res:colab) में sign in करके, units ख़रीदने वाले page पर"
+     "[Colab के units ख़रीदने वाले page](res:colab-paid) पर, sign in करके"
     ],
     [
      "₹399 (दिसंबर 2026 तक) वाले Google plan में Colab units मिलते हैं या नहीं",
-     "[Google AI Plus](res:gemini-guided) के plan के विवरण में, भुगतान से पहले"
+     "[Gemini](res:gemini-guided) में sign in करके upgrade वाले page पर, भुगतान से पहले"
     ],
     [
      "जिस plan के पैसे देने हों, उसकी आज की क़ीमत",

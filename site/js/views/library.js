@@ -17,9 +17,11 @@ const TIER = { S: 'S: course की रीढ़', A: 'A: मज़बूत स
 
 const head = (title, lede, ...more) => h('div', { class: 'head' }, h('h1', { text: title }), h('p', { class: 'lede', text: lede }), more);
 const finds = (text, query) => norm(query).split(' ').every((word) => text.includes(word));
-const modLinks = (ids) => ids.map((id, i) => [i ? ', ' : '', h('a', { class: 'modlink', href: `#m-${id}`, title: mod(id).title, text: id })]);
+/** Modules by name; the code after it is for those who know it. */
+const modList = (ids, cls) => h('ul', { class: cls }, ids.map((id) => h('li', null, h('a', { href: `#m-${id}`, text: mod(id).title }), ' ', h('span', { class: 'mono muted', text: id }))));
 
 // ---------- resources ----------
+const PAD = 35; // above and below an entry, see .res in app.css
 
 /** The words to search for, with a Copy button. When the browser refuses to copy, they are selected for the learner. */
 function searchPhrase(lead, text) {
@@ -53,12 +55,20 @@ function resource(r) {
         labelled('कैसे इस्तेमाल करें', r.use),
         labelled('ध्यान रखें', r.caveat, 'cav'),
         r.cost === 'free' ? null : labelled('खर्च', r.costNote, 'cav'),
-        h('p', { class: 'cav' }, h('b', { text: 'Modules: ' }), r.mods.length ? modLinks(r.mods) : 'किसी module में ज़रूरी नहीं; वैकल्पिक है'))),
+        h('p', { class: 'cav' }, h('b', { text: 'Modules: ' }), r.mods.length ? null : 'किसी module में ज़रूरी नहीं; वैकल्पिक है'),
+        r.mods.length ? modList(r.mods, 'modlist') : null)),
     r.url ? h('div', { class: 'act' }, h('a', { class: 'btn small', href: r.url, target: '_blank', rel: 'noopener', 'aria-label': `खोलिए: ${r.title} (नए tab में)` }, 'खोलिए', icon('ext', 15))) : null,
     h('div', { class: 'src' },
       h('div', { class: 'small muted', text: linkState(r) }),
       searchPhrase(r.url ? 'न खुले तो यह खोजिए:' : 'इसका पक्का link अभी नहीं है। यह खोजिए:', r.search)));
 }
+
+/**
+ * The heights of the entries (without padding) as the learner left them, for one width of the list. app.css lays out
+ * only the entries near the screen and guesses the others; with these heights the list is as long as before, so an old
+ * scroll position shows the same entry.
+ */
+const left = { width: 0, heights: new Map() };
 
 export async function resources(el) {
   const at = location.hash;
@@ -75,15 +85,22 @@ export async function resources(el) {
   });
 
   const q = h('input', { type: 'search', id: 'rs-q', autocomplete: 'off', placeholder: 'जैसे: pandas, Karpathy', oninput: () => { f.q = q.value; changed(); } });
-  const pick = (key, label, all, options) => h('label', { class: 'field slim', for: `rs-${key}` }, h('span', { text: label }),
+  const pick = (key, label, all, options) => h('label', { class: 'field', for: `rs-${key}` }, h('span', { text: label }),
     h('select', { id: `rs-${key}`, onchange: (e) => { f[key] = e.target.value; changed(); } },
       h('option', { value: '', text: all }), Object.entries(options).map(([v, text]) => h('option', { value: v, text }))));
   const now = h('input', { type: 'checkbox', class: 'check', id: 'rs-now', onchange: () => { f.now = now.checked; changed(); } });
   const nowText = h('span');
+  // Folded away on a phone, so that the list starts on the first screen; on a wide screen app.css hides the summary.
+  const more = h('details', { class: 'more' }, h('summary', { text: 'और छाँटिए' }),
+    h('div', { class: 'picks' },
+      pick('cat', 'विषय', 'सभी', CATS), pick('lang', 'भाषा', 'सभी', LANG), pick('cost', 'खर्च', 'सभी', COST), pick('tier', 'दर्जा', 'सभी', TIER),
+      h('label', { class: 'row small', for: 'rs-now' }, now, nowText)));
+  more.open = matchMedia('(min-width: 701px)').matches || ['cat', 'lang', 'cost', 'tier', 'now'].some((k) => f[k]);
   const filters = h('div', { class: 'filters' },
-    h('label', { class: 'field grow', for: 'rs-q' }, h('span', { text: 'नाम, लेखक या विषय' }), q),
-    pick('cat', 'विषय', 'सभी', CATS), pick('lang', 'भाषा', 'सभी', LANG), pick('cost', 'खर्च', 'सभी', COST), pick('tier', 'दर्जा', 'सभी', TIER),
-    h('label', { class: 'row small', for: 'rs-now' }, now, nowText));
+    h('label', { class: 'field wide', for: 'rs-q' }, h('span', { text: 'नाम, लेखक या विषय' }), q),
+    more,
+    h('details', { class: 'tiernote small' }, h('summary', { text: 'दर्जे और जाँच का मतलब' }),
+      h('p', { text: 'दर्जा S: course की रीढ़। A: मज़बूत सहारा। B: वैकल्पिक या ख़ास ज़रूरत के लिए। "Link का पता जाँचा गया" का मतलब है कि उस दिन web search में यही पता इसी नाम के साथ दिखा था; हर page खोलकर नहीं देखा गया।' })));
   const count = h('span', { id: 'rs-n', role: 'status' });
   const reset = h('button', { class: 'btn small quiet', id: 'rs-clear', type: 'button', text: 'सारे filters हटाइए', onclick: () => { Object.assign(f, none); fill(); changed(); q.focus(); } });
   const empty = h('p', { class: 'empty', text: 'इन filters से कोई resource नहीं मिला। कोई एक filter हटाकर देखिए।' });
@@ -107,7 +124,7 @@ export async function resources(el) {
       g.el.hidden = !inGroup;
       n += inGroup;
     }
-    nowText.textContent = `सिर्फ़ मेरे अभी के module के (${cur})`;
+    nowText.textContent = `सिर्फ़ मेरे अभी के module के: ${mod(cur).title} (${cur})`;
     count.textContent = some ? `${list.length} में से ${n} resources` : `कुल ${n} resources`;
     reset.hidden = !some;
     empty.hidden = n > 0;
@@ -119,9 +136,15 @@ export async function resources(el) {
     head('Resources', 'इस course के लिए चुने हुए videos, किताबें, tools और datasets। पूरी सूची देखना ज़रूरी नहीं; जब कोई module इनमें से कुछ माँगे, तब उसे खोलिए।'),
     filters,
     h('div', { class: 'row small' }, count, reset),
-    h('p', { class: 'small muted', style: { margin: '10px 0 0', 'max-width': '72ch' }, text: 'दर्जा S: course की रीढ़। A: मज़बूत सहारा। B: वैकल्पिक या ख़ास ज़रूरत के लिए। "Link का पता जाँचा गया" का मतलब है कि उस दिन web search में यही पता इसी नाम के साथ दिखा था; हर page खोलकर नहीं देखा गया।' }),
     empty, groups.map((g) => g.el)));
-  return bus.on('data', (id) => { if (id === '*' || id.startsWith('prog-')) apply(); }); // the current module may have changed
+  const rows = groups.flatMap((g) => g.rows);
+  if (left.width === el.clientWidth) for (const { r, el: row } of rows) if (left.heights.has(r.id)) row.style.setProperty('contain-intrinsic-height', `auto ${left.heights.get(r.id)}px`);
+  const off = bus.on('data', (id) => { if (id === '*' || id.startsWith('prog-')) apply(); }); // the current module may have changed
+  return () => {
+    off();
+    left.width = el.clientWidth;
+    left.heights = new Map(rows.filter((x) => x.el.offsetHeight).map((x) => [x.r.id, x.el.offsetHeight - PAD]));
+  };
 }
 
 // ---------- glossary ----------
@@ -130,7 +153,7 @@ export function glossary(el) {
     const m = mod(g.m);
     return h('li', null, h('b', { text: g.t }), g.h ? h('span', { class: 'hi', text: g.h }) : null,
       g.o ? inline(g.o, h('p')) : null,
-      m.ready ? h('p', { class: 'where' }, h('a', { href: `#m-${g.m}-concepts`, text: m.title }))
+      m.ready ? h('p', { class: 'where' }, h('a', { href: `#m-${g.m}-concepts${g.c ? '-' + g.c : ''}`, text: m.title }))
         : h('p', { class: 'where', text: `${m.title} (${g.m}), अभी लिखा नहीं गया` }));
   };
   const letters = new Map();
@@ -146,6 +169,8 @@ export function glossary(el) {
     return { rows, btn, el: h('section', null, title, h('ul', { class: 'gloss' }, rows.map((x) => x.el))) };
   });
 
+  // A half hidden letter that the keyboard reaches comes to the middle of the row; under a press nothing moves.
+  const onfocusin = ({ currentTarget: row, target: b }) => { if (b.matches(':focus-visible')) row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; };
   const total = course.index.glossary.length;
   const q = h('input', { type: 'search', id: 'gl-q', autocomplete: 'off', placeholder: 'जैसे: gradient', oninput: () => apply() });
   const count = h('p', { class: 'small', id: 'gl-n', role: 'status' });
@@ -166,7 +191,7 @@ export function glossary(el) {
   clear(el).append(h('div', { class: 'page' },
     head('शब्दकोश', 'Course के सारे तकनीकी शब्द एक जगह। जिस module में शब्द सिखाया जाता है, उसका नाम साथ में है; मतलब उस module के लिखे जाने पर जुड़ता है।'),
     h('div', { class: 'filters' }, h('label', { class: 'field grow', for: 'gl-q', style: { 'max-width': '520px' } }, h('span', { text: 'शब्द या उसका मतलब' }), q)),
-    h('nav', { class: 'alpha', 'aria-label': 'अक्षर से शब्द तक जाइए' }, groups.map((g) => g.btn)),
+    h('nav', { class: 'alpha', 'aria-label': 'अक्षर से शब्द तक जाइए', onfocusin }, groups.map((g) => g.btn)),
     count, empty, groups.map((g) => g.el)));
   return () => {};
 }
@@ -178,7 +203,8 @@ export function labs(el) {
   const card = (l) => {
     const text = [h('b', { text: l.title }), h('p', { text: l.what })];
     return h('li', null, l.ready ? h('a', { class: 'labcard', href: `#${l.id}` }, text) : h('div', { class: 'labcard' }, text),
-      h('div', { class: 'row small muted' }, l.ready ? null : h('span', { class: 'chip', text: 'अभी बना नहीं' }), l.mods.length ? h('span', null, 'Modules: ', modLinks(l.mods)) : null));
+      l.ready ? null : h('span', { class: 'chip', text: 'अभी बना नहीं' }),
+      l.mods.length ? [h('p', { class: 'where', text: 'इन modules में काम आता है:' }), modList(l.mods, 'modlist')] : null);
   };
   clear(el).append(h('div', { class: 'page' },
     head('Labs', 'Browser में ही चलने वाले छोटे प्रयोग। कोई चीज़ खिसकाइए, एक कदम चलाइए, और देखिए कि model के अंदर क्या बदलता है।',
@@ -194,7 +220,7 @@ export function labView(el, route) {
     h('div', { class: 'head' }, h('p', { class: 'crumb' }, h('a', { href: '#labs', text: 'सारे labs' })), h('h1', { text: lab.title }), h('p', { class: 'lede', text: lab.what })),
     slot,
     lab.mods.length ? h('section', { class: 'sec' }, h('h2', { text: 'यह lab इन modules में काम आता है' }),
-      h('ul', { class: 'md' }, lab.mods.map((id) => h('li', null, h('a', { href: `#m-${id}`, text: mod(id).title }), h('span', { class: 'mono muted', text: `  ${id}` }))))) : null));
+      modList(lab.mods, 'md')) : null));
   // A lab whose file arrives after the view was left is never started (see mountLab), so there is nothing to stop then.
   let stop = null;
   mountLab(lab.id, slot, { ready: lab.ready }).then((s) => { stop = s; });

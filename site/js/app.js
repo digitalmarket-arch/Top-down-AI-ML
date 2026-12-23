@@ -162,15 +162,17 @@ const refreshCounts = debounce(() => {
 
 // ---- the place on a page ----
 // The browser gives the old scroll position back at a moment of its own, often before the page is drawn, and the
-// router's scroll to the top then wins. So the position is kept here, with the entry of the history it belongs to.
+// router's scroll to the top then wins. So the place is kept here, with the entry of the history it belongs to.
 let settled = false; // false while a page is being drawn: where it stands then is not the learner's choice
 let placeTimer = 0;
-/** Where the learner was on this entry of the history, for `render`; undefined when the entry is new. */
-const kept = () => (history.state && typeof history.state.y === 'number' ? { y: history.state.y } : undefined);
+/** Where the learner was on this entry of the history (see `place`), for `render`; undefined when the entry is new. */
+const kept = () => (history.state && history.state.place) || undefined;
 function keepPlace() {
   clearTimeout(placeTimer);
-  if (!settled || (kept() || {}).y === window.scrollY) return;
-  try { history.replaceState({ ...history.state, y: window.scrollY }, ''); } catch { /* a browser that limits these calls: the next one counts */ }
+  if (!settled) return;
+  const now = place();
+  if (JSON.stringify(now) === JSON.stringify(kept())) return;
+  try { history.replaceState({ ...history.state, place: now }, ''); } catch { /* a browser that limits these calls: the next one counts */ }
 }
 function watchPlace() {
   history.scrollRestoration = 'manual';

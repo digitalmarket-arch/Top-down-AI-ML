@@ -110,6 +110,35 @@ module.exports = [{
     await page.goBack();
     await ready('#c-c1');
     await near(2000, 'Back to a page whose file is slow leads to the old place');
+    await t.go('#roadmap');
+    await page.reload();
+    await ready('.phase');
+    await scrollTo(page, 700); // so that the empty frame moves the page
+    await rest();
+    await page.goBack();
+    await rest(); // away again before the file is there
+    await page.goForward();
+    await ready('.phase');
+    await page.goBack();
+    await ready('#c-c1');
+    await near(2000, 'also when the reader left once more while it was on its way');
+
+    // The steps come back with only the last opened one open, so the same number of pixels would be another step.
+    await t.go('#m-p1m1-steps');
+    const ids = await page.$$eval('.step', (all) => all.map((el) => el.id));
+    for (const id of [ids[0], ids[1]]) if (await page.getAttribute('#' + id, 'data-open') !== '1') await page.click(`#${id} .step-t`);
+    await rest();
+    await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'start', behavior: 'instant' }), ids[1]);
+    await page.evaluate(() => window.scrollBy({ top: 60, behavior: 'instant' })); // a little into it, not on the border of two
+    await rest();
+    const top = () => page.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top), ids[1]);
+    const [before, far] = [await top(), await y()];
+    await t.go('#roadmap');
+    await page.goBack();
+    await ready('.steps');
+    await rest();
+    t.ok(Math.abs(await top() - before) <= 4, `Back to the steps shows the step that was being read: it began at ${before} px, now ${await top()} px`);
+    t.ok(Math.abs(await y() - far) > 100, `although the page above it is shorter now (${far} px then, ${await y()} px now)`);
   },
 }, {
   name: 'router-popover',
