@@ -14,6 +14,13 @@ export const model = {
   sigmoid: (z) => 1 / (1 + Math.exp(-z)),
   /** The output of a neuron with weights `w` and bias `b` for the inputs `x`. */
   out: (w, b, x) => model.sigmoid(w.reduce((sum, v, i) => sum + v * x[i], b)),
+  /**
+   * The sum before the sigmoid as the page writes it, with 2 decimals. Weights and inputs have one decimal each, so this
+   * is the exact sum; adding up the plain numbers can miss 0 by a hair, and y would then be less than 0.5 on the boundary.
+   */
+  z: (w, b, x) => Math.round(w.reduce((sum, v, i) => sum + v * x[i], b) * 100) / 100 || 0, // || 0: no "-0"
+  /** y with 2 decimals, or 3 when 0.50 would be written for a y that is less. */
+  yText: (y) => (y < 0.5 && y.toFixed(2) === '0.50' ? y.toFixed(3) : y.toFixed(2)),
 };
 
 const minus = (text) => text.replace('-', '−');
@@ -30,7 +37,7 @@ export function mount(root, ctx) {
   const next = ctx.button('अगला आम', () => { at = (at + 1) % MANGOES.length; paint(); }, { id: 'lnu-next' });
 
   const title = h('h3');
-  title.setAttribute('role', 'status');
+  const status = h('p', { class: 'sr', role: 'status' }); // the count once more, read out when it changes
   const right = ctx.readout('सही पहचाने');
   const output = ctx.readout('चुने हुए आम का y');
   const sum = h('p', { class: 'lab-out' });
@@ -47,7 +54,7 @@ export function mount(root, ctx) {
   });
 
   const weights = () => [w1.value, w2.value];
-  const y = (m) => model.out(weights(), bias.value, m);
+  const y = (m) => model.sigmoid(model.z(weights(), bias.value, m));
   const wrong = (m) => (y(m) >= 0.5) !== (m[2] === 1);
 
   function plot(w, hh) {
@@ -122,11 +129,12 @@ export function mount(root, ctx) {
     const [a, b2] = weights(), b = bias.value, m = MANGOES[at];
     const n = MANGOES.filter((v) => !wrong(v)).length;
     title.textContent = n === MANGOES.length ? `सारे ${n} आम सही पहचाने गए` : `${MANGOES.length} में से ${n} आम सही पहचाने गए`;
+    if (status.textContent !== title.textContent) status.textContent = title.textContent;
     right.set(`${n}/${MANGOES.length}`);
-    const out = y(m), z = a * m[0] + b2 * m[1] + b;
-    output.set(out.toFixed(2));
+    const out = y(m), z = model.z([a, b2], b, m);
+    output.set(model.yText(out));
     sum.textContent = minus(`z = ${a.toFixed(1)}`) + ` × ${m[0]} ${b2 < 0 ? '−' : '+'} ${Math.abs(b2).toFixed(1)} × ${m[1]} ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(1)} = ${minus(z.toFixed(2))}\n`
-      + `y = sigmoid(${minus(z.toFixed(2))}) = ${out.toFixed(2)}\nजवाब: ${ripe(out)}। असल में: ${m[2] ? 'पका' : 'कच्चा'}।`;
+      + `y = sigmoid(${minus(z.toFixed(2))}) = ${model.yText(out)}\nजवाब: ${ripe(out)}। असल में: ${m[2] ? 'पका' : 'कच्चा'}।`;
     const line = crossing([a, b2], b, 0, TOP);
     note.textContent = line ? 'मोटी रेखा पर y ठीक 0.5 है। यही decision boundary है: उसके एक तरफ़ जवाब “पका”, दूसरी तरफ़ “कच्चा”। टूटी रेखाओं पर y 0.1 और 0.9 है। ध्यान दीजिए: रेखा से दूर जाने पर y 0 या 1 के पास पहुँचता है, यानी neuron का भरोसा बढ़ता है।'
       : a || b2 ? `मोटी रेखा चित्र से बाहर चली गई है। इसलिए neuron यहाँ हर आम को “${ripe(y([5, 5]))}” कहता है।`
@@ -135,7 +143,7 @@ export function mount(root, ctx) {
     chart.redraw();
   }
 
-  root.append(title,
+  root.append(title, status,
     ctx.caption('यह एक neuron है। उसका सवाल: आम पका है या कच्चा? उसे हर आम के दो numbers मिलते हैं, 0 से 10 के बीच: पीलापन और नरमी। वह हर number को उसके weight से गुणा करता है, दोनों को जोड़ता है और उसमें bias जोड़ता है। इससे z बनता है। फिर sigmoid नाम का नियम z को 0 और 1 के बीच के number y में बदलता है। y 0.5 या उससे ज़्यादा हो, तो जवाब है “पका”।'),
     legend([['ripe', 'पका आम'], ['raw', 'कच्चा आम'], ['wrong', 'ग़लत पहचाना']]),
     h('div', { class: 'lab-two' },

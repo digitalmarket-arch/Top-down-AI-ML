@@ -2,15 +2,16 @@
 const fs = require('fs');
 const path = require('path');
 
+const CLAUDE = "window.claude = { use: (n) => import('/__fake-db.mjs').then((m) => (window.__fake ||= m.makeFake())[n] || null) };";
+const serveFake = (to) => to.route('**/__fake-db.mjs', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../../fake-db.mjs'), 'utf8') }));
 const rail = (page) => page.$eval('#sync', (el) => [el.dataset.s, el.textContent]);
 const reads = (page, s) => page.waitForFunction((want) => document.getElementById('sync').dataset.s === want, s, { timeout: 3000 }).then(() => true, () => false);
 
 module.exports = [{
   name: 'sync',
-  claude: "window.claude = { use: (n) => import('/__fake-db.mjs').then((m) => (window.__fake ||= m.makeFake())[n] || null) };",
+  claude: CLAUDE,
   async run(page, t) {
-    const body = fs.readFileSync(path.join(__dirname, '../../fake-db.mjs'), 'utf8');
-    await page.route('**/__fake-db.mjs', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body }));
+    await serveFake(page);
     await t.go('#m-p1m1-steps');
     t.ok(await reads(page, 'synced'), 'the rail says that the work is saved');
     await page.locator('#main input[type="checkbox"]').first().check();
@@ -39,6 +40,44 @@ module.exports = [{
     t.ok(await reads(page, 'synced'), 'the button connects again');
     t.eq(await page.evaluate(() => [window.__fake.opened, window.__fake.listeners]), [2, 1], 'one listener is open');
     t.eq(await page.locator('#sync button').count(), 0, 'a status that needs nothing is no button');
+  },
+}, {
+  // A diary month that the database would refuse, in Settings.
+  name: 'sync-too-big',
+  claude: CLAUDE,
+  async run(page, t) {
+    await serveFake(page);
+    await t.go('#prefs');
+    t.ok(await reads(page, 'synced'), 'everything is saved');
+    /** Thirty long entries, of which only the first `n` are left. */
+    const diary = (n) => page.evaluate((left) => import('./js/store.js').then((m) => m.change('journal-2026-12', (d, now) => {
+      d.entries = Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['e' + i, i < left ? { u: now, t: now, day: '2026-12-23', kind: 'diary', text: 'डायरी '.repeat(650) } : { u: now, del: 1 }]));
+    })), n);
+    await diary(30);
+    t.ok(await reads(page, 'error'), 'the rail shows a problem');
+    t.ok((await page.locator('#pf-sync-problem').textContent()).startsWith('डायरी का दिसंबर 2026 वाला हिस्सा इतना बड़ा हो गया है'), 'Settings names what is too big');
+    t.ok(!(await page.locator('#pf-retry').isVisible()), 'and offers no try that cannot work');
+    await t.shot('sync-too-big');
+    await diary(5);
+    t.eq(await page.locator('#pf-sync-problem').textContent(), '', 'the problem is gone as soon as it is smaller');
+    t.ok(await reads(page, 'synced'), 'and then it is saved');
+  },
+}, {
+  // Two pages of one browser, each with a connection of its own. The first one dies before it has sent its change.
+  name: 'sync-two-tabs',
+  claude: CLAUDE,
+  async run(page, t) {
+    await serveFake(page.context());
+    await t.go('#m-p1m1-steps');
+    const first = await page.context().newPage();
+    await first.goto('/#m-p1m1-steps');
+    for (const p of [page, first]) t.ok(await reads(p, 'synced'), 'both pages are connected');
+    await first.locator('#main input[type="checkbox"]').first().check();
+    t.ok(await reads(page, 'saving'), 'the other page does not say "saved" for a tick that only the browser has');
+    await first.close(); // without "pagehide", as when a phone kills the page
+    t.eq(await page.evaluate(() => window.__fake.writes.length), 0, 'nothing has been sent yet');
+    await page.waitForFunction(() => window.__fake.writes.some((w) => w.doc === 'prog-p1m1'), null, { timeout: 9000 });
+    t.ok(await reads(page, 'synced'), 'it is saved from the page that is left');
   },
 }, {
   name: 'sync-none',

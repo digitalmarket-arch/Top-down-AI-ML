@@ -71,6 +71,8 @@ export const model = {
     }
     return out;
   },
+  /** Is this token only a part of a character, or does it hold such a part? */
+  partOf: (id, table) => model.pieces(model.bytesOf(id, table)).some((p) => typeof p === 'number'),
 };
 
 const SAMPLES = ['कि', 'क्षत्रिय', 'नमस्ते', 'AI', 'धर्मक्षेत्रे कुरुक्षेत्रे'];
@@ -155,6 +157,8 @@ export function mount(root, ctx) {
     h('caption', { text: 'पहले अगली जोड़ी, फिर हाल में मिलाई हुई जोड़ियाँ' }),
     h('thead', null, h('tr', null, ['Token', 'जोड़ी', 'मिलकर', 'कितनी बार'].map((t) => h('th', { scope: 'col', text: t })))), tbody);
 
+  const newIds = ctx.caption(`Bytes के number 0 से 255 तक हैं, इसलिए नए tokens के number ${FIRST_NEW} से शुरू होते हैं।`);
+
   const token = (id, fresh = false) => h('span', { class: 'lab-tok' + (fresh ? ' new' : '') },
     model.pieces(model.bytesOf(id, table)).map((p) => (typeof p === 'number' ? h('small', { text: String(p) }) : h('b', { text: visible(p) }))));
 
@@ -173,15 +177,17 @@ export function mount(root, ctx) {
             + (!ended ? '' : k < MERGES_MAX ? ' अब कोई जोड़ी दोबारा नहीं आती, इसलिए सीखने को कुछ नहीं बचा।' : ` यह lab ${MERGES_MAX} जोड़ियों पर रुक जाती है। असली tokenizer हज़ारों जोड़ियाँ सीखते हैं।`);
     clear(row).append(...ids.map((id) => token(id, id === newest)));
     row.hidden = legend.hidden = !ids.length;
-    legend.textContent = 'हर डिब्बा एक token है। Number वाले डिब्बे अक्षर के टुकड़े हैं।' + (k ? ' पीले डिब्बे अभी-अभी बने हैं।' : '');
 
     // The table: the pair whose turn it is, then the latest ones learned. Older ones come back with the slider.
-    learned.hidden = !total();
+    learned.hidden = newIds.hidden = !total();
     const line = (i) => {
       const [a, b, id] = table[i];
       return h('tr', null, h('th', { scope: 'row', text: i === k ? 'अगली' : String(id) }), h('td', null, token(a), ' ', token(b)), h('td', null, token(id, id === newest)), h('td', { text: String(stages[i].next.count) }));
     };
-    clear(tbody).append(...table.map((_, i) => i).slice(Math.max(0, k - ROWS), k + 1).reverse().map(line));
+    const rows = table.map((_, i) => i).slice(Math.max(0, k - ROWS), k + 1).reverse();
+    clear(tbody).append(...rows.map(line));
+    const cut = [...ids, ...rows.flatMap((i) => table[i])].some((id) => model.partOf(id, table));
+    legend.textContent = 'हर डिब्बा एक token है।' + (cut ? ' Number वाले डिब्बों में किसी अधूरे अक्षर के bytes हैं।' : '') + (k ? ' पीले डिब्बे अभी-अभी बने हैं।' : '');
   }
 
   function setText(value) {
@@ -208,7 +214,7 @@ export function mount(root, ctx) {
   root.append(split, more,
     h('h3', { class: 'lab-part', text: 'BPE: बार-बार साथ आने वाले टुकड़े जोड़ना' }),
     ctx.caption('Language model text को tokens में पढ़ता है, यानी छोटे टुकड़ों में। BPE (byte pair encoding) ये टुकड़े खुद सीखता है। वह bytes से शुरू करता है, सबसे ज़्यादा बार साथ आने वाली जोड़ी ढूँढता है और उसे मिलाकर एक नया token बनाता है। फिर यही दोहराता है।'),
-    ctx.controls(step, howMany.el), ctx.readouts(tokens.el), status, row, legend, h('div', { class: 'lab-wide' }, learned),
+    ctx.controls(step, howMany.el), ctx.readouts(tokens.el), status, row, legend, h('div', { class: 'lab-wide' }, learned), newIds,
     ctx.caption('ध्यान दीजिए: Devanagari के हर code point के bytes 224 164 या 224 165 से शुरू होते हैं। इसलिए BPE की पहली जोड़ियाँ सिर्फ़ टूटे अक्षर जोड़ने में लगती हैं।'),
     ctx.tryThis([
       '“कि” चुनिए। आँख को एक अक्षर दिखता है, पर Python में len("कि") का जवाब 2 है। ऊपर अक्षर के नीचे बने खानों में देखिए कि दूसरा code point कौन-सा है।',

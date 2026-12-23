@@ -131,7 +131,11 @@ export async function mountLab(id, el, opts = {}) {
 
   let stopLab = null;
   let tries = 0;
+  // One line through every try, so that a screen reader reads out each change of it.
+  const line = h('p', { class: 'muted', role: 'status', tabindex: '-1', style: { margin: '0' } });
+  root.append(line);
   const load = async () => {
+    line.textContent = 'Lab खुल रही है…';
     let modu;
     // A browser remembers a module that failed, by its full address; a new #part makes a retry a real one.
     try { modu = await import(`./${id}.js${tries ? '#' + tries : ''}`); } catch (e) {
@@ -141,17 +145,21 @@ export async function mountLab(id, el, opts = {}) {
       return;
     }
     if (!root.isConnected) return; // the learner has left while the file was on its way
+    const waiting = document.activeElement === line; // after a retry: the focus goes on into the lab
     clear(root);
     stopLab = start(modu, root, opts);
+    if (waiting) { const to = root.querySelector('h3') || root; to.tabIndex = -1; to.focus({ preventScroll: true }); }
   };
   const failed = () => {
     const retry = h('button', { class: 'btn small', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: () => {
-      retry.disabled = true;
-      root.tabIndex = -1;
-      root.focus({ preventScroll: true }); // the button is about to go; the focus stays with the lab
+      line.focus({ preventScroll: true }); // the button is about to go
+      box.remove();
       load();
     } });
-    clear(root).append(h('p', { style: { margin: '0' }, text: 'यह lab खुल नहीं पाया।' }), h('div', null, retry));
+    const box = h('div', null, retry);
+    line.textContent = 'यह lab खुल नहीं पाया।';
+    root.append(box);
+    if (document.activeElement === line) retry.focus({ preventScroll: true });
   };
   await load();
   return () => { if (stopLab) stopLab(); root.remove(); };
@@ -175,6 +183,7 @@ export function labOpener(id, title, ready) {
     stop = await mountLab(id, slot, { ready });
     btn.disabled = false;
     btn.textContent = 'Lab बंद कीजिए';
+    if (document.activeElement === document.body) btn.focus({ preventScroll: true }); // a disabled button drops the focus
   } });
   const el = h('div', { class: 'lab-open' }, btn, h('a', { class: 'small', href: '#' + id, text: 'पूरे page पर खोलिए' }), slot);
   el.stop = () => { if (stop) stop(); };

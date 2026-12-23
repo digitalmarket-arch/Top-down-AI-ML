@@ -11,6 +11,7 @@ import { cap } from './caps.js';
 import { setRemote, adopt, merge, stable, prune, resetAt, docIds, peek, uiGet, uiSet } from './store.js';
 
 const QUIET = 1500;        // a document is sent this long after its last change, so a burst is one write
+const OTHER_TAB = 5000;    // a change made in another tab: that tab sends it itself, this one only when it has not
 const MAX_FLYING = 4;      // writes on their way at the same time
 const MAX_BYTES = 250000;  // the database refuses a document over 262,144
 const ANSWER = 10000;      // no server snapshot after this long: say so
@@ -31,6 +32,7 @@ let link = null;      // the problem of the connection: null, 'unreachable' or '
 let answerTimer = 0;
 let reopenTimer = 0;
 let tries = 0;        // listeners that ended since the server last answered
+let joining = false;  // the store is taking in what the server sent
 let paused = 0;       // timer of a pause of the queue
 let resendTimer = 0;
 let resends = 0;      // times that resendTimer was set since there was last a reason to think that the server is there
@@ -80,12 +82,24 @@ async function connect(db, user) {
   col = db.collection('data/users/' + id);
   for (const docId of docIds()) if (uiGet(DIRTY + docId)) dirty.add(docId);
   setRemote({ touch });
-  bus.on('data', (docId) => { if (docId === '*') for (const id of dirty) uiSet(DIRTY + id, 1); }); // "erase everything" empties the ui object too
+  bus.on('data', changed);
   env.online.addEventListener('online', () => {
     if (live) again();
     else if (link === 'unreachable') listen();
   });
   listen();
+}
+
+/**
+ * The store holds something new. What the learner did here has been touched already, and take() compares what the server
+ * sent. What is left came from another tab, which may be closed before it has sent it. Before the server has answered
+ * nothing can be compared; its first snapshot is then compared with every document.
+ */
+function changed(docId) {
+  if (docId === '*') for (const id of dirty) uiSet(DIRTY + id, 1); // "erase everything" empties the ui object too
+  if (joining || !live || !live.server) return;
+  for (const id of docId === '*' ? docIds() : [docId]) compare(id, true, OTHER_TAB);
+  tell();
 }
 
 // ---------------------------------------------------------------- the listener
@@ -112,10 +126,11 @@ function ended(code) {
   tell();
 }
 
-/** The person asks to try again. */
+/** The person asks to try again. False when that starts nothing: the platform is still connecting, or nothing here can be sent. */
 export function retry() {
-  if (!col) return;
-  if (live) again('full'); else listen();
+  if (!col) return false;
+  if (!live) { listen(); return true; }
+  return again('full') > 0 && live.server;
 }
 
 const plain = (doc) => (doc === undefined ? undefined : JSON.parse(JSON.stringify(doc))); // as it is sent: no undefined fields
@@ -127,7 +142,9 @@ function join(id, theirs) {
   const t = id === 'meta' ? Math.max(resetAt(), (theirs && theirs.reset && theirs.reset.at) || 0) : resetAt();
   const mine = plain(peek(id));
   const merged = blend(prune(mine, t), prune(theirs, t));
-  if (merged !== undefined && stable(merged) !== stable(mine)) adopt(id, merged);
+  if (merged === undefined || stable(merged) === stable(mine)) return;
+  joining = true;
+  try { adopt(id, merged); } finally { joining = false; }
 }
 
 function take(me, snap) {
@@ -172,12 +189,13 @@ function take(me, snap) {
   tell();
 }
 
-/** Is this document on the server as it is here? If not, see that it is sent. `news`: the server's copy is a new one. */
-function compare(id, news) {
+/** Is this document on the server as it is here? If not, see that it is sent after `ms`. `news`: one of the two copies is a new one. */
+function compare(id, news, ms = QUIET) {
   const mine = plain(peek(id));
   if (mine === undefined || stable(mine) === server.get(id)) { if (!flying.has(id)) clean(id); return; }
   mark(id);
-  if (!waits(id) && (news || !bad.has(id))) later(id, QUIET);
+  if (bad.get(id) === 'too-big' && fits(mine)) bad.delete(id); // whoever has made it smaller
+  if (!waits(id) && (news || !bad.has(id))) later(id, ms);
 }
 
 // ---------------------------------------------------------------- the queue
@@ -205,12 +223,22 @@ function later(id, ms) {
   timers.set(id, env.setTimeout(() => { timers.delete(id); ready.add(id); pump(); tell(); }, ms));
 }
 
-/** Send again what could not be saved: `also` names a kind that waits for a person, besides the unreachable ones. */
+/**
+ * Send again what could not be saved: `also` names a kind that waits for a person, besides the unreachable ones. What
+ * was too big is measured again. Returns how many documents go out.
+ */
 function again(also) {
   env.clearTimeout(resendTimer);
   resendTimer = resends = 0;
-  for (const [id, kind] of bad) if (kind === 'unreachable' || kind === also) { bad.delete(id); ready.add(id); }
+  let n = 0;
+  for (const [id, kind] of bad) {
+    if (kind !== 'unreachable' && kind !== also && !(kind === 'too-big' && fits(plain(peek(id))))) continue;
+    bad.delete(id);
+    ready.add(id);
+    n++;
+  }
   env.setTimeout(() => { pump(); tell(); }, 0);
+  return n;
 }
 
 /** Try the unreachable documents without a sign that it will work. The problem stays on show until one is saved. */
@@ -227,11 +255,13 @@ function pump() {
   }
 }
 
+const fits = (doc) => new TextEncoder().encode(JSON.stringify(doc)).length <= MAX_BYTES; // measured as it is sent
+
 function send(id) {
   const doc = plain(peek(id));
   const text = stable(doc);
   if (doc === undefined || text === server.get(id)) { clean(id); return; }
-  if (new TextEncoder().encode(JSON.stringify(doc)).length > MAX_BYTES) { bad.set(id, 'too-big'); return; }
+  if (!fits(doc)) { bad.set(id, 'too-big'); return; }
   if (bad.get(id) === 'too-big') bad.delete(id);
   const write = { text, by: live, heard: false };
   flying.set(id, write);

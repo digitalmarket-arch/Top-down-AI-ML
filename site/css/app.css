@@ -175,6 +175,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .pace-out li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
 .pace-out li:first-child { border-top: 4px solid var(--ink); }
 .pace-out b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pace-when { flex: none; text-align: right; }
+.pace-when small { display: block; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 
 /* ---------- roadmap: each phase is a word hanging from its bar ---------- */
 .phase { position: relative; padding-top: 22px; margin-top: 46px; display: grid; grid-template-columns: minmax(190px, 250px) minmax(0, 1fr); gap: 10px 36px; }

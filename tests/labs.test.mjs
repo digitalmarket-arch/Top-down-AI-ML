@@ -81,6 +81,11 @@ const CHECKS = {
     assert.deepEqual(m.pieces(m.utf8('त्र')), ['त्र']);
     assert.deepEqual(m.pieces([...m.utf8('A्'), 224, 164]), ['A्', 224, 164]);
     assert.deepEqual(m.pieces([141, 224, 164, 183]), [141, 'ष']);
+
+    // partOf(): is this token only a part of a character? Then the page says what its numbers are.
+    const word = m.bpeTrain(m.utf8('कककक'), 2); // 224 164 → 256, then 256 149 → 257
+    assert.deepEqual([224, 256, 257].map((id) => m.partOf(id, word.table)), [true, true, false]);
+    assert.deepEqual(m.utf8('AI 25').map((id) => m.partOf(id, [])), [false, false, false, false, false], 'English and digits have one byte each');
   },
 
   'lab-pixels'(m, f) {
@@ -139,6 +144,15 @@ const CHECKS = {
     f.out.forEach((c, i) => near(m.out(c.w, c.b, c.x), c.y, 1e-6, `case ${i}`));
     assert.equal(m.sigmoid(-1000), 0);
     assert.equal(m.sigmoid(1000), 1);
+
+    // z(): what the page writes out, with 2 decimals. A mango on the boundary has y = 0.5, not a hair less.
+    const chosen = [4.8, 8.6]; // the mango chosen at the start
+    assert.ok(m.out([0.4, 0.3], -4.5, chosen) < 0.5, 'the plain sum misses 0.5 by rounding');
+    assert.equal(m.sigmoid(m.z([0.4, 0.3], -4.5, chosen)), 0.5);
+    assert.equal(m.z([0.4, 0.3], -4.5, chosen).toFixed(2), '0.00', 'not -0.00');
+    assert.equal(m.z([-1, 0.5], 2, [1.5, 3]), 2);
+    // yText(): 0.50 is never written for a y that is less.
+    assert.deepEqual([0, -0.01, -0.02, -0.03, 0.01, 3].map((z) => m.yText(m.sigmoid(z))), ['0.50', '0.498', '0.495', '0.49', '0.50', '0.95']);
 
     // The built-in mangoes [yellow, soft, ripe], and what the page says about them.
     const { MANGOES } = file;
@@ -280,6 +294,26 @@ test('lab-first-model: the grey line tells how many names its own run read', asy
     lab['lfm-train'].click();
     assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
   }
+});
+
+test('lab-first-model: new names are announced when they were asked for, never during training', async () => {
+  const { mount } = await import(new URL('lab-first-model.js', LABS));
+  const lab = mountPlain(mount);
+  const heard = () => lab.text('नए नाम:');
+  assert.equal(heard(), undefined, 'nothing at the start');
+  lab['lfm-names'].click();
+  const first = heard();
+  assert.equal(first.split(',').length, 8);
+  lab['lfm-names'].click();
+  assert.notEqual(heard(), first);
+  lab['lfm-train'].click();
+  assert.equal(heard(), undefined, 'the old names are gone');
+  lab['lfm-names'].click();
+  assert.equal(heard(), undefined, 'the names change all the time now');
+  lab.finish();
+  assert.equal(heard(), undefined);
+  lab['lfm-names'].click();
+  assert.equal(heard().split(',').length, 8);
 });
 
 test('draw.js: where a line crosses a square', async () => {

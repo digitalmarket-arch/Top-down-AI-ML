@@ -88,6 +88,26 @@ test('a backup never brings an "erase everything" with it', async () => {
   assert.deepEqual(reloaded.course.ownCards().map((c) => c.id), ['c1']);
 });
 
+test('an import knows of an erase that another tab made a moment earlier', async () => {
+  const A = await world();
+  A.course.setStep('p1m1', 's1', true);
+  A.course.setStep('p1m1', 's2', true);
+  A.course.saveEntry({ text: 'in the backup' });
+  const backup = A.store.exportAll();
+  clock.advance(1000);
+  A.course.setStep('p1m1', 's3', true);        // after the backup: only the erase decides about this one
+  clock.advance(1000);
+  const B = await world({ storage: A.storage });
+  clock.advance(1000);
+  B.store.wipeAll();
+  A.store.importAll(backup);                   // before the "storage" event has reached this tab
+  const reset = saved(A.storage).meta.reset.at;
+  for (const W of [A, await world({ storage: A.storage })]) {
+    assert.deepEqual(['s1', 's2', 's3'].map((s) => W.course.stepDone('p1m1', s)), [true, true, false]);
+    assert.deepEqual([W.course.journalEntries().map((e) => e.text), W.store.resetAt()], [['in the backup'], reset]);
+  }
+});
+
 test('restoring a backup does not undo work done since the erase', async () => {
   const storage = makeStorage();
   const { course, store, core } = await world({ storage });

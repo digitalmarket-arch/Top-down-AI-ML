@@ -190,6 +190,7 @@ export function exportAll() {
 }
 export function importAll(data) {
   if (!data || data.app !== 'ai-sadhana' || !isObj(data.docs)) throw new Error('यह AI साधना का backup नहीं लगता।');
+  absorb('meta', readStored('meta')); // first, as in change(): an erase that another tab made a moment ago decides what follows
   // Restoring a backup after "erase everything": records older than the reset are re-dated to just after it.
   // Otherwise the erased (empty, newer) documents win the merge here, and prune() drops the records on every device.
   // Not to the time of the import: work done since the reset is newer than the backup and must win.
