@@ -5,6 +5,8 @@ const path = require('path');
 const CLAUDE = "window.claude = { use: (n) => import('/__fake-db.mjs').then((m) => (window.__fake ||= m.makeFake())[n] || null) };";
 const serveFake = (to) => to.route('**/__fake-db.mjs', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../../fake-db.mjs'), 'utf8') }));
 const rail = (page) => page.$eval('#sync', (el) => [el.dataset.s, el.textContent]);
+const said = (page) => page.$eval('.rail [role="status"]', (el) => el.textContent);
+const control = (page) => page.$eval('#sync', (el) => { const c = el.lastElementChild; return c.tagName === 'A' ? c.getAttribute('href') : c.tagName; });
 const reads = (page, s) => page.waitForFunction((want) => document.getElementById('sync').dataset.s === want, s, { timeout: 3000 }).then(() => true, () => false);
 
 module.exports = [{
@@ -18,6 +20,7 @@ module.exports = [{
     t.ok(await reads(page, 'saving'), 'a tick is on its way');
     t.ok(await reads(page, 'synced'), 'within 3 seconds it is saved');
     t.eq(await rail(page), ['synced', 'सहेजा गया'], 'the rail when everything is saved');
+    t.eq(await said(page), '', 'and a screen reader is not told of every tick');
     t.ok(await page.evaluate(() => window.__fake.writes.some((w) => w.doc === 'prog-p1m1' && w.path === 'data/users/u1/prog-p1m1')), 'the tick is in the database');
     await t.shot('sync-saved');
 
@@ -27,6 +30,7 @@ module.exports = [{
 
     await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
     t.eq(await rail(page), ['error', 'Sync रुका है'], 'the rail when sync has stopped');
+    t.eq(await said(page), 'Sync रुका है', 'a screen reader hears of it');
     await t.shot('sync-stopped');
     // Settings draws the same state from the same sync.js (its own flows use a stand-in for it).
     await page.evaluate(() => { location.hash = '#prefs'; });
@@ -40,6 +44,59 @@ module.exports = [{
     t.ok(await reads(page, 'synced'), 'the button connects again');
     t.eq(await page.evaluate(() => [window.__fake.opened, window.__fake.listeners]), [2, 1], 'one listener is open');
     t.eq(await page.locator('#sync button').count(), 0, 'a status that needs nothing is no button');
+    t.ok(await page.$eval('#sync', (el) => el.contains(document.activeElement)), 'X15: the focus stays at the text that was the button');
+    t.eq(await said(page), 'Sync फिर चल रहा है', 'and a screen reader hears that it is back');
+  },
+}, {
+  // X14: what a new try cannot cure leads to Settings, where the problem is explained.
+  name: 'sync-refused',
+  claude: CLAUDE,
+  allow: [/refused/],
+  async run(page, t) {
+    await serveFake(page);
+    await t.go('#m-p1m1-steps');
+    t.ok(await reads(page, 'synced'), 'connected');
+    await page.evaluate(() => window.__fake.failNextWrite(1, 'invalid_argument'));
+    await page.evaluate(() => import('./js/course.js').then((m) => m.setSettings({ minutes: 45 })));
+    t.ok(await reads(page, 'error'), 'the database refuses one document');
+    t.eq([await rail(page), await control(page)], [['error', 'Sync रुका है'], '#prefs'], 'the rail leads to Settings');
+    // The connection fails as well: now a try helps.
+    await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
+    t.eq(await control(page), 'BUTTON', 'a stopped connection can be tried again');
+    await page.locator('#sync button').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#sync').lastElementChild.tagName === 'A', null, { timeout: 3000 }).catch(() => {});
+    t.eq(await control(page), '#prefs', 'with the connection back, the refused document is what is left');
+    t.ok(await page.$eval('#sync', (el) => el.contains(document.activeElement)), 'and the focus did not get lost');
+  },
+}, {
+  name: 'sync-too-big-rail',
+  claude: CLAUDE,
+  async run(page, t) {
+    await serveFake(page);
+    await t.go('#today');
+    t.ok(await reads(page, 'synced'), 'connected');
+    await page.evaluate(() => import('./js/store.js').then((m) => m.change('journal-2026-12', (d, now) => { d.entries = { a: { u: now, text: 'x'.repeat(260000) } }; })));
+    t.ok(await reads(page, 'error'), 'a document over the limit');
+    t.eq(await control(page), '#prefs', 'the rail leads to Settings');
+  },
+}, {
+  // X16: this browser keeps nothing, but the account does.
+  name: 'sync-storage',
+  claude: CLAUDE,
+  init: "Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };",
+  async run(page, t) {
+    await serveFake(page);
+    await t.go('#m-p1m1-steps');
+    t.ok(await reads(page, 'synced'), 'connected');
+    const toasts = () => page.$$eval('.toast', (all) => all.map((el) => el.textContent));
+    await page.waitForSelector('.toast', { timeout: 3000 }).catch(() => {});
+    t.eq((await toasts()).length, 1, 'one warning');
+    t.ok(!(await toasts())[0].includes('चला जाएगा'), 'which does not say that the work goes when the page closes');
+    t.eq((await rail(page))[1], 'सहेजा गया', 'the rail says that the work is saved');
+    await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
+    t.eq([(await rail(page))[0], (await rail(page))[1], await control(page)], ['error', 'सहेजा नहीं जा रहा', '#prefs'], 'without the account nothing is kept any more');
+    t.ok((await toasts()).some((x) => x.includes('चला जाएगा')), 'and now the learner is warned of that');
   },
 }, {
   // A diary month that the database would refuse, in Settings.

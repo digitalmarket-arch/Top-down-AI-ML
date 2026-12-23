@@ -78,7 +78,8 @@ export async function moduleView(el, route) {
     h('h1', { text: m.title }),
     h('p', { class: 'lede', text: m.tagline }),
     h('ul', { class: 'meta' }, h('li', null, h('b', { text: fmtHours(m.hours) })), h('li', { text: KIND[m.kind] }), h('li', { 'data-r': 'count' })));
-  const tabs = h('nav', { class: 'mtabs', 'aria-label': 'Module के हिस्से' }, TABS.map(([k, label, count]) => h('a', { id: 'mt-' + k, href: `#m-${id}-${k}`, 'aria-current': String(k === tab) }, label, count ? h('span', { class: 'c', 'data-c': k, text: String(count()) }) : null)));
+  // On a phone the row is wider than the screen, and a browser leaves a half visible tab where it is.
+  const tabs = h('nav', { class: 'mtabs', 'aria-label': 'Module के हिस्से', onfocusin: (e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, TABS.map(([k, label, count]) => h('a', { id: 'mt-' + k, href: `#m-${id}-${k}`, 'aria-current': String(k === tab) }, label, count ? h('span', { class: 'c', 'data-c': k, text: String(count()) }) : null)));
   const body = h('div', { class: 'mbody' });
   const page = h('div', { class: 'page' }, head, tabs, body);
   const stops = [];

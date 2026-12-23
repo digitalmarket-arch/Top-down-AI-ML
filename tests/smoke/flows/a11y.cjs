@@ -78,7 +78,6 @@ const look = (page) => page.evaluate(async () => {
 const walk = (size) => ({
   name: `a11y-keyboard-${size.width}`,
   viewport: { ...size, height: size.width === 390 ? 640 : size.height }, // a low window, as with a keyboard on the screen
-  timeout: 240000,
   async run(page, t) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const route of [...ROUTES, '#m-p1m1', '#m-p1m1-steps', '#m-p1m1-concepts', '#m-p1m1-rebuild', '#m-p2m1', '#lab-first-model']) {

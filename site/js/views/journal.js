@@ -4,6 +4,7 @@ import { course, mod, order, journalEntries, saveEntry, deleteEntry, saveOwnCard
 import { uiGet, uiSet } from '../store.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { redrawer } from '../ui/redraw.js';
+import { tidy } from '../ui/seg.js';
 
 const ENTRY_CAP = 4000; // characters in one entry, all its boxes together
 export const CARD_CAP = 600; // characters on one side of a card
@@ -123,11 +124,11 @@ export function journal(el) {
       toast('डायरी में सहेज लिया।');
     };
     clear(form).append(
-      h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === name), text: k.name, onclick: () => {
+      h('div', null, tidy(h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === name), text: k.name, onclick: () => {
         setKind(key);
         drawForm();
         $('#jn-k-' + key).focus();
-      } })))),
+      } }))))),
       h('p', { class: 'muted', style: { margin: 0 }, text: kind.hint }),
       ...boxes.els.flat(),
       modulePicker('jn-mod', vals, kept),
