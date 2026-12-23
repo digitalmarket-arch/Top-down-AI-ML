@@ -232,6 +232,87 @@ const CHECKS = {
     // Without an activation no rate helps.
     for (const lr of [0.01, 1, 10]) assert.match(train('circle', 8, 'linear', lr, 1).why, /एक सीधी रेखा/);
   },
+
+  'lab-softmax'(m, f, { WORDS, tellScores, tellNext, tellDraws, pct }) {
+    near(m.softmax(f.logits), f.T1);
+    near(m.softmax(f.logits, 0.5), f.T0_5);
+    near(m.softmax(f.logits, 2), f.T2);
+    near(m.topK(f.T1, f.topK.k), f.topK.probs);
+    const cut = m.topP(f.T1, f.topP.p);
+    assert.deepEqual(cut.kept, f.topP.kept);
+    near(cut.probs, f.topP.probs);
+
+    // Large scores do not overflow. Temperature 0 is what it comes to near 0: the highest score takes all, equal ones share.
+    near(m.softmax([1000, 1000, 0]), [0.5, 0.5, 0]);
+    near(m.softmax([-1000, -1001]), m.softmax([1, 0]));
+    assert.deepEqual(m.softmax([1, 3, 2], 0), [0, 1, 0]);
+    assert.deepEqual(m.softmax([3, 3, 2], 0), [0.5, 0.5, 0]);
+
+    // The cuts: ties go to the first; p = 1 drops nothing, however small; 0.7 + 0.2 reaches 0.9; one word always stays.
+    assert.deepEqual(m.topK([0.25, 0.25, 0.25, 0.25], 1), [1, 0, 0, 0]);
+    assert.deepEqual(m.topP([1, 1e-30], 1).kept, [0, 1]);
+    assert.deepEqual(m.topP([0.7, 0.2, 0.1], 0.9).kept, [0, 1]);
+    assert.deepEqual(m.topP([0.6, 0.4], 0.1).kept, [0]);
+    assert.deepEqual(m.topP([0, 1, 0], 1).kept, [1], 'what top-k took away does not come back');
+
+    // Draws follow the probabilities, and never give a word that was taken away.
+    assert.deepEqual([0, 0.49, 0.5, 0.999999].map((u) => m.pick([0.5, 0, 0.5], u)), [0, 0, 2, 2]);
+    assert.equal(m.pick([0.3, 0.7 - 1e-12, 0], 1 - 1e-16), 1, 'a total a hair below 1');
+    const many = m.draw([0.6, 0.3, 0.1, 0], 100000, rng(1));
+    near(many.map((n) => n / 100000), [0.6, 0.3, 0.1, 0], 0.01);
+
+    // Percent as the page writes them: never 0 for a word that can come, never 100 for one that need not.
+    assert.deepEqual([0, 1e-9, 0.0005, 0.1234, 0.99949, 0.9999, 1].map(pct), ['0%', '<0.1%', '0.1%', '12.3%', '99.9%', '>99.9%', '100%']);
+
+    const start = WORDS.map(([, score]) => score);
+    assert.ok(WORDS.length >= 6 && WORDS.length <= 8);
+    const names = WORDS.map(([w]) => w);
+    // The first part, over many scores.
+    for (const [scores, title] of [[start, /^सबसे आगे “पानी”: 5\d\.\d%$/], [start.map((z, i) => (i === 1 ? 4 : z)), /^सबसे आगे “पानी” और “लस्सी”: हर एक 40\.6%$/], [start.map(() => 2), /^सातों शब्द बराबर: हर एक 14\.3%$/]]) {
+      const said = tellScores(scores, 1);
+      assert.match(said.title, title);
+      assert.ok(said.line.includes(`score ${scores[1].toFixed(1)}`), said.line);
+      assert.ok(said.line.includes(pct(m.softmax(scores)[1])), said.line);
+    }
+    // The second part: every sentence against the numbers it stands on.
+    const all = [start, start.map(() => 0), start.map((z, i) => (i === 1 ? 4 : z)), start.map((z, i) => (i === 6 ? 8 : -4))];
+    for (const scores of all) for (const T of [0.1, 0.5, 1, 1.5, 3]) for (const k of [1, 2, 5, 7]) for (const p of [0.1, 0.5, 0.9, 1]) {
+      const r = m.next(scores, { T, k, p }), text = tellNext(r, { T, k, p }), msg = `${scores} T ${T} k ${k} p ${p}: ${text}`;
+      near(r.probs.reduce((a, b) => a + b), 1, 1e-9, msg);
+      const left = r.probs.filter((v) => v > 0).length;
+      assert.equal(left + r.byK.length + r.byP.length, 7, msg);
+      assert.equal(/जैसा model ने सीखा/.test(text), T === 1, msg);
+      const top = scores.indexOf(Math.max(...scores)), before = pct(r.learned[top]), after = pct(r.heated[top]);
+      assert.equal(/बढ़कर/.test(text), T < 1 && before !== after, msg);
+      assert.equal(/घटकर/.test(text), T > 1 && before !== after, msg);
+      assert.equal(/Top-k ने/.test(text), r.byK.length > 0, msg);
+      assert.equal(/Top-p ने/.test(text), r.byP.length > 0, msg);
+      assert.equal(/कोई शब्द नहीं हटा/.test(text), left === 7, msg);
+      assert.equal(/अब सिर्फ़/.test(text), left === 1, msg);
+      assert.doesNotMatch(text, /undefined|NaN/, msg);
+    }
+    // What the lab promises about its own words.
+    const at = (o) => m.next(start, { T: 1, k: 7, p: 1, ...o }).probs;
+    assert.ok(at({ T: 0.1 })[0] > 0.999, 'near 0 the favourite nearly always');
+    assert.ok(at({ T: 3 })[6] > 0.03, 'a high temperature lets the stone in');
+    assert.deepEqual(m.next(start, { T: 3, k: 7, p: 0.8 }).byP, [5, 6], 'top-p takes it away, and the tea with it');
+    assert.equal(at({ T: 3, k: 3 }).filter((v) => v > 0).length, 3);
+    near(m.softmax(start.map((z, i) => (i === 1 ? 4 : z)), 0.1).slice(0, 2), [0.5, 0.5], 1e-3);
+
+    // After the draws: the counts are the ones that were drawn.
+    const counts = [52, 24, 14, 6, 4, 0, 0];
+    const text = tellDraws(counts, m.next(start, { T: 1, k: 7, p: 1 }).probs, [47, 55]);
+    assert.match(text, /“पानी” की गिनती 52/);
+    assert.match(text, /“चाय” और “पत्थर” की गिनती 0/);
+    assert.match(text, /47, 55/);
+    const sure = tellDraws([100, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0], []);
+    assert.match(sure, /सौ बार/);
+    assert.doesNotMatch(sure, /गिनती 0/, 'words that were taken away are not missed');
+    const nearly = tellDraws([100, 0, 0, 0, 0, 0, 0], at({ T: 0.1 }), []);
+    assert.match(nearly, /बाकी 6 शब्दों की गिनती 0/);
+    assert.doesNotMatch(nearly, /थोड़ी अलग/, 'no promise of a scatter that will not show');
+    assert.equal(new Set(names).size, names.length);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));

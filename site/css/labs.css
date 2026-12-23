@@ -108,3 +108,31 @@
 .lab-legend i[data-kind="thick"]::before { top: 5px; border-top: 3px solid var(--ink); }
 .lab-legend i[data-kind="thin"]::before { border-top: 1.5px dashed var(--ink); }
 .lab-legend i[data-kind="thick"]::after, .lab-legend i[data-kind="thin"]::after { display: none; }
+/* lab-softmax: one row per word, with a bar from 0% to 100% */
+.lab .lab-odds { width: 100%; }
+.lab-odds th, .lab-odds td { border-width: 0 0 1px; padding: 3px clamp(3px, 1vw, 8px); white-space: nowrap; }
+.lab-odds th { font-family: var(--font-body); }
+.lab-odds th:first-child { text-align: left; padding-left: 0; }
+.lab-odds thead th { font-size: 13.5px; }
+.lab-odds tbody th { padding-top: 7px; font-size: 16px; color: var(--ink); } /* these letters sit high in their line */
+.lab-odds tbody th:has(button) { padding-top: 3px; }
+.lab-odds thead th:has(+ th:empty) { text-align: left; }
+.lab-odds .bar { width: 100%; padding-left: 9px; padding-right: 9px; } /* room for half a dot at both ends */
+.lab-odds tbody tr { height: 38px; }
+.lab-odds tbody tr:has(button) { cursor: pointer; }
+.lab-odds tr.on { background: var(--genda-soft); }
+.lab-odds button { width: 100%; min-height: 32px; padding: 4px 6px 0; border: 2px solid var(--line); border-radius: 4px; background: transparent; font-weight: 600; text-align: left; }
+.lab-odds button[aria-pressed="true"] { border-color: var(--ink); font-weight: 750; }
+.lab-odds .off :is(th, td) { color: var(--ink-2); }
+.lab-bar { position: relative; min-width: 60px; height: 16px; background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.lab-bar > * { position: absolute; }
+.lab-bar i { left: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); background: var(--neel); }
+.lab-bar s { left: calc(var(--was, 0) * 100% - 1px); top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.lab-bar u { left: calc(var(--n, 0) * 100% - 6px); top: 2px; width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--genda); }
+.lab-legend i[data-kind="odds"]::before { display: none; }
+.lab-legend i[data-kind="odds"]::after { left: 0; width: 28px; }
+.lab-legend i[data-kind="was"], .lab-legend i[data-kind="drawn"] { width: 14px; }
+.lab-legend i[data-kind="was"]::before, .lab-legend i[data-kind="drawn"]::before { display: none; }
+.lab-legend i[data-kind="was"]::after { left: 6px; top: -2px; width: 2px; height: 18px; background: var(--ink); }
+.lab-legend i[data-kind="drawn"]::after { left: 1px; top: 1px; width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--genda); }
+ul.lab-caption { padding-left: 1.3em; }

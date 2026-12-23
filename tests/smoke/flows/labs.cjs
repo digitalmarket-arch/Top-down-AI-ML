@@ -11,6 +11,8 @@ const frames = (page) => page.evaluate(() => window.__frames);
 const lab = (page) => page.locator('.lab');
 /** Set a slider the way a drag does. */
 const slide = (page, sel, value) => page.locator(sel).evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+/** What the visible status lines of the lab say. */
+const status = async (page) => (await page.locator('.lab [role="status"]:not(.sr)').allTextContents()).join(' ');
 /** Tab until an element that matches has the focus. */
 async function tabTo(page, sel) {
   for (let i = 0; i < 80; i++) {
@@ -172,4 +174,45 @@ const loading = {
   },
 };
 
-module.exports = [every, words, loading];
+const softmax = {
+  name: 'labs-softmax',
+  viewport: { width: 390, height: 800 },
+  async run(page, t) {
+    await t.go('#lab-softmax');
+    await page.locator('#lsm-score').waitFor();
+    const rows = (n) => page.locator('.lab-odds').nth(n).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim())));
+    const title = () => lab(page).locator('h3').first().textContent();
+
+    // Choose a word and change its score, by keyboard alone: all bars answer, the total stays.
+    const before = await rows(0);
+    await page.focus('#lsm-word-6');
+    await page.keyboard.press('Enter');
+    t.eq(await page.locator('#lsm-word-6').getAttribute('aria-pressed'), 'true', 'Enter chooses a word');
+    t.eq(await page.locator('#lsm-score').inputValue(), '-2', 'the slider shows its score');
+    await page.focus('#lsm-score');
+    await page.keyboard.press('End');
+    t.ok((await title()).startsWith('सबसे आगे “पत्थर”: 9'), `the heading follows: ${await title()}`);
+    t.ok((await rows(0)).every((r, i) => r[3] !== before[i][3]), 'every probability has changed');
+    t.eq((await readouts(page))[1], '100%', 'the total has not');
+    await page.waitForFunction(() => document.querySelector('.lab .sr[role="status"]').textContent.includes('“पत्थर” का score 8.0'));
+    await slide(page, '#lsm-score', -2);
+
+    // A hundred draws; they are gone when a setting changes.
+    await page.click('#lsm-draw');
+    const drawn = (await rows(1)).map((r) => Number(r[3]));
+    t.eq(drawn.reduce((a, b) => a + b), 100, 'a hundred draws');
+    t.ok(drawn[0] > 35 && drawn[0] < 75, `the favourite near its 55%: ${drawn}`);
+    t.ok((await status(page)).includes(`“पानी” की गिनती ${drawn[0]} रही`), 'the sentence has the same count');
+    await slide(page, '#lsm-k', 2);
+    t.eq((await rows(1)).map((r) => r[3]), Array(7).fill('–'), 'the old counts do not stay beside new probabilities');
+    t.eq((await rows(1)).filter((r) => r[2] === 'बाहर').length, 5, 'top-k 2 leaves two');
+    await page.click('#lsm-draw');
+    t.eq((await rows(1)).slice(2).map((r) => r[3]), Array(5).fill('–'), 'and only those are drawn');
+    await slide(page, '#lsm-k', 7);
+    await slide(page, '#lsm-t', 0.1);
+    await page.click('#lsm-draw');
+    t.ok(Number((await rows(1))[0][3]) >= 99, 'near temperature 0 nearly always the favourite');
+  },
+};
+
+module.exports = [every, words, softmax, loading];

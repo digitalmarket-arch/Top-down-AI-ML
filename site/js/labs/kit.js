@@ -86,6 +86,16 @@ function makeCtx(root, opts) {
       const b = h('b', { class: 'num', text: value });
       return { el: h('div', { class: 'lab-readout' }, h('span', { text: label }), b), set(t) { b.textContent = t; } };
     },
+    /**
+     * A line for screen readers only. `say(text)` reads it out once nothing new has come for half a second, so a drag is
+     * one message and not a hundred. For what changes with a slider; a button's answer can be a visible role="status".
+     */
+    live() {
+      let wait = 0;
+      const el = h('p', { class: 'sr', role: 'status' });
+      stops.push(() => clearTimeout(wait));
+      return { el, say(text) { clearTimeout(wait); wait = setTimeout(() => { el.textContent = text; }, 500); } };
+    },
     controls(...kids) { return h('div', { class: 'lab-controls' }, kids); },
     readouts(...kids) { return h('div', { class: 'lab-readouts' }, kids); },
     /** The "what to try" list shown under a lab. */
