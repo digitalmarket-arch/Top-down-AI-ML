@@ -163,6 +163,7 @@ function validate(file) {
     qIds.add(q.id);
     if (!(q.type in counts)) { E(`${n}: type "${q.type}" is not valid`); return; }
     counts[q.type]++;
+    if (q.concept !== undefined && !conceptIds.has(q.concept)) E(`${n}: concept "${q.concept}" is not a concept id in this module`);
     str(q.q, `${n}.q`, 10); T(q.q, `${n}.q`);
     if (q.type === 'mcq') {
       if (!Array.isArray(q.options) || q.options.length !== 4) E(`${n}: mcq needs exactly 4 options`);
@@ -184,6 +185,8 @@ function validate(file) {
       str(q.model, `${n}.model`, 60); T(q.model, `${n}.model`, { hinglish: true });
     }
   });
+  const loose = (Array.isArray(m.quiz) ? m.quiz : []).filter((q) => q.concept === undefined).map((q) => q.id);
+  if (loose.length) W(`quiz: no concept named for ${loose.join(', ')}; the site then guesses it from the words of the question`);
   if (counts.mcq < 3) E(`quiz: need at least 3 mcq (got ${counts.mcq})`);
   if (counts.explain < 2) E(`quiz: need at least 2 explain (got ${counts.explain})`);
   if (counts.predict + counts.numeric < 1) W('quiz: no predict/numeric question (fine only for modules with no code or numbers)');

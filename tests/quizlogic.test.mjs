@@ -9,7 +9,9 @@ test('parseNumber', () => {
 });
 test('parseNumber: other ways a learner types a number', () => {
   const cases = [['₹1,50,000', 150000], ['150,000', 150000], ['1 50 000', 150000], ['1,50,000.50', 150000.5], ['80।', 80], ['80.', 80], ['1.5.', 1.5],
-    ['.5', 0.5], ['−3', -3], ['- 3', -3], ['0', 0], ['-0.0', 0], ['२० %', 20]];
+    ['.5', 0.5], ['−3', -3], ['- 3', -3], ['0', 0], ['-0.0', 0], ['२० %', 20],
+    // the full stop of a short form is no decimal point
+    ['Rs.500', 500], ['रु.500', 500], ['Rs.1,50,000', 150000], ['Rs.500.50', 500.5], ['रु.५००/-', 500], ['Ans.80', 80], ['Rs. .5', 0.5], ['₹.5', 0.5], ['-.5', -0.5]];
   for (const [text, want] of cases) assert.equal(parseNumber(text), want, text);
 });
 test('parseNumber gives null where the number is in doubt', () => {

@@ -76,9 +76,20 @@ module.exports = [{
     t.eq((await exp.locator('textarea').inputValue()).length, 4000, 'the box holds 4,000 characters');
     t.eq((await t.store('prog-p1m1')).explain[firstExplain.id].text.length, 4000, 'the draft is saved with 4,000 characters');
 
+    // The rubric by keyboard: Tab leads to a point, a ring shows which one, Space ticks it.
+    await exp.locator('textarea').fill('मेरे शब्दों में जवाब।');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const ring = () => page.evaluate(() => { const c = getComputedStyle(document.activeElement); return [document.activeElement.className, document.activeElement.checked, c.outlineStyle, c.outlineWidth]; });
+    t.eq(await ring(), ['check', false, 'solid', '3px'], 'the focused rubric box has a ring');
+    await page.keyboard.press('Space');
+    t.eq(await ring(), ['check', true, 'solid', '3px'], 'and keeps it when it is ticked');
+    for (const c of await exp.locator('.rubric .check').all()) await c.check();
+
     // Everything right but the first multiple-choice question. The number is typed in Hindi digits.
     for (const q of m.quiz) {
-      if (q === firstNumeric) continue;
+      if (q === firstNumeric || q === firstExplain) continue;
       await answer(page, q, q !== firstMcq);
       t.eq(await page.evaluate(() => !!document.activeElement.closest('.why')), true, `${q.id}: focus is on the feedback`);
     }
@@ -116,6 +127,14 @@ module.exports = [{
     await page.locator('.missed a[data-concept]').first().click();
     await page.waitForFunction(() => { const c = document.querySelector('.concept[id="c-c4"]'); return c && Math.abs(c.getBoundingClientRect().top) < 120; });
     t.ok(true, 'the concept Epoch is at the top of the screen');
+
+    // Coming back brings the result again, and nothing is saved a second time.
+    await page.goBack();
+    await page.waitForSelector('.score');
+    t.eq(await page.locator('.score').innerText(), score, 'the result is still there after its concept was read');
+    t.ok((await page.locator('.missed').innerText()).includes(why), 'with the missed question and its reason');
+    t.eq([await page.locator('#qz-log').count(), await page.locator('.row a[href="#journal"]').count()], [0, 1], 'the error log is known to be written');
+    t.eq(Object.keys((await t.store('prog-p1m1')).quiz).length, 1, 'still one attempt');
 
     await page.reload();
     await t.go('#m-p1m1-quiz');
@@ -162,6 +181,12 @@ module.exports = [{
     const kept = Object.values((await t.store('prog-p1m1')).quiz);
     t.eq(kept.length, 2, 'two attempts are kept');
     await t.shot('quiz-under-70');
+    // Reading first and writing the error log afterwards is the natural order: the result waits for it.
+    await page.locator('#qz-read a[data-concept]').first().click();
+    await page.waitForSelector('.concept');
+    await t.go('#today');
+    await t.go('#m-p1m1-quiz');
+    t.eq([await page.locator('.score').count(), await page.locator('.missed').count(), await page.locator('#qz-log').count()], [1, mcqs.length, 1], 'the result, its missed questions and the log button are back');
     await page.click('#qz-log');
     t.eq(Object.values((await t.store('journal-' + daysAgo(0).slice(0, 7))).entries).length, mcqs.length, 'one entry for each missed question');
     await page.click('#qz-again');
@@ -171,6 +196,27 @@ module.exports = [{
     await page.reload();
     await t.go('#m-p1m1-quiz');
     t.eq(await page.locator('.quiz-intro .note').count(), 0, 'the repeat is done');
+    t.eq(await page.locator('.score').count(), 0, 'and a new start of the page begins with the intro');
+  },
+}, {
+  // The kept result gives way to the intro when it no longer says what is true.
+  name: 'quiz-result-over',
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    const pass = async () => { for (const q of m.quiz) await answer(page, q, q !== firstMcq); await page.click('#qz-finish'); };
+    const back = async () => { await t.go('#m-p1m1-steps'); await t.go('#m-p1m1-quiz'); return [await page.locator('.score').count(), await page.locator('.quiz-intro .note').count()]; };
+    await t.go('#m-p1m1-quiz');
+    await page.click('#qz-start');
+    await pass();
+    t.eq(await back(), [1, 0], 'the result is kept');
+    await page.clock.fastForward(7 * 864e5);
+    t.eq(await back(), [0, 1], 'a week later the page is still open: the repeat is announced instead');
+    await page.click('#qz-start');
+    await pass();
+    t.eq(await back(), [1, 0], 'the result of the repeat is kept');
+    await page.evaluate(() => import('./js/store.js').then((s) => s.wipeAll()));
+    t.eq(await back(), [0, 0], 'after everything was erased the quiz starts from nothing');
   },
 }, {
   // No module file has a question with code yet that this flow could rely on, so one is put into the answer of the server.
@@ -199,6 +245,21 @@ module.exports = [{
     const [entry] = Object.values((await t.store('journal-' + daysAgo(0).slice(0, 7))).entries);
     t.ok(entry.text.includes(twin.code) && entry.text.includes('[6,10]'), 'the error log has the code and the answer given');
     t.ok(entry.cause.includes('[6, 10]') && entry.cause.includes('3 × 2 = 6') && !/[$`]/.test(entry.cause), 'and the reason as plain text');
+
+    // One missed question has a concept, the other has none: the short list says that it is not everything.
+    await page.click('#qz-again');
+    t.eq(await page.locator('.q[data-q]').count(), 3, 'a new attempt takes the place of the result');
+    await answer(page, predict);
+    await answer(page, twin, false);
+    await answer(page, firstMcq, false);
+    await page.click('#qz-finish');
+    const reads = (where) => page.locator(`${where} a`).evaluateAll((l) => l.map((a) => a.dataset.concept || a.textContent));
+    const both = [firstMcq.concept, 'इस module के बाक़ी concepts'];
+    t.eq(await reads('#qz-read'), both, 'under 70%: the known concept and the rest of the tab');
+    await t.shot('quiz-some-concepts');
+    await page.reload();
+    await t.go('#m-p1m1-quiz');
+    t.eq(await reads('.quiz-intro'), both, 'the intro names the same');
   },
 }, {
   // A new version was published in the middle of an attempt: the host hands the session back.

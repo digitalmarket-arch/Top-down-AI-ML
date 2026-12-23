@@ -254,6 +254,7 @@
  "quiz": [
   {
    "id": "q1",
+   "concept": "c4",
    "type": "mcq",
    "q": "`learn.fine_tune(3)` में 3 का क्या मतलब है?",
    "options": [
@@ -267,6 +268,7 @@
   },
   {
    "id": "q2",
+   "concept": "c6",
    "type": "mcq",
    "q": "Validation set को training से अलग क्यों रखा जाता है?",
    "options": [
@@ -280,6 +282,7 @@
   },
   {
    "id": "q3",
+   "concept": "c6",
    "type": "numeric",
    "q": "आपके पास 400 तस्वीरें हैं और `valid_pct=0.2` है। Validation set में कितनी तस्वीरें जाएँगी?",
    "answer": 80,
@@ -289,6 +292,7 @@
   },
   {
    "id": "q4",
+   "concept": "c5",
    "type": "numeric",
    "q": "Validation set में 80 तस्वीरें हैं और `error_rate` 0.05 छपा है। Model कितनी तस्वीरों पर ग़लत था?",
    "answer": 4,
@@ -298,6 +302,7 @@
   },
   {
    "id": "q5",
+   "concept": "c5",
    "type": "mcq",
    "q": "आपके model का error rate 2% है, पर घर की थाली में रखे समोसे की अपनी खींची तस्वीर पर वह बार-बार ग़लत जवाब देता है। सबसे संभावित कारण क्या है?",
    "options": [
@@ -311,6 +316,7 @@
   },
   {
    "id": "q6",
+   "concept": "c2",
    "type": "mcq",
    "q": "Pretrained model से शुरू करने का मुख्य फ़ायदा क्या है?",
    "options": [
@@ -324,6 +330,7 @@
   },
   {
    "id": "q7",
+   "concept": "c5",
    "type": "mcq",
    "q": "Training की table में `error_rate` 0.10 छपा है। इसका सही मतलब क्या है?",
    "options": [
@@ -337,6 +344,7 @@
   },
   {
    "id": "q8",
+   "concept": "c1",
    "type": "mcq",
    "q": "आपने सिर्फ़ समोसा और कचौड़ी पर train किया model जलेबी की तस्वीर पर चलाया। क्या होगा?",
    "options": [
@@ -350,6 +358,7 @@
   },
   {
    "id": "q9",
+   "concept": "c3",
    "type": "explain",
    "q": "अपने शब्दों में लिखिए: training के दौरान model के अंदर क्या बदलता है, और prediction के समय क्या नहीं बदलता?",
    "rubric": [
@@ -362,6 +371,7 @@
   },
   {
    "id": "q10",
+   "concept": "c2",
    "type": "explain",
    "q": "किसी ऐसे दोस्त को समझाइए जो coding नहीं जानता: सिर्फ़ 200 तस्वीरों से आपका model कैसे सीख गया, जबकि सुना जाता है कि AI को लाखों तस्वीरें चाहिए?",
    "rubric": [

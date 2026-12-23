@@ -239,6 +239,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .step:first-child { border-top: 0; }
 .step-h { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 13px 0; }
 .check { appearance: none; -webkit-appearance: none; width: 30px; height: 30px; margin: 1px 0 0; border: 2px solid var(--ink); border-radius: 3px; background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: none; }
+.check:focus-visible { outline: 3px solid var(--genda); } /* `input:focus` above takes the ring away */
 .check:checked { background: var(--mor); border-color: var(--mor); }
 .check:checked::after { content: ""; width: 14px; height: 8px; border-left: 3px solid #fff; border-bottom: 3px solid #fff; transform: translateY(-2px) rotate(-45deg); }
 .step-t { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }

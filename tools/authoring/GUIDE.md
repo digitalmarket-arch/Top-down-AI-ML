@@ -140,8 +140,8 @@ Not allowed: raw HTML, URLs, images, tables, headings (`#`), the dollar symbol f
     {"id": "m1", "topic": "…", "need": "…", "explain": "…",
      "res": "resource-id", "part": "…", "handTask": "…", "answer": "…"}
   ],
-  "quiz": [                     // 8-12 questions
-    {"id": "q1", "type": "mcq", "q": "…", "options": ["…", "…", "…", "…"], "answer": 1, "why": "…"},
+  "quiz": [                     // 8-12 questions; "concept" as in cards
+    {"id": "q1", "concept": "c1", "type": "mcq", "q": "…", "options": ["…", "…", "…", "…"], "answer": 1, "why": "…"},
     {"id": "q2", "type": "predict", "q": "…", "code": "print(2 ** 3)", "answer": "8", "why": "…"},
     {"id": "q3", "type": "numeric", "q": "…", "answer": 80, "tolerance": 0, "unit": "तस्वीरें", "why": "…"},
     {"id": "q4", "type": "explain", "q": "…", "rubric": ["…", "…", "…"], "model": "…"}
@@ -167,6 +167,9 @@ Field rules:
   misconceptions; `why` says why the right one is right and why the tempting wrong one is wrong); at least 2
   `explain` (3-5 rubric points and a model answer); `predict` or `numeric` questions wherever the module has
   code or numbers (at least 2 in such modules).
+  - `concept`: the id of the one concept in this module to read again after a wrong answer. The result page links
+    to it. Leave it out only when no concept of the module fits; the site then looks for concept terms in the
+    question and, if it finds none, links to the whole concepts tab.
   - `predict`: `code` must be pure Python 3 standard library or NumPy only, under 15 lines, deterministic.
     `answer` is the exact printed output. **Run it.**
   - `numeric`: `answer` is a number; `tolerance` is the absolute tolerance; compute it with Python.

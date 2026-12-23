@@ -9,6 +9,12 @@ import { parseNumber, gradeNumeric, normOutput, gradePredict, gradeExplain, opti
 const EXPLAIN_MAX = 4000;
 const PASS = 0.7; // under this the concepts to read again are named before the repeat
 
+/**
+ * The attempt finished last: { mid, t, done, logged }. It lives as long as the open page and is not stored, so that a
+ * learner who follows a link of the result can come back to it.
+ */
+let finished = null;
+
 // ---------- text helpers ----------
 
 /** Mini-markdown as plain text, for the diary, which shows entries as they were typed. */
@@ -66,10 +72,12 @@ const conceptLinks = (m, questions) => {
   const found = new Set(questions.flatMap((q) => conceptsOf(m, q)));
   return m.concepts.filter((c) => found.has(c)).map((c, i) => [i ? ', ' : '', conceptLink(m, c)]);
 };
-/** What to read again after these questions went wrong: their concepts, or the whole tab when no concept is known. */
+/** What to read again after these questions went wrong: their concepts, and the whole tab for those whose concept is not known. */
 const toRead = (m, questions) => {
   const links = conceptLinks(m, questions);
-  return links.length ? links : h('a', { href: `#m-${m.id}-concepts`, text: 'इस module के concepts' });
+  const tab = (text) => h('a', { href: `#m-${m.id}-concepts`, text });
+  if (!links.length) return tab('इस module के concepts');
+  return questions.every((q) => conceptsOf(m, q).length) ? links : [links, ' और ', tab('इस module के बाक़ी concepts')];
 };
 
 // ---------- the view ----------
@@ -77,11 +85,18 @@ const toRead = (m, questions) => {
 export function renderQuiz(body, m) {
   let onIntro = false;
   const attempt = () => (session.quiz && session.quiz.mid === m.id ? session.quiz : null);
+  /** The kept result, unless its attempt has been erased since or the quiz is due again. */
+  const result = () => {
+    const due = quizDue(m.id);
+    const stands = finished && finished.mid === m.id && quizAttempts(m.id).some((a) => a.t === finished.t) && !(due && due.due <= dayKey());
+    return stands ? finished : null;
+  };
 
   /** After the learner's own action: put the focus and the screen on what that action brought. */
   const show = (el, block = 'nearest') => { el.focus({ preventScroll: true }); el.scrollIntoView({ block }); };
 
   function start() {
+    finished = null;
     session.quiz = { mid: m.id, n: quizAttempts(m.id).length, done: {} };
     drawQuestions();
     show($('.q', body), 'start');
@@ -92,7 +107,7 @@ export function renderQuiz(body, m) {
     onIntro = true;
     const past = quizAttempts(m.id).reverse();
     const due = quizDue(m.id);
-    const last = past.length ? conceptLinks(m, m.quiz.filter((q) => (past[0].wrong || []).includes(q.id))) : [];
+    const last = past.length ? m.quiz.filter((q) => (past[0].wrong || []).includes(q.id)) : [];
     clear(body).append(h('div', { class: 'quiz-intro' },
       due && due.due <= dayKey() ? h('div', { class: 'note' }, h('b', { text: 'इस quiz को दोहराने का दिन आ गया है। ' }), 'पहली बार के एक हफ़्ते बाद दोबारा करने से पता चलता है कि कौन-सी बात सच में याद रही।') : null,
       h('h2', { text: `${m.quiz.length} सवाल` }),
@@ -102,7 +117,7 @@ export function renderQuiz(body, m) {
       past.length ? h('section', null,
         h('h3', { class: 'sub', text: 'पहले के नतीजे' }),
         h('ul', { class: 'attempts num' }, past.map((a) => h('li', { text: `${fmtDate(a.day || dayKey(a.t))}: ${a.score}/${a.total}` }))),
-        last.length ? h('p', { class: 'small' }, 'पिछली बार इनसे जुड़े सवालों में चूक हुई थी: ', last) : null,
+        last.length ? h('p', { class: 'small' }, 'पिछली बार इनसे जुड़े सवालों में चूक हुई थी: ', toRead(m, last)) : null,
         due && due.due > dayKey() ? h('p', { class: 'small muted', text: `यही quiz ${fmtDate(due.due)} को Revision में लौटेगा।` }) : null) : null));
   }
 
@@ -111,7 +126,7 @@ export function renderQuiz(body, m) {
 
   function drawQuestions() {
     onIntro = false;
-    const finish = h('button', { class: 'btn primary', type: 'button', id: 'qz-finish', text: 'नतीजा देखिए', onclick: drawResult });
+    const finish = h('button', { class: 'btn primary', type: 'button', id: 'qz-finish', text: 'नतीजा देखिए', onclick: complete });
     const count = h('p', { class: 'muted num', 'aria-live': 'polite' });
     const update = () => {
       const n = checked();
@@ -240,16 +255,27 @@ export function renderQuiz(body, m) {
   };
 
   // ---------- after an attempt ----------
-  function drawResult() {
+  const missedIn = (done) => m.quiz.filter((q) => !done[q.id].ok);
+
+  /** The end of an attempt: save it once, then show it. */
+  function complete() {
     const { done } = attempt();
-    const missed = m.quiz.filter((q) => !done[q.id].ok);
-    const total = m.quiz.length;
-    const score = total - missed.length;
+    const wrong = missedIn(done).map((q) => q.id);
     const step = m.stages.flatMap((s) => s.steps).find((s) => s.type === 'quiz');
     delete session.quiz;
-    addQuizAttempt(m.id, { score, total, wrong: missed.map((q) => q.id) });
+    addQuizAttempt(m.id, { score: m.quiz.length - wrong.length, total: m.quiz.length, wrong });
     if (step) setStep(m.id, step.id, true);
+    finished = { mid: m.id, t: quizAttempts(m.id).at(-1).t, done, logged: false };
+    drawResult();
+    show($('.score', body), 'center');
+  }
 
+  /** Draws `finished` and saves nothing: it runs again when the learner comes back to the result. */
+  function drawResult() {
+    const { done } = finished;
+    const missed = missedIn(done);
+    const total = m.quiz.length;
+    const score = total - missed.length;
     const due = quizDue(m.id);
     const top = h('div', { class: 'score', tabindex: '-1' },
       h('b', { text: `${score}/${total}` }),
@@ -258,10 +284,9 @@ export function renderQuiz(body, m) {
       score / total < PASS ? h('div', { class: 'note', id: 'qz-read' }, h('b', { text: 'Quiz दोहराने से पहले फिर से पढ़िए: ' }), toRead(m, missed)) : null,
       due ? h('p', { class: 'muted', text: `यही quiz ${fmtDate(due.due)} को Revision में लौटेगा, ताकि पता चले कि क्या याद रहा।` }) : null,
       h('div', { class: 'row' },
-        missed.length ? logButton(missed, done) : null,
+        missed.length ? logButton(missed) : null,
         h('button', { class: 'btn quiet', type: 'button', id: 'qz-again', text: 'फिर से कीजिए', onclick: start })),
       missed.length ? h('section', { class: 'sec' }, h('h2', { text: 'जहाँ चूक हुई' }), h('div', { class: 'qlist' }, missed.map((q) => missedQuestion(q, done[q.id])))) : null].filter(Boolean));
-    show(top, 'center');
   }
 
   function missedQuestion(q, d) {
@@ -277,11 +302,14 @@ export function renderQuiz(body, m) {
   }
   const leftOut = (q, d) => q.rubric.filter((_, k) => !d.ticks.includes(k));
 
-  function logButton(missed, done) {
+  /** Writes the missed questions to the error log, once: after that it is a link to them. */
+  function logButton(missed) {
+    const link = h('a', { class: 'btn', href: '#journal', text: 'डायरी में error log देखिए' });
+    if (finished.logged) return link;
     const button = h('button', { class: 'btn primary', type: 'button', id: 'qz-log', text: missed.length === 1 ? 'इसे error log में लिखिए' : `ये ${missed.length} ग़लतियाँ error log में लिखिए`, onclick: () => {
-      for (const q of missed) saveEntry(logEntry(q, done[q.id]));
+      for (const q of missed) saveEntry(logEntry(q, finished.done[q.id]));
+      finished.logged = true;
       toast('Error log में लिख दिया।');
-      const link = h('a', { class: 'btn', href: '#journal', text: 'डायरी में error log देखिए' });
       button.replaceWith(link);
       link.focus({ preventScroll: true });
     } });
@@ -300,7 +328,7 @@ export function renderQuiz(body, m) {
     };
   }
 
-  if (attempt()) drawQuestions(); else drawIntro();
+  if (attempt()) drawQuestions(); else if (result()) drawResult(); else drawIntro();
   // Only the intro shows saved data; an attempt or a result is never redrawn under the learner's hands.
   return bus.on('data', (id) => { if (onIntro && (id === '*' || id === 'prog-' + m.id)) drawIntro(); });
 }

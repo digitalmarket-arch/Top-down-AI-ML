@@ -1,7 +1,8 @@
 // Grading of the module quiz. Pure functions: no DOM, no storage.
 
 // Digits joined by commas or spaces only where a thousands separator can stand (1,50,000 or 150,000), then decimals.
-const NUMBER = /\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)(?:\.\d+)?|\d{1,3}(?: \d{2,3})* \d{3}(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g;
+// A number may start with its point (.5), but not right after a letter: the point in Rs.500 ends the short form.
+const NUMBER = /\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)(?:\.\d+)?|\d{1,3}(?: \d{2,3})* \d{3}(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|(?<![\p{L}\p{M}\d])\.\d+/gu;
 
 /** The one number in what the learner typed (`१,५०,०००`, `20%`, `80 तस्वीरें`), or null when there is none or more than one. */
 export function parseNumber(text) {
