@@ -1,4 +1,4 @@
-// Today: one session planned from what is due and what comes next.
+// Today: the day's work, planned from what is due and what comes next.
 import { h, clear, bus, dayKey, dayNum, addDays, fmtDate, fmtWeekday, fmtMin, fmtWd, fmtMonth, toast } from '../core.js';
 import { STAGES, STEP_TYPE, settings, nextSteps, stepsDoneOn, repeatsDoneOn, cardCounts, dueWork, activity, mod, setStep, streak, week, overall, forecast, phaseOf, currentModule, weeklyMinutes, saveEntry, journalEntries, progress, rebuildMinutes, REBUILD_GAPS } from '../course.js';
 import { QUIZ_REPEAT, WEEKLY_REVIEW } from '../plan.js';
@@ -111,7 +111,7 @@ export function today(el) {
       if (todayAct.cards) items[0].dataset.done = '1';
     }
     if (plan.review.state === 'open' && !short) {
-      const less = plan.review.time < WEEKLY_REVIEW ? ' आज समय कम है, इसलिए इसे छोटा रखिए।' : s.weekend ? ' इसका समय weekend के लंबे session से है, रोज़ के समय से नहीं।' : '';
+      const less = plan.review.time < WEEKLY_REVIEW ? ' आज समय कम है, इसलिए इसे छोटा रखिए।' : s.weekend ? ' इसका समय weekend के अलग वाले समय में से है, रोज़ के समय में से नहीं।' : '';
       row(fmtMin(plan.review.time), h('h3', { text: 'हफ़्ते का review' }),
         h('p', { text: `पहले बिना कुछ देखे याद कीजिए कि इस हफ़्ते क्या-क्या किया, फिर लिखिए: क्या बना, कहाँ अटके और अगले हफ़्ते का एक लक्ष्य। शनिवार या रविवार, एक बार काफ़ी है।${less}` }),
         h('a', { class: 'btn small', href: '#journal', text: 'Review लिखिए', onclick: () => uiSet('jform', 'weekly') }));
@@ -200,12 +200,12 @@ export function today(el) {
       : `आपका रोज़ का समय ${fmtMin(s.minutes)} है: पहले Revision, फिर नया काम, आख़िर में डायरी।`;
     const page = h('div', { class: 'page' },
       h('div', { class: 'head', style: { '--p': String(Math.min(1, todayAct.min / Math.max(10, target - 15))) } }, h('div', { class: 'fill' }),
-        h('h1', { text: 'आज का session' }),
+        h('h1', { text: 'आज का काम' }),
         h('p', { class: 'lede', text: `${fmtWeekday(day)}, ${fmtDate(day)}। ${lede}` }),
         h('div', { class: 'row', style: { 'margin-top': '14px' } },
-          h('button', { class: 'btn small' + (short ? ' primary' : ''), type: 'button', id: 'td-short', 'aria-pressed': String(short), text: short ? 'पूरा session दिखाइए' : 'आज सिर्फ़ 15 मिनट हैं', onclick: () => { uiSet('minday:' + day, short ? 0 : 1); keepFocus(el, draw); } }),
-          s.onboarded ? null : h('button', { class: 'btn small', type: 'button', text: 'अपनी रफ़्तार चुनिए', onclick: () => bus.emit('onboard') }))),
-      h('div', { class: 'today' }, h('ol', { class: 'plan' }, items), side));
+          h('button', { class: 'btn small' + (short ? ' primary' : ''), type: 'button', id: 'td-short', 'aria-pressed': String(short), text: short ? 'पूरा काम दिखाइए' : 'आज सिर्फ़ 15 मिनट हैं', onclick: () => { uiSet('minday:' + day, short ? 0 : 1); keepFocus(el, draw); } }),
+          s.onboarded ? null : h('button', { class: 'btn small', type: 'button', id: 'td-pace', text: 'अपनी रफ़्तार चुनिए', onclick: () => bus.emit('onboard') }))),
+      h('div', { class: 'today' }, h('ol', { class: 'plan', id: 'td-plan', tabindex: '-1', 'aria-label': 'आज का काम' }, items), side));
     clear(el).append(page);
   };
   draw();

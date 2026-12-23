@@ -1,4 +1,4 @@
-// Today: the rows of a session, the short day, the weekly review, ticking, and the page of a module not written yet
+// Today: the rows of a day, the short day, the weekly review, ticking, and the page of a module not written yet
 // (spec B6.9; defects V5, V25, V27), and a full day: what it holds, and that doing the work never makes it longer.
 const index = require('../../../site/data/index.json');
 
@@ -18,6 +18,8 @@ const at = (page, day) => page.clock.setFixedTime(new Date(day + 'T10:00:00'));
 const title = (id) => index.modules[id].title;
 const step = (id, sid) => index.modules[id].steps.find((s) => s[0] === sid)[4];
 const focused = (page) => page.evaluate(() => document.activeElement.id);
+/** A click with the pause of someone who reads: a click right after another one counts as the second half of a double click. */
+const press = async (page, sel) => { await page.waitForTimeout(450); await page.locator(sel).click(); };
 
 module.exports = [
   {
@@ -42,6 +44,7 @@ module.exports = [
 
       // The review row opens the diary with its kind, and is gone after the entry. Its minutes are spent.
       const before = (await plan(page)).filter((r) => r[1] !== 'हफ़्ते का review');
+      await page.waitForTimeout(450); // a click right after another one counts as its second half
       await weekly.locator('a').click();
       await page.getByLabel('इस हफ़्ते क्या बना').fill('पहला module पूरा हुआ।');
       t.ok(/#journal$/.test(page.url()), 'the review row leads to the diary');
@@ -181,7 +184,7 @@ module.exports = [
 
       await page.evaluate(() => import('./js/course.js').then((c) => c.addQuizAttempt('p0m1', { score: 2, total: 2, wrong: [] })));
       t.eq(await plan(page), [...before.slice(0, 2).map((r) => [...r.slice(0, 2), 'done']), ...before.slice(2)], 'the same after the quiz');
-      for (const id of await page.locator('.plan input[type="checkbox"]').evaluateAll((all) => all.map((x) => x.id))) await page.locator('#' + id).click();
+      for (const id of await page.locator('.plan input[type="checkbox"]').evaluateAll((all) => all.map((x) => x.id))) await press(page, '#' + id);
       t.eq(await asked(page), 5, 'after the steps only the diary is left: the day comes to an end');
 
       await at(page, '2026-12-29');
@@ -202,12 +205,34 @@ module.exports = [
       t.eq(await plan(page), rows, 'the hour is used up: the second step of 35 minutes is begun');
       t.ok((await page.locator('.plan li', { hasText: s2 }).innerText()).includes('पूरा step 35 मिनट का है; आज जितना हो पाए'), 'and the row says so');
       await t.shot('today-begin');
-      await page.locator('#td-p1m2-s1').click();
+      await press(page, '#td-p1m2-s1');
       t.eq(await plan(page), [[...rows[0].slice(0, 2), 'done'], ...rows.slice(1)], 'after the first step the second is still to be begun');
       t.ok(!(await page.locator('.plan').innerText()).includes('पूरा हुआ'), 'the new work is not called finished while half of the hour is left');
-      await page.locator('#td-p1m2-s2').click();
+      await press(page, '#td-p1m2-s2');
       t.ok((await page.locator('.plan').innerText()).includes('आज का नया काम पूरा हुआ'), 'after the second it is');
       t.eq(await asked(page), 5, 'and only the diary is left');
+    },
+  },
+  {
+    // In the lessons a session is the running computer of a notebook. For the learner's own sitting the pages use Hindi.
+    name: 'today-words',
+    async run(page, t) {
+      const said = async (where) => t.ok(!/session/i.test(await page.locator('body').innerText()), `${where} does not call the learner's time a session`);
+      await at(page, DUE);
+      for (const route of ['#home', '#today', '#review', '#journal', '#prefs', '#method', '#tools']) {
+        await t.go(route);
+        if (route === '#home') await page.evaluate(() => { document.querySelectorAll('.pace-out').forEach((x) => x.remove()); }); // the phases are course content
+        await said(route);
+      }
+      await t.go('#today');
+      t.eq([await page.locator('h1').innerText(), await page.title()], ['आज का काम', 'आज का काम | AI साधना'], 'Today is named for the work');
+      await page.locator('#td-pace').click();
+      await said('the pace dialog');
+      await page.getByRole('button', { name: 'आज का काम देखिए' }).click();
+      await press(page, '#td-short');
+      t.eq(await page.locator('#td-short').innerText(), 'पूरा काम दिखाइए', 'the button of the short day');
+      await t.go('#home');
+      t.eq(await page.locator('.hero a.btn.primary').innerText(), 'आज का काम खोलिए', 'the way in from the start page');
     },
   },
   ...[30, 45, 60, 90, 120].map((day) => ({

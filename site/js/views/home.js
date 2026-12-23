@@ -59,7 +59,7 @@ function paceBlock() {
     h('div', { class: 'form' },
       seg('pace-min', 'रोज़ कितना समय', MIN_OPTS, s.minutes, pick('minutes')),
       seg('pace-days', 'हफ़्ते में कितने दिन', DAY_OPTS, s.days, pick('days')),
-      seg('pace-wk', 'Weekend पर अलग से लंबा session', WEEKEND_OPTS, s.weekend, pick('weekend')),
+      seg('pace-wk', 'Weekend पर अलग से लंबा समय', WEEKEND_OPTS, s.weekend, pick('weekend')),
       note),
     out);
 }
@@ -77,14 +77,14 @@ export function openOnboarding() {
   const date = h('input', { type: 'date', id: 'ob-start', value: s.start, oninput: (e) => { s.start = e.target.value || dayKey(); } });
   const dialog = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ob-h' },
     h('h2', { id: 'ob-h', text: 'अपनी रफ़्तार चुनिए' }),
-    h('p', { class: 'muted', text: 'इसी से रोज़ का session और पूरे course की तारीख़ें बनती हैं। यह बाद में Settings से कभी भी बदल सकते हैं।' }),
+    h('p', { class: 'muted', text: 'इसी से रोज़ का काम और पूरे course की तारीख़ें बनती हैं। यह बाद में Settings से कभी भी बदल सकते हैं।' }),
     h('div', { class: 'form' },
       seg('ob-min', 'रोज़ कितना समय', MIN_OPTS, s.minutes, (v) => { s.minutes = v; }),
       seg('ob-days', 'हफ़्ते में कितने दिन', DAY_OPTS, s.days, (v) => { s.days = v; }),
-      seg('ob-wk', 'Weekend पर अलग से लंबा session', WEEKEND_OPTS, s.weekend, (v) => { s.weekend = v; }),
+      seg('ob-wk', 'Weekend पर अलग से लंबा समय', WEEKEND_OPTS, s.weekend, (v) => { s.weekend = v; }),
       h('label', { class: 'field' }, h('span', { text: 'किस दिन से शुरू' }), date),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', type: 'button', text: 'आज का session बनाइए', onclick: save }),
+        h('button', { class: 'btn primary', type: 'button', text: 'आज का काम देखिए', onclick: save }),
         h('button', { class: 'btn quiet', type: 'button', text: 'अभी नहीं', onclick: () => close() }))));
   const close = openModal(dialog);
 }
@@ -105,9 +105,9 @@ export function home(el) {
     h('section', { class: labSlot ? 'hero' : 'hero solo' },
       h('div', { class: 'hero-text' },
         h('h1', null, h('span', { text: 'पहले बनाइए,' }), ' ', h('span', { text: 'फिर समझिए।' })),
-        h('p', { class: 'lede' }, 'AI साधना एक top-down course है। हर module में आप पहले एक ', h('b', { text: 'चलता हुआ model' }), ' बनाते हैं, फिर उसे खोलकर समझते हैं, और आख़िर में खाली notebook से खुद दोबारा बनाते हैं। शून्य से शुरू, अपने GPT तक, और उसके आगे।'),
+        h('p', { class: 'lede' }, 'AI साधना एक top-down course है। हर module में आप पहले एक ', h('b', { text: 'चलता हुआ model' }), ' बनाते हैं, फिर उसे खोलकर समझते हैं, और आख़िर में ख़ाली पन्ने या ख़ाली notebook से खुद दोबारा बनाते हैं। शून्य से शुरू, अपने GPT तक, और उसके आगे।'),
         h('div', { class: 'row' },
-          started ? h('a', { class: 'btn primary', href: '#today', text: 'आज का session खोलिए' }) : h('button', { class: 'btn primary', type: 'button', text: 'आज से शुरू कीजिए', onclick: openOnboarding }),
+          started ? h('a', { class: 'btn primary', href: '#today', text: 'आज का काम खोलिए' }) : h('button', { class: 'btn primary', type: 'button', text: 'आज से शुरू कीजिए', onclick: openOnboarding }),
           h('a', { class: 'btn', href: '#roadmap', text: 'पूरा Roadmap देखिए' }))),
       labSlot,
       facts),
@@ -132,8 +132,8 @@ export function home(el) {
     h('section', { class: 'sec' },
       h('h2', { text: 'याद कैसे रहेगा' }),
       h('ul', { class: 'md' },
-        h('li', { text: 'हर session के पहले 10 मिनट Revision: cards ठीक उस दिन लौटते हैं जब आप उन्हें भूलने वाले होते हैं।' }),
-        h('li', { text: 'हर project खाली notebook से दोबारा: 2 दिन, 1 हफ़्ते, 1 महीने और 3 महीने बाद।' }),
+        h('li', { text: 'हर दिन के पहले 10 मिनट Revision: cards ठीक उस दिन लौटते हैं जब आप उन्हें भूलने वाले होते हैं।' }),
+        h('li', { text: 'हर project ख़ाली पन्ने या ख़ाली notebook से दोबारा: 2 दिन, 1 हफ़्ते, 1 महीने और 3 महीने बाद।' }),
         h('li', { text: 'हर module का quiz एक हफ़्ते बाद फिर आता है, बिना notes और बिना AI के।' }),
         h('li', { text: 'AI tutor सिर्फ़ इशारा देता है, हल नहीं; हर line आप खुद type करते हैं।' })),
       h('p', null, h('a', { href: '#method', text: 'इस तरीके के पीछे का शोध पढ़िए' }))),

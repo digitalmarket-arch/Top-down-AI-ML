@@ -133,7 +133,7 @@ const onboarding = {
     // Settings saved elsewhere while this page is open: they win over the calculator.
     await start.click();
     await page.click('#ob-min-45');
-    await page.getByRole('button', { name: 'आज का session बनाइए' }).click();
+    await page.getByRole('button', { name: 'आज का काम देखिए' }).click();
     await page.waitForFunction(() => location.hash === '#today' && document.activeElement.id === 'main');
     const saved = (await t.store('meta')).settings;
     t.eq(Object.keys(saved).sort(), ['days', 'minutes', 'onboarded', 'start', 'weekend'], 'V8: only its own settings are saved, not the theme or the cards');

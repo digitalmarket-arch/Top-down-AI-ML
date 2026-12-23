@@ -135,7 +135,7 @@ button मिलेगा।
 - **Patch file:** code के तैयार बदलावों की एक file, जिसे एक command से लगाया जाता है।
 - **Usage:** आपके Claude plan में तय समय के भीतर जितना काम Claude से लिया जा सकता है, उसकी गिनती।
 - **FSRS:** cards की अगली तारीख़ तय करने का तरीका: जो card आसान लगा वह देर से लौटता है, जो मुश्किल लगा वह जल्दी।
-- **Rebuild:** module का मुख्य काम खाली notebook से, बिना देखे, दोबारा बनाना।
+- **Rebuild:** module का मुख्य काम ख़ाली पन्ने या ख़ाली notebook से, बिना देखे, दोबारा बनाना।
 - **Checkpoint:** phase के अंत की बिना-AI वाली जाँच।
 
 ---
@@ -474,8 +474,9 @@ A forecast is not a schedule: real due dates come from `rebuildDue` and `quizDue
 
 Every view follows the view contract in the reference, section 1: fill `el`, replace rather than add, return a
 cleanup function, subscribe to `bus` for its own documents. Text is Hinglish and follows the voice rules in
-`GUIDE.md` (आप; short sentences; no hype, emoji or exclamation marks; `।`). Ids named below are fixed, because
-the smoke test uses them.
+`GUIDE.md` (आप; short sentences; no hype, emoji or exclamation marks; `।`). The learner's own sitting is never
+called a "session" ("आज का काम", "लंबा समय"): in the lessons that word means the running computer of a notebook.
+Ids named below are fixed, because the smoke test uses them.
 
 **B6.1 Quiz: `renderQuiz(body, m)` in `views/quiz.js`; helpers in `quizlogic.js`.**
 
@@ -523,7 +524,9 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 
 **B6.3 Revision: `review(el)` in `views/review.js`.**
 
-- Head counts (`.queues`): cards for today (`cardCounts().now`), rebuild repeats due, quiz repeats due.
+- Head counts (`.queues`): cards for today (`cardCounts().now`), rebuild repeats due, quiz repeats due. All that
+  wait are counted; since Today asks for one of each kind a day, with more than one the count says "बाक़ी हैं; एक दिन में
+  एक काफ़ी है", and a line above the list says that the longest waiting one is at its top.
 - Card session (`.flash`): `buildQueue()`; front, `#rv-show` ("जवाब दिखाइए"), back, four buttons
   `.rate button[data-g="1".."4"]` (फिर से, मुश्किल, ठीक, आसान), each with its next interval from
   `srs.preview(card, elapsed)` through `fmtIvl`. Keys: Space or Enter shows the answer, 1 to 4 rate.

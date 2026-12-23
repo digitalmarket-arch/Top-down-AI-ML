@@ -46,6 +46,7 @@ const address = {
     const box = await st('s3').boundingBox();
     t.ok(box.y >= 0 && box.y < 400, `which is on the screen (${box.y})`);
     t.ok(await st('s3').locator('.step-t').evaluate((el) => el === document.activeElement), 'with the focus on its title');
+    await page.waitForTimeout(450); // a click right after another one counts as its second half
     await page.locator('#cb-p1m1-s2').click();
     t.eq(await page.locator('#cb-p1m1-s2').isChecked(), false, 'a tick can be taken back');
 
@@ -288,4 +289,20 @@ const opened = [{ width: 390, height: 844 }, { width: 1280, height: 800 }].map((
   },
 }));
 
-module.exports = [address, phone, labs, work, twice, ...opened];
+// Rebuilding is work on paper as often as in a notebook, and concepts are read when a step asks for them.
+const wording = {
+  name: 'module-wording',
+  async run(page, t) {
+    await t.go('#m-p0m1-steps');
+    t.eq(await page.locator('.stage .what').nth(3).innerText(), 'ख़ाली पन्ने या ख़ाली notebook से, बिना देखे और बिना AI के, दोबारा बनाइए।', 'the fourth stage names paper too');
+    await t.go('#m-p0m1-concepts');
+    t.ok((await visible(page)).includes('जब कोई कदम इनमें से किसी को पढ़ने को कहे, तब पढ़िए'), 'the concepts say when they are read');
+    for (const route of ['#home', '#method']) {
+      await t.go(route);
+      const said = (await visible(page)).split('।').filter((s) => /[खख़]़?ाली notebook/.test(s) && !/पन्न|GPT|type|सबूत/.test(s));
+      t.eq(said, [], `${route}: nothing says that a rebuild always needs a notebook`);
+    }
+  },
+};
+
+module.exports = [address, phone, labs, work, twice, ...opened, wording];

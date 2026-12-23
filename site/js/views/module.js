@@ -191,7 +191,7 @@ export async function moduleView(el, route) {
 
   // ---------- concepts ----------
   const concepts = () => {
-    body.append(h('p', { class: 'muted', style: { 'max-width': '68ch' }, text: 'ये इस module के मुख्य विचार हैं। इन्हें steps करने के बाद पढ़िए; तब हर बात किसी ऐसी चीज़ से जुड़ेगी जो आपने खुद चलाकर देखी है।' }));
+    body.append(h('p', { class: 'muted', style: { 'max-width': '68ch' }, text: 'ये इस module के मुख्य विचार हैं। जब कोई कदम इनमें से किसी को पढ़ने को कहे, तब पढ़िए; तब हर बात ऐसी चीज़ से जुड़ेगी जो आपने खुद चलाकर देखी है।' }));
     for (const c of m.concepts) {
       const sec = h('article', { class: 'concept', id: `c-${c.id}` },
         h('h3', null, c.term, h('small', { text: c.hi })),

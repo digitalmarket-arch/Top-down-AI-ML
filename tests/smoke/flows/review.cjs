@@ -167,6 +167,8 @@ module.exports = [
       await page.locator('#rv-show').waitFor();
       t.eq(await page.locator('.queues .big').allInnerTexts(), ['2', '1', '0'], 'cards, rebuilds and quizzes due today');
       const rows = await page.locator('.duelist li').allInnerTexts();
+      t.eq(await page.locator('.queues p').allInnerTexts(), ['1 दोहराने का, 1 नया', 'बाक़ी है', 'आज कोई नहीं'], 'one rebuild is waiting');
+      t.eq(await page.getByText('एक दिन में एक').count(), 0, 'with one there is nothing to choose from');
       t.eq(rows.length, 3, 'what comes in the next 7 days is listed, a rebuild in 8 days is not');
       t.ok(rows[2] && rows[2].includes('7 दिन बाद'), `the last one is a week away: ${rows[2]}`);
       t.ok(rows[0] && rows[0].includes('2 दिन से बाक़ी'), `an overdue rebuild says since when: ${rows[0]}`);
@@ -195,6 +197,25 @@ module.exports = [
     },
   },
   {
+    // Several repeats are waiting. Today asks for one rebuild and one quiz a day, and Revision must not ask for more.
+    name: 'review-due-many',
+    viewport: { width: 390, height: 844 },
+    state: {
+      [DOC + 'prog-p0m1']: { u: 1, steps: rebuilt('2026-12-15', 'p0m1'), quiz: { 1: { u: 1, score: 7, total: 10, day: '2026-12-16', wrong: [] } } },
+      [DOC + 'prog-p0m2']: { u: 1, steps: rebuilt('2026-12-10', 'p0m2') },
+      [DOC + 'prog-p0m3']: { u: 1, steps: rebuilt('2026-12-18', 'p0m3') },
+    },
+    async run(page, t) {
+      await page.clock.setFixedTime(new Date(2026, 11, 23, 10, 0));
+      await t.go('#review');
+      t.eq(await page.locator('.queues .big').allInnerTexts(), ['0', '3', '1'], 'three rebuilds and a quiz');
+      t.eq(await page.locator('.queues p').allInnerTexts(), ['अभी कोई जुड़ा नहीं', 'बाक़ी हैं; एक दिन में एक काफ़ी है', 'बाक़ी है'], 'they are waiting, and one a day is enough');
+      t.eq(await page.locator('.duelist a').evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['#m-p0m2-rebuild', '#m-p0m1-rebuild', '#m-p0m3-rebuild', '#m-p0m1-quiz'], 'the longest waiting one is the first of the list');
+      t.ok((await page.locator('.sec', { has: page.locator('.duelist') }).innerText()).includes('जो सबसे ज़्यादा दिन से बाक़ी है, वह सबसे ऊपर है'), 'which says so');
+      await t.shot('review-due-many');
+    },
+  },
+  {
     name: 'review-short-day',
     state: {
       [DOC + 'meta']: { u: 1, settings: { newCards: { u: 1, v: 12 } } },
@@ -210,6 +231,7 @@ module.exports = [
         await page.keyboard.press('4');
       }
       const end = await text(page, '#rv-end');
+      t.ok(end.startsWith('अभी के cards पूरे हुए') && end.includes('आज के काम पर लौटिए'), `the summary says that these cards are done: ${end}`);
       t.ok(end.includes('10 cards'), `a short day stops after ten cards: ${end}`);
       t.eq(await count(page), '2', 'the head still counts the rest');
       await page.locator('#rv-more').click();
