@@ -265,23 +265,9 @@ const phone = {
     });
     t.eq(rings, [], 'every focus ring has room inside its entry');
 
-    const firstSeen = () => page.evaluate(() => { const el = [...document.querySelectorAll('.res')].find((x) => x.getBoundingClientRect().bottom > 100); return el && { id: el.dataset.id, top: Math.round(el.getBoundingClientRect().top) }; });
     await page.locator('.res').nth(150).evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await settle(page);
     t.ok(Math.abs((await boxOf(page.locator('.res').nth(150))).top) <= 2, 'jumping to an entry far below arrives at it');
-    await page.evaluate(() => scrollTo({ top: 30000, behavior: 'instant' }));
-    const y = await settle(page);
-    const left = await firstSeen();
-    await t.go('#today');
-    await page.goBack();
-    await page.waitForSelector('.res');
-    await settle(page);
-    // The place is given back by the browser or the router as a number of pixels; whether they do is theirs, that the
-    // same entry is found there is the list's.
-    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
-    await settle(page);
-    const back = await firstSeen();
-    t.ok(!!back && back.id === left.id && Math.abs(back.top - left.top) <= 4, `after Back the old scroll position shows the same entry: left ${JSON.stringify(left)}, back ${JSON.stringify(back)}`);
     await page.locator('.res').nth(200).locator('summary').focus();
     await settle(page);
     const at = await boxOf(page.locator('.res').nth(200).locator('summary'));
@@ -349,6 +335,35 @@ const letters = {
   },
 };
 
+/**
+ * A real Back, with nothing here that scrolls: the router has to give the place back, and the list has to show the same
+ * entry there. Several times, since a place that is given back at the wrong moment is lost only now and then.
+ */
+const back = (name, viewport) => ({
+  name,
+  viewport,
+  async run(page, t) {
+    const seen = () => page.evaluate(() => { const el = [...document.querySelectorAll('.res')].find((x) => x.getBoundingClientRect().bottom > 100); return { y: Math.round(scrollY), id: el.dataset.id, top: Math.round(el.getBoundingClientRect().top) }; });
+    await t.go('#resources');
+    await page.evaluate(() => scrollTo({ top: 20000, behavior: 'instant' }));
+    await settle(page);
+    const left = await seen();
+    t.ok(left.y > 19000, `the list is scrolled far down (${left.y} px)`);
+    const lost = [];
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(300); // a reader stands still for a moment before pressing
+      await t.go('#m-p0m1');
+      t.ok(await page.evaluate(() => scrollY) <= 4, 'a page that is opened by a link starts at its top');
+      await page.goBack();
+      await page.waitForSelector('.res');
+      await settle(page);
+      const now = await seen();
+      if (now.id !== left.id || Math.abs(now.y - left.y) > 4 || Math.abs(now.top - left.top) > 4) lost.push(now);
+    }
+    t.eq(lost, [], `every Back leads to the old place and the same entry, ${JSON.stringify(left)}`);
+  },
+});
+
 // V6: the learner is gone before the lab's file arrives.
 const late = {
   name: 'library-lab-late',
@@ -406,4 +421,4 @@ const broken = {
   },
 };
 
-module.exports = [library, phone, letters, late, broken];
+module.exports = [library, phone, back('library-back', { width: 390, height: 844 }), back('library-back-wide', { width: 1280, height: 844 }), letters, late, broken];
