@@ -110,7 +110,7 @@
  "karpathy-recipe": {"checked": "2026-12-23"},
  "kz2h-makemore3": {"checked": "2026-12-23"},
  "udl-book": {"url": "https://udlbook.github.io/udlbook/", "checked": "2026-12-23", "note": "The book's own site, with the PDF and the notebook links on the page. The older address (github.com/udlbook/udlbook) is the author's code repository and is also right."},
- "campusx-pytorch": {"url": "https://www.youtube.com/playlist?list=PLKnIA16_Rmvboy8bmDCjwNHgTaYH2puK7", "checked": "2026-12-23", "note": "The playlist's own address instead of the channel's playlists tab. A web search limited to youtube.com showed it as 'Practical Deep Learning using PyTorch'; the registry title is that of its first video."},
+ "campusx-pytorch": {"url": "https://www.youtube.com/playlist?list=PLKnIA16_Rmvboy8bmDCjwNHgTaYH2puK7", "checked": "2026-12-23", "note": "The playlist's own address instead of the channel's playlists tab. A web search limited to youtube.com showed it as 'Practical Deep Learning using PyTorch'; the registry title is 'PyTorch playlist (PyTorch for Beginners)'."},
  "pytorch-tutorials": {"url": "https://docs.pytorch.org/tutorials/beginner/basics/intro.html", "checked": "2026-12-23", "note": "Same official page on its current host. Search did not show the pytorch.org address; whether it redirects is unknown."},
  "pytorch-docs": {"url": "https://docs.pytorch.org/docs/2.16/index.html", "checked": "2026-12-23", "note": "Newest version that search showed, so this address will grow old. The permanent one, https://docs.pytorch.org/docs/stable/index.html, was never shown as a result; switch to it once somebody has opened it."},
  "cnn-explainer": {"checked": "2026-12-23"},

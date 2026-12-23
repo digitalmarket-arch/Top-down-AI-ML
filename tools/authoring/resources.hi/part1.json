@@ -518,7 +518,7 @@
   "level": "intermediate",
   "what": "Andrej Karpathy की English video series, जिसमें neural networks को बिल्कुल शुरू से, खुद code लिखकर बनाया जाता है। इसमें backpropagation (micrograd), एक-एक अक्षर पर चलने वाले language models (makemore), MLPs, batch norm, GPT को scratch से बनाना और tokenizer आते हैं; इसके आगे की कड़ी 'Let's reproduce GPT-2 (124M)' है।",
   "use": "यही वह हिस्सा है जहाँ आप अपना model खुद बनाते हैं और हर line समझते हैं; fast.ai Part 1 और Python के बाद शुरू कीजिए। सारा code खुद दोबारा type कीजिए, फिर अपने text पर एक GPT train कीजिए (जैसे Devanagari में Sanskrit)। Video 19 घंटे से कुछ ज़्यादा का है; ठीक से करने में 80-120 घंटे का अंदाज़ा रखिए।",
-  "caveat": "Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है। Videos की मौजूदा सूची confirm नहीं हो सकी।",
+  "caveat": "Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है।",
   "urlConcern": ""
  },
  {

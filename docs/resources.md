@@ -238,7 +238,7 @@
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m3, p4m1, p4m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की English video series, जिसमें neural networks को बिल्कुल शुरू से, खुद code लिखकर बनाया जाता है। इसमें backpropagation (micrograd), एक-एक अक्षर पर चलने वाले language models (makemore), MLPs, batch norm, GPT को scratch से बनाना और tokenizer आते हैं; इसके आगे की कड़ी 'Let's reproduce GPT-2 (124M)' है।
 - कैसे इस्तेमाल करें: यही वह हिस्सा है जहाँ आप अपना model खुद बनाते हैं और हर line समझते हैं; fast.ai Part 1 और Python के बाद शुरू कीजिए। सारा code खुद दोबारा type कीजिए, फिर अपने text पर एक GPT train कीजिए (जैसे Devanagari में Sanskrit)। Video 19 घंटे से कुछ ज़्यादा का है; ठीक से करने में 80-120 घंटे का अंदाज़ा रखिए।
-- ध्यान रखें: Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है। Videos की मौजूदा सूची confirm नहीं हो सकी।
+- ध्यान रखें: Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है।
 
 **[Practical Deep Learning for Coders, Lesson 1: Getting started](https://course.fast.ai/Lessons/lesson1.html)**, fast.ai (Jeremy Howard)
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m1, p1m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -705,7 +705,7 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p4m9, p5m2, p5m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hugging Face का official course, जिसे पहले NLP Course कहा जाता था; 2025 में इसका नाम बदला और इसे बढ़ाया गया (chapters 11-12)। इसमें आप Transformers library, tokenizers और datasets के साथ काम करना, और models को fine-tune करना सीखते हैं। नए chapters LLMs की fine-tuning (chat templates, LoRA, evaluation) और reasoning models पर हैं।
 - कैसे इस्तेमाल करें: अपना GPT scratch से बना लेने के बाद, applied-LLM वाले चरण में लीजिए। Colab या Kaggle पर एक open model को अपने data पर fine-tune कीजिए और उसे publish कीजिए। अनुमान से 30-50 घंटे लगेंगे।
-- ध्यान रखें: Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है। Chapter 1 का कुछ code पुराने version का है: Transformers v5 से summarization, translation और question-answering वाले pipelines हटा दिए गए हैं, इसलिए ये examples error देते हैं। इन्हें चलाना हो तो पुराना version लगाइए: pip install "transformers<5" (दिसंबर 2026 तक)।
+- ध्यान रखें: अच्छी Python आना ज़रूरी है (course खुद यही कहता है)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है। Chapter 1 का कुछ code पुराने version का है: Transformers v5 से summarization, translation और question-answering वाले pipelines हटा दिए गए हैं, इसलिए ये examples error देते हैं। इन्हें चलाना हो तो पुराना version लगाइए: pip install "transformers<5" (दिसंबर 2026 तक)।
 
 **[Intro to Large Language Models (1 hour talk)](https://www.youtube.com/watch?v=zjkBMFhNj_g)**, Andrej Karpathy
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1, p4m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -888,7 +888,7 @@
 - भाषा: English। खर्च: Free (Slides course की site पर free हैं। 2025 की recordings, course page के मुताबिक़, Canvas पर हैं, जो सिर्फ़ Stanford के enrolled students के लिए है (दिसंबर 2026 तक)।)। दर्जा: B। Modules: p3m6, p6m1, p6m2, p6m3, p6m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Stanford का computer vision course (Spring 2025), जिसमें कुल 18 lectures हैं। इनमें ये विषय आते हैं: image classification, CNNs, training, detection, transformers, diffusion और vision-language models। Video लगभग 25 घंटे का है; assignments भी करें तो समय इससे कहीं ज़्यादा लगता है।
 - कैसे इस्तेमाल करें: Advanced vision track में लीजिए। या सिर्फ़ चुने हुए lectures देखिए, ताकि CNNs और diffusion दूसरी बार, ज़्यादा कड़ाई से समझ में आएँ।
-- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। YouTube पर 2025 के lectures की playlist search में दिखती है, पर वह Stanford के अपने channel की है या नहीं, यह confirm नहीं हो सका। यह link 2025 वाले course का है; उसी site पर Spring 2026 का नया schedule और slides भी हैं (दिसंबर 2026 तक)।
+- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। Lectures YouTube पर 'Stanford CS231N Deep Learning for Computer Vision I 2025' नाम से खोजिए; course की site कहती है कि पिछले सालों की recordings वहाँ हैं। यह link 2025 वाले course का है; उसी site पर Spring 2026 का नया schedule और slides भी हैं (दिसंबर 2026 तक)।
 
 ## Research की गहराई (15)
 
