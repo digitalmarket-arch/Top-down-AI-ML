@@ -285,8 +285,8 @@ await scenario('the real course index: totals and the first module', async () =>
   }
   check.ok(inSync, 'index.json agrees with every module file (steps, card count) and each module has a rebuild-stage step');
   const p = c.progress('p1m1');
-  const written = (await c.loadModule('p1m1')).stages.flatMap((sg) => sg.steps);
-  check.same({ total: p.total, minTotal: p.minTotal, status: p.status }, { total: written.length, minTotal: written.reduce((sum, s) => sum + s.minutes, 0), status: 'todo' }, 'p1m1: progress() counts the steps and minutes that the lesson has');
+  const inLesson = (await c.loadModule('p1m1')).stages.flatMap((sg) => sg.steps);
+  check.same({ total: p.total, minTotal: p.minTotal, status: p.status }, { total: inLesson.length, minTotal: inLesson.reduce((sum, s) => sum + s.minutes, 0), status: 'todo' }, 'p1m1: progress() counts the steps and minutes that the lesson has');
   const o = c.overall();
   check.equal(o.minTotal, ix.totals.hours * 60, 'overall().minTotal is the whole course');
   check.equal(o.coreTotal, ix.phases.filter((ph) => ph.n <= 4).reduce((a, ph) => a + ph.hours, 0) * 60, 'overall().coreTotal is every module of phases 0 to 4');
