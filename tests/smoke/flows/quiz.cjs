@@ -125,8 +125,8 @@ module.exports = [{
 
     // The link of a missed question ends at its concept.
     await page.locator('.missed a[data-concept]').first().click();
-    await page.waitForFunction(() => { const c = document.querySelector('.concept[id="c-c4"]'); return c && Math.abs(c.getBoundingClientRect().top) < 120; });
-    t.ok(true, 'the concept Epoch is at the top of the screen');
+    await page.waitForFunction((id) => { const c = document.querySelector(`.concept[id="c-${id}"]`); return c && Math.abs(c.getBoundingClientRect().top) < 120; }, firstMcq.concept);
+    t.ok(true, 'the concept of the first missed question is at the top of the screen');
 
     // Coming back brings the result again, and nothing is saved a second time.
     await page.goBack();
