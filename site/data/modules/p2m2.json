@@ -1,0 +1,709 @@
+{
+ "id": "p2m2",
+ "phase": "p2",
+ "title": "पहला tabular model: campaign में कौन 'हाँ' कहेगा?",
+ "tagline": "एक model, तीन चमकते numbers, और हर एक के पीछे की सच्चाई।",
+ "hours": 12,
+ "kind": "project",
+ "prereq": [
+  "p2m1"
+ ],
+ "outcomes": [
+  "खाली notebook में CSV से lead model बना सकेंगे: features और target अलग करना, बाँटना, `fit`, `predict` और गिनती में नतीजा।",
+  "किसी भी accuracy को 'हमेशा नहीं' वाले baseline और एक line के नियम के सामने रखकर बता सकेंगे कि model ने कुछ सीखा या नहीं।",
+  "छोटे decision tree को काग़ज़ पर पढ़कर बता सकेंगे कि किसी इंसान पर वह क्या जवाब देगा और क्यों।",
+  "Client की file के हर column पर 'यह कब पता चलता है?' पूछकर leakage (जवाब का पहले से रिस आना) पकड़ सकेंगे, model बनाने से पहले।"
+ ],
+ "why": "p2m1 में आपने data पढ़कर हाथ से नियम बनाया था। अब model वही काम सारे columns पर एक साथ करेगा। Agency में client सबसे ज़्यादा यही माँगेगा: 'बताओ, पहले किसे call करें?' Model बनाना कुछ lines का काम है; मुश्किल यह जानना है कि उसका number कब झूठ बोल रहा है। इस module में आप तीन बार एक अच्छे दिखने वाले number से मिलेंगे और तीनों बार उसे खुद गिराएँगे। यह आदत p2m3 के metrics और sprint s2 की client report की नींव है।",
+ "project": {
+  "name": "Lead model जो सोमवार सुबह भी चले",
+  "brief": "Bank Marketing के 4,521 लोगों पर [[Decision tree]] और [[Random forest]] से बताइए कि कौन FD लेगा। पहला model 100% सही निकलेगा, और वह बेकार होगा। दूसरा 'कुछ न सीखने वाले' से हारेगा। तीसरा जीतेगा, पर उसके पीछे भी एक गड़बड़ होगी, और आप नापेंगे कि वह कितनी महँगी है। आख़िर में बचेगा एक ईमानदार model, उसकी गिनती, और यह साफ़ बात कि वह किस काम का है।",
+  "deliverable": "एक Kaggle notebook, GitHub पर: ऊपर एक पन्ना, नीचे table जिसमें 'हमेशा नहीं', एक line का नियम, tree और forest एक ही 905 लोगों पर तौले गए हों, गड़बड़ वाले column के साथ और उसके बिना।",
+  "dataset": "वही `bank.csv` (UCI Bank Marketing, 4,521 rows, 17 columns, CC BY 4.0) जो आपने p2m1 में अपने Kaggle dataset में रखी थी। हर number इसी file का है और हर जगह `random_state` लिखा है, ताकि आप अंक-अंक मिला सकें। `bank-full.csv` सिर्फ़ s18 में।",
+  "compute": "Kaggle notebook, बिना GPU के। हर model कुछ seconds में बन जाता है; सिर्फ़ s16 और s18 में थोड़ा रुकना पड़ेगा।",
+  "stretch": "Kaggle की Titanic वाली [Getting Started competition](res:kaggle-getting-started) में उतरिए: कौन-सा यात्री बचा? पहले दो baselines बनाइए ('कोई नहीं बचा' और 'सिर्फ़ औरतें बचीं'), फिर `Pclass`, `Sex`, `Age` और `Fare` पर forest, और अपनी पहली submission भेजिए। Leaderboard के बिल्कुल 100% वाले नतीजों से मुक़ाबला मत कीजिए: यात्रियों की असली सूची इतिहास में छपी हुई है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "दस lines में पहला model, और 100% का number",
+     "minutes": 30,
+     "res": "bank-marketing",
+     "part": "वही `bank.csv` जो आपने p2m1 में Kaggle पर रखी थी; column का मतलब भूल गए हों तो page का columns वाला हिस्सा (अंग्रेज़ी में)",
+     "tip": "`StopIteration` आए तो dataset notebook से जुड़ा नहीं है। `KeyError` आए तो `columns` में किसी नाम की spelling देखिए। `fit` चलने के बाद नीचे model के नाम का एक छोटा डिब्बा भी दिख सकता है; वह error नहीं है। `random_state=42` का काम वही है जो p1m1 में `seed=42` का था: हर बार वही नतीजा, ताकि आपके numbers हमारे numbers से मिलें।",
+     "detail": "p2m1 में आपने हाथ से नियम बनाया था कि पहले किसे call करें। आज वही काम model करेगा: 4,521 लोगों का data पढ़कर वह अपने नियम खुद बनाएगा। पूरी बात अभी समझ नहीं आएगी; पहले उसे चलता देखिए।\n\n**1. Notebook.** Kaggle पर नई notebook, नाम `p2m2-lead-model`। GPU नहीं चाहिए। दाईं तरफ़ के **Input** हिस्से में **Add Input** से अपना `bank-marketing-uci` dataset जोड़िए, जो आपने p2m1 में बनाया था। (Search में न दिखे तो उसी panel में अपने datasets वाला filter चुनिए।)\n\n**2. Data cell.** वही, जो p2m1 में थी:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\n\npath = next(Path('/kaggle/input').rglob('bank.csv'))\ndf = pd.read_csv(path, sep=';')\n\nprint(path)\nprint(df.shape)\nif df.shape != (4521, 17):\n    print('रुकिए: यह वह file नहीं है जिस पर यह course चलता है')\n```\n\n**3. Model.** नई cell में खुद type कीजिए:\n\n```python\nfrom sklearn.tree import DecisionTreeClassifier\n\ncolumns = ['age', 'balance', 'day', 'duration', 'campaign', 'pdays', 'previous']\nX = df[columns]\ny = (df['y'] == 'yes').astype(int)\n\nmodel = DecisionTreeClassifier(random_state=42)\nmodel.fit(X, y)\nprint(model.score(X, y))\n```\n\nसातों columns वैसे ही रखिए। p2m1 की कोई बात याद करके इनमें से किसी पर शक हो, तो उसका नाम डायरी में लिख लीजिए, पर अभी हटाइए मत। वह यहाँ जान-बूझकर रखा गया है: s11 में आप नापेंगे कि उससे नतीजा कितना चमका, और test ने उसे पकड़ा या नहीं।\n\n`sklearn` यानी scikit-learn: tables पर model बनाने की सबसे आम library। (Table वाले data पर बने model को tabular model कहते हैं।) `X` वे columns हैं जिन्हें देखकर model अंदाज़ा लगाएगा, `y` वह जवाब जिसका अंदाज़ा लगाना है (1 = 'हाँ', 0 = 'नहीं')। `fit` यानी training। `score` यानी कितने हिस्से जवाब सही निकले।\n\nछपेगा `1.0`: 4,521 में से 4,521 सही। एक भी ग़लती नहीं।\n\n**4. रुकिए।** p1m5 में आपका अक्षर वाला model भी नई तस्वीरों पर कुछ ग़लतियाँ करता था। यहाँ एक भी नहीं। डायरी में दो वाक्य लिखिए: क्या आप आज ही client को phone करके कहेंगे कि 'model 100% सही है'? अगर नहीं, तो शक किस बात पर है? (इशारा: `fit` में क्या दिया, `score` में क्या दिया।)\n\n`X` के columns को [[Feature]] कहते हैं और `y` को [[Target]]। आख़िर में **Concepts** tab में Target पढ़िए; Feature s4 के बाद।\n\nहो गया जब: `(4521, 17)` और `1.0` छपे, और आपका शक दो वाक्यों में लिखा हो।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "सवाल पहले दिखा दिए थे: data को बाँटिए",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "`train_test_split` का परिचय: Cross-validation वाले पन्ने की शुरुआत (सिर्फ़ अटकने पर; अंग्रेज़ी में)",
+     "tip": "चारों नामों का क्रम हमेशा यही रहता है: `X_train, X_test, y_train, y_test`। क्रम बदल दें तो `fit` पर `Number of labels=905 does not match number of samples=3616` आता है: लोग कहीं के, जवाब कहीं और के।",
+     "detail": "100% का राज़: model को जिन लोगों का जवाब `fit` में दिखाया, `score` में उन्हीं के बारे में पूछा। यह वही परीक्षा है जिसके सवाल class में हल कराए जा चुके थे। p1m1 में fastai ने इसीलिए 20% तस्वीरें अलग रख दी थीं। यहाँ वह काम आप खुद करेंगे।\n\nनया दिन है तो पहले **Run All**। (हर नई बैठक ऐसे ही शुरू कीजिए: session बंद होते ही `df`, `X` और `model` मिट जाते हैं।) फिर नई cell:\n\n```python\nfrom sklearn.model_selection import train_test_split\n\nX_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.2, random_state=42, stratify=y)\n\nprint(X_train.shape, X_test.shape)\nprint(y_train.sum(), y_test.sum())\n```\n\nएक line से चार चीज़ें निकलीं: 3,616 लोग सीखने के लिए (`X_train`, और उनके जवाब `y_train`), 905 लोग परखने के लिए (`X_test`, `y_test`)। किसे कहाँ जाना है, यह random चुना गया। `stratify=y` का मतलब है: दोनों हिस्सों में 'हाँ' वालों का अनुपात बराबर रखो। इसीलिए 417 'हाँ' सीखने में गए और 104 परखने में, दोनों जगह 11.5%।\n\n**अंदाज़ा लिखिए:** अनदेखे 905 लोगों पर कितने प्रतिशत जवाब सही होंगे? **अंदाज़ा लिखकर ही code चलाइए, और नतीजा छपने के बाद ही आगे पढ़िए।**\n\n```python\nmodel = DecisionTreeClassifier(random_state=42)\nmodel.fit(X_train, y_train)\n\nprint(model.score(X_train, y_train))\nprint(model.score(X_test, y_test))\n```\n\nपहली line फिर `1.0`। दूसरी `0.8497...`, यानी 905 में से 769 सही। देखे हुए लोगों पर 100%, अनदेखे लोगों पर 85%। Client के काम का number दूसरा है, क्योंकि कल जिसे call करना है, उसका जवाब अभी किसी के पास नहीं है।\n\n**एक छोटा प्रयोग।** `train_test_split` वाली line में `random_state=42` को 7 कीजिए, वह cell और उसके नीचे की model वाली cell दोबारा चलाइए। Test का number बदल गया, जबकि data और model वही हैं। सिर्फ़ यह बदला कि परीक्षा में कौन-से 905 लोग बैठे। डायरी में दोनों numbers लिखिए। फिर **42 वापस लिखकर दोनों cells दोबारा चलाइए**, नहीं तो आगे का कोई number नहीं मिलेगा।\n\nअब **Concepts** में [[Train/test split]] पढ़िए।\n\nहो गया जब: आख़िर में `(3616, 7) (905, 7)`, `417 104`, `1.0` और `0.8497...` दिखें, और डायरी में एक वाक्य हो कि client को 100% क्यों नहीं बताना है।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "'हमेशा नहीं' कहने वाला मुक़ाबले में उतरता है",
+     "minutes": 35,
+     "res": "google-mlcc",
+     "part": "Datasets, generalization, and overfitting वाले module का 'Class-imbalanced datasets' पन्ना: सिर्फ़ शुरू की परिभाषाएँ, majority और minority class (बाद में, मन हो तो; अंग्रेज़ी में)",
+     "tip": "आपकी `tree` line में `905 of 905` दिखे तो `model` अभी s1 वाला है, जिसने `fit` में सबके जवाब देख लिए थे: s2 की वह cell दोबारा चलाइए जिसमें `model.fit(X_train, y_train)` है। `Lengths must match to compare` या `operands could not be broadcast together` वाला error आए तो `report` के अंदर कहीं `y_test` की जगह `y_train` या पूरा `y` लिखा है: 905 जवाब 3,616 लोगों से नहीं मिलाए जा सकते। `report` अंदर `y_test` इस्तेमाल करता है, इसलिए वह हमेशा उसी बँटवारे पर गिनता है जो सबसे आख़िर में चला।",
+     "detail": "85% सही। Client पूछेगा: 'अच्छा है?' इसका जवाब तब तक नहीं है, जब तक सामने कोई और न हो।\n\n**Run All** के बाद, चलाने से पहले काग़ज़ पर: मान लीजिए एक आदमी data देखता ही नहीं। हर इंसान पर वह कहता है 'यह मना करेगा'। 905 लोगों में 104 ने 'हाँ' कहा था। इस आदमी के कितने प्रतिशत जवाब सही होंगे? **अपना number लिखकर ही code चलाइए, और दोनों lines छपने के बाद ही code के नीचे का हिस्सा पढ़िए।**\n\nअब दोनों को एक ही तराज़ू पर रखिए। यह function पूरे module में काम आएगा:\n\n```python\ndef report(name, pred):\n    right = (pred == y_test).sum()\n    said = (pred == 1).sum()\n    found = ((pred == 1) & (y_test == 1)).sum()\n    print(name, '| right', right, 'of', len(y_test), '=', round(right / len(y_test), 3),\n          '| said yes', said, '| found', found, 'of', y_test.sum())\n\nreport('tree', model.predict(X_test))\n\nalways_no = y_test * 0\nreport('always no', always_no)\n```\n\n`pred` यानी model के 905 जवाब, 0 और 1 में। `right` गिनता है कि कितने जवाब असली से मिले, `said` कि model ने कितनों को 'हाँ' कहा, और `found` कि उनमें से कितने सच में 'हाँ' थे। `y_test * 0` सारे जवाब 0 कर देता है: यही हमारा 'हमेशा नहीं' वाला आदमी है।\n\nछपेगा:\n\n```\ntree | right 769 of 905 = 0.85 | said yes 102 | found 35 of 104\nalways no | right 801 of 905 = 0.885 | said yes 0 | found 0 of 104\n```\n\nजिसने कुछ नहीं सीखा, वह जीत गया: 88.5% बनाम 85%। पर `found` देखिए। उसने 104 में से **एक भी** ग्राहक नहीं ढूँढा। बैंक उसकी सूची से काम करे तो एक भी call नहीं होगी। Tree ने 102 नाम दिए जिनमें 35 सही थे, यानी लगभग 34%, जबकि बिना चुने call करने पर 11.5% मिलते।\n\nडायरी में तीन जवाब लिखिए:\n\n1. कम accuracy वाला tree बैंक के लिए ज़्यादा काम का क्यों है?\n2. किस तरह के data में 'हमेशा नहीं' 99% तक सही हो सकता है? अपने काम से एक उदाहरण।\n3. अगली बार कोई कहे 'हमारा model 88% accurate है', तो आपका पहला सवाल क्या होगा?\n\nफिर **Concepts** में [[Accuracy]], [[Baseline model]] और [[Class imbalance]] पढ़िए।\n\nहो गया जब: दोनों lines ऊपर जैसी छपें और तीनों जवाब लिखे हों।"
+    },
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "Text वाले columns, फिर 100 पेड़ों का जंगल",
+     "minutes": 40,
+     "res": "sklearn-guide",
+     "part": "Ensembles वाले पन्ने का 'Random forests' हिस्सा (बाद में; अंग्रेज़ी में, और अभी आधा समझ आए तो भी ठीक)",
+     "tip": "`get_dummies` से पहले `y` हटाना न भूलें। जवाब `X` के अंदर रह गया तो test पर भी `905 of 905` छपेगा। अनदेखे data पर पूरे 100% दिखें तो खुश होने से पहले यही जाँचिए, और यह भी कि `fit` में `X_train` ही गया है, सारे लोग नहीं।",
+     "detail": "अब तक model ने 16 में से सिर्फ़ 7 columns देखे, क्योंकि बाक़ी में text है। देखिए text देने पर क्या होता है:\n\n```python\nmodel.fit(df.drop(columns='y'), y)\n```\n\nआख़िरी line: `ValueError: could not convert string to float: 'unemployed'`। Model सिर्फ़ numbers के साथ हिसाब कर सकता है। यह cell मिटा दीजिए।\n\np2m1 में आपने `y` के 'yes' को 1 और 'no' को 0 बनाया था। यही काम हर श्रेणी के साथ कीजिए: 'क्या contact cellular था?' 1 या 0, 'क्या पेशा retired है?' 1 या 0। pandas यह एक line में करता है:\n\n```python\nX_all = pd.get_dummies(df.drop(columns='y'), dtype=int)\nprint(X_all.shape)\nprint(list(X_all.columns))\n```\n\n16 columns से 51 बने: number वाले 7 वैसे ही रहे, और `contact` की जगह `contact_cellular`, `contact_telephone`, `contact_unknown` आ गए। (`dtype=int` न लिखें तो 1/0 की जगह `True`/`False` दिखता है।) इस तरीके का नाम one-hot encoding है; इसके फ़ायदे-नुक़सान p2m6 में।\n\nअब वही बँटवारा, 51 columns पर:\n\n```python\nX_train, X_test, y_train, y_test = train_test_split(\n    X_all, y, test_size=0.2, random_state=42, stratify=y)\n\ntree = DecisionTreeClassifier(random_state=42)\ntree.fit(X_train, y_train)\nreport('tree', tree.predict(X_test))\n```\n\n`random_state` वही है और लोग भी वही, इसलिए परीक्षा में वही 905 लोग बैठे हैं; तुलना बराबरी की है। अब tree के 776 जवाब सही हैं और वह 50 ग्राहक ढूँढता है (पहले 35), पर accuracy अब भी 'हमेशा नहीं' के 801 से नीचे है।\n\n**अब एक की जगह सौ पेड़।** Random forest में 100 trees बनते हैं, हर एक थोड़ा अलग, और जवाब बहुमत से तय होता है। अंदर क्या होता है, यह s10 में देखेंगे:\n\n```python\nfrom sklearn.ensemble import RandomForestClassifier\n\nforest = RandomForestClassifier(n_estimators=100, random_state=42)\nforest.fit(X_train, y_train)\nreport('forest', forest.predict(X_test))\n```\n\n```\nforest | right 805 of 905 = 0.89 | said yes 50 | found 27 of 104\n```\n\nपहली बार 801 से ऊपर। और जिन 50 को उसने 'हाँ' कहा, उनमें 27 सच में ग्राहक निकले: 54%, बिना चुने call करने से लगभग पाँच गुना।\n\n**Client के लिए एक वाक्य लिखिए**, जैसा आप आज बोलते: 'हमारे model की मदद से...'। इसे काटिए मत; s11 में इसी वाक्य पर लौटेंगे।\n\nफिर **Concepts** में [[Feature]] पढ़िए।\n\nहो गया जब: `(4521, 51)` और `forest` वाली line मिले, और client वाला वाक्य डायरी में तारीख़ के साथ हो।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s5",
+     "type": "predict",
+     "title": "पेड़ को काग़ज़ पर पढ़िए: चार लोग, चार रास्ते",
+     "minutes": 40,
+     "res": "mlu-explain",
+     "part": "Decision Trees वाला लेख: शुरू से वहाँ तक, जहाँ Entropy शुरू होता है (चित्र scroll करने पर बनते हैं; अंग्रेज़ी में)",
+     "tip": "`value` में कहीं `[28.0, 59.0]` दिखे तो 28 और 59 पढ़िए। काग़ज़ और `predict` न मिलें तो सबसे आम वजह दिशा है: शर्त **सच** हो तो बाएँ। MLU-Explain के लेख में यही चीज़ असली पेड़ों पर है: तने की मोटाई और ऊँचाई देखकर बताना कि पेड़ सेब का है, cherry का या oak का।",
+     "detail": "Decision tree कोई बंद डिब्बा नहीं है। वह सवालों की एक सीढ़ी है, और आप उसे छापकर पढ़ सकते हैं। s4 वाला tree बहुत गहरा है, इसलिए सिर्फ़ दो सवाल गहरा एक छोटा tree बनाइए। **Run All**, फिर:\n\n```python\nimport matplotlib.pyplot as plt\nfrom sklearn.tree import plot_tree\n\nsmall = DecisionTreeClassifier(max_depth=2, random_state=42)\nsmall.fit(X_train, y_train)\n\nplt.figure(figsize=(14, 6))\nplot_tree(small, feature_names=list(X_train.columns),\n          class_names=['no', 'yes'], filled=True, impurity=False)\nplt.show()\n```\n\n`filled=True` डिब्बों में रंग भरता है। `impurity=False` हर डिब्बे का एक number छिपाता है, जो p2m7 में खुलेगा।\n\nसबसे ऊपर का डिब्बा पढ़िए:\n\n- `duration <= 645.5`: सवाल। जवाब 'सच' हो तो बाएँ, 'झूठ' हो तो दाएँ।\n- `samples = 3616`: इस डिब्बे में कितने लोग पहुँचे।\n- `value = [3199, 417]`: उनमें 'नहीं' कितने, 'हाँ' कितने।\n- `class = no`: जो ज़्यादा हैं, वही इस डिब्बे का जवाब।\n\n`poutcome_success <= 0.5` अजीब लगता है। यह 0/1 वाला column है, इसलिए 0.5 से कम यानी 0: 'पिछली campaign में हाँ नहीं कहा था'। दाएँ वे जाते हैं जिनके आगे 1 है।\n\nसबसे नीचे के चार डिब्बे **leaf** (पत्ता) कहलाते हैं: वहाँ कोई सवाल नहीं, सिर्फ़ जवाब है।\n\n**काग़ज़ पर** पूरा tree उतारिए। फिर ये चार लोग test वाले हिस्से से निकालिए:\n\n```python\nfour = X_test.iloc[[5, 7, 8, 65]]\nfour[['duration', 'poutcome_success', 'contact_cellular']]\n```\n\nहर एक के लिए ऊपर से नीचे उँगली चलाइए और लिखिए: कौन-से पत्ते पर पहुँचा, जवाब 'हाँ' या 'नहीं'। चारों अलग-अलग पत्तों पर पहुँचेंगे; दो एक ही पत्ते पर आ जाएँ तो रास्ता दोबारा देखिए। चारों लिखने के **बाद** मिलाइए:\n\n```python\nprint(small.predict(four))\nprint(y_test.iloc[[5, 7, 8, 65]].tolist())\n```\n\nपहली line tree के जवाब हैं (आपके काग़ज़ से मिलने चाहिए), दूसरी असली जवाब। दोनों जहाँ अलग हैं, वहाँ tree चूका।\n\nअब दो सवाल, डायरी में:\n\n1. दाईं तरफ़ के सबसे आख़िरी पत्ते में `value = [73, 107]` है। Training के 180 लोगों में से कितनों पर यह पत्ता खुद ग़लत है?\n2. सबसे पहला सवाल `duration` का क्यों? 51 columns में से tree ने इसी को क्यों चुना होगा? एक अंदाज़ा लिखिए; s11 में यही सवाल लौटेगा।\n\nफिर MLU-Explain का Decision Trees वाला लेख scroll कीजिए (8-10 मिनट): जो आपने काग़ज़ पर किया, वह वहाँ चित्रों में बनता है। सवाल: 'Don't Go Too Deep' वाले हिस्से में पेड़ को बहुत गहरा करने से क्या बिगड़ता है? Entropy शुरू हो तो रुक जाइए; वह p2m7 का है।\n\nआख़िर में **Concepts** में [[Decision tree]] पढ़िए।\n\nहो गया जब: tree काग़ज़ पर हो, चारों रास्ते `small.predict` से मिलें, दोनों जवाब लिखे हों, और लेख वाले सवाल का एक वाक्य हो।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "Kaggle: घरों के दाम पर वही चार क़दम",
+     "minutes": 40,
+     "res": "kaggle-intro-ml",
+     "part": "'How Models Work' और 'Your First Machine Learning Model': पाठ, और दूसरे वाले की exercise",
+     "tip": "Column के नाम ठीक वैसे ही लिखिए जैसे वहाँ दिए हैं, `1stFlrSF` भी; एक अक्षर ग़लत हो तो `KeyError` आता है। पाठ में `melbourne_data.Price` वाला बिंदु दिखेगा; वह `melbourne_data['Price']` ही है। सबसे ऊपर की setup cell चलाना न भूलें, नहीं तो `check()` काम नहीं करेगा।",
+     "detail": "आपने जो किया, वही चार क़दम अब दूसरे data पर, जहाँ हर जवाब तुरंत जाँचा जाता है। Kaggle का यह course अंग्रेज़ी में है, पर छोटा है।\n\n**1. पढ़िए (15 मिनट).** 'How Models Work' और फिर 'Your First Machine Learning Model'। बीच का 'Basic Data Exploration' छोड़ सकते हैं; वह p2m1 में हो चुका है। पढ़ते हुए जवाब ढूँढिए: पाठ model बनाने के कौन-से चार क़दम बताता है, और s1 से s3 तक आपकी कौन-सी line किस क़दम की है?\n\n**एक फ़र्क़ ध्यान में रखिए।** वहाँ जवाब दाम है, यानी एक number। इसलिए model `DecisionTreeRegressor` है और हर पत्ता अपने घरों का **औसत दाम** बताता है। आपके यहाँ जवाब 'हाँ/नहीं' है, इसलिए `DecisionTreeClassifier`, और पत्ता **बहुमत** बताता है। बाक़ी सब, यानी `fit` और `predict`, एक जैसा है।\n\n**2. Exercise (25 मिनट).** 'Your First Machine Learning Model' की exercise के चारों steps। हर सवाल पर 10 मिनट खुद, फिर `hint()`, और `solution()` सबसे आख़िर में।\n\nआख़िर में वह पूछता है: predictions और असली दाम मिलाकर देखिए, कुछ चौंकाने वाला दिखा? `print(y.head())` से मिलाइए और अपने s1 से जोड़कर एक वाक्य में जवाब लिखिए।\n\nहो गया जब: चारों steps पर सही का निशान आए, और डायरी में चार क़दमों के आगे आपकी अपनी notebook की एक-एक line लिखी हो।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "CampusX: एक छोटा project, शुरू से आख़िर तक (Hinglish)",
+     "minutes": 30,
+     "res": "campusx-ml",
+     "part": "Day 13: end-to-end toy project, शुरू से model की accuracy निकलने तक",
+     "tip": "Video 2021 का है। वहाँ के बटन और versions अलग दिखेंगे, पर `train_test_split`, `fit` और `predict` आज भी वैसे ही लिखे जाते हैं। Playlist में number न मिले तो सूची में `toy project` ढूँढिए।",
+     "detail": "Playlist में Day 13 का **end-to-end toy project** वाला video खोलिए। Nitish Singh एक छोटी table पर पूरा सफ़र करते हैं: data खोलना, input और output अलग करना, बाँटना, model बनाना, परखना।\n\nपूरा video लगभग 31 मिनट का है, पर आपको model की accuracy निकलने तक ही देखना है; वहीं रुक जाइए। देखने के लगभग 20 मिनट हैं, बाक़ी 10 मिनट video ढूँढने, रोकने और लिखने के। जहाँ data को सिर्फ़ खोलकर या चित्र बनाकर देखा जा रहा हो, वह हिस्सा 1.5x की रफ़्तार पर चलाइए। Accuracy के बाद model को website पर रखने की बात आए तो छोड़ दीजिए।\n\nदेखते हुए ये जवाब ढूँढिए:\n\n1. `X` में कौन-से columns गए और `y` कौन-सा है?\n2. Data बाँटने वाली line कौन-सी है, और परखने के लिए कितना हिस्सा अलग रखा गया?\n3. Accuracy निकालने के बाद क्या उन्होंने किसी baseline से तुलना की? आप होते तो कौन-सी एक गिनती और छापते?\n\nवहाँ model का नाम हमारे tree से अलग होगा; नाम पर मत अटकिए, `fit` और `predict` पहचानिए। Logistic regression नाम सुनाई दे तो वह p2m5 में आपका अपना project है। Scaling (numbers को एक जैसी नाप पर लाना) वाली lines भी अभी छोड़ दीजिए: tree को उसकी ज़रूरत नहीं पड़ती, क्योंकि वह बस 'इससे कम या ज़्यादा' पूछता है।\n\nहो गया जब: तीनों जवाब लिखे हों, और `fit` तथा `predict` वाली उनकी lines के आगे आपकी notebook की वही lines लिखी हों।"
+    },
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "Kaggle: परखना, और हरे दरवाज़े वाले घर",
+     "minutes": 35,
+     "res": "kaggle-intro-ml",
+     "part": "'Model Validation': पाठ और exercise",
+     "tip": "सबसे आम ग़लती: `fit(X, y)` लिख देना, जबकि `fit(train_X, train_y)` चाहिए। ऐसा करने पर model परीक्षा के सवाल फिर पहले से देख लेता है।",
+     "detail": "उसी Kaggle course का 'Model Validation' वाला पाठ। यहाँ s2 वाली बात दूसरे के मुँह से सुनेंगे और फिर बिना हमारी मदद के लिखेंगे।\n\n**1. पढ़िए (10 मिनट).** सवाल: घरों के **हरे दरवाज़े** वाली कहानी क्या समझाती है? जवाब दो वाक्यों में लिखिए, और फिर वही कहानी अपने bank वाले data पर गढ़िए: training के लोगों में ऐसा कौन-सा इत्तेफ़ाक़ हो सकता है जिसे tree 'नियम' मान बैठे?\n\nपाठ में जिसे 'validation data' कहा गया है, वह हमारा `X_test` है: model से अलग रखा हुआ data। दोनों नामों का बारीक फ़र्क़ p2m3 में आएगा।\n\n**MAE** नया नाम है: Mean Absolute Error, यानी अंदाज़ा असली से औसतन कितना दूर रहा। जवाब दाम हो तो 'सही या ग़लत' गिनना बेकार है: 1,50,000 की जगह 1,50,001 कहना भी 'ग़लत' गिना जाएगा। इसलिए वहाँ दूरी नापते हैं और यहाँ सही जवाब गिनते हैं।\n\n**2. Exercise (25 मिनट).** चारों steps। पहले step में ठीक वही line चाहिए जो आपने s2 में लिखी थी, बस नाम अलग हैं (`train_X, val_X, train_y, val_y`) और `random_state=1` है। `stratify` वहाँ मत लगाइए: दाम में दो श्रेणियाँ नहीं होतीं।\n\nहो गया जब: चारों steps सही हों, और हरे दरवाज़े वाली बात आपके bank वाले उदाहरण के साथ लिखी हो।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "कितने सवाल पूछने दें? गहराई का प्रयोग",
+     "minutes": 40,
+     "res": "kaggle-intro-ml",
+     "part": "'Underfitting and Overfitting': सिर्फ़ पाठ",
+     "tip": "पाठ में गहराई की जगह `max_leaf_nodes` (ज़्यादा से ज़्यादा कितने पत्ते) से tree को रोका गया है। दोनों का काम एक ही है: tree को रटने से रोकना। ऊपर का loop train की accuracy भी छापता है, इसलिए हर गहराई के लिए दो lines आएँगी।",
+     "detail": "s5 का tree सिर्फ़ 2 सवाल पूछता था, s4 वाला तब तक पूछता रहा जब तक हर पत्ता साफ़ न हो गया। दोनों के बीच क्या है?\n\n**Run All**। चलाने से पहले एक कच्चा चित्र बनाइए: नीचे गहराई, ऊपर accuracy, और दो रेखाएँ, एक train की, एक test की। गहराई बढ़ने पर दोनों किधर जाएँगी?\n\n```python\nfor depth in [1, 2, 3, 5, 8, 12, None]:\n    t = DecisionTreeClassifier(max_depth=depth, random_state=42)\n    t.fit(X_train, y_train)\n    print('depth', depth, '| train', round(t.score(X_train, y_train), 3))\n    report('   test', t.predict(X_test))\n```\n\n`max_depth=None` का मतलब है कोई सीमा नहीं।\n\nसात जोड़ियाँ छपेंगी। एक table में उतारिए: गहराई, train की accuracy, test में सही, `found`। अब ढूँढिए:\n\n1. Train की accuracy किस तरफ़ चलती है? क्या वह कभी गिरती है?\n2. Test में सबसे ज़्यादा सही किस गहराई पर हैं? और सबसे ज़्यादा ग्राहक (`found`) किस पर? क्या दोनों एक ही हैं?\n3. Train और test का फ़ासला सबसे बड़ा कहाँ है?\n\n**तीनों जवाब अपनी table से लिख लीजिए, उसके बाद ही आगे पढ़िए।**\n\nपहले और तीसरे जवाब को मिलाकर जो बनता है, वह आपने p1m5 में देखा था: overfitting। बिना सीमा वाला tree इतने बारीक सवाल पूछता है कि कई पत्तों पर एक-दो लोग ही बचते हैं; वह नियम नहीं, इंसान याद कर रहा है।\n\nदूसरा जवाब नई बात है: **'सबसे अच्छा' इस पर टिका है कि आप गिन क्या रहे हैं।** बिना सीमा वाला tree accuracy में सबसे पीछे है, फिर भी सबसे ज़्यादा ग्राहक वही ढूँढता है, क्योंकि वह सबसे ज़्यादा लोगों (125) को 'हाँ' कहता है।\n\n**एक ईमानदार चेतावनी।** अभी आपने test देख-देखकर सबसे अच्छी गहराई चुनी। यह भी हल्की-सी ताक-झाँक है: परीक्षा का पर्चा सात बार देखा। इसका सही इलाज p2m3 में है। तब तक इस चुनाव को 'पक्का' मत मानिए।\n\nआख़िर में Kaggle का 'Underfitting and Overfitting' पाठ पढ़िए (10 मिनट; exercise अभी नहीं)। सवाल: पाठ के मुताबिक़ बहुत ज़्यादा पत्ते होने पर हर पत्ते में क्या कम पड़ जाता है?\n\nहो गया जब: सातों rows की table भरी हो, आपने अपना कच्चा चित्र उससे मिला लिया हो, और पाठ वाले सवाल का जवाब लिखा हो।"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "जंगल के अंदर: 100 पेड़ों के वोट गिनिए",
+     "minutes": 40,
+     "res": "mlu-explain",
+     "part": "'The Random Forest Algorithm' लेख का 'A Theorem From 1785' वाला हिस्सा और उसके slider (अंग्रेज़ी में)",
+     "tip": "`person.values` इसलिए लिखा कि अंदर के पेड़ columns के नाम नहीं, सिर्फ़ numbers लेकर बने हैं; `person` सीधे देने पर `X has feature names...` वाली चेतावनी बार-बार छपती है, जवाब वही रहता है। 100 में से ठीक 50 वोट आएँ तो यह forest 0, यानी 'नहीं' कहता है।",
+     "detail": "s4 में forest ने अकेले tree को हराया। क्यों? पेड़ों को खोलकर देखिए। **Run All**, फिर एक इंसान चुनिए और हर पेड़ से पूछिए:\n\n```python\nperson = X_test.iloc[[7]]\nvotes = [int(t.predict(person.values)[0]) for t in forest.estimators_]\n\nprint(votes)\nprint('yes votes:', sum(votes), 'of', len(votes))\nprint('forest says:', forest.predict(person)[0], '| real:', y_test.iloc[7])\n```\n\n`forest.estimators_` उन 100 trees की list है जो forest के अंदर हैं। List में 0 और 1 मिले-जुले हैं: उसी इंसान पर पेड़ों की राय अलग है। जवाब बहुमत से बनता है।\n\nअब 7 की जगह 8, फिर 14 रखकर चलाइए। **`iloc[[...]]` और `y_test.iloc[...]`, दोनों जगह** बदलिए। तीनों के लिए लिखिए: कितने वोट, forest का जवाब, असली जवाब। Forest किन-किन पर चूका? और हर चूक पर देखिए: वोट 50 के आसपास थे, यानी चूक बाल-बाल की थी, या ज़्यादातर पेड़ ग़लत तरफ़ थे?\n\n**अब अकेला पेड़ बनाम जंगल।** अंदाज़ा: 100 पेड़ों में से कितने अकेले ही forest के 805 सही जवाबों से आगे निकलेंगे? **अंदाज़ा लिखकर ही code चलाइए, और नतीजा छपने के बाद ही आगे पढ़िए।**\n\n```python\nalone = [(t.predict(X_test.values) == y_test.values).sum() for t in forest.estimators_]\nprint('worst', min(alone), '| average', sum(alone) / len(alone), '| best', max(alone))\n```\n\nदेखिए: सबसे अच्छा अकेला पेड़ भी forest के 805 तक पहुँचा या नहीं? और औसत पेड़ कितना पीछे है? (सबसे अच्छे पेड़ का number Random forest वाले concept में लिखा है, वहीं मिलाइए।)\n\nकमज़ोर राय मिलकर मज़बूत राय बनी। यह तभी होता है जब पेड़ **अलग-अलग जगह** ग़लत हों; सब एक जैसे हों तो सौ बार वही ग़लती गिनी जाएगी।\n\nपेड़ अलग कैसे बनते हैं? दो तरीकों से: हर पेड़ को लोगों की एक अपनी random सूची मिलती है (कुछ लोग दो बार, कुछ एक बार भी नहीं), और हर सवाल चुनते समय उसे सारे columns नहीं, कुछ random columns ही दिखाए जाते हैं। इतना अभी काफ़ी है; पूरा हिसाब p2m7 में।\n\nफिर MLU-Explain का 'The Random Forest Algorithm' लेख खोलिए और शुरू का 1785 वाला हिस्सा पढ़िए (10 मिनट)। सवाल: 60% सही तीन लोग बहुमत से फ़ैसला लें तो कितने प्रतिशत सही होते हैं, और 11 लोग हों तो? फिर accuracy वाले slider को सबसे नीचे, 50% पर, रखकर पेड़ बढ़ाइए: क्या भीड़ से अब भी फ़ायदा मिलता है?\n\nआख़िर में **Concepts** में [[Random forest]] पढ़िए।\n\nहो गया जब: तीनों लोगों के वोट, जवाब और असलियत लिखी हो, और एक वाक्य हो कि सौ **एक जैसे** पेड़ लगाने से कोई फ़ायदा क्यों नहीं होता।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "वह सवाल जो पूरा model गिरा देता है",
+     "minutes": 45,
+     "res": "bank-marketing",
+     "part": "UCI के page पर columns की सूची में `duration` के आगे लिखी चेतावनी (अंग्रेज़ी में): data बनाने वाले खुद क्या सलाह देते हैं?",
+     "tip": "`day` और `month` आख़िरी call की तारीख़ हैं: आज call करने बैठे हैं तो आज की तारीख़ आपको पता है। `campaign` पर अटकना सही है: इसमें आख़िरी call भी गिनी हुई है, इसलिए वह थोड़ा-सा आगे की बात जानता है। असली project में इसे client से साफ़ कराइए या हटा दीजिए। हमने `duration` के साथ इसे भी हटाकर देखा: `found` में सिर्फ़ 1 का फ़र्क़ आया, यानी नतीजा इस पर नहीं टिका था। नए session में `NameError: X_all` आए तो **Run All** बाक़ी है।",
+     "detail": "s4 में आपने client के लिए एक वाक्य लिखा था। उसे खोलिए और सामने रखिए।\n\nअब सोमवार सुबह 9 बजे की कल्पना कीजिए। Telecaller के सामने 905 नए नाम हैं और अभी एक भी call नहीं हुई। आपका model पूछता है: 'पहले बताइए, इस इंसान की call कितने seconds **चली**?'\n\n**1. काग़ज़ (10 मिनट).** 16 columns की सूची बनाइए और हर एक के आगे लिखिए: 9 बजे 'पता है', 'पता नहीं', या 'पूछना पड़ेगा'। p2m1 के s3 में आपने ऐसे दो columns चुने थे; अब सोलहों पर फ़ैसला दीजिए। s1 में किसी column पर शक लिखा था, तो उसे भी यहीं खोलिए। s5 के छोटे tree का सबसे पहला सवाल किस column पर था?\n\n**2. Tree को वह column इतना पसंद क्यों है?** चलाइए:\n\n```python\nshort = df[df['duration'] < 120]\nprint(len(short), (short['y'] == 'yes').sum())\n```\n\nदो मिनट से छोटी 1,371 calls में सिर्फ़ 22 'हाँ'। दूसरे सिरे पर, 10 मिनट या उससे लंबी 423 calls में 191 'हाँ'। वजह सीधी है: जो FD ले रहा है, उससे रकम और शर्तों की बात होती है, इसलिए call लंबी चलती है। `duration` इंसान के बारे में नहीं, call के **नतीजे** के बारे में बताता है। यह जवाब की परछाई है, और वह तभी बनती है जब जवाब आ चुका हो।\n\n**3. अब उसे हटाइए।** अंदाज़ा लिखिए: accuracy कितनी गिरेगी, और `found` 27 से कहाँ जाएगा? **अंदाज़ा लिखकर ही code चलाइए, और नतीजा छपने के बाद ही आगे पढ़िए।**\n\n```python\nX_before = X_all.drop(columns='duration')\n\nX_train, X_test, y_train, y_test = train_test_split(\n    X_before, y, test_size=0.2, random_state=42, stratify=y)\n\nhonest = RandomForestClassifier(n_estimators=100, random_state=42)\nhonest.fit(X_train, y_train)\nreport('forest, no duration', honest.predict(X_test))\nreport('always no', y_test * 0)\n```\n\n```\nforest, no duration | right 800 of 905 = 0.884 | said yes 29 | found 14 of 104\nalways no | right 801 of 905 = 0.885 | said yes 0 | found 0 of 104\n```\n\nइन दो lines को धीरे पढ़िए:\n\n- Accuracy 0.890 से 0.884 हुई, यानी 905 में सिर्फ़ 5 जवाबों का फ़र्क़। **इसे देखकर कोई नहीं पकड़ता** कि model के नीचे से ज़मीन निकल गई।\n- मिले हुए ग्राहक 27 से 14 रह गए: लगभग आधे।\n- और ईमानदार model अब accuracy में 'हमेशा नहीं' से एक जवाब पीछे है।\n\nइस तरह की गड़बड़ का नाम **data leakage** है: training में ऐसी जानकारी घुस आई जो असली इस्तेमाल के समय होती ही नहीं। Test set ने इसे नहीं पकड़ा, क्योंकि test के लोगों में भी `duration` भरा हुआ था। इसे सिर्फ़ आपका सवाल पकड़ता है: 'यह number कब पता चलता है?'\n\n**4. अपना s4 वाला वाक्य दोबारा लिखिए**, इस बार ऐसा जो सोमवार सुबह भी सच रहे। नीचे एक line: पुराने वाक्य पर client पैसे लगा देता तो क्या होता?\n\nफिर **Concepts** में [[Data leakage]] पढ़िए।\n\nहो गया जब: दोनों lines ऊपर जैसी छपें, 16 columns की सूची भरी हो, और client वाले वाक्य का पुराना और नया रूप साथ लिखा हो।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "Kaggle: leakage के पाँच मामले",
+     "minutes": 35,
+     "res": "kaggle-intermediate-ml",
+     "part": "'Data Leakage': पाठ और exercise",
+     "tip": "चौथा मामला (surgeon) सबसे मुश्किल है; उसमें दोनों तरह के leakage की बात है और पूरा न सुलझे तो आगे बढ़िए। तीसरे (crypto) में दो सवाल अलग-अलग रखिए: क्या इसमें leakage है, और क्या यह model पैसे कमाने लायक़ है?",
+     "detail": "Leakage पहचानना पढ़ने से नहीं, मामले सुलझाने से आता है। यह पाठ Kaggle के अगले course (Intermediate Machine Learning) का है; उसमें से सिर्फ़ यही चाहिए।\n\n**1. पढ़िए (12 मिनट).** 'Data Leakage' का पाठ, अंग्रेज़ी में। निमोनिया और antibiotic वाला उदाहरण ध्यान से पढ़िए और लिखिए: वहाँ `duration` का काम कौन-सा column कर रहा है, और उसमें क्या चीज़ पहले होती है, क्या बाद में?\n\nपाठ दो तरह के leakage बताता है। **Target leakage** वह है जो आपने s11 में देखा। दूसरा, **train-test contamination**, यानी test वाले लोगों की जानकारी तैयारी के दौरान ही training में मिल जाना, p2m6 में हाथ से देखेंगे। नीचे के code में `pipeline` और `cross_val_score` आएँ तो रुकिए मत: पहला p2m6 में है, दूसरा p2m3 में। Credit card वाले उदाहरण से सिर्फ़ यह निकालिए कि `expenditure` पर शक क्यों हुआ।\n\n**2. Exercise (23 मिनट).** पाँच मामले हैं: जूतों के फीते के दो, एक crypto, एक operation के बाद infection, एक घरों के दाम। पहले चार में code नहीं लिखना। हर मामले का जवाब **पहले** हिंदी में दो वाक्यों में लिखिए, फिर `check()` चलाकर उनका जवाब पढ़िए।\n\nहर मामले पर वही एक सवाल: जिस पल फ़ैसला लेना है, उस पल यह number किसके पास होगा?\n\nहो गया जब: पाँचों मामलों के आगे आपका जवाब और उनका जवाब लिखा हो, और जहाँ फ़र्क़ था वहाँ एक line कि आपसे क्या छूटा।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "ईमानदार model से काम कैसे लें: नियम, और क्रम वाली सूची",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "Ensembles वाले पन्ने का 'Random forests' हिस्सा: जहाँ पेड़ों के अंदाज़ों का औसत लेने की बात है (अंग्रेज़ी में)",
+     "tip": "`chance` को 'पक्की संभावना' मत पढ़िए: 0.82 का मतलब है कि 82 पेड़ सहमत थे, यह नहीं कि ऐसे 100 में से ठीक 82 लोग 'हाँ' कहेंगे। क्रम के लिए यह काफ़ी है। `rule` पर `KeyError` आए तो `X_test` अभी भी 7 columns वाला है: s4 और s11 की cells ऊपर से चलाइए।",
+     "detail": "100 पेड़ों वाला model accuracy में 'हमेशा नहीं' से पीछे है। क्या मेहनत बेकार गई? दो चीज़ें देखिए।\n\n**1. एक line का नियम भी baseline है।** p2m1 के सवाल 7 में आपने देखा था: जिन्होंने पिछली campaign में 'हाँ' कहा था, उनमें 64.3% ने इस बार भी 'हाँ' कहा (129 में 83)। तो नियम बनाइए: 'पिछली बार हाँ, तो इस बार भी हाँ; बाक़ी सब नहीं।' यह column पहले से 0/1 में है। **Run All** के बाद:\n\n```python\nrule = X_test['poutcome_success']\nreport('rule', rule)\nreport('forest, no duration', honest.predict(X_test))\n```\n\nRule: 30 लोगों को 'हाँ' कहा, 18 सही। Forest: 29 को कहा, 14 सही। इस बँटवारे पर एक line का नियम सौ पेड़ों से आगे है। Client के लिए भी नियम समझना आसान है। असली projects में ऐसा होता रहता है; इसीलिए model से पहले हमेशा सबसे सादा नियम लिखिए।\n\n(एक ईमानदार बात: यह नियम हमने p2m1 में पूरी file देखकर चुना था, जिसमें आज के test वाले लोग भी थे। यहाँ इससे फ़र्क़ नहीं पड़ा, क्योंकि सिर्फ़ train वालों में भी यही दिखता है: 99 में से 65, यानी 65.7%। पर आदत यही रखिए कि नियम भी train देखकर चुनें।)\n\n**2. पर नियम 30 लोगों के बाद चुप है।** Client के पास रोज़ 100 calls की गुंजाइश है। बाक़ी 70 किसे? Forest सिर्फ़ 'हाँ/नहीं' नहीं, हर इंसान पर वोटों का हिस्सा भी बता सकता है। उसी से सूची बनेगी।\n\nचलाने से पहले अंदाज़ा लिखिए: 905 में से 100 लोग आँख बंद करके चुनें, तो कितने 'हाँ' मिलेंगे? और forest की सूची के ऊपर के 100 में?\n\n```python\norder = pd.DataFrame({'chance': honest.predict_proba(X_test)[:, 1], 'yes': y_test})\norder = order.sort_values('chance', ascending=False, kind='stable')\n\nprint(order.head(10))\nprint(order.head(100)['yes'].sum())\n```\n\n`predict_proba` हर इंसान के लिए दो numbers देता है: 'नहीं' का हिस्सा और 'हाँ' का। `[:, 1]` दूसरा चुनता है। 0.82 यानी 100 में से 82 पेड़ों ने 'हाँ' कहा। `sort_values` ने सबसे ऊँचे हिस्से वालों को ऊपर रख दिया; `kind='stable'` का मतलब है कि बराबर हिस्से वाले लोग अपने पुराने क्रम में रहें, ताकि सूची हर बार एक जैसी निकले।\n\n(अंग्रेज़ी docs में लिखा मिलेगा कि scikit-learn वोट नहीं गिनता: वह हर पेड़ में देखता है कि यह इंसान जिस पत्ते पर पहुँचा, उसके training वाले लोगों में 'हाँ' वालों का हिस्सा कितना था, और सौ पेड़ों के इन हिस्सों का औसत लेता है। हमारे पेड़ों पर गहराई की कोई सीमा नहीं है, इसलिए उनके हर पत्ते में एक ही तरह के लोग बचे हैं; हर पेड़ 0 या 1 ही कहता है, और औसत ठीक वोटों का हिस्सा बन जाता है। `max_depth` लगाएँगे तो औसत और वोट अलग-अलग निकल सकते हैं।)\n\nआख़िरी number ऊपर के 100 लोगों में मिले 'हाँ' हैं। उसका और आँख बंद करके चुनने का फ़ासला ही इस model का असली काम है: **हाँ/नहीं का फ़ैसला नहीं, call करने का क्रम।** इस क्रम को काटने की सही जगह और उसे नापने का सही तरीका p2m3 में, और client के सामने रखने का तरीका sprint s2 में।\n\n**3. डायरी में तीन वाक्य:** ईमानदार model क्या कर सकता है, क्या नहीं कर सकता, और नियम के मुक़ाबले वह कहाँ काम आता है। हर वाक्य में कम से कम एक गिनती हो।\n\nहो गया जब: `rule` की line में 30 और 18 दिखें, ऊपर के 100 वाली गिनती आपके अंदाज़े के साथ लिखी हो, और तीनों वाक्य हों।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "भरिए: शुरू से आख़िर तक पूरा model",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "Decision Trees वाला पन्ना और `train_test_split` का पन्ना (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "`(905, 51)` आए तो एक column हटाना छूट गया। 10-15 मिनट से ज़्यादा किसी एक blank पर अटकें तो `गुरु से पूछो` से hint लीजिए, और error log में लिखिए कि कौन-सा blank था।",
+     "detail": "अब तक lines दी हुई थीं। नई notebook खोलिए, नाम `p2m2-fill`, dataset जोड़िए और data cell चलाइए। Data cell copy कर सकते हैं; बाक़ी p2m2 की पुरानी notebook **देखे बिना**।\n\nसवाल वही है, पर model अलग: 5 सवाल गहरा एक अकेला tree, और सिर्फ़ वे columns जो call से पहले पता होते हैं।\n\n```python\nimport pandas as pd\nfrom sklearn.____ import train_test_split\nfrom sklearn.____ import DecisionTreeClassifier\n\ny = (df[____] == ____).astype(int)\nX = pd.get_dummies(df.drop(columns=[____, ____]), dtype=int)\n\nX_train, X_test, y_train, y_test = train_test_split(\n    ____, ____, test_size=____, random_state=42, stratify=____)\n\nmodel = DecisionTreeClassifier(max_depth=____, random_state=42)\nmodel.fit(____, ____)\npred = model.____(____)\n\nright = (____ == ____).sum()\nfound = ((____) & (____)).sum()\nprint(X_test.shape, '| right', right, '| said yes', (pred == 1).sum(), '| found', found)\n```\n\n20 मिनट खुद जूझिए। हर blank से पहले बोलिए: यहाँ लोग चाहिए या जवाब? सीखने वाले या परखने वाले?\n\nचल जाए तो अगली cell में बिना किसी ढाँचे के एक line और लिखिए: इन्हीं 905 लोगों पर 'हमेशा नहीं' के कितने जवाब सही होते? दोनों को मिलाकर एक वाक्य: यह tree client के किसी काम का है या नहीं, और किस number के आधार पर?\n\nअब **जान-बूझकर** दो ग़लतियाँ कीजिए, एक-एक करके, और हर बार पूरी cell चलाकर देखिए कि error आता है या चुपचाप ग़लत number:\n\n1. `fit` में train की जगह पूरा `X` और `y` दीजिए।\n2. `drop(columns=...)` की सूची में से जवाब वाला column हटा दीजिए (यानी जवाब `X` में रहने दीजिए)।\n\nदेखने के बाद दोनों वापस ठीक कीजिए।\n\nहो गया जब: पहली cell `(905, 50)` और 789 सही छापे, और दोनों जान-बूझकर की गई ग़लतियों के आगे लिखा हो कि क्या छपा और Python ने आपको रोका या नहीं।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: सारे दावेदार एक table में",
+     "minutes": 40,
+     "res": "pandas-docs",
+     "part": "`DataFrame` बनाने और `sort_values` के पन्ने (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "`measure` के अंदर बने `X_train` जैसे नाम उसी के अंदर रहते हैं; बाहर वाले नहीं बदलते (p1m2 के functions याद कीजिए)। 'with duration' और 'before call' वाली rows में कोई फ़र्क़ न दिखे (tree की दोनों एक जैसी, या forest की दोनों एक जैसी), तो दोनों बार model को एक ही table मिली है: देखिए कि function के अंदर की पहली खाली जगह में, और `rows.append` वाली lines में, आपने कौन-सी table लिखी।",
+     "detail": "Client पाँच lines का print नहीं पढ़ेगा। उसे एक table चाहिए। `p2m2-lead-model` में लौटिए, **Run All**, और सबसे नीचे:\n\n```python\ndef measure(name, model, data):\n    X_train, X_test, y_train, y_test = train_test_split(\n        ____, y, test_size=0.2, random_state=42, stratify=y)\n    model.____(X_train, ____)\n    pred = model.____(X_test)\n    return {'name': name,\n            'right': (pred == y_test).sum(),\n            'said_yes': ____,\n            'found': ____}\n\nrows = []\nrows.append(measure('tree 3, with duration',\n                    DecisionTreeClassifier(max_depth=3, random_state=42), X_all))\nrows.append(measure('tree 3, before call',\n                    DecisionTreeClassifier(max_depth=3, random_state=42), ____))\nrows.append(measure('forest, with duration', ____, ____))\nrows.append(measure('forest, before call', ____, ____))\n\ntable = pd.DataFrame(____)\ntable\n```\n\n`return` में एक dictionary जाती है और `rows` ऐसी dictionaries की list है (p1m3); `pd.DataFrame` उसे table बना देता है।\n\n**अब तीन चीज़ें खुद जोड़िए:**\n\n1. `pd.DataFrame` वाली line से पहले 'always no' और 'rule' (s13 वाला) की rows। इनमें `fit` नहीं होता, इसलिए `measure` नहीं चलेगा: dictionary हाथ से बनाइए, `X_test` और `y_test` से गिनकर। (Run All के बाद ये s11 वाले बँटवारे के हैं, जिसमें लोग वही 905 हैं।)\n2. एक नया column `hit_pct`: जितनों को 'हाँ' कहा, उनमें कितने प्रतिशत सही निकले, एक दशमलव तक।\n3. `right` के हिसाब से ऊपर से नीचे क्रम।\n\n'always no' के `hit_pct` में क्या छपा, और क्यों? शून्य लोगों का प्रतिशत क्या होता है?\n\nआख़िर में table के नीचे markdown cell में दो जवाब:\n\n- 'with duration' वाली rows client को दिखानी चाहिए या नहीं? दिखाएँ तो किस चेतावनी के साथ?\n- सिर्फ़ call से पहले वाली rows में आप किसे चुनेंगे, और कौन-सा column देखकर?\n\nहो गया जब: table में 6 rows हों, forest की दोनों rows s4 और s11 वाली lines से मिलें, और दोनों जवाब लिखे हों।"
+    },
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: दस अलग परीक्षाएँ, और एक इत्तेफ़ाक़",
+     "minutes": 30,
+     "res": "sklearn-guide",
+     "part": "Cross-validation वाले पन्ने की भूमिका: एक ही बँटवारे पर भरोसा क्यों नहीं (बाद में; अंग्रेज़ी में)",
+     "tip": "दसों rows एक जैसी हों तो `random_state` में वही पुराना number रह गया है। पहली row के 14 और 18 वही हैं जो s13 में आए थे; यह इत्तेफ़ाक़ है। बँटवारा सच में अलग है: `forest_right` यहाँ 802 है, s11 में 800 था। इस loop में नाम जान-बूझकर `A_test`, `b_test` रखे हैं, ताकि आपके असली `X_test` और `y_test` न बदलें।",
+     "detail": "पहले s15 का बचा सवाल: 'always no' के `hit_pct` में `NaN` छपा, क्योंकि 0 को 0 से भाग देने पर कोई जवाब नहीं बनता। जिसने किसी को चुना ही नहीं, उसके चुनाव का प्रतिशत नहीं होता।\n\nअब नया सवाल। s13 में नियम ने 18 ग्राहक ढूँढे, forest ने 14। क्या नियम सच में बेहतर है, या इस बार परीक्षा में बैठे 905 लोग उसके पक्ष में थे? s2 में आपने देखा था कि बँटवारा बदलने से number हिलता है। अब दस बँटवारों पर दोनों को परखिए।\n\n**Run All**, फिर भरिए:\n\n```python\nrows = []\nfor seed in range(____):\n    A_train, A_test, b_train, b_test = train_test_split(\n        X_before, y, test_size=0.2, random_state=____, stratify=y)\n    f = RandomForestClassifier(n_estimators=100, random_state=42)\n    f.fit(____, ____)\n    pred = f.predict(____)\n    r = A_test[____]\n    rows.append({'seed': seed,\n                 'forest': ((pred == 1) & (b_test == 1)).sum(),\n                 'rule': ((____ == 1) & (b_test == 1)).sum(),\n                 'forest_right': (pred == b_test).sum()})\n\nten = pd.DataFrame(rows)\nprint(ten)\nprint(ten[['forest', 'rule']].agg(['min', 'mean', 'max']))\n```\n\nदस forests बनेंगे, इसलिए कुछ seconds से आधे मिनट तक रुकिए। हर बार परीक्षा में 104 'हाँ' वाले होते हैं, बस वे लोग बदल जाते हैं।\n\nचलाने से पहले अंदाज़ा: दस में से कितनी बार नियम आगे रहेगा?\n\nडायरी में:\n\n1. Forest के `found` सबसे कम और सबसे ज़्यादा कितने हैं? अगर आप सिर्फ़ सबसे अच्छी वाली परीक्षा client को दिखाते, तो वह किस धोखे में रहता?\n2. कितनी बार `forest_right` 'हमेशा नहीं' के 801 से नीचे गया? यानी s11 का '800 बनाम 801' कितना गहरा नतीजा है?\n3. एक वाक्य: नियम और forest के बारे में आप पूरे भरोसे से क्या कह सकते हैं, और क्या नहीं?\n\nइसी विचार का पक्का रूप cross-validation है, और वह p2m3 में आएगा।\n\nहो गया जब: दस rows की table छपे, पहली row में forest 14, rule 18 और `forest_right` 802 हों, और तीनों जवाब लिखे हों।"
+    },
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "Leakage की जासूसी: तीन clients की files",
+     "minutes": 25,
+     "tip": "नाम से धोखा मत खाइए। वही column एक दिन पहले निकाली गई file में ठीक और महीने बाद निकाली गई file में leakage हो सकता है। हर 'पहले पता' के आगे सोचिए: file **कब** निकाली गई थी?",
+     "detail": "काग़ज़ का काम, computer बंद। नीचे तीन काल्पनिक projects हैं। हर column के आगे लिखिए: **पहले पता** (रखेंगे), **बाद में पता** (हटाएँगे), या **पूछना पड़ेगा** (और client से कौन-सा सवाल)।\n\nपहले हर case में एक line: **फ़ैसला किस पल लेना है?** यह line तय हुए बिना किसी column का जवाब नहीं है।\n\n**Case 1: कपड़ों की online दुकान।** Order आते ही बताना है कि यह माल वापस आएगा या नहीं, ताकि जोखिम वाले orders पर पहले phone हो सके।\n\n- `payment_mode` (COD या UPI)\n- `refund_amount`\n- `past_orders`\n- `delivery_days` (पहुँचने में असल में कितने दिन लगे)\n- `discount_pct`\n\n**Case 2: Gym।** हर महीने की 1 तारीख़ को बताना है कि कौन-सा member इस महीने छोड़ देगा।\n\n- `months_as_member`\n- `visits_last_month`\n- `exit_form_reason`\n- `total_visits` (file महीने के आख़िर में निकाली गई है)\n- `plan_price`\n\n**Case 3: आपकी अपनी agency।** Website का form भरते ही बताना है कि यह lead client बनेगा या नहीं।\n\n- `city`\n- `message_length`\n- `meetings_held`\n- `lead_source`\n- `assigned_to` (आम तौर पर अच्छे leads को founder खुद ले लेता है)\n\nआख़िर में हर case के लिए लिखिए: कौन-सा एक column model को सबसे ज़्यादा 'चमकाएगा', और सोमवार को वह किस शक्ल में मिलेगा: ख़ाली, 0, या ग़लत?\n\nहो गया जब: पंद्रहों columns पर फ़ैसला हो, हर 'पूछना पड़ेगा' के आगे client के लिए एक सीधा सवाल हो, और आपने हर case का चमकाने वाला column चुनकर उसकी सोमवार वाली शक्ल लिख ली हो। मिलान अगले step की शुरुआत में है।"
+    },
+    {
+     "id": "s18",
+     "type": "do",
+     "title": "दस गुना data, आख़िरी पन्ना, और GitHub",
+     "minutes": 50,
+     "res": "bank-marketing",
+     "part": "उसी zip की `bank-full.csv`, और पन्ने के नीचे लिखने के लिए लेखकों के नाम और licence",
+     "tip": "आख़िरी पन्ने में `duration` वाला 27 लिखना हो तो साथ में साफ़ लिखिए: यह call के बाद की जानकारी से बना है, इससे सूची नहीं बन सकती। Save Version के आगे error दिखे तो उसे खोलकर देखिए कि कौन-सी cell रुकी।",
+     "detail": "**1. कल का मिलान (5 मिनट).** Case 1: फ़ैसला order आते ही; `refund_amount` और `delivery_days` बाद में पता चलते हैं, बाक़ी तीन पहले। Case 2: फ़ैसला 1 तारीख़ को; `exit_form_reason` बाद में, और `total_visits` में उसी महीने की visits भी जुड़ी हैं, इसलिए पूछिए कि 1 तारीख़ तक की गिनती मिल सकती है या नहीं। Case 3: फ़ैसला form भरते ही; `meetings_held` बाद में, और `assigned_to` पूछने वाला है: founder ने lead को लिया क्योंकि वह पहले से गरम थी, यानी इसमें किसी की बाद की राय छिपी है। Case 2 और 3 के बाक़ी columns फ़ैसले से पहले पता होते हैं।\n\nसबसे ज़्यादा चमकाने वाले: `refund_amount` (नए order पर ख़ाली या 0), `exit_form_reason` (जो अभी member है, उसके आगे ख़ाली) और `meetings_held` (नए lead पर हमेशा 0)। आपका जवाब अलग हो, पर कारण 'कब पता चलता है' पर टिका हो, तो वह भी चर्चा लायक़ है।\n\n**2. दस गुना data (15 मिनट).** p2m1 में यह EDA के साथ किया था, अब model के साथ। `bank.csv`, `bank-full.csv` में से random चुना गया लगभग दसवाँ हिस्सा है। **चलाने से पहले** लिखिए: 45,211 लोगों पर इनमें से क्या लगभग वैसा ही रहेगा, और क्या बदलेगा?\n\n- 'हमेशा नहीं' की accuracy\n- `duration` हटाने पर accuracy की गिरावट, और `found` की गिरावट\n- नियम और forest में कौन आगे\n\nData cell में `'bank.csv'` को `'bank-full.csv'` कीजिए और **Run All**। 'रुकिए' वाला संदेश इस बार ठीक है, file आपने जान-बूझकर बदली है। Shape `(45211, 17)` आएगी और test में 9,043 लोग। Forests अब ज़्यादा समय लेंगे, इसलिए s16 वाली दस forests की cell चलते-चलते कुछ मिनट भी लग सकते हैं। इस बीच पुरानी file के दो हिस्से निकाल रखिए, `duration` वाले forest, ईमानदार forest और नियम, तीनों के लिए:\n\n- कितने ग्राहक मिले: `found` को सारे 'हाँ' वालों (104) से भाग दीजिए।\n- निशाना कितना सही: `found` को `said yes` से भाग दीजिए।\n\n**तीनों अंदाज़े लिखे बिना और cells पूरी चले बिना आगे मत पढ़िए।**\n\nपुरानी गिनतियाँ (801, 27, 14) अब नहीं मिलेंगी, इसलिए यही हिस्से नई file पर निकालकर मिलाइए; इस बार 'हाँ' वाले 1,058 हैं। जाँच के लिए: ईमानदार forest की line में `said yes` लगभग 410 और `found` लगभग 262 होना चाहिए।\n\nडायरी में दो जवाब: ज़्यादा data से forest और नियम में किसका हिस्सा साफ़ बढ़ा, किसका लगभग वहीं रहा, और क्यों? और कौन-सी गड़बड़ ज़्यादा data ठीक **नहीं** कर सका?\n\nलिखने के बाद मिलाइए: 'हमेशा नहीं' फिर लगभग 88% पर है, और `duration` हटाने पर accuracy फिर एक प्रतिशत अंक से भी कम गिरी। पर ईमानदार forest 13% की जगह लगभग 25% ग्राहक ढूँढता है, क्योंकि सीखने के लिए उसे 417 की जगह 4,231 'हाँ' वाले मिले। नियम 17% से लगभग 19% पर ही है: वह data से कुछ सीखता नहीं। s16 की table में भी अब `forest` हर row में `rule` से आगे है। Leakage वहीं की वहीं है: `duration` के साथ लगभग 40% मिलते दिखते हैं, और सोमवार सुबह वे अब भी नहीं मिलेंगे।\n\n**3. `'bank.csv'` वापस लिखिए** और **Run All** कीजिए (5 मिनट)।\n\n**4. आख़िरी पन्ना (15 मिनट).** Notebook के सबसे ऊपर markdown cell में 8-10 lines:\n\n- सवाल, data (कितने लोग, कहाँ के, कब के) और फ़ैसले का पल।\n- 'हमेशा नहीं' और एक line का नियम: दोनों की गिनती।\n- Model: कौन-से columns **नहीं** दिए और क्यों।\n- नतीजा गिनती में, प्रतिशत के साथ।\n- कहाँ भरोसा न करें, और अगला क़दम।\n\nनीचे स्रोत: Moro, Rita और Cortez, Bank Marketing, UCI Machine Learning Repository, CC BY 4.0।\n\n**5. सहेजिए (10 मिनट).** जान-बूझकर error देने वाली lines हटाइए, **Save Version** में **Save & Run All** चुनिए, फिर **File** menu से notebook download करके GitHub की `ai-sadhana` repo में चढ़ाइए, message जैसे `Add lead model without leakage`।\n\nहो गया जब: बड़ी file पर तीनों अंदाज़ों का नतीजा लिखा हो, और GitHub पर `bank.csv` के numbers वाली notebook ऊपर के पन्ने के साथ दिखे।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s19",
+     "type": "build",
+     "title": "खाली notebook से ईमानदार lead model",
+     "minutes": 50,
+     "res": "sklearn-guide",
+     "part": "Decision Trees, Random forests और `train_test_split` के पन्ने (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "aiFree": true,
+     "tip": "Import का रास्ता याद न आए तो docs की search में class का नाम लिखिए; पन्ने के सबसे ऊपर पूरा रास्ता लिखा होता है। किसी एक जगह 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर आगे बढ़िए। जाँच का एक तरीका: **test** पर कोई model 100% सही दिखे तो दो जगह देखिए। या तो जवाब `X` में रह गया, या `fit` में test वाले लोग भी चले गए। Train पर 100% या उसके पास दिखना अपने-आप में गड़बड़ नहीं है: बिना सीमा वाले पेड़ अपने देखे हुए लोगों को याद कर लेते हैं (s1)।",
+     "detail": "**बिल्कुल खाली** Kaggle notebook, वही `bank-marketing-uci` dataset, और 45 मिनट का timer। Client का संदेश: 'हमें अगले हफ़्ते के calls के लिए model चाहिए। और बताइए कि वह हमारे पुराने तरीके से बेहतर है या नहीं।'\n\ns1 की data cell copy कर सकते हैं। बाक़ी सब खुद लिखिए:\n\n1. `y` को 0/1 में, और `X` में सिर्फ़ वे columns जो call से पहले पता हों, सारे text वाले 0/1 में बदले हुए।\n2. 80/20 का बँटवारा, 'हाँ' का अनुपात दोनों तरफ़ बराबर, और इस बार **`random_state=7`**।\n3. 'हमेशा नहीं': कितने सही, कितने ग्राहक मिले।\n4. एक line का नियम, पिछली campaign वाले column से: कितनों को 'हाँ' कहा, कितने सही।\n5. 3 सवाल गहरा tree: train और test दोनों की accuracy, और test पर वही गिनतियाँ।\n6. 100 पेड़ों का forest: वही गिनतियाँ।\n7. चारों दावेदार एक table में।\n8. तीन वाक्य: client को क्या सलाह देंगे, किस number पर टिकी है, और किस column को क्यों हटाया।\n\nनियम: AI नहीं, पुरानी notebooks नहीं, यह page नहीं (इस सूची के सिवा)। scikit-learn और pandas के official docs और `help(...)` चलेगा।\n\n45 मिनट पर रुक जाइए। बाक़ी 5 मिनट में लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके।\n\nहो गया जब: timer बज चुका हो और आठों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s20",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Code वाले सवालों का output काग़ज़ पर निकालिए; numbers के लिए calculator चलेगा। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s21",
+     "type": "explain",
+     "title": "समझाइए: 'दूसरी agency 95% दे रही है'",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "Client phone करता है: 'दूसरी agency का model 95% accurate है। आपका 88%। मैं आपको क्यों चुनूँ?'\n\nडायरी में, बिना कुछ देखे, 8-10 वाक्यों में जवाब दीजिए। चार बातें आनी चाहिए:\n\n1. उस 95% के बारे में आप कौन-सी तीन चीज़ें पूछेंगे।\n2. 'हमेशा नहीं' कहने वाले model की कहानी, client की अपनी गिनती के साथ।\n3. Leakage का एक उदाहरण जो client के काम का हो, `duration` का नाम लिए बिना।\n4. आपका model असल में क्या करता है: कितनी calls, कितने ग्राहक, और बिना model के कितने मिलते।\n\nदूसरी agency को झूठा मत कहिए; हो सकता है उसका data ही अलग हो। आपका काम सवाल देना है।\n\nफिर वही जवाब दो मिनट में बोलकर phone पर record कीजिए। सुनते हुए हर वह शब्द लिखिए जो client नहीं समझेगा, और उसे सादे शब्दों में बदलिए। आख़िर में Concepts से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए।\n\nहो गया जब: चारों बातें आपके जवाब में सही अर्थ में हों, और recording में कोई jargon बिना मतलब समझाए न बचा हो।"
+    },
+    {
+     "id": "s22",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस अंदाज़े पर जो सबसे ज़्यादा ग़लत निकला (100% का शक, 'हमेशा नहीं' की जीत, या `duration` हटाने का असर), और एक उस line पर जो rebuild में याद नहीं आई।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Feature",
+   "hi": "पहचान की जानकारी",
+   "oneLine": "Input का एक column: वह जानकारी जिसे देखकर model अंदाज़ा लगाता है।",
+   "explain": "s1 में `X = df[columns]` लिखा था। `X` के सातों columns, उम्र, balance, दिन, call की लंबाई और बाक़ी, features हैं। हर row एक इंसान है, और हर feature उसके बारे में एक बात।\n\nModel इंसान को नहीं देखता, सिर्फ़ यही numbers देखता है। जो बात `X` में नहीं है, वह उसके लिए है ही नहीं। इसीलिए s4 में जब 7 की जगह 51 columns दिए, तो tree ने 35 की जगह 50 ग्राहक ढूँढे: 'पिछली campaign में हाँ कहा था' जैसी बात उसे पहली बार दिखी।\n\nदो बातें हर feature पर लागू होती हैं। पहली: scikit-learn के इन models को feature number के रूप में चाहिए, इसलिए 'cellular' को 0/1 वाले columns में बदलना पड़ा। दूसरी, और ज़्यादा ज़रूरी: feature वह होना चाहिए जो **फ़ैसले के समय** हाथ में हो। File में भरा हुआ होना काफ़ी नहीं है: जो खाना जवाब आने के बाद भरा गया, वह कल के नए इंसान के लिए ख़ाली रहेगा। s11 पूरा इसी एक शर्त पर है।\n\nअच्छे features ढूँढना और बनाना अपने-आप में एक हुनर है; वह p2m6 में आएगा।",
+   "analogy": "Loan देने वाला अफ़सर form देखता है: कमाई, नौकरी, पुराने कर्ज़। Form के खाने features हैं। जो बात form में पूछी ही नहीं गई, वह फ़ैसले में नहीं आ सकती; और जो खाना loan डूबने के बाद भरा जाता है, वह फ़ैसले के दिन ख़ाली होगा।",
+   "misconception": "ग़लतफ़हमी: जितने ज़्यादा columns, उतना अच्छा model। Column तभी काम का है जब उसका जवाब से सच्चा रिश्ता हो और वह फ़ैसले के समय मिले। एक ग़लत column पूरे model को झूठा भरोसा दे सकता है।",
+   "deep": [
+    {
+     "res": "kaggle-intro-ml",
+     "part": "'Your First Machine Learning Model' में 'Choosing Features' वाला हिस्सा (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Target",
+   "hi": "जिसका अंदाज़ा लगाना है",
+   "oneLine": "वह एक column जिसका जवाब model को बताना है।",
+   "explain": "`y = (df['y'] == 'yes').astype(int)` ने target बनाया: 1 यानी इस इंसान ने FD ली, 0 यानी नहीं ली। तस्वीरों वाले modules में जिसे label कहा था, tables की दुनिया में वही target है।\n\nTraining के समय model को features और target दोनों मिलते हैं: `fit(X_train, y_train)`। इस्तेमाल के समय सिर्फ़ features: `predict(X_test)`। Target देना ही होता तो model की ज़रूरत क्या थी? इसलिए target कभी `X` के अंदर नहीं रहना चाहिए। रह गया, तो model जवाब पढ़कर वही जवाब दोहरा देगा: हर number पूरा 100%, और नए इंसान पर किसी काम का नहीं।\n\nTarget चुनना तकनीकी नहीं, business का फ़ैसला है। 'कौन FD लेगा?' और 'कौन phone उठाएगा?' अलग targets हैं और उनसे अलग models बनेंगे। Client से सबसे पहले यही तय कराइए: **एक row क्या है, और उसके आगे हम कौन-सा एक जवाब चाहते हैं?**\n\nTarget श्रेणी हो ('हाँ/नहीं') तो काम classification कहलाता है; number हो (घर का दाम) तो regression। हमारा काम पहली तरह का है; दूसरी तरह का s6 में मिलेगा।",
+   "analogy": "परीक्षा का पर्चा और उसकी उत्तर-कुंजी। सवाल features हैं, कुंजी target। अभ्यास में दोनों साथ मिलते हैं; परीक्षा में कुंजी examiner के पास रहती है, और कुंजी सवाल के पन्ने पर छप गई तो परीक्षा बेकार है।",
+   "misconception": "ग़लतफ़हमी: target data में लिखा हुआ मिलता है, चुनना नहीं पड़ता। Client के data में अक्सर दस columns ऐसे होते हैं जो target बन सकते हैं। ग़लत target पर बना बढ़िया model ग़लत सवाल का सही जवाब देता है।",
+   "deep": [
+    {
+     "res": "kaggle-intro-ml",
+     "part": "'Your First Machine Learning Model' में 'Selecting The Prediction Target' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Train/test split",
+   "hi": "सीखने और परखने का बँटवारा",
+   "oneLine": "Data का एक हिस्सा सीखने के लिए, दूसरा सिर्फ़ परखने के लिए अलग रखना।",
+   "explain": "s1 में model 100% पर था, s2 में 85% पर। Model वही, data वही; फ़र्क़ इतना कि दूसरी बार सवाल अनदेखे थे। 4,521 में से 3,616 लोग `fit` को मिले और 905 अलग रखे गए।\n\nइसका मक़सद एक ही है: **कल आने वाले लोगों की नक़ल।** असली इस्तेमाल में model के सामने वे लोग होंगे जिनका जवाब किसी को नहीं पता। Test वाले लोग वही भूमिका निभाते हैं; बस यहाँ जवाब हमारे पास है, इसलिए मिलान हो जाता है।\n\nतीन नियम:\n\n- `fit` सिर्फ़ train पर। Test एक बार भी `fit` में गया, तो परीक्षा ख़राब।\n- बँटवारा random हो, ताकि दोनों हिस्से एक जैसे हों; `stratify=y` 'हाँ' का अनुपात भी बराबर रखता है।\n- Test का number भी इत्तेफ़ाक़ से थोड़ा ऊपर-नीचे होता है। s2 में सिर्फ़ 42 की जगह 7 लिखने से 0.850 की जगह 0.844 आया। s16 में यही हिलाव दस बार नापेंगे।\n\nऔर एक सीमा: test उन्हीं पुराने लोगों से निकला है। पूरी file में ही कोई गड़बड़ हो, तो वह test में भी होगी और number चमकता रहेगा। ऐसी एक गड़बड़ इसी data में छिपी है; s11 में मिलेगी।\n\np1m1 का validation set यही विचार था। Test और validation का फ़र्क़ p2m3 में।",
+   "analogy": "Coaching का मालिक 500 सवालों में से 100 अलमारी में बंद रखता है और class में सिर्फ़ 400 हल कराता है। आख़िरी test उन्हीं 100 से होता है। अलमारी एक दिन पहले खुल गई, तो अंक तो बढ़ेंगे, पर किस बात के?",
+   "misconception": "ग़लतफ़हमी: test पर अच्छा number आ गया, यानी model असली दुनिया में भी चलेगा। Test सिर्फ़ रटने को पकड़ता है। Leakage, बदला हुआ ज़माना या अलग तरह के ग्राहक, इनमें से कुछ भी उसे नहीं दिखता।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "Train, test और validation के बँटवारे वाला लेख ('The Importance of Data Splitting'): बिल्ली-कुत्ते वाले चित्र (अंग्रेज़ी)"
+    },
+    {
+     "res": "kaggle-intro-ml",
+     "part": "'Model Validation' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Decision tree",
+   "hi": "सवालों की सीढ़ी",
+   "oneLine": "ऐसा model जो एक के बाद एक हाँ/नहीं वाले सवाल पूछकर जवाब तक पहुँचता है।",
+   "explain": "s5 में आपने अपने model को काग़ज़ पर उतारा। सबसे ऊपर एक सवाल: `duration <= 645.5`? सच हो तो बाएँ, झूठ हो तो दाएँ; वहाँ अगला सवाल; और आख़िर में पत्ता, जहाँ जवाब लिखा है। नया इंसान आए तो वह बस इस सीढ़ी से नीचे उतरता है।\n\nये सवाल किसी ने लिखे नहीं; training ने चुने। हर डिब्बे पर computer सारे columns और हर मुमकिन सीमा आज़माता है, और वह सवाल रखता है जिससे लोग दो ऐसे ढेरों में बँटें जो अपने अंदर ज़्यादा से ज़्यादा एक जैसे हों: एक में ज़्यादातर 'नहीं', दूसरे में ज़्यादा 'हाँ'। ('एक जैसा' नापने का सूत्र p2m7 में।) फिर हर ढेर पर वही काम दोबारा।\n\nपत्ते का जवाब बहुमत है। 180 लोगों में 107 'हाँ' हों तो पत्ता 'हाँ' कहेगा, हालाँकि 73 पर वह ग़लत है।\n\nरोकेंगे नहीं तो tree तब तक पूछता रहेगा जब तक हर पत्ता साफ़ न हो जाए। तब train पर 100% और test पर 85.7%: वह नियम की जगह इंसान याद कर रहा है। `max_depth` से उसे रोका जाता है।\n\nTree की सबसे बड़ी ख़ूबी यह है कि client भी उसे पढ़ सकता है। कमज़ोरी: data थोड़ा बदले तो सवाल भी बदल सकते हैं।",
+   "analogy": "अनुभवी दर्ज़ी नए ग्राहक से क्रम से पूछता है: शादी के लिए या रोज़ के लिए? रोज़ के लिए, तो गर्मी का या सर्दी का? तीन-चार सवालों में वह कपड़े पर पहुँच जाता है। पहला सवाल वही होता है जिससे सबसे ज़्यादा बात साफ़ हो जाए।",
+   "misconception": "ग़लतफ़हमी: tree के सवाल programmer ने `if` लिखकर बनाए हैं। आपने सिर्फ़ गहराई की सीमा दी; सवाल, सीमा वाले numbers (645.5) और क्रम, सब data से निकले। इसीलिए जिस गड़बड़ column में जवाब की साफ़ परछाई हो, tree अक्सर उसी को सबसे ऊपर बिठा देता है। हल्की गड़बड़ वाला column नीचे छिपा रह सकता है: `campaign` s5 के छोटे tree में कहीं नहीं दिखता। इसलिए 'यह कब पता चलता है?' हर column से पूछना पड़ता है।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "Decision Trees लेख का शुरुआती हिस्सा, Entropy से पहले तक (अंग्रेज़ी)"
+    },
+    {
+     "res": "kaggle-intro-ml",
+     "part": "'How Models Work' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Random forest",
+   "hi": "पेड़ों का जंगल",
+   "oneLine": "बहुत सारे अलग-अलग decision trees, जिनका जवाब मिलाकर एक फ़ैसला बनता है।",
+   "explain": "s4 में एक अकेले tree के 776 जवाब सही थे, forest के 805। s10 में आपने अंदर झाँका: 100 पेड़, हर एक का अपना वोट, और बहुमत का जवाब। सबसे अच्छा अकेला पेड़ भी 794 पर था।\n\nफ़ायदा भीड़ से नहीं, **अलग होने** से आता है। एक गहरा tree अपने training के लोगों की अजीब बातें याद कर लेता है। दूसरा tree, जो कुछ और लोगों पर बना है, कुछ और अजीब बातें याद करता है। असली pattern सबमें एक जैसा दिखता है, अजीब बातें हर एक में अलग होती हैं। वोट में pattern जुड़ता जाता है और अजीब बातें एक-दूसरे को काटती हैं।\n\nपेड़ों को अलग बनाने के लिए दो जगह randomness डाली जाती है: हर पेड़ को लोगों की अपनी random सूची, और हर सवाल पर कुछ ही random columns।\n\nForest सिर्फ़ 'हाँ/नहीं' नहीं देता। `predict_proba` से पेड़ों के अंदाज़ों का औसत मिलता है (हमारे बिना सीमा वाले पेड़ों में वह ठीक वोटों का हिस्सा है), और उससे **क्रम** बनता है। 69 वोट वाले को 52 वोट वाले से पहले call कीजिए। s13 में यही क्रम इस model का सबसे काम का हिस्सा निकलेगा।\n\nयह पहली झलक है; अंदर का पूरा हिसाब और इससे आगे के boosting models p2m7 में।",
+   "analogy": "मोहल्ले में नया plumber चुनना है। एक पड़ोसी से पूछें तो उसके एक अजीब अनुभव पर टिके रहेंगे। अलग-अलग घरों के 20 लोगों से पूछें, तो किसी एक का अजीब अनुभव दब जाता है। पर बीसों ने एक ही WhatsApp message पढ़कर राय बनाई हो, तो वह बीस राय नहीं, एक राय है।",
+   "misconception": "ग़लतफ़हमी: 100 पेड़ यानी 100 गुना समझदार model। जो जानकारी data में है ही नहीं, वह सौ पेड़ भी नहीं ढूँढ सकते। s13 में आप इसे एक line के नियम के सामने खड़ा करेंगे। Forest रटने का असर घटाता है; ख़राब data को ठीक नहीं करता।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "'The Random Forest Algorithm' लेख (अंग्रेज़ी)"
+    },
+    {
+     "res": "kaggle-intro-ml",
+     "part": "'Random Forests' (अंग्रेज़ी; घरों के दाम पर)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Baseline model",
+   "hi": "तुलना के लिए सबसे सादा model",
+   "oneLine": "वह सबसे सादा तरीका जिसे हराए बिना आपका model किसी काम का साबित नहीं होता।",
+   "explain": "85% अच्छा है या बुरा? s3 में इसका जवाब तभी मिला जब सामने 'हमेशा नहीं' कहने वाला आ खड़ा हुआ, और वह 88.5% पर था।\n\nदो तरह के baselines चाहिए, और दोनों का काम अलग है:\n\n- **कुछ न सीखने वाला:** सबसे आम जवाब हर बार दोहराओ (`y_test * 0`)। यह बताता है कि कौन-सा number मुफ़्त में मिल जाता है। scikit-learn में इसका बना-बनाया रूप `DummyClassifier` है।\n- **समझदार इंसान का नियम:** 'पिछली बार हाँ कहा था, तो इस बार भी हाँ।' यह वह है जो client model के बिना भी कल से कर सकता है। Model को असल में इसी से आगे निकलना है, नहीं तो उसे बनाने और सँभालने का खर्च क्यों? यह मुक़ाबला s13 में है।\n\np1m4 में pixels वाला baseline भी इसी काम का था: बड़े model से पहले एक सादी लकीर।\n\nBaseline बनाने का सही समय model से **पहले** है। बाद में बनाएँगे तो मन उसे हारता हुआ देखना चाहेगा। और तुलना बराबरी की हो: वही test वाले लोग, वही गिनती।\n\nनियम जीत जाए तो शर्म की बात नहीं। Client को सस्ता, समझ में आने वाला हल मिल गया, और आपने यह सबूत के साथ बताया।",
+   "analogy": "नई दवा को सिर्फ़ यह देखकर पास नहीं करते कि 80% मरीज़ ठीक हो गए। पूछा जाता है: बिना दवा के कितने ठीक हो जाते? सर्दी-ज़ुकाम में लगभग सब, और तब 80% कोई कमाल नहीं।",
+   "misconception": "ग़लतफ़हमी: baseline शुरुआती लोगों का खेल है, अच्छे model को इसकी ज़रूरत नहीं। उल्टा: number जितना चमकदार, baseline उतना ज़रूरी। 99% सही भी बेकार हो सकता है, अगर 99% लोग एक ही जवाब वाले हों।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Model evaluation वाले पन्ने का Dummy estimators हिस्सा (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Accuracy",
+   "hi": "कितने जवाब सही",
+   "oneLine": "सारे जवाबों में से सही जवाबों का हिस्सा।",
+   "explain": "$$\\text{accuracy} = \\frac{\\text{सही जवाब}}{\\text{सारे जवाब}}$$\n\n905 में 769 सही, तो 769 / 905 = 0.850। `model.score(X_test, y_test)` यही देता है। p1m1 का error rate इसी का दूसरा सिरा है: 1 - 0.850 = 0.150।\n\nAccuracy हर ग़लती को बराबर गिनती है। Bank के काम में दो तरह की ग़लतियाँ हैं: जो 'हाँ' कहता उसे छोड़ देना (एक ग्राहक गया), और जो 'नहीं' कहता उसे call कर देना (कुछ मिनट गए)। दोनों की क़ीमत बराबर नहीं है, पर accuracy को यह पता नहीं।\n\nइसीलिए s3 में उसने धोखा दिया: 0 ग्राहक ढूँढने वाला 88.5% पर, और 35 ढूँढने वाला 85% पर। s11 में वह एक बार और धोखा देगी; तब भी गिनती ही बचाएगी।\n\nतो accuracy बेकार है? नहीं। जब दोनों जवाब लगभग बराबर बार आते हों और दोनों ग़लतियाँ एक जैसी महँगी हों, जैसे समोसा और कचौड़ी, तब वह सीधा और सही number है। बाक़ी समय उसके साथ गिनतियाँ रखिए: कितनों को 'हाँ' कहा, कितने सही मिले। इन गिनतियों के नाम, precision और recall, p2m3 में आएँगे।",
+   "analogy": "Security guard हर रात 200 लोगों को देखता है और हर एक पर कहता है 'ठीक है'। साल में एक चोर आया, उसे भी 'ठीक है' कह दिया। उसके लगभग सारे जवाब सही हैं, और जिस एक काम के लिए उसे रखा था, वह उसने एक बार भी नहीं किया।",
+   "misconception": "ग़लतफ़हमी: 88% accuracy का मतलब है कि model 88% ग्राहक ढूँढ लेता है। नहीं: इसमें उन लोगों के सही 'नहीं' भी गिने हैं, और यहाँ ज़्यादातर number उन्हीं से बनता है। 'हमेशा नहीं' 88.5% पर है और एक भी ग्राहक नहीं ढूँढता।",
+   "deep": [
+    {
+     "res": "google-mlcc",
+     "part": "Classification वाले module में accuracy समझाने वाला हिस्सा (अंग्रेज़ी; precision और recall p2m3 में)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Class imbalance",
+   "hi": "जवाबों का असंतुलन",
+   "oneLine": "जब target का एक जवाब दूसरे से बहुत ज़्यादा बार आता हो।",
+   "explain": "हमारे data में 4,000 'नहीं' और 521 'हाँ' हैं: लगभग 8 के मुक़ाबले 1। यही class imbalance है। ज़्यादा वाला जवाब majority class, कम वाला minority class कहलाता है।\n\nइसका असर तीन जगह दिखता है। **Accuracy फूल गई:** 'नहीं' दोहराने भर से 88.5%। **Model 'नहीं' की तरफ़ झुकता है:** सीखते समय उसे लगभग हर जगह 'नहीं' का बहुमत मिलता है। s4 में गिनिए कि असली 104 के सामने forest कितनों को 'हाँ' कहता है। **गिनती छोटी रह गई:** test में 'हाँ' सिर्फ़ 104 हैं, इसलिए हर नतीजा थोड़ा काँपता है।\n\nअसली कामों में यही आम हालत है: fraud, client का छोड़ जाना, ad पर click, order की वापसी। अक्सर वही दुर्लभ जवाब ढूँढना होता है।\n\nअभी क्या करें? दो काम आप कर चुके हैं: बँटवारे में `stratify=y`, और accuracy के साथ हमेशा `said yes` और `found`। तीसरा s13 में है: 'हाँ/नहीं' की जगह call करने का क्रम। 'नहीं' वाली rows फेंककर data को बराबर करना पहला क़दम **नहीं** है: उससे असली दुनिया का अनुपात खो जाता है। बेहतर नाप और 'हाँ' कहने की सीमा बदलना p2m3 में।",
+   "analogy": "चावल की बोरी में मुट्ठी भर कंकड़। \"सब चावल है\" कहने वाला लगभग हर दाने पर सही है। पर आपको चुनने वाला इसीलिए चाहिए था कि वह कंकड़ पकड़े।",
+   "misconception": "ग़लतफ़हमी: imbalance data की ख़राबी है, जिसे पहले ठीक करना ज़रूरी है। ज़्यादातर बार वह दुनिया की सच्चाई है: सच में 100 में से 11-12 लोग ही 'हाँ' कहते हैं। पहले नापने का तरीका ठीक कीजिए, data को बाद में छेड़िए।",
+   "deep": [
+    {
+     "res": "google-mlcc",
+     "part": "Datasets, generalization, and overfitting वाले module का 'Class-imbalanced datasets' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Data leakage",
+   "hi": "जवाब का रिसाव",
+   "oneLine": "Training में ऐसी जानकारी का घुस आना जो असली इस्तेमाल के समय model के पास नहीं होगी।",
+   "explain": "`duration` के साथ forest ने 27 ग्राहक ढूँढे, उसके बिना 14। पर call से पहले उसकी लंबाई किसी को पता नहीं होती। यानी 27 वाला model सोमवार सुबह चल ही नहीं सकता। यह data leakage है।\n\nज़्यादातर leakage इसी तरह का होता है: कोई column जो **जवाब आने के बाद** भरा गया। Loan डूबेगा या नहीं, इसमें `recovery_calls` (वसूली के phone)। छात्र पास होगा या नहीं, इसमें `certificate_number`।\n\nयह ख़तरनाक इसलिए है कि सब कुछ ठीक दिखता है। Error नहीं आता। Test का number भी अच्छा आता है, क्योंकि test वाले लोग भी उसी पुरानी file से हैं और उनका `duration` भी भरा है। Model इस्तेमाल होने पर गिरता है, और तब तक client पैसा लगा चुका होता है।\n\nपकड़ने के तीन रास्ते:\n\n- हर column पर एक सवाल: **फ़ैसले के पल यह number किसके पास होगा?**\n- Number उम्मीद से बहुत अच्छा हो तो खुश होने से पहले शक।\n- Tree का पहला सवाल देखिए। जो column सबसे ऊपर बैठा है, पहले उसी की पूछताछ।\n\ns11 की चेतावनी भी याद रखिए: leakage हमेशा 99% बनकर नहीं आता। यहाँ accuracy सिर्फ़ आधा प्रतिशत अंक हिली; पकड़ में वह तब आया जब ग्राहक गिने। दूसरी क़िस्म, तैयारी के दौरान test की जानकारी मिल जाना, p2m6 में है।",
+   "analogy": "Cricket match का नतीजा बताने वाला आदमी हर बार सही निकलता है। बाद में पता चलता है कि वह match की पूरी highlights देखकर बोल रहा था। पुराने matches पर उसकी जाँच करेंगे तो हर बार पास होगा; कल के match पर वह आपके जितना ही जानता है।",
+   "misconception": "ग़लतफ़हमी: train और test अलग रख लिए, तो leakage से बच गए। बँटवारा rows को अलग करता है, columns को नहीं। जवाब की परछाई वाला column दोनों हिस्सों में बराबर मौजूद रहता है, और test उसे कभी नहीं पकड़ता।",
+   "deep": [
+    {
+     "res": "kaggle-intermediate-ml",
+     "part": "'Data Leakage' पाठ का Target leakage हिस्सा (अंग्रेज़ी)"
+    },
+    {
+     "res": "bank-marketing",
+     "part": "UCI के page पर `duration` के आगे की चेतावनी (अंग्रेज़ी)"
+    }
+   ]
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "एक UPI app के data में 1,000 में से 4 लेन-देन fraud हैं। एक vendor कहता है: \"हमारा model 99.5% सही है।\" इससे पहले कि आप कुछ और पूछें, इस number से क्या पता चलता है?",
+   "options": [
+    "Model लगभग हर fraud पकड़ लेता है",
+    "Model अच्छा है, क्योंकि 99.5% किसी भी काम में ऊँचा number है",
+    "हर लेन-देन को 'ठीक है' कहने वाला 99.6% पर होता, इसलिए यह number अकेला model को काम का साबित नहीं करता",
+    "Vendor झूठ बोल रहा है, क्योंकि इतनी accuracy मुमकिन नहीं"
+   ],
+   "answer": 2,
+   "why": "1,000 में 996 लेन-देन सही हैं, इसलिए 'हमेशा ठीक है' की accuracy 99.6% है, vendor से ज़्यादा। पूछना चाहिए: 4 में से कितने fraud पकड़े, और कितने सही लोगों को रोका? 99.5% झूठ नहीं है, बस किसी काम की बात नहीं बताता; और उसका मतलब fraud का 99.5% पकड़ना भी नहीं है।"
+  },
+  {
+   "id": "q2",
+   "type": "predict",
+   "concept": "c7",
+   "q": "`real` असली जवाब हैं और `pred` model के (1 = ग्राहक बनेगा)। चलाए बिना बताइए: क्या छपेगा?",
+   "code": "import numpy as np\nreal = np.array([0, 0, 1, 0, 1, 0, 0, 0, 1, 0])\npred = np.array([0, 1, 1, 0, 0, 0, 0, 0, 1, 0])\nprint((pred == real).sum(), (real == 0).sum())\nprint((pred == 1).sum(), ((pred == 1) & (real == 1)).sum())",
+   "answer": "8 7\n3 2",
+   "why": "दस में से दो जगह दोनों अलग हैं (दूसरा और पाँचवाँ), इसलिए 8 सही। असली 0 सात हैं, यानी 'हमेशा नहीं' 7 सही देता। Model ने 3 को 'हाँ' कहा, जिनमें 2 सच में ग्राहक थे; एक ग्राहक छूट गया।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "concept": "c8",
+   "q": "एक real-estate client के 1,250 पुराने leads में से 75 ने घर ख़रीदा। जो model हर lead पर 'नहीं ख़रीदेगा' कहे, उसकी accuracy कितने प्रतिशत होगी?",
+   "answer": 94,
+   "tolerance": 0,
+   "unit": "%",
+   "why": "1,250 - 75 = 1,175 लोगों पर 'नहीं' सही है। 1,175 / 1,250 = 0.94। इस client के यहाँ 94% से नीचे या बराबर का हर दावा पहले यह साबित करे कि वह कुछ सीख भी रहा है।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक decision tree की accuracy training के data पर 1.0 और test पर 0.81 है। Test पर सबसे आम जवाब दोहराने से 0.83 मिलता। सबसे सही बात कौन-सी है?",
+   "options": [
+    "Tree ने training के लोगों की बारीकियाँ याद कर ली हैं; गहराई कम करके और baseline से मिलाकर देखना चाहिए",
+    "Test वाला data ख़राब है, उसे दोबारा बाँट देना चाहिए जब तक number न बढ़े",
+    "दोनों का औसत लगभग 0.9 है, इसलिए model की असली accuracy 90% है",
+    "Tree को और गहरा करना चाहिए ताकि वह test के लोगों को भी सीख सके"
+   ],
+   "answer": 0,
+   "why": "1.0 और 0.81 का फ़ासला overfitting का निशान है, और 0.81 तो baseline से भी नीचे है। बँटवारा बार-बार बदलकर अच्छा number ढूँढना खुद को धोखा देना है। Train का number नए लोगों के बारे में कुछ नहीं बताता, इसलिए औसत बेमतलब है। गहराई पहले ही इतनी है कि train पर 100% है; और गहरा करने से कुछ नहीं बदलेगा।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "एक bike-taxi app बुकिंग के समय बताना चाहता है कि सवारी बुकिंग रद्द करेगी या नहीं। किस column को model से हटाना ज़रूरी है?",
+   "options": [
+    "बुकिंग का समय (घंटा)",
+    "इस सवारी की पिछले महीने की रद्द की गई बुकिंगें",
+    "बुकिंग और pickup की जगह के बीच की दूरी",
+    "Driver ने सवारी के लिए असल में कितने मिनट इंतज़ार किया"
+   ],
+   "answer": 3,
+   "why": "इंतज़ार के मिनट बुकिंग के बाद बनते हैं, और रद्द होने से सीधे जुड़े हैं; बुकिंग के पल यह number किसी के पास नहीं होता। पिछले महीने की गिनती भी \"रद्द\" से जुड़ी है, पर वह बुकिंग से पहले की बात है, इसलिए वह इस्तेमाल हो सकती है। घंटा और दूरी बुकिंग के समय पता होते हैं।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "concept": "c4",
+   "q": "यह छोटा-सा tree Python के `if` में लिखा है। चारों लोगों के लिए क्या छपेगा?",
+   "code": "def tree(past_yes, age, loan):\n    if past_yes == 1:\n        return 'call'\n    if age <= 60:\n        return 'skip' if loan == 1 else 'later'\n    return 'call'\n\nfor person in [(0, 60, 1), (0, 67, 1), (1, 25, 1), (0, 34, 0)]:\n    print(tree(*person))",
+   "answer": "skip\ncall\ncall\nlater",
+   "why": "पहला: पिछली बार 'हाँ' नहीं, उम्र 60 यानी `<= 60` सच, loan है, तो `skip`। दूसरा: 67 पर `<= 60` झूठ, तो `call`। तीसरा पहले ही सवाल पर `call` लेकर बाहर, आगे के सवाल पूछे ही नहीं गए। चौथा: 34 और loan नहीं, तो `later`। सीमा वाला 60 किस तरफ़ जाता है, यह `<=` तय करता है।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "concept": "c7",
+   "q": "Test में 500 leads हैं, जिनमें 50 सच में client बने। Model ने 40 को 'हाँ' कहा, और उनमें से 24 सही निकले। Model के कुल कितने जवाब सही हैं?",
+   "answer": 458,
+   "tolerance": 0,
+   "unit": "जवाब",
+   "why": "ग़लत जवाब दो तरह के हैं: 40 - 24 = 16 को बेकार में 'हाँ' कहा, और 50 - 24 = 26 असली clients छूट गए। कुल 42 ग़लत, इसलिए 500 - 42 = 458 सही, यानी 91.6%। 'हमेशा नहीं' 450 सही देता: सिर्फ़ 8 का फ़र्क़, जबकि असली फ़र्क़ 24 clients का है।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "आपने 100 पेड़ों का forest बनाया, पर एक गड़बड़ से हर पेड़ को बिल्कुल वही लोग और हर सवाल पर वही सारे columns मिले, और सब पेड़ हूबहू एक जैसे बने। Forest का नतीजा कैसा होगा?",
+   "options": [
+    "एक अकेले पेड़ से बेहतर, क्योंकि 100 वोट हमेशा 1 से ज़्यादा भरोसेमंद हैं",
+    "ठीक एक अकेले पेड़ जैसा, क्योंकि सब एक ही जगह सही और एक ही जगह ग़लत होंगे",
+    "एक अकेले पेड़ से ख़राब, क्योंकि ग़लतियाँ 100 गुना हो जाएँगी",
+    "Test पर 100%, क्योंकि सारे पेड़ सहमत हैं"
+   ],
+   "answer": 1,
+   "why": "वोट से फ़ायदा तभी है जब पेड़ अलग-अलग जगह चूकें, ताकि बाक़ी उस चूक को दबा सकें। हूबहू पेड़ों के वोट हर बार 100-0 होंगे और जवाब उसी एक पेड़ का रहेगा: न बेहतर, न बदतर। सबका सहमत होना सही होने का सबूत नहीं है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "एक साथी ने `train_test_split` में `random_state` के 50 अलग numbers आज़माए, सबसे ऊँची test accuracy वाला चुना, और client को वही number बताया। इसमें क्या ग़लत है?",
+   "options": [
+    "कुछ नहीं: सबसे अच्छा बँटवारा चुनना model को बेहतर बनाता है",
+    "`random_state` हमेशा 42 ही होना चाहिए",
+    "उसने सबसे मेहरबान परीक्षा चुनी; नए लोगों पर number शायद नीचे रहेगा, इसलिए सारे 50 का औसत और फैलाव बताना चाहिए था",
+    "उसे test का हिस्सा भी साथ-साथ बदलना चाहिए था"
+   ],
+   "answer": 2,
+   "why": "बँटवारा बदलने से model अच्छा नहीं हुआ, सिर्फ़ परीक्षा में बैठे लोग बदले। s16 में दस बँटवारों पर वही forest 9 से 17 ग्राहक ढूँढ रहा था; सिर्फ़ 17 बताना धोखा होता। 42 में कोई ख़ास बात नहीं है: number पहले से तय हो और नतीजा देखकर न चुना जाए, इतना काफ़ी है।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "एक coaching client पुराने छात्रों के data से बताना चाहता है कि **admission form भरते समय** ही कौन-सा छात्र बीच में course छोड़ देगा। Features का सबसे सही समूह कौन-सा है?",
+   "options": [
+    "शहर, पिछली कक्षा के अंक, course की फ़ीस, form कहाँ से आया",
+    "शहर, पहले महीने की हाज़िरी, course की फ़ीस",
+    "पिछली कक्षा के अंक, course में आख़िरी test के अंक, हाज़िरी",
+    "शहर, course की फ़ीस, और यह कि छात्र ने course छोड़ा या नहीं"
+   ],
+   "answer": 0,
+   "why": "Form भरते समय सिर्फ़ शहर, पिछले अंक, फ़ीस और स्रोत पता होते हैं। हाज़िरी और course के test बाद में आते हैं; उनका छोड़ने से गहरा रिश्ता होगा, इसीलिए वे सबसे ज़्यादा ललचाते हैं। और 'छोड़ा या नहीं' तो खुद target है। (हाज़िरी वाला model पहले महीने के **बाद** चलाने के लिए अलग से बन सकता है।)"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "एक दुकानदार client कहता है: 'मेरे भतीजे ने model बनाया है जो 92% सही बताता है कि कौन-सा ग्राहक अगले महीने दोबारा ख़रीदेगा।' आप model देखे बिना उससे कौन-सी तीन चीज़ें पूछेंगे, और हर एक क्यों?",
+   "rubric": [
+    "कितने प्रतिशत ग्राहक दोबारा ख़रीदते हैं, यानी सबसे आम जवाब दोहराने वाला baseline कितने पर है",
+    "92% किन लोगों पर नापा गया: वही जिनसे model ने सीखा, या अलग रखे हुए",
+    "Model को कौन-से columns दिए गए, और क्या वे सब महीना शुरू होने से पहले पता होते हैं",
+    "गिनती: कितनों को 'ख़रीदेगा' कहा और उनमें कितने सही निकले, या क्या वह किसी सादे नियम से बेहतर है"
+   ],
+   "model": "पहले पूछूँगा/पूछूँगी: 100 ग्राहकों में से कितने दोबारा ख़रीदते हैं? अगर 8 ही ख़रीदते हैं, तो 'कोई नहीं ख़रीदेगा' कहने वाला भी 92% सही है। दूसरा: 92% किन लोगों पर नापा गया? उन्हीं पर जिनसे model ने सीखा, तो यह रटने का number है; अलग रखे हुए लोगों पर चाहिए। तीसरा: model को क्या-क्या बताया गया? सूची में अगर 'आख़िरी ख़रीद की तारीख़' है और वह file अगले महीने के बाद निकाली गई, तो जवाब पहले से अंदर है। और साथ में गिनती माँगूँगा/माँगूँगी: कितनों के नाम दिए, कितने सही निकले, और 'पिछले महीने जिसने ख़रीदा, वह फिर ख़रीदेगा' वाला सादा नियम उसी सूची पर कितने पकड़ता है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c9",
+   "q": "Bank वाले client को समझाइए: `duration` के साथ हमारा model 27 ग्राहक ढूँढ रहा था और अब 14 ढूँढता है। फिर भी 14 वाला model क्यों बेहतर है? और test set ने यह गड़बड़ पहले क्यों नहीं पकड़ी?",
+   "rubric": [
+    "Call की लंबाई call ख़त्म होने के बाद ही पता चलती है, इसलिए सूची बनाते समय वह मौजूद नहीं होती",
+    "लंबाई नतीजे की परछाई है: जहाँ 'हाँ' होती है वहाँ बात लंबी चलती है, और बहुत छोटी calls में 'हाँ' लगभग नहीं होती",
+    "27 वाला number असली इस्तेमाल में कभी मिलता ही नहीं; 14 वह है जिसकी उम्मीद रखी जा सकती है",
+    "Test के लोग भी उसी पुरानी file से थे और उनका `duration` भी भरा था, इसलिए test पर भी number अच्छा दिखा",
+    "पकड़ने का तरीका: हर column पर पूछना कि फ़ैसले के समय यह पता होगा या नहीं"
+   ],
+   "model": "पुराना model हर ग्राहक के बारे में पूछता था कि उससे बात कितने seconds चली। पुराने data में यह लिखा था, इसलिए वह अच्छा दिखा। पर कल सुबह जब आपकी टीम सूची माँगेगी, तब किसी से बात हुई ही नहीं होगी; model के सबसे ज़रूरी सवाल का जवाब ख़ाली रहेगा। लंबाई असल में नतीजे की परछाई है: जो 'हाँ' कह रहा था, उससे रकम और शर्तों की बात हुई, इसलिए call लंबी चली। इसलिए 27 एक ऐसा number था जो असली काम में कभी मिलता नहीं, और 14 वह है जो सिर्फ़ पहले से पता बातों से निकला। 14 भी छोटा नहीं: model ने 29 नाम दिए और उनमें लगभग आधे सही थे, जबकि बिना चुने 29 calls में 3-4 मिलते। Test ने इसे नहीं पकड़ा, क्योंकि test के लोग भी उसी पुरानी file से आए थे और उनकी call की लंबाई भी लिखी हुई थी। इसे सिर्फ़ यह सवाल पकड़ता है: फ़ैसले के पल यह जानकारी किसके पास होगी?"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "`fit(X, y)` में `X` और `y` क्या हैं?",
+   "back": "`X`: features, यानी जिन columns को देखकर अंदाज़ा लगाना है। `y`: target, यानी जिसका अंदाज़ा लगाना है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k2",
+   "front": "किसी column को feature बनाने से पहले कौन-सा एक सवाल पूछेंगे?",
+   "back": "फ़ैसले के पल यह number हमारे पास होगा?",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "जिस data पर `fit` किया, उसी पर `score` 1.0 आया। इससे क्या साबित हुआ?",
+   "back": "सिर्फ़ यह कि model ने वे जवाब याद रखे। नए लोगों का कुछ पता नहीं चला।",
+   "concept": "c3"
+  },
+  {
+   "id": "k4",
+   "front": "`train_test_split` में `stratify=y` क्यों लिखते हैं?",
+   "back": "ताकि train और test, दोनों में 'हाँ' का अनुपात बराबर रहे।",
+   "concept": "c3"
+  },
+  {
+   "id": "k5",
+   "front": "`train_test_split` से निकलने वाली चार चीज़ों का क्रम?",
+   "back": "`X_train, X_test, y_train, y_test`",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "Decision tree का पत्ता (leaf) जवाब कैसे तय करता है?",
+   "back": "Training के जो लोग उस पत्ते पर पहुँचे, उनका बहुमत।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "बिना `max_depth` वाला tree train पर 100% क्यों पहुँचता है?",
+   "back": "वह तब तक सवाल पूछता है जब तक हर पत्ता साफ़ न हो जाए, यानी लोगों को याद कर लेता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "Random forest का फ़ायदा किस शर्त पर टिका है?",
+   "back": "पेड़ अलग-अलग जगह ग़लत हों; तभी बहुमत एक पेड़ की चूक दबा सकता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "Model से पहले कौन-से दो baselines बनाएँगे?",
+   "back": "सबसे आम जवाब हर बार दोहराना, और एक line का समझदार नियम।",
+   "concept": "c6"
+  },
+  {
+   "id": "k10",
+   "front": "1,000 leads में 60 client बने। 'हमेशा नहीं' की accuracy?",
+   "back": "94%, और वह एक भी client नहीं ढूँढता।",
+   "concept": "c7"
+  },
+  {
+   "id": "k11",
+   "front": "Accuracy के साथ कौन-सी दो गिनतियाँ हमेशा रखेंगे?",
+   "back": "Model ने कितनों को 'हाँ' कहा, और उनमें कितने सही मिले।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "Class imbalance में accuracy क्यों धोखा देती है?",
+   "back": "ज़्यादातर number आम जवाब से बनता है; दुर्लभ जवाब सारे छूट जाएँ तो भी वह ऊँची रहती है।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "Leakage को test set क्यों नहीं पकड़ता?",
+   "back": "बँटवारा rows अलग करता है, columns नहीं; जवाब की परछाई वाला column test में भी भरा होता है।",
+   "concept": "c9"
+  },
+  {
+   "id": "k14",
+   "front": "Client की file में `refund_amount` है और बताना है कि order वापस आएगा या नहीं। क्या करेंगे?",
+   "back": "हटा देंगे: refund वापसी के बाद बनता है, यानी leakage।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook में `bank.csv` से ईमानदार lead model बनाइए: call से पहले पता होने वाले columns, 80/20 का बँटवारा `random_state=7` से, 'हमेशा नहीं', एक line का नियम, 3 गहराई का tree और 100 पेड़ों का forest, चारों एक table में, और client के लिए तीन वाक्य।",
+  "criteria": [
+   "AI, पुरानी notebooks और इस page के बिना; सिर्फ़ data cell copy, और official docs",
+   "45 मिनट के अंदर",
+   "`X` में न `y` से बना कोई column हो, न `duration`",
+   "चारों दावेदारों के आगे तीन गिनतियाँ: कितने सही, कितनों को 'हाँ' कहा, कितने ग्राहक मिले",
+   "सलाह किसी गिनती पर टिकी हो, सिर्फ़ accuracy पर नहीं"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "सोमवार सुबह की परीक्षा",
+  "tasks": [
+   "Step s19 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "अपनी agency या किसी जान-पहचान वाले के काम से एक ऐसा सवाल चुनिए जिस पर model बन सकता है। AI के बिना आधे पन्ने में लिखिए: एक row क्या है, target क्या है, फ़ैसले का पल कौन-सा है, चार features जो उस पल पता होंगे, एक column जो leakage होगा, और एक line का baseline नियम।"
+  ],
+  "pass": "Rebuild की आठ में से कम से कम 6 चीज़ें पूरी हों, और बँटवारा, `fit`, `predict` बिना देखे लिखे गए हों। अपनी table खुद जाँचिए: 'हमेशा नहीं' के `found` में शून्य हो, test पर किसी model के सारे जवाब सही न हों, और `X_test` में 50 columns हों (`campaign` भी सोच-समझकर हटाया हो तो 49)। Quiz के 12 में से कम से कम 9 सवाल सही हों (explain वाले तब सही गिनिए जब rubric के कम से कम 3 बिंदु आपके जवाब में हों)। आधे पन्ने में हर feature के आगे आप बता सकें कि वह किस दिन, कहाँ लिखा जाता है।"
+ },
+ "tutorPrompts": [
+  "मैं scikit-learn में train/test split सीख रहा/रही हूँ। मेरा code देखिए और यह मत बताइए कि ग़लती कहाँ है। मुझसे पूछिए कि हर line में कौन-से लोग और किसके जवाब जा रहे हैं, ताकि मैं खुद पकड़ूँ: [code यहाँ चिपकाइए]",
+  "आप एक client हैं और मेरे पास एक lead model है। मुझसे एक-एक करके पाँच शक्की सवाल पूछिए: baseline, test के लोग, columns कब पता चलते हैं, गिनती, और छोटी संख्या पर। हर जवाब के बाद बताइए कि कौन-सी बात कमज़ोर रही, सही जवाब खुद मत दीजिए।",
+  "मुझे छोटे व्यवसायों की पाँच काल्पनिक tables एक-एक करके दीजिए (सिर्फ़ columns के नाम और फ़ैसले का पल)। हर एक में एक या दो leakage वाले columns छिपाइए। मेरे जवाब के बाद ही बताइए कि मैंने क्या छोड़ा।",
+  "यह scikit-learn error आया है। हल मत लिखिए। पहले पूछिए कि आख़िरी line मुझे क्या कह रही है, फिर `X` और `y` की shape छापने जैसा एक-एक क़दम सुझाइए: [error यहाँ चिपकाइए]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "जवाब वाला column `X` में रह जाना, जैसे `get_dummies(df)` में `y` न हटाना, या p2m1 वाला `yes` column `df` में बना होना।",
+   "fix": "Test पर `905 of 905` दिखना इसका निशान है। `print(list(X_all.columns))` में `y_yes`, `y_no` या `yes` ढूँढिए और हटाइए। वहाँ कुछ न मिले तो देखिए कि `fit` में `X_train` की जगह सारे लोग तो नहीं चले गए।"
+  },
+  {
+   "trap": "Cells अलग क्रम में चलाना: s11 के बाद ऊपर जाकर s10 की cell चलाई, और `X_test` में अब 51 की जगह 50 columns हैं। Error आता है: `X has 50 features, but DecisionTreeClassifier is expecting 51 features as input`। कहीं और यही गड़बड़ `The feature names should match...` बनकर दिखती है। और s9 की cell चलाएँ तो कोई error नहीं आता, सिर्फ़ गिनतियाँ चुपचाप बदल जाती हैं।",
+   "fix": "`X_train` और `X_test` वही रहते हैं जो सबसे आख़िर में चले। ऊपर लौटना हो तो पहले वहीं की `train_test_split` वाली cell चलाइए, या **Run All** कीजिए।"
+  },
+  {
+   "trap": "सिर्फ़ accuracy लिखकर आगे बढ़ जाना।",
+   "fix": "हर model के साथ `report` की पूरी line लिखिए, और उसके ठीक नीचे 'always no' की। Client को पहले गिनती दीजिए, फिर प्रतिशत।"
+  },
+  {
+   "trap": "`random_state` बदल-बदलकर वह बँटवारा ढूँढना जिसमें number सबसे अच्छा आए।",
+   "fix": "Number पहले तय कीजिए (यहाँ 42) और नतीजा देखकर मत बदलिए। हिलाव जानना हो तो s16 की तरह दसों नतीजे दिखाइए।"
+  },
+  {
+   "trap": "`duration` हटाने के बाद model को 'ख़राब' मानकर उसे वापस डाल देने का मन।",
+   "fix": "सोमवार सुबह 9 बजे वाला सवाल पूछिए। जो number उस समय नहीं होगा, उसके सहारे आया नतीजा असली काम में दोहराया नहीं जा सकता।"
+  },
+  {
+   "trap": "पुराने videos और notebooks का code हूबहू उतारना, जहाँ इसी data पर `duration` के साथ 90% लिखा मिलता है।",
+   "fix": "पहले उनकी columns की सूची देखिए, फिर उनका baseline। इस data पर मुफ़्त वाला number ही 88.5% है।"
+  }
+ ],
+ "refresh": "इस module का सारा code pandas 2.2, 2.3 और 3.0 पर, और scikit-learn 1.6 तथा 1.10 पर चलाकर जाँचा गया है; numbers अंक-अंक एक जैसे आए। दिसंबर 2026 तक Colab की सूची में pandas 2.2.3 और scikit-learn 1.6.1 हैं, और Kaggle का environment भी Colab वाले पर ही बनता है; अपना version `sklearn.__version__` से देखिए। आगे के किसी version में random चुनाव का तरीका बदले तो गिनती एक-दो इधर-उधर हो सकती है: तब numbers नहीं, नतीजा मिलाइए (कौन किससे आगे है)। Kaggle Learn के पाठों का क्रम और Kaggle के बटन बदल सकते हैं; पाठ का नाम ढूँढिए। किसी function का नया रूप scikit-learn के official docs में देखिए।"
+}
