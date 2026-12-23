@@ -1,0 +1,721 @@
+{
+ "id": "p2m8",
+ "phase": "p2",
+ "title": "बिना labels के सीखना: clustering और PCA",
+ "tagline": "Machine समूह बनाती है; कितने समूह, क्या नाम और क्या फ़ैसला, यह आप तय करते हैं।",
+ "hours": 10,
+ "kind": "project",
+ "prereq": [
+  "p2m7"
+ ],
+ "outcomes": [
+  "लाखों bills वाली गंदी file से हर ग्राहक की एक row (recency, frequency, monetary) बना सकेंगे, रद्द bills और बिना नंबर वाली rows का हिसाब बताते हुए।",
+  "K-means काग़ज़ पर और ख़ाली notebook में चला सकेंगे, और दिखा सकेंगे कि नाप, शुरुआत और समूहों की गिनती (k) बदलने से समूह कैसे बदलते हैं।",
+  "हर समूह को numbers देखकर नाम और अलग सलाह दे सकेंगे, और client से साफ़ कह सकेंगे कि ये समूह बनाए गए हैं, खोजे नहीं गए।",
+  "Vector की लंबाई, dot product और cosine हाथ से निकाल सकेंगे और बता सकेंगे कि 'मिलता-जुलता' किस मायने में।",
+  "PCA से कई columns को 2 में समेटकर चित्र बना सकेंगे और बता सकेंगे कि कितना फैलाव बचा और क्या खो गया।"
+ ],
+ "why": "अब तक हर model के पास सही जवाब की सूची थी। Client के ज़्यादातर data में ऐसी सूची नहीं होती; वह बस पूछता है, 'मेरे ग्राहक कितनी तरह के हैं?' यहाँ आप उसी सवाल का जवाब बनाएँगे और सीखेंगे कि जब कोई answer key न हो तो अपने ही काम को कैसे परखें। इसी रास्ते पर vector और dot product से पहली ठोस मुलाक़ात होगी: Phase 3 का हर neuron और Phase 4 का attention इन्हीं दो पर खड़ा है।",
+ "project": {
+  "name": "ग्राहकों के segments, और हर segment के लिए अलग सलाह",
+  "brief": "UK की एक online gift दुकान के दो साल के bills से हर ग्राहक के तीन numbers निकालेंगे: आख़िरी बार कब आया, कितनी बार आया, कितना ख़र्च किया। K-means से segments (एक जैसे ग्राहकों के समूह) बनाएँगे, जाँचेंगे कि वे सिर्फ़ इत्तेफ़ाक़ तो नहीं, और हर segment को नाम और एक अलग काम देंगे। रास्ते में वही [[K-means]] काग़ज़ पर और फिर NumPy में ख़ुद लिखेंगे।",
+  "deliverable": "Kaggle notebook `p2m8-segments`, और उसी में client के लिए एक पन्ना: आपके segments (शुरुआत 4 से), हर एक के numbers, एक-एक message, और लौटने की दर वाला सबूत। साथ में `p2m8-abhyas` और ख़ाली notebook से बना rebuild।",
+  "dataset": "[Online Retail II](res:online-retail-ii), UCI से: 10,67,371 rows, दो sheets वाली एक Excel file, licence CC BY 4.0। ग्राहकों के नाम नहीं हैं, सिर्फ़ नंबर; लगभग 2,43,000 rows में वह भी नहीं। दाम पाउंड में हैं।",
+  "compute": "Kaggle notebook, बिना GPU के। Excel file एक बार पढ़ने में कुछ मिनट लगते हैं; उसके बाद हर cell seconds से लेकर आधे मिनट में।",
+  "stretch": "s14 में K-means के मुक़ाबले एक सादा नियम उतारिए: सिर्फ़ `recency` को `pd.qcut` से चार बराबर हिस्सों में काटिए और हर हिस्से की लौटने की दर निकालिए। K-means के समूह इससे कितना ज़्यादा बताते हैं? जवाब 'थोड़ा ही' निकले, तो client को वही सादा नियम बेचना ज़्यादा ईमानदार है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "12 ग्राहक: पहले आप समूह बनाइए, फिर machine",
+     "minutes": 20,
+     "detail": "एक मिठाई की दुकान के 12 ग्राहक हैं। हर एक के बारे में दो numbers पता हैं: महीने में कितनी बार आते हैं, और एक बार का औसत bill (₹ सौ में, यानी 7 का मतलब ₹700)। मालिक पूछता है: 'मेरे ग्राहक कितनी तरह के हैं?'\n\nKaggle में नई notebook बनाइए, नाम `p2m8-abhyas`। GPU नहीं चाहिए। यह type करके चलाइए:\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\n\nshop = np.array([[4, 7], [14, 2], [1, 14], [12, 1],\n                 [5, 6], [9, 5], [2, 15], [13, 3],\n                 [4, 8], [1, 12], [15, 2], [6, 7]])\n\nplt.scatter(shop[:, 0], shop[:, 1], s=60)\nfor i in range(len(shop)):\n    plt.text(shop[i, 0] + 0.2, shop[i, 1] + 0.2, i)\nplt.xlabel('visits per month')\nplt.ylabel('average bill (Rs hundred)')\nplt.show()\n```\n\nहर बिंदु एक ग्राहक है और उसके पास लिखा number उसका नंबर है, 0 से 11 तक।\n\n**पहले आपकी बारी.** चित्र काग़ज़ पर उतारिए और जो बिंदु एक जैसे लगें उनके चारों तरफ़ घेरा बनाइए। हर घेरे को एक नाम दीजिए। ग्राहक 5 को किस घेरे में रखा, और कितने भरोसे से?\n\n**अब machine की बारी.** नई cell:\n\n```python\nfrom sklearn.cluster import KMeans\n\nmodel = KMeans(n_clusters=3, n_init=10, random_state=42).fit(shop)\nprint(model.labels_)\n\nplt.scatter(shop[:, 0], shop[:, 1], c=model.labels_, s=60)\ncenters = model.cluster_centers_\nplt.scatter(centers[:, 0], centers[:, 1], marker='x', s=150, color='red')\nplt.show()\n```\n\n`labels_` में हर ग्राहक के लिए एक number है: उसका समूह। लाल निशान हर समूह का बीच है। `n_init` और `random_state` बाद में खुलेंगे।\n\nतीन बातें देखिए और लिखिए:\n\n1. `fit` को क्या-क्या दिया गया? p2m2 में `fit(X, y)` था। यहाँ क्या ग़ायब है?\n2. आपके घेरे और machine के समूह कहाँ मिले, कहाँ नहीं?\n3. '3' किसने बताया: data ने, machine ने, या आपने?\n\nआख़िर में `n_clusters=4` करके यही cell फिर चलाइए और ग्राहक 5 को देखिए। फिर वापस 3 कर दीजिए।\n\nहो गया जब: आपके घेरों वाला काग़ज़ सामने हो, तीनों सवालों के जवाब लिखे हों, और एक वाक्य हो कि 4 समूह माँगने पर ग्राहक 5 का क्या हुआ।",
+     "tip": "`labels_` के 0, 1, 2 सिर्फ़ पहचान के numbers हैं, कोई rank नहीं: समूह 2, समूह 1 से 'बड़ा' या 'बेहतर' नहीं है। आपके version में यही समूह दूसरे numbers के साथ भी छप सकते हैं; देखना यह है कि कौन किसके साथ है।"
+    },
+    {
+     "id": "s2",
+     "type": "setup",
+     "title": "असली दुकान का data: दो साल, दो sheets, और एक दोहराव",
+     "minutes": 40,
+     "detail": "अब असली file। UK की एक online gift दुकान के दो साल के सारे bills: दिसंबर 2009 से दिसंबर 2011, UCI के page के हिसाब से 10,67,371 rows। उसके बहुत-से ग्राहक थोक ख़रीदार (wholesaler) हैं। मालिक का सवाल वही है: 'मेरे ग्राहक कितनी तरह के हैं, और किसे क्या message भेजूँ?'\n\n**1. File लाइए (10 मिनट).** नीचे के resource से UCI का page खोलिए, **Download** दबाइए और zip को laptop पर खोलिए। अंदर एक Excel file है, `online_retail_II.xlsx`, लगभग 44 MB की। Kaggle में नई notebook बनाइए, नाम `p2m8-data`, और दाईं तरफ़ के **Input** हिस्से में **Upload** से इस file का एक private dataset बनाइए, नाम `online-retail-uci`।\n\n**2. दोनों sheets पढ़िए.** दस लाख rows वाली Excel file धीरे खुलती है: कुछ मिनट लगेंगे, रुकी हुई मत समझिए।\n\n```python\nfrom pathlib import Path\nimport pandas as pd\n\npath = next(Path('/kaggle/input').rglob('*.xlsx'))\nsheets = pd.read_excel(path, sheet_name=None)\nold, new = sheets.values()\nprint(list(old.columns))\nprint(len(old) + len(new))\n```\n\n`sheet_name=None` का मतलब है 'सारी sheets दो'। जवाब में एक dictionary आती है: sheet का नाम → table। `old` पहला साल है, `new` दूसरा। जोड़ में 1067371 आना चाहिए।\n\n**3. जोड़ने से पहले तारीख़ें देखिए:**\n\n```python\nfor table in [old, new]:\n    print(table['InvoiceDate'].min(), table['InvoiceDate'].max())\n```\n\nरुकिए और सोचिए: पहली sheet कब ख़त्म होती है और दूसरी कब शुरू? अगर दोनों में कुछ दिन एक ही हैं, तो सीधे जोड़ देने से उन दिनों के bills का क्या होगा? जाँचिए:\n\n```python\nboth = old[old['InvoiceDate'] >= new['InvoiceDate'].min()]\nprint(len(both), both['Invoice'].isin(new['Invoice']).mean())\n```\n\nपहला number: पहली sheet की कितनी rows दूसरी sheet के समय में पड़ती हैं। दूसरा: उनमें से कितना हिस्सा उन bills का है जो दूसरी sheet में भी मौजूद हैं (1 यानी सारे)। 1 के पास हो तो ये वही bills हैं, दो बार लिखे हुए।\n\n**4. दोहराव हटाकर जोड़िए और CSV बनाइए:**\n\n```python\nold = old[old['InvoiceDate'] < new['InvoiceDate'].min()]\ndf = pd.concat([old, new], ignore_index=True)\ndf.to_csv('retail.csv', index=False)\nprint(df.shape)\n```\n\n`pd.concat` tables को एक के नीचे एक जोड़ता है। `to_csv` उसे CSV file में लिखता है, जो आगे हर बार कुछ seconds में खुलेगी।\n\n**5. सहेजिए.** **Save Version** में **Save & Run All** चुनिए। Notebook पीछे शुरू से चलेगी और `retail.csv` उसके **Output** में रह जाएगी। अगले step में वही file input बनेगी।\n\nहो गया जब: 1067371 छपा हो, आपने एक वाक्य में लिखा हो कि दोनों sheets में कौन-से दिन दोहराए गए थे और कैसे पता चला, और version के आगे काम पूरा होने का निशान दिखे।",
+     "res": "online-retail-ii",
+     "part": "Page का Download button और columns का परिचय (अंग्रेज़ी में)",
+     "tip": "`Missing optional dependency 'openpyxl'` आए तो सबसे ऊपर एक cell में `!pip install openpyxl` चलाइए: pandas Excel खोलने के लिए यही library लेता है। Columns के नाम हमारे यहाँ ये हैं: `Invoice`, `StockCode`, `Description`, `Quantity`, `InvoiceDate`, `Price`, `Customer ID`, `Country`। आपकी file में `InvoiceNo` या `UnitPrice` जैसा कुछ दिखे तो CSV बनाने से पहले `df = df.rename(columns={'InvoiceNo': 'Invoice', 'UnitPrice': 'Price'})` जैसी line से नाम मिला लीजिए। Colab में: file को Files panel में चढ़ाइए, path में उसका नाम लिखिए, और बनी हुई `retail.csv` को download करके रख लीजिए।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "दस लाख rows में छिपी चार मुसीबतें",
+     "minutes": 40,
+     "detail": "नई notebook बनाइए, नाम `p2m8-segments`। **Add Input** में अपनी notebooks में से `p2m8-data` चुनिए, ताकि उसकी `retail.csv` यहाँ दिखे।\n\n```python\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\npath = next(Path('/kaggle/input').rglob('retail.csv'))\ndf = pd.read_csv(path, dtype={'Invoice': str, 'StockCode': str},\n                 parse_dates=['InvoiceDate'])\nprint(df.shape)\ndf.head()\n```\n\n`dtype` बताता है कि bill का नंबर text है, गिनने की चीज़ नहीं। `parse_dates` तारीख़ को text की जगह असली तारीख़ बनाता है, ताकि बाद में दिन घटाए जा सकें। दाम पाउंड (£) में हैं, ₹ में नहीं।\n\n**सबसे पहला सवाल p2m1 वाला: एक row क्या है?** एक ही `Invoice` वाली कई rows देखिए। `print(df['Invoice'].nunique())` चलाइए (`nunique` यानी कितने **अलग-अलग**)। एक वाक्य लिखिए: एक row क्या है, एक bill क्या है, और हमें असल में किसकी table चाहिए?\n\nअब चार मुसीबतें। पहली दो का code चलाने से पहले अंदाज़ा लिखिए: 100 में से कितनी rows में ग्राहक का नंबर नहीं होगा, और 100 में से कितनी rows रद्द हुए bills की होंगी?\n\n**1. बिना नाम के ग्राहक**\n\n```python\ndf['amount'] = df['Quantity'] * df['Price']\nno_id = df['Customer ID'].isna()\nprint(no_id.sum(), round(no_id.mean() * 100, 1))\nprint(round(df[no_id]['amount'].sum() / df['amount'].sum() * 100, 1))\n```\n\nपाँच में से एक से ज़्यादा rows में ग्राहक का नंबर नहीं है। दूसरी line बताती है कि कुल रकम का कितना प्रतिशत इन्हीं के पास है। जिसे पहचानते नहीं, उसका समूह नहीं बना सकते। इसलिए ये rows हटेंगी, पर यह प्रतिशत client के पन्ने पर लिखा जाएगा।\n\n**2. रद्द हुए bills।** जिनका नंबर `C` से शुरू होता है, वे cancellation हैं:\n\n```python\ncancelled = df['Invoice'].str.startswith('C')\nprint(cancelled.sum(), round(cancelled.mean() * 100, 1))\nprint(df[cancelled]['Quantity'].describe())\n```\n\nपहली line का दूसरा number प्रतिशत है; उसे अपने अंदाज़े से मिलाइए। फिर देखिए कि यहाँ `Quantity` plus में है या minus में। इन rows को चुपचाप फेंक दें तो किस ग्राहक का ख़र्च असल से ज़्यादा दिखेगा?\n\n**3. साफ़ की हुई table, और उसके दोनों सिरे:**\n\n```python\nknown = df.dropna(subset=['Customer ID']).copy()\nknown['Customer ID'] = known['Customer ID'].astype(int)\nknown['cancelled'] = known['Invoice'].str.startswith('C')\nprint(len(known), known['Customer ID'].nunique())\n\nshow = ['Invoice', 'Quantity', 'InvoiceDate', 'Customer ID', 'amount']\nprint(known.sort_values('amount')[show].head(4))\nprint(known.sort_values('amount')[show].tail(4))\n```\n\n`dropna(subset=[...])` सिर्फ़ वे rows हटाता है जिनमें यह एक column ख़ाली है। अब सबसे बड़ी वापसियाँ (ऊपर) और सबसे बड़ी ख़रीदें (नीचे) आमने-सामने रखिए। क्या कोई ग्राहक और रकम दोनों सिरों पर दिखते हैं?\n\n**4. उस ग्राहक की पूरी कहानी।** ऐसा कोई नंबर चुनिए और `known[known['Customer ID'] == नंबर][show]` चलाइए। ख़रीद और वापसी में कितना समय था? सिर्फ़ ख़रीद गिनें तो यह इंसान कितना बड़ा ग्राहक लगेगा, और वापसी घटाने पर?\n\nहो गया जब: चारों मुसीबतों के आगे लिखा हो: क्या मिला, कितना बड़ा था, और हम क्या करेंगे; और एक ग्राहक की 'दिखने वाली' और 'असली' रकम साथ-साथ लिखी हो।",
+     "res": "online-retail-ii",
+     "part": "Page पर Invoice और Quantity का परिचय: 'c' से शुरू होने वाले नंबर का मतलब (अंग्रेज़ी में)",
+     "tip": "इस module में असली file के ज़्यादातर जवाब पहले से लिखे नहीं मिलेंगे, जैसे client के काम में नहीं मिलते। आपका output ही जवाब है; हम सिर्फ़ यह बताते हैं कि क्या देखना है। `StopIteration` आए तो `p2m8-data` input में नहीं जुड़ी, या उसका version अभी पूरा नहीं हुआ। दोनों सिरों पर बहुत बड़ी `Quantity` दिखे तो घबराइए मत: थोक दुकान में एक bill में हज़ारों चीज़ें भी हो सकती हैं।"
+    },
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "पूरा खेल एक बार: RFM, चार समूह, और पहली table",
+     "minutes": 40,
+     "detail": "`p2m8-segments` ऊपर से चलाइए (**Run All**), फिर नीचे नई cells। आज पूरा project एक बार दौड़ेगा; `log` और `Z` वाली lines s7 में खुलेंगी।\n\nलाखों rows से हर ग्राहक की **एक** row बनानी है, तीन numbers के साथ। Marketing में इसे **RFM** कहते हैं:\n\n- **Recency:** आख़िरी ख़रीद को कितने दिन हुए। कम यानी हाल में आया।\n- **Frequency:** कितने अलग-अलग bills बने।\n- **Monetary:** कुल कितना ख़र्च किया, वापसी घटाकर।\n\n```python\ndef make_rfm(data, today):\n    buys = data[~data['cancelled'] & (data['Quantity'] > 0)]\n    people = buys.groupby('Customer ID')\n    rfm = pd.DataFrame({\n        'recency': (today - people['InvoiceDate'].max()).dt.days,\n        'frequency': people['Invoice'].nunique(),\n        'monetary': data.groupby('Customer ID')['amount'].sum()})\n    rfm = rfm.dropna()\n    return rfm[rfm['monetary'] > 0].copy()\n\ntoday = known['InvoiceDate'].max() + pd.Timedelta(days=1)\nrfm = make_rfm(known, today)\nprint(today, rfm.shape)\nprint('left out:', known['Customer ID'].nunique() - len(rfm))\nrfm.describe().round(1)\n```\n\n`today` आज की तारीख़ नहीं है: data 2011 में ख़त्म होता है, इसलिए 'आज' उसका आख़िरी दिन + 1 है (`pd.Timedelta(days=1)` यानी एक दिन)। दो तारीख़ें घटाने पर दिन, घंटे और मिनट सब आते हैं; `.dt.days` उनमें से सिर्फ़ पूरे दिन रखता है। Recency और frequency सिर्फ़ असली ख़रीद से बनते हैं, पर monetary में वापसी वाली rows भी हैं; उनका `amount` minus में है, इसलिए वे अपने-आप घटती हैं। जिनका कुल 0 या उससे कम निकला, वे बाहर हैं: वापसी ने उनकी सारी ख़रीद काट दी, या चीज़ data शुरू होने से पहले ख़रीदी गई थी और सिर्फ़ वापसी यहाँ दिखी। `left out` उन्हीं की गिनती है; इसे लिख लीजिए, client के पन्ने पर जाएगी।\n\nअब चार समूह:\n\n```python\nfrom sklearn.cluster import KMeans\n\ncols = ['recency', 'frequency', 'monetary']\nL = np.log1p(rfm[cols])\nmean, std = L.mean(), L.std()\nZ = (L - mean) / std\n\nmodel = KMeans(n_clusters=4, n_init=10, random_state=42).fit(Z)\nrfm['group'] = model.labels_\n```\n\nऔर हर समूह की पहचान:\n\n```python\ndef profile(data):\n    table = data.groupby('group').agg(\n        people=('recency', 'size'),\n        recency=('recency', 'median'),\n        frequency=('frequency', 'median'),\n        monetary=('monetary', 'median'),\n        total=('monetary', 'sum'))\n    table['money_pct'] = (table['total'] / table['total'].sum() * 100).round(1)\n    return table\n\nprofile(rfm)\n```\n\n`agg` का यह रूप नया है: बाईं तरफ़ नए column का नाम, दाईं तरफ़ (किस column पर, कौन-सा हिसाब)। `'size'` यानी समूह में कितने लोग। Median इसलिए कि कुछ बहुत बड़े ग्राहक mean को खींच लेते हैं (p2m1)।\n\n**Table को इंसान की तरह पढ़िए.** हर row के लिए एक वाक्य: 'ये लोग ... दिन पहले आए थे, आम तौर पर ... bills, ... पाउंड।' फिर हर समूह को एक कच्चा नाम दीजिए। और एक number अलग से लिखिए: जिस समूह के पास सबसे ज़्यादा पैसा है, उसमें कितने प्रतिशत लोग हैं और कितने प्रतिशत रकम?\n\nहो गया जब: चारों rows के आगे आपका एक वाक्य और एक कच्चा नाम हो, `people` का जोड़ `len(rfm)` के बराबर निकला हो, और सबसे ज़्यादा पैसे वाले समूह के दोनों प्रतिशत लिखे हों।",
+     "tip": "`rfm` वाली cell दोबारा चलाने पर `group` column मिट जाता है, क्योंकि `make_rfm` नई table बनाता है; उसके नीचे की cells भी फिर चलाइए। `KeyError: 'cancelled'` का मतलब है कि s3 की `known` वाली cell नहीं चली।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "Lab: दो आधे क़दम, बार-बार",
+     "minutes": 20,
+     "detail": "Machine ने समूह ढूँढे कैसे? पूरा तरीका दो आधे क़दमों का चक्कर है, और नीचे की lab उन्हें अलग-अलग दिखाती है। वहाँ एक दुकान के ग्राहक बिंदु बने हैं: महीने में कितनी बार आए, और औसत bill।\n\nहर काम में पहले अंदाज़ा, फिर हाथ:\n\n1. एक-एक आधा क़दम चलाइए। पहले आधे में क्या बदलता है: बिंदुओं का समूह या केंद्रों की जगह? दूसरे में?\n2. चलाते रहिए जब तक कुछ हिलना बंद न हो जाए। रुकने की पहचान एक वाक्य में लिखिए। साथ में lab का **inertia** भी लिखिए: हर बिंदु की अपने केंद्र से दूरी के वर्गों का जोड़। छोटा यानी समूह कसे हुए।\n3. अब बुरी शुरुआत। Lab में एक ख़राब शुरुआत पहले से रखी है; उसे चुनकर आख़िर तक चलाइए। क्या समूह वही आए? नया inertia पहले वाले के बग़ल में लिखिए। फिर एक बार केंद्र ख़ुद खिसकाकर अपनी बुरी शुरुआत बनाइए, जैसे सब एक ही कोने के पास।\n4. शुरुआत फिर से अच्छी वाली कीजिए। **k** यानी कितने समूह चाहिए; s1 के code में यही `n_clusters` था। k को 2 से 6 तक बदलिए, हर बार आख़िर तक चलाइए और inertia लिखिए।\n\nतीसरे काम का नतीजा ही `n_init=10` की वजह है: scikit-learn दस अलग शुरुआतों से चलाकर वह नतीजा रखता है जिसका inertia सबसे छोटा हो।\n\nअब **Concepts** में [[Unsupervised learning]] पढ़िए।\n\nहो गया जब: दोनों आधे क़दम आपके शब्दों में लिखे हों, दो अलग शुरुआतों का inertia साथ-साथ हो, और k = 2 से 6 की छोटी table बनी हो।",
+     "tip": "आपकी अपनी बुरी शुरुआत से भी वही सबसे छोटा inertia आ जाए तो यह ग़लती नहीं है: कुछ शुरुआतों से K-means सँभल जाता है, कुछ से नहीं, और पहले से पता नहीं चलता कि किससे। फ़र्क़ देखने के लिए lab की रखी हुई ख़राब शुरुआत काफ़ी है। समूहों के नाम lab नहीं देती; नाम देना हमेशा इंसान का काम है।",
+     "lab": "lab-kmeans"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "K-means काग़ज़ पर: 6 ग्राहक, दो चक्कर",
+     "minutes": 40,
+     "detail": "पहले सिर्फ़ काग़ज़; computer आख़िर में, मिलान के लिए। **गणित** tab का m1 खोलिए: 6 ग्राहक, 2 शुरुआती केंद्र। वहाँ तरीका और एक छोटा उदाहरण है, फिर सवाल।\n\nकाग़ज़ पर हर चक्कर के लिए एक table बनाइए: ग्राहक, पहले केंद्र से दूरी का वर्ग, दूसरे से, और कौन पास। दूरी p1m4 वाली L2 ही है, बस वर्गों के औसत की जगह जोड़। वर्गमूल लेने की ज़रूरत नहीं: जिसका वर्ग छोटा, उसकी दूरी भी छोटी।\n\nपूरे दो चक्कर कीजिए, और हर चक्कर के बाद बिंदु और केंद्र graph पर बनाइए। पहले चक्कर का नतीजा अजीब लगेगा। उसे 'ठीक' मत कीजिए, हिसाब जो कहे वही लिखिए।\n\nदोनों चक्कर पूरे होने के **बाद ही** `p2m8-abhyas` में मिलाइए:\n\n```python\nsix = np.array([[9, 8], [8, 10], [1, 1],\n                [2, 2], [3, 3], [10, 6]], dtype=float)\ncheck = KMeans(n_clusters=2, init=six[:2], n_init=1).fit(six)\nprint(check.labels_)\nprint(check.cluster_centers_)\nprint(check.inertia_)\n```\n\n`init=six[:2]` वही शुरुआत देता है जो आपने ली: पहले दो ग्राहक। नई बैठक हो तो पहले notebook ऊपर से चलाइए।\n\nफिर **Concepts** में [[K-means]] और [[Centroid]] पढ़िए।\n\nहो गया जब: काग़ज़ पर दोनों चक्करों की tables हों, आपके आख़िरी केंद्र और inertia computer से मिलें, और एक वाक्य हो कि दूसरे चक्कर में कौन-से ग्राहक समूह बदलकर गए और क्यों।",
+     "tip": "मिलान न हो तो सबसे आम चूक दूसरे चक्कर में **पुराने** केंद्रों से दूरी नापना है। दूसरी: नया केंद्र निकालते समय समूह के लोगों की जगह सब 6 का औसत लेना।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "नाप बदला, समूह बदल गए",
+     "minutes": 35,
+     "detail": "s4 में `Z` और `log` क्यों लगाए? हटाकर देखते हैं।\n\n**1. सिर्फ़ इकाई बदलिए (10 मिनट).** `p2m8-abhyas` ऊपर से चलाइए। अब वही 12 ग्राहक, पर bill ₹ सौ की जगह ₹ में:\n\n```python\nin_rupees = shop * [1, 100]\nfor data in [shop, in_rupees]:\n    print(KMeans(n_clusters=2, n_init=10, random_state=42).fit(data).labels_)\n```\n\nपहले अंदाज़ा: ग्राहक वही, ख़र्च वही, सिर्फ़ लिखने का तरीका बदला। समूह बदलेंगे? चलाइए और s1 के काग़ज़ पर दोनों बँटवारे बनाइए। दूसरे में किस axis ने अकेले फ़ैसला किया?\n\nK-means सिर्फ़ दूरी जानता है। Bill में ₹500 का फ़र्क़ और आने की गिनती में 5 का फ़र्क़ उसके लिए 500 और 5 हैं। p2m5 में बेमेल नाप ने training बिगाड़ी थी और इलाज था: औसत घटाइए, std से भाग दीजिए (p2m6 में इसी का नाम Standardization था)। यहाँ वही [[Feature scaling]] समूहों का **मतलब** तय करती है, और कोई error भी नहीं आता।\n\n**2. असली data पर तीन रास्ते (15 मिनट).** `p2m8-segments` में **Run All**, फिर:\n\n```python\nraw = rfm[cols]\nprint(raw.std())\n```\n\nतीनों `std` देखकर लिखिए: बिना scaling के कौन-सा column राज करेगा? लिख लेने के बाद नई cell:\n\n```python\ndef sizes(X):\n    labels = KMeans(n_clusters=4, n_init=10, random_state=42).fit_predict(X)\n    return pd.Series(labels).value_counts().tolist()\n\nprint('raw       ', sizes(raw))\nprint('scale     ', sizes((raw - raw.mean()) / raw.std()))\nprint('log, scale', sizes(Z))\n```\n\n`fit_predict` एक साथ `fit` करता है और labels देता है; `sizes` हर समूह के लोग गिनता है, बड़े से छोटे क्रम में।\n\nपहली दो lines में कोई समूह गिने-चुने लोगों का निकले, तो सोचिए कि क्यों: बहुत बड़ा ख़र्च करने वाला एक ग्राहक बाक़ी सबसे इतना दूर है कि उसका अलग केंद्र बनाने से ही inertia सबसे ज़्यादा घटता है। ऐसे समूह से client क्या campaign बनाएगा?\n\n**3. `log` ने क्या किया (10 मिनट).**\n\n```python\nprint(np.log1p([0, 9, 99, 999, 9999]).round(1))\n\nfig, axes = plt.subplots(1, 2, figsize=(11, 4))\naxes[0].scatter(rfm['frequency'], rfm['monetary'], c=rfm['group'], s=5)\naxes[1].scatter(L['frequency'], L['monetary'], c=rfm['group'], s=5)\nplt.show()\n```\n\n`np.log1p(x)` यानी $\\ln(1 + x)$। हर बार 10 गुना होने पर जवाब लगभग 2.3 ही बढ़ता है। यानी £10 से £100 और £1,000 से £10,000 अब लगभग बराबर दूरी के क़दम हैं, जो दुकानदार की समझ के ज़्यादा पास है। दोनों चित्रों में एक ही ग्राहक हैं; फ़र्क़ एक वाक्य में लिखिए।\n\nहो गया जब: दोनों notebooks के नतीजे लिखे हों, तीनों रास्तों के समूहों की गिनती साथ हो, और एक वाक्य हो कि इस data पर scaling अकेली काफ़ी थी या नहीं, और किस number से पता चला।",
+     "res": "sklearn-guide",
+     "part": "Clustering → 'K-means' में inertia की कमियों वाला हिस्सा (अंग्रेज़ी में; 5 मिनट, मन हो तो)",
+     "tip": "Scaling और log 'सही' होने की गारंटी नहीं हैं; वे आपका फ़ैसला हैं कि किस फ़र्क़ को कितना बड़ा माना जाए। Client के लिए पैसे का सीधा फ़र्क़ सचमुच सबसे ज़रूरी हो, तो आप monetary को जानबूझकर ज़्यादा वज़न भी दे सकते हैं; बस पन्ने पर लिख दीजिए।"
+    },
+    {
+     "id": "s8",
+     "type": "watch",
+     "title": "CampusX: K-means आँखों से, और elbow (Hinglish)",
+     "minutes": 20,
+     "detail": "वही चक्कर अब एक teacher के शब्दों में, और साथ में अगले step का सवाल: k कितना रखें?\n\nPlaylist में **'K-Means Clustering Algorithm | Geometric Intuition'** नाम का video खोलिए। सूची में न मिले तो CampusX के channel पर यही नाम खोजिए। शुरू से elbow method वाले हिस्से के अंत तक देखिए; 1.25x पर चल जाए तो बेहतर, क्योंकि चक्कर आप काग़ज़ पर कर चुके हैं।\n\nदेखते हुए तीन जवाब ढूँढिए:\n\n1. वे कहाँ रुकने को कहते हैं? आपके m1 वाले काग़ज़ में वह पल कौन-सा था?\n2. जिसे वे **WCSS** (within-cluster sum of squares) कहते हैं, उसका हमारा नाम क्या है?\n3. k बढ़ाने पर WCSS का graph किस तरफ़ जाता है, और वे उसमें 'कोहनी' कैसे पहचानते हैं?\n\nहो गया जब: तीनों जवाब लिखे हों, और आपने graph का आकार हाथ से बनाया हो जिसमें कोहनी पर निशान हो।",
+     "res": "campusx-ml",
+     "part": "'K-Means Clustering Algorithm | Geometric Intuition': शुरू से elbow method तक",
+     "tip": "Video में केंद्र को centroid और समूह को cluster कहा जाएगा; हम भी अब यही शब्द इस्तेमाल करेंगे। अंग्रेज़ी में धीमी दूसरी व्याख्या चाहिए तो StatQuest पर ['K-means clustering'](res:statquest) है।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "k कितना? Graph सुझाता है, फ़ैसला आपका",
+     "minutes": 40,
+     "detail": "`p2m8-segments`, **Run All**। चलाने से पहले एक number काग़ज़ पर निकालिए। k = 1 हो तो सारे ग्राहकों का एक ही centroid होगा, यानी औसत। `Z` के हर column का औसत 0 और फैलाव 1 है। तो हर ग्राहक की औसत से दूरी का वर्ग, तीनों columns मिलाकर, औसतन कितना होगा? और सारे ग्राहकों का जोड़, यानी inertia?\n\n```python\nks = range(1, 9)\ninertias = []\nfor k in ks:\n    inertias.append(KMeans(n_clusters=k, n_init=10, random_state=42).fit(Z).inertia_)\n\nfor k, value in zip(ks, inertias):\n    print(k, round(value))\nprint(len(Z))\n\nplt.plot(ks, inertias, marker='o')\nplt.xlabel('k')\nplt.ylabel('inertia')\nplt.show()\n```\n\nk = 1 वाली line को अपने अंदाज़े से मिलाइए। हर column का फैलाव 1 है, यानी दूरी के वर्ग में उसका औसत हिस्सा लगभग 1; तीन columns मिलाकर 3, और सारे ग्राहकों पर लगभग 3 x `len(Z)`।\n\n**Graph पढ़िए.** Inertia हर बार घटेगा; k जितने ग्राहक रख दें तो 0 हो जाएगा, और वह जवाब किसी काम का नहीं। इसलिए सबसे छोटा inertia नहीं, वह मोड़ ढूँढते हैं जिसके बाद घटना धीमा पड़ जाए। साफ़ कहिए: आपको मोड़ किस k पर दिखता है? असली data में वह अक्सर तीखा नहीं होता। 'मुझे 3 से 5 के बीच कहीं लगता है' ईमानदार जवाब है।\n\n**अब इंसान वाले सवाल.** तीन tables बनाइए:\n\n```python\ndef segment(k):\n    out = rfm.copy()\n    out['group'] = KMeans(n_clusters=k, n_init=10, random_state=42).fit_predict(Z)\n    return out\n\nfor k in [3, 4, 5]:\n    print(profile(segment(k)).round(1))\n```\n\nहर k के लिए पूछिए: क्या हर समूह को **अलग** message जाएगा? दो समूहों को एक ही message जाता है तो एक समूह ज़्यादा है। क्या client की team इतने messages संभाल पाएगी? कोई समूह इतना छोटा तो नहीं कि उस पर मेहनत बेकार हो?\n\n**आख़िरी जाँच: आधे data पर वही समूह?** चार समूह सिर्फ़ आधे, random चुने ग्राहकों से बनाइए और फिर सबको उनमें बाँटिए:\n\n```python\nhalf = Z.sample(frac=0.5, random_state=1)\nother = KMeans(n_clusters=4, n_init=10, random_state=42).fit(half)\npd.crosstab(rfm['group'], other.predict(Z))\n```\n\n`pd.crosstab` गिनती की table है: rows में पुराना समूह, columns में नया। समूहों के numbers अदल-बदल हो सकते हैं, इसलिए तिरछी रेखा मत ढूँढिए; देखिए कि हर row के ज़्यादातर लोग किसी **एक** column में गए या नहीं। Row बिखरी हो तो वह समूह कच्चा है।\n\n**Concepts** में [[Elbow method]] पढ़िए।\n\nहो गया जब: k = 1 वाला अंदाज़ा output से मिलाया हो, आपका चुना k लिखा हो, और उसके तीन कारण भी: graph से, table से, और crosstab से।",
+     "tip": "4 के अलावा कोई k चुनें तो s4 की `n_clusters=4` वाली line में वही k लिखकर उस cell से नीचे सब फिर चलाइए, ताकि आगे `rfm['group']` उसी का हो; `half` वाली जाँच में और आगे s14 में भी वही k लिखिए। दो लोग एक ही data पर अलग k चुन सकते हैं और दोनों सही हो सकते हैं, अगर दोनों अपना कारण बता सकें।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "3Blue1Brown: Vector क्या है",
+     "minutes": 15,
+     "detail": "आपके हर ग्राहक के आगे तीन numbers हैं, और K-means ने उन्हें जगह की तरह इस्तेमाल किया। Numbers की ऐसी सूची का नाम **vector** है। यहीं से वह धागा शुरू होता है जो embeddings (p4m2, जहाँ हर अक्षर एक vector बनता है) और attention (p4m5) तक जाता है, इसलिए इसे आँख से देखिए।\n\nLink पर 'Essence of linear algebra' के chapters मिलेंगे। पहला chapter, **'Vectors'**, पूरा देखिए; वह लगभग 10 मिनट का है।\n\nHindi audio के लिए video की settings (gear का निशान) में Audio track देखिए, या YouTube पर `3Blue1Brown Hindi` खोजिए ([Hindi audio वाले videos](res:3b1b-hindi))। न मिले तो अंग्रेज़ी में captions के साथ देखिए।\n\nदो जवाब ढूँढिए:\n\n1. Physics वाला, computer वाला और गणित वाला: तीनों vector को क्या मानते हैं? आपकी `rfm` की एक row इनमें से किसका vector है?\n2. दो vectors को जोड़ने का मतलब तीरों में क्या है, और numbers में क्या?\n\nVector को किसी number से गुणा करने वाला हिस्सा भी ध्यान से देखिए; उसका अभ्यास अगले step में काग़ज़ पर होगा।\n\nहो गया जब: दोनों जवाब लिखे हों, और दूसरे जवाब के साथ आपके हाथ का एक चित्र हो जिसमें एक तीर की नोक पर दूसरा तीर रखा है।",
+     "res": "3b1b-linalg",
+     "part": "Chapter 1: 'Vectors' (पूरा)"
+    },
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "तीर की लंबाई, और दो तीरों के बीच की दूरी",
+     "minutes": 30,
+     "detail": "**1. काग़ज़ (15 मिनट).** **गणित** tab का m2 कीजिए: जोड़, गुणा, लंबाई, और दो vectors के बीच की दूरी।\n\n**2. Code (10 मिनट).** `p2m8-abhyas` ऊपर से चलाकर, नई cell में, पहले अंदाज़ा:\n\n```python\na = np.array([3, 4])\nb = np.array([6, 8])\nprint(a + b, 2 * a, b - a)\n\ndef length(v):\n    return np.sqrt((v ** 2).sum())\n\nprint(length(a), length(b), length(b - a))\n```\n\nफिर s6 का हिसाब इसी भाषा में पढ़िए। वहाँ 'ग्राहक से centroid की दूरी' क्या थी? `length(ग्राहक - centroid)`। K-means का पूरा काम vectors घटाना और उनकी लंबाई नापना है। Centroid भी एक vector है: समूह के सारे vectors का जोड़, गिनती से भाग।\n\n**3. 2 से 3, और 3 से हज़ारों (5 मिनट).** `print(length(np.array([1, 2, 2])))` चलाइए। वही function, तीन numbers पर। तीसरे number के लिए चित्र कमरे के कोने से उठता तीर है; चौथे के लिए चित्र नहीं बनता, पर सूत्र बिल्कुल वही रहता है। p1m4 में 1,024 pixels वाले अक्षर की दूरी आपने इसी तरह नापी थी, बस जोड़ की जगह औसत लेकर।\n\n**Concepts** में [[Vector]] पढ़िए।\n\nहो गया जब: m2 के जवाब मिल गए हों, और आप बिना देखे लिख सकें कि `rfm` की एक row किस मायने में तीर है और उसकी लंबाई `Z` में क्या बताती है। (इशारा: `Z` में 0, 0, 0 कौन-सा ग्राहक है?)",
+     "tip": "लंबाई NumPy में बनी-बनाई भी मिलती है: `np.linalg.norm(a)`। पुराने और नए दोनों code में यही नाम दिखेगा; अंदर वही वर्ग, जोड़, वर्गमूल है।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "Dot product: दो तीर एक तरफ़ हैं या उल्टी तरफ़",
+     "minutes": 45,
+     "detail": "Client का सवाल: 'इस ग्राहक जैसा और कौन है?' पर 'जैसा' किस बात में: कितना ख़रीदता है, या **क्या** ख़रीदता है?\n\n**1. Lab (10 मिनट).** नीचे की lab में दो तीर हैं। एक को पकड़कर घुमाइए और [[Dot product]] वाला number देखिए:\n\n- दोनों को एक ही दिशा में लाइए, फिर सीधे कोने (90 अंश) पर, फिर ठीक उल्टा। तीनों जगह लिखिए कि number plus में है, minus में है, या 0 के पास।\n- अब एक तीर को बिना घुमाए दोगुना लंबा कीजिए। Dot product का क्या हुआ? और **cosine** का? (Cosine यानी वही मेल, पर दोनों लंबाइयों का असर हटाकर; वह हमेशा -1 और 1 के बीच रहता है।)\n\n**2. काग़ज़ (15 मिनट).** **गणित** tab का m3 कीजिए।\n\n**3. Code: 'जैसा' के दो मतलब (15 मिनट).** चार दुकानें, और हर एक ने चार चीज़ें कितनी ख़रीदीं (मोमबत्ती, कप, खिलौने, थैले)। `p2m8-abhyas` ऊपर से चलाइए (`length` s11 में बना था), फिर नई cell में:\n\n```python\nbuyers = np.array([[30, 5, 0, 2],\n                   [300, 55, 10, 15],\n                   [20, 15, 10, 8],\n                   [0, 4, 40, 1]])\n\ndef dot(u, v):\n    return (u * v).sum()\n\ndef cosine(u, v):\n    return dot(u, v) / (length(u) * length(v))\n\nfor i in range(4):\n    print(i, round(length(buyers[0] - buyers[i]), 1),\n          dot(buyers[0], buyers[i]),\n          round(cosine(buyers[0], buyers[i]), 3))\n```\n\nचलाने से पहले table आँख से पढ़कर लिखिए: दुकान 0 का स्वाद सबसे ज़्यादा किससे मिलता है? फिर तीनों columns देखिए: दूरी, dot product, cosine। दूरी के हिसाब से दुकान 0 का सबसे क़रीबी कौन, और cosine के हिसाब से? दोनों जवाब सही हैं, सवाल अलग हैं। Client को 'यह भी पसंद आएगा' वाली सूची बनानी हो तो किसे चुनेंगे, और 'एक जैसी सेवा देनी है' वाली हो तो?\n\n`(u * v).sum()` नया नहीं है: p2m5 में `(X * w).sum(axis=1)` ने हर lead का `z` इसी से निकाला था। Lead और weights का dot product।\n\nआख़िर में **Concepts** का [[Dot product]] पूरा पढ़िए।\n\nहो गया जब: lab की तीनों जगहों के आगे plus, minus या 0 लिखा हो, m3 के जवाब मिल गए हों, और दोनों 'सबसे क़रीबी' के साथ एक-एक वाक्य हो कि वह किस काम का है।",
+     "res": "3b1b-linalg",
+     "part": "'Dot products and duality' का शुरुआती हिस्सा, जहाँ dot product को projection से दिखाया गया है (वैकल्पिक, अंग्रेज़ी में; duality वाला बाक़ी हिस्सा p3m1 के बाद)",
+     "tip": "NumPy में यही काम `np.dot(u, v)` या `u @ v` से भी होता है; आगे के modules में `@` बहुत दिखेगा। Cosine में 0 लंबाई वाले vector से भाग नहीं दे सकते: जिसने कुछ ख़रीदा ही नहीं, उसकी कोई दिशा नहीं होती।",
+     "lab": "lab-vectors"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "PCA: कम numbers में ज़्यादातर बात",
+     "minutes": 40,
+     "detail": "आपने हर ग्राहक के 3 numbers रखे। किसी client के पास 60 होंगे। 60 columns का चित्र नहीं बनता। **PCA** ऐसे data की सबसे काम की 'छाया' ढूँढता है।\n\n**1. काग़ज़ (15 मिनट).** **गणित** tab का m4: चार बिंदु, और यह सवाल कि एक ही number रखना हो तो किस दिशा का रखें।\n\n**2. आपके ग्राहक, 3 से 2 (20 मिनट).** `p2m8-segments`, **Run All**, फिर:\n\n```python\nfrom sklearn.decomposition import PCA\n\npca = PCA(n_components=2).fit(Z)\nshadow = pca.transform(Z)\nprint(pca.explained_variance_ratio_.round(3))\nprint(pd.DataFrame(pca.components_, columns=cols, index=['PC1', 'PC2']).round(2))\n\nplt.scatter(shadow[:, 0], shadow[:, 1], c=rfm['group'], s=5)\nplt.xlabel('PC1')\nplt.ylabel('PC2')\nplt.show()\n```\n\nपहली line बताती है कि दोनों नई दिशाओं ने फैलाव का कितना-कितना हिस्सा पकड़ा। जोड़कर लिखिए: कितना बचा, कितना खोया?\n\nनीचे की table में PC1 तीन numbers का एक vector है, यानी एक दिशा। अब plus और minus पढ़िए: PC1 वाली row में `frequency` और `monetary` दोनों एक तरफ़ हैं (दोनों plus या दोनों minus) या अलग-अलग? और `recency`? इससे PC1 को एक सादा नाम दीजिए, जैसे 'कितना ... ग्राहक'।\n\n`transform` के अंदर क्या है, यह एक line में जाँचिए:\n\n```python\none = Z.to_numpy()[0]\nprint((one * pca.components_[0]).sum(), shadow[0, 0])\n```\n\nवही dot product: ग्राहक का vector, दिशा के साथ। यह इतना सीधा इसलिए मिला कि `Z` के हर column का औसत पहले से 0 है। PCA हमेशा पहले हर column का औसत घटाता है, फिर dot product लेता है; जिस data का औसत 0 न हो, उस पर आपको भी पहले औसत घटाना होगा।\n\n**3.** **Concepts** में [[PCA]] पढ़िए (5 मिनट)।\n\nहो गया जब: m4 के जवाब मिल गए हों, ग्राहकों के दोनों प्रतिशत और उनका जोड़ लिखा हो, और PC1 को आपने नाम दिया हो।",
+     "res": "sklearn-guide",
+     "part": "Decomposing signals in components → 'Exact PCA and probabilistic interpretation' (सिर्फ़ देखने के लिए, अंग्रेज़ी में)",
+     "tip": "PC1 के plus और minus आपके यहाँ सब उल्टे हों तो वह वही दिशा है, बस तीर दूसरी तरफ़ से देखा गया है। देखना यह है कि कौन-से columns **एक** तरफ़ हैं। अलग-अलग इकाई वाले columns पर PCA से पहले भी scaling ज़रूरी है; यहाँ वह `Z` में हो चुकी है।"
+    },
+    {
+     "id": "s21",
+     "type": "do",
+     "title": "PCA: 64 numbers से 2, और क्या छिप गया",
+     "minutes": 20,
+     "detail": "पिछले step में 3 columns से 2 बने, इसलिए फ़ायदा छोटा था। असली ताक़त तब दिखती है जब columns बहुत हों। scikit-learn के साथ 1,797 हाथ से लिखे अंक आते हैं, हर एक 8x8 pixels यानी 64 numbers।\n\n**1. अंदाज़ा, फिर चित्र (8 मिनट).** पहले लिखिए: 64 में से सिर्फ़ 2 दिशाएँ रखें तो फैलाव का कितना हिस्सा बचेगा? फिर `p2m8-abhyas` की एक नई cell में (ऊपर की cells चलाने की ज़रूरत नहीं, सारे `import` इसी में हैं):\n\n```python\nimport matplotlib.pyplot as plt\nfrom sklearn.datasets import load_digits\nfrom sklearn.decomposition import PCA\n\ndigits = load_digits()\nprint(digits.data.shape)\nflat = PCA(n_components=2).fit(digits.data)\nspots = flat.transform(digits.data)\nprint(flat.explained_variance_ratio_.sum().round(3))\nplt.scatter(spots[:, 0], spots[:, 1], c=digits.target, cmap='tab10', s=8)\nplt.colorbar()\nplt.show()\n```\n\nहर बिंदु एक तस्वीर है। रंग असली अंक का है, और बग़ल की पट्टी बताती है कि कौन-सा रंग कौन-सा अंक है; PCA को यह बताया नहीं गया था। कौन-से अंक अलग झुंड बना गए, कौन-से एक-दूसरे पर चढ़े हैं?\n\n**2. ज़्यादा दिशाएँ रखें तो? (5 मिनट).** पहले अंदाज़ा: 90% फैलाव बचाने के लिए 64 में से लगभग कितनी दिशाएँ चाहिए?\n\n```python\nfor n in [2, 10, 20, 30]:\n    kept = PCA(n_components=n).fit(digits.data).explained_variance_ratio_.sum()\n    print(n, kept.round(3))\n```\n\n**3.** **Concepts** में [[Variance explained]] और [[Dimensionality reduction]] पढ़िए (7 मिनट)।\n\nहो गया जब: दोनों अंदाज़ों के बग़ल में असली जवाब लिखे हों, और 64 वाले चित्र पर एक वाक्य हो कि 2 दिशाओं में क्या दिखता है और क्या छिप गया।",
+     "tip": "यहाँ scaling नहीं की, क्योंकि हर pixel पहले से एक ही नाप (0 से 16) में है।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "भरिए: RFM, और असली परीक्षा: कौन लौटा?",
+     "minutes": 40,
+     "detail": "Labels नहीं हैं, तो accuracy भी नहीं। फिर कैसे पता चले कि समूह किसी काम के हैं? एक ईमानदार तरीका: समय को पीछे ले जाइए। 90 दिन पहले तक के data से समूह बनाइए, फिर देखिए कि अगले 90 दिनों में कौन **सच में** लौटा।\n\n`p2m8-segments`, **Run All**। s4 देखे बिना भरिए:\n\n```python\ndef my_rfm(data, today):\n    buys = data[~data[____] & (data[____] > 0)]\n    people = buys.groupby(____)\n    rfm = pd.DataFrame({\n        'recency': (today - people[____].____()).dt.____,\n        'frequency': people[____].____(),\n        'monetary': data.groupby(____)[____].____()})\n    rfm = rfm.dropna()\n    return rfm[rfm['monetary'] > 0].copy()\n\nprint(my_rfm(known, today).equals(rfm[cols]))\n```\n\n`equals` दोनों tables का हर खाना मिलाता है। `True` आए, तभी आगे।\n\n```python\ncut = today - pd.Timedelta(days=90)\npast = known[known['InvoiceDate'] < ____]\nlater = known[(known['InvoiceDate'] >= ____) & ~known['cancelled']]\n\nbefore = my_rfm(past, ____)\nL_before = np.log1p(before[cols])\nZ_before = (L_before - ____) / ____\nbefore['group'] = KMeans(n_clusters=4, n_init=10, random_state=42).fit_predict(____)\nbefore['back'] = before.index.isin(later['Customer ID'])\n\nprint(profile(before))\nprint(before.groupby('group')['back'].agg(['count', 'mean']).round(2))\nprint(before['back'].mean().round(2))\n```\n\n`before.index` ग्राहकों के नंबर हैं, क्योंकि `groupby` ने उन्हें नाम-पट्टी बनाया था। `back` में `True` उनके आगे है जिन्होंने बाद के 90 दिनों में कुछ ख़रीदा।\n\nसमूहों के numbers यहाँ नए सिरे से बँटे हैं, क्योंकि ये अलग data से बने: यहाँ का समूह 0, `rfm` का समूह 0 नहीं है। इसलिए `profile(before)` की हर row के medians देखिए और उसके आगे अपना वह कच्चा नाम लिखिए जिससे वह सबसे ज़्यादा मिलती है। कोई row किसी नाम पर साफ़ न बैठे तो यही बात उसके आगे लिख दीजिए।\n\nआख़िरी table पढ़ने से **पहले** `profile` देखकर लिखिए कि किस समूह के सबसे ज़्यादा लोग लौटेंगे। फिर मिलाइए: सबसे ऊपर और सबसे नीचे वाले समूह में कितने प्रतिशत अंक का फ़र्क़ है, और कुल औसत कहाँ है?\n\nहो गया जब: `my_rfm` ने `True` छापा हो, हर समूह का नाम, गिनती और लौटने की दर साथ लिखी हो, और दो वाक्य हों: यह परीक्षा क्या दिखाती है, और क्या नहीं दिखाती (इशारा: क्या हमने किसी को कोई message भेजा था?)।",
+     "tip": "`before` के लिए 'आज' कौन-सी तारीख़ है? पूरे data वाली `today` देंगे तो हर recency 90 दिन ज़्यादा आएगी: code चल जाएगा, मतलब ग़लत होगा। Scaling वाली line पर भी यही सवाल पूछिए: जो numbers आप यहाँ रख रहे हैं, क्या वे उस दिन तक के data से निकल सकते थे? आगे के data से कुछ नहीं आना चाहिए (p2m2 वाला leakage)। आपने s9 में 4 के अलावा कोई k चुना हो तो यहाँ `n_clusters` में भी वही लिखिए। आख़िरी 90 दिन सितंबर से दिसंबर के हैं, जो gift की दुकान का season है, इसलिए दरें साल के बाक़ी समय से ऊँची हो सकती हैं।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: K-means शून्य से, और बुरी शुरुआत का नाप",
+     "minutes": 35,
+     "detail": "अब scikit-learn का पर्दा भी हटाइए। काग़ज़ वाले दो आधे क़दम, दो functions। `p2m8-segments`, **Run All**, फिर भरिए:\n\n```python\ndef assign(X, centers):\n    table = np.stack([((X - c) ** 2).sum(axis=____) for c in centers], axis=1)\n    return table.____(axis=1)\n\ndef update(X, labels, centers):\n    new = centers.copy()\n    for j in range(len(centers)):\n        if (labels == j).any():\n            new[j] = X[labels == ____].____(axis=____)\n    return new\n\ndef my_kmeans(X, centers):\n    for step in range(100):\n        labels = ____\n        new = ____\n        if np.allclose(new, centers):\n            break\n        centers = new\n    inertia = ((X - centers[labels]) ** 2).sum()\n    return labels, centers, inertia\n```\n\n`table` में हर row एक ग्राहक है और हर column एक centroid; खाने में दूरी का वर्ग। `.any()` पूछता है कि इस समूह में कोई है भी या नहीं: ख़ाली समूह का औसत नहीं निकलता, इसलिए उसका centroid वहीं रहता है। `np.allclose` यानी 'सारे numbers लगभग बराबर'; तब `break` loop को वहीं रोक देता है।\n\n**जाँच 1: काग़ज़ से।** `six` वही है जो s6 में था; उसकी दो lines copy कर सकते हैं।\n\n```python\nsix = np.array([[9, 8], [8, 10], [1, 1],\n                [2, 2], [3, 3], [10, 6]], dtype=float)\nprint(my_kmeans(six, six[:2]))\n```\n\nआपके m1 वाले आख़िरी centroids और inertia आने चाहिए।\n\n**जाँच 2: असली ग्राहक, दस अलग शुरुआतें।**\n\n```python\nX = Z.to_numpy()\nfor seed in range(10):\n    rng = np.random.default_rng(seed)\n    start = X[rng.choice(len(X), 4, replace=False)]\n    print(seed, round(my_kmeans(X, start)[2], 1))\nprint('sklearn', round(model.inertia_, 1))\n```\n\n`rng.choice` चार random ग्राहक चुनता है और वही शुरुआती centroids बनते हैं। चलाने से पहले: क्या दसों बार एक ही inertia आएगा?\n\nसारे inertia `sklearn` वाले से मिलाइए। दशमलव का हल्का फ़र्क़ छोड़ दीजिए: scikit-learn हिलना लगभग बंद होते ही रुक जाता है, आपका code थोड़ी देर और चलता है। जो साफ़ बड़े हैं, उनका मतलब लिखिए। सब लगभग एक जैसे निकलें तो वह भी जवाब है: इस data पर शुरुआत का असर कम है, पर यह चलाए बिना पता नहीं चलता। फिर एक वाक्य में बताइए कि `n_init=10` क्या करता है और 1 क्यों नहीं रखा।\n\nहो गया जब: `six` पर आपका जवाब काग़ज़ से मिले, दसों inertia लिखे हों, और `n_init` वाला वाक्य भी।",
+     "tip": "`dtype=float` छोड़ देंगे तो `centers.copy()` पूरे numbers का array बनेगा और उसमें रखा औसत बिना error के काट दिया जाएगा (2.7 का 2)। `could not broadcast input array from shape ...` आए तो `update` की axis देखिए: औसत ग्राहकों के ऊपर चाहिए, columns के ऊपर नहीं। `boolean index did not match indexed array` आए तो `assign` के अंदर वाली `sum` की axis देखिए: जोड़ के बाद हर ग्राहक के लिए एक number बचना चाहिए। आपने s9 में k बदला हो तो `rng.choice` में 4 की जगह वही लिखिए, तभी तुलना बराबर की होगी।"
+    },
+    {
+     "id": "s16",
+     "type": "build",
+     "title": "हर समूह को नाम, सलाह, और client का एक पन्ना",
+     "minutes": 45,
+     "detail": "Machine ने 0, 1, 2, 3 दिए हैं। नाम, कहानी और सलाह आपकी है। `p2m8-segments`, **Run All**।\n\n**1. लोगों से मिलिए (10 मिनट).** औसत के पीछे असली लोग देखिए:\n\n```python\nfor g in range(4):\n    print(rfm[rfm['group'] == g].sample(5, random_state=1))\nprint(profile(rfm).round(1))\n```\n\nहर समूह के पाँचों लोग आपके s4 वाले कच्चे नाम पर बैठते हैं? जो नहीं बैठता, उस पर निशान लगाइए। नाम बदलना पड़े तो बदलिए।\n\n**2. नाम table में (5 मिनट).** Quotes के अंदर अपने नाम लिखिए (अंग्रेज़ी अक्षरों में, ताकि chart में भी दिखें):\n\n```python\nnames = {0: '____', 1: '____', 2: '____', 3: '____'}\nrfm['name'] = rfm['group'].map(names)\nprint(rfm['name'].value_counts())\n```\n\n`map` हर number की जगह dictionary में से उसका नाम रख देता है।\n\n**3. पन्ना (25 मिनट).** Markdown cell में, 300 शब्दों से कम:\n\n1. **एक line में सबसे बड़ी बात**, जैसे 'इतने प्रतिशत ग्राहक इतने प्रतिशत रकम लाते हैं'।\n2. **चारों समूह।** हर एक के लिए चार चीज़ें: नाम; पहचान (कितने लोग, median recency, frequency, monetary); **एक** message या काम; और यह काम किया या नहीं, इसे कैसे नापेंगे।\n3. **सबूत:** s14 से हर तरह के समूह की लौटने की दर, गिनती के साथ। दर नाम देखकर उठाइए, number देखकर नहीं: s14 के समूह अलग data से बने थे, इसलिए वहाँ का समूह 0 यहाँ का समूह 0 नहीं है। दोनों की `profile` के medians साथ रखकर मिलाइए। कोई समूह किसी नाम पर साफ़ न बैठे तो दर मत चिपकाइए, यही बात लिख दीजिए।\n4. **जो इसमें नहीं है:** बिना नंबर वाली rows की रकम का प्रतिशत, और s4 की `left out` वाली गिनती।\n5. **फ़ैसले जो मैंने लिए:** k क्यों इतना, वापसी घटाई, log लगाया।\n6. **तीन सावधानियाँ:** समूह हमने बनाए हैं, खोजे नहीं; data 2009-2011 के UK का है; किसी समूह को message भेजने से बिक्री बढ़ेगी, यह इस data से साबित नहीं होता।\n\nहर message पर एक सवाल: क्या यह दूसरे समूह को भी वैसा का वैसा भेजा जा सकता है? हाँ, तो सलाह अभी कच्ची है। 'Discount दीजिए' सबसे आलसी जवाब है: जो ग्राहक पिछले हफ़्ते पूरे दाम पर ले गया, उसे तुरंत छूट देना शायद बिना वजह कमाई छोड़ना है।\n\n**4. सहेजिए (5 मिनट).** **Save Version** → **Save & Run All**, फिर notebook download करके GitHub की `ai-sadhana` repo में, message जैसे `Add customer segments`।\n\nहो गया जब: पन्ने में छहों हिस्से हों, हर समूह का message बाक़ी तीन से अलग हो, और हर number ऊपर की किसी table से मिलता हो।",
+     "res": "online-retail-ii",
+     "part": "Dataset का नाम, लेखक और licence (CC BY 4.0), पन्ने के नीचे लिखने के लिए",
+     "tip": "नाम लिखने से पहले `KMeans` वाली cell को अंतिम कर लीजिए। k, columns या library का version बदलते ही समूह 0 किसी और का number हो सकता है, और `names` चुपचाप ग़लत लोगों पर चिपक जाएगा। आपका k 4 नहीं है तो `range(4)` और `names` में भी उतने ही समूह रखिए। हर बार `profile(rfm)` और `names` साथ देखिए। असली client के लिए message भेजने से पहले पूछिए कि इन ग्राहकों ने marketing messages की इजाज़त दी है या नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s17",
+     "type": "build",
+     "title": "ख़ाली notebook से: सिर्फ़ आख़िरी साल के segments",
+     "minutes": 45,
+     "detail": "**बिल्कुल ख़ाली** Kaggle notebook, `p2m8-data` का वही output, और 45 मिनट का timer। Client का नया सवाल: **'दो साल पुरानी बातें छोड़ो। सिर्फ़ पिछले 365 दिनों को देखकर बताओ, मेरे ग्राहक कितनी तरह के हैं?'**\n\ns3 की पहली cell (file खोलने वाली) copy कर सकते हैं। बाक़ी सब ख़ुद लिखिए:\n\n1. बिना नंबर वाली rows हटाइए; `amount` और `cancelled` columns बनाइए।\n2. सिर्फ़ आख़िरी 365 दिनों की rows रखिए।\n3. हर ग्राहक के RFM; कितने ग्राहक बचे, छापिए।\n4. Log, फिर scaling।\n5. k = 1 से 8 तक inertia का graph।\n6. अपना k चुनिए, समूह बनाइए।\n7. हर समूह की table: गिनती, तीनों medians, और रकम का प्रतिशत।\n8. तीन वाक्य: k क्यों यही; सबसे क़ीमती समूह कौन और क्या करें; एक सावधानी।\n\nनियम: AI नहीं, पुरानी notebook नहीं, यह page नहीं (इस सूची के सिवा)। pandas, matplotlib और scikit-learn के official docs तथा `help(...)` चलेंगे।\n\n45 मिनट पर रुक जाइए और लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके।\n\nहो गया जब: timer बज चुका हो और आठों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।",
+     "res": "pandas-docs",
+     "part": "Getting started tutorials: GroupBy और तारीख़ों वाला हिस्सा (सिर्फ़ syntax देखने के लिए; अंग्रेज़ी में)",
+     "tip": "क्रम याद रखने का सवाल: 'अभी मेरी table की एक row क्या है: bill की एक line, या एक ग्राहक?' K-means सिर्फ़ दूसरी तरह की table पर चलता है। किसी एक जगह 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर आगे बढ़िए।",
+     "aiFree": true
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s18",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Code वाले सवालों का output काग़ज़ पर निकालिए; numbers के लिए calculator चलेगा। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s19",
+     "type": "explain",
+     "title": "समझाइए: 'AI ने बताया कि हमारे चार तरह के ग्राहक हैं'",
+     "minutes": 20,
+     "detail": "आपका पन्ना पढ़कर client अपनी team को message भेजता है: 'AI ने पता लगा लिया है कि हमारे ठीक चार तरह के ग्राहक हैं। अब हर ग्राहक के माथे पर उसका type लिख दो, और सबको उसी हिसाब से discount भेज दो।'\n\nडायरी में, बिना कुछ देखे, 8-10 वाक्यों में जवाब दीजिए। पाँच बातें आनी चाहिए:\n\n1. '4' कहाँ से आया, और 3 या 5 भी क्यों हो सकता था।\n2. Machine ने क्या किया और नाम किसने दिए।\n3. तीन numbers के सिवा machine को ग्राहक के बारे में क्या-क्या नहीं पता।\n4. जो ग्राहक दो समूहों की सीमा पर है, उसके साथ क्या सावधानी (s1 वाला ग्राहक 5 याद कीजिए)।\n5. Discount भेजने से पहले कौन-सा छोटा प्रयोग।\n\nफिर इसे ज़ोर से बोलकर phone पर record कीजिए, दो मिनट में। सुनते हुए हर वह शब्द बदलिए जो client नहीं समझेगा: centroid, inertia, scaling।\n\nआख़िर में Concepts से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए।\n\nहो गया जब: पाँचों बातें सही अर्थ में आ चुकी हों और recording में कोई तकनीकी शब्द बिना मतलब बताए न बचा हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s20",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस जगह पर जहाँ आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला (s7 की इकाई, s9 का k = 1, या s15 की दस शुरुआतें), और एक dot product पर, अपने बनाए numbers के साथ।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Unsupervised learning",
+   "hi": "बिना label के सीखना",
+   "oneLine": "Data में सही जवाब लिखे बिना उसकी बनावट ढूँढना, जैसे कौन-सी चीज़ें एक-दूसरे जैसी हैं।",
+   "explain": "p2m2 से p2m7 तक हर बार एक column में सही जवाब लिखा था: कहीं 'हाँ' या 'नहीं', और p2m4 में एक number, जैसे कितनी leads आईं। Model उसी से सीखता था और उसी से परखा जाता था। इसे **supervised learning** कहते हैं। s1 में `fit(shop)` को सिर्फ़ ग्राहक मिले, जवाब कोई नहीं, क्योंकि जवाब है ही नहीं: किसी ने नहीं लिखा था कि ग्राहक 5 किस तरह का है। यही unsupervised learning है।\n\nइस module में इसके दो काम आएँगे। **Clustering**: मिलती-जुलती rows को समूहों में रखना (K-means)। **Dimensionality reduction**: बहुत-से columns को थोड़े numbers में समेटना (PCA)।\n\nइसकी सबसे बड़ी क़ीमत: accuracy नहीं निकलती, क्योंकि मिलाने के लिए सही जवाब नहीं है। इसलिए परख दूसरे रास्तों से होती है। क्या आधे data पर भी वही समूह बने (s9)? क्या समूह बाद की किसी असली बात से जुड़े, जैसे कौन लौटा (s14)? और क्या client हर समूह के साथ कुछ अलग कर सकता है (s16)?\n\nLabel मौजूद हो और सवाल उसी के बारे में हो, तो clustering नहीं, classifier बनाइए।",
+   "analogy": "नई दुकान में मिला-जुला सामान आया है और किसी डिब्बे पर नाम नहीं। आप चीज़ें देखकर ख़ुद ढेर बनाते हैं: रसोई का, सजावट का, बच्चों का। चीज़ें = rows, ढेर = समूह। कोई सूची नहीं जो बताए कि ढेर 'सही' हैं; कसौटी यह है कि ग्राहक को सामान जल्दी मिला या नहीं।",
+   "misconception": "ग़लतफ़हमी: unsupervised यानी machine अपने-आप सब तय करती है, इंसान की ज़रूरत नहीं। असल में columns, उनका नाप, k और समूहों के नाम, चारों आपने चुने। Label नहीं होने से इंसान के फ़ैसले बढ़ते हैं, घटते नहीं।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Unsupervised learning → Clustering: शुरू की तुलना वाली table (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "K-means",
+   "hi": "k केंद्रों से समूह बनाना",
+   "oneLine": "हर बिंदु को सबसे पास के केंद्र से जोड़ना, फिर हर केंद्र को अपने बिंदुओं के औसत पर ले जाना, और यही दोहराना।",
+   "explain": "आपने इसे lab में और काग़ज़ पर किया; s15 में यही दो आधे क़दम दो functions बनेंगे। पहले k केंद्र रखिए, यानी जितने समूह चाहिए उतने। **आधा क़दम 1 (assign):** हर ग्राहक सबसे पास के केंद्र के समूह में। **आधा क़दम 2 (update):** हर केंद्र अपने समूह के औसत पर। कोई समूह न बदले, तो रुकिए।\n\nयह चक्कर एक number को घटाता है, **inertia**: हर बिंदु की अपने केंद्र से दूरी के वर्गों का जोड़। दोनों आधे क़दम उसे घटाते हैं या वैसा ही रखते हैं, बढ़ाते कभी नहीं; m1 में वह 264 से 14 तक आया। पर वह सबसे अच्छे बँटवारे पर ही रुके, यह ज़रूरी नहीं। बुरी शुरुआत से वह किसी कमज़ोर बँटवारे पर भी अटक सकता है। इसीलिए `n_init=10`: दस शुरुआतें, और सबसे छोटे inertia वाला नतीजा।\n\nतीन सीमाएँ याद रखिए:\n\n- वह सिर्फ़ दूरी जानता है। बड़े numbers वाला column राज करता है, इसलिए पहले scaling।\n- वह हर बिंदु को **किसी न किसी** समूह में रखता है, चाहे वह किसी में न बैठता हो।\n- वह गोल-मटोल, लगभग एक जैसे फैलाव वाले झुंड मानकर चलता है। लंबे या टेढ़े झुंडों को ग़लत काट सकता है।",
+   "analogy": "शहर में 3 chai के ठेले लगाने हैं। हर ग्राहक सबसे पास के ठेले पर जाता है (assign)। महीने बाद हर ठेला अपने ग्राहकों के बीचोंबीच खिसकता है (update)। अब कुछ ग्राहकों के लिए दूसरा ठेला पास पड़ता है, और चक्कर फिर चलता है, जब तक ठेले हिलना बंद न कर दें।",
+   "misconception": "ग़लतफ़हमी: K-means data में छिपे 'असली' समूह खोज निकालता है। वह k समूह हर हाल में बना देता है, उस data पर भी जो एक ही गोल बादल है और जिसमें कोई समूह नहीं। समूह काम के हैं या नहीं, यह अलग से जाँचना पड़ता है।",
+   "lab": "lab-kmeans",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "'K-Means Clustering Algorithm | Geometric Intuition' (Hinglish)"
+    },
+    {
+     "res": "statquest",
+     "part": "'K-means clustering' (अंग्रेज़ी; धीमे, चित्रों के साथ)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Centroid",
+   "hi": "समूह का केंद्र",
+   "oneLine": "किसी समूह के सारे बिंदुओं का औसत, हर column का अलग-अलग।",
+   "explain": "s1 के चित्र में लाल निशान centroids थे। हिसाब p1m4 की औसत तस्वीर वाला ही है: समूह के सारे ग्राहक लीजिए और हर column का अलग औसत निकालिए। (1, 1), (2, 2) और (3, 3) का centroid (2, 2) है। RFM में हर centroid के तीन numbers हैं।\n\nCentroid असली ग्राहक नहीं होता। हो सकता है कि उस जगह पर कोई बैठा ही न हो, जैसे घरों का औसत 4.3 लोग होता है पर 4.3 लोगों वाला घर नहीं होता।\n\nनया ग्राहक आए तो `model.predict` उसकी हर centroid से दूरी नापता है और सबसे पास वाला समूह देता है। p1m4 का baseline भी यही करता था। फ़र्क़ एक है: वहाँ हर अक्षर का औसत **labels** से बना था; यहाँ समूह और औसत दोनों एक-दूसरे से बनते हैं।\n\nक्योंकि centroid औसत है, एक बहुत दूर का ग्राहक उसे अपनी तरफ़ खींच लेता है। इसीलिए s4 में log लगाया था (उसका असर s7 में दिखेगा), और इसीलिए client की table में हमने centroid नहीं, medians लिखे: centroid log और scaling के बाद वाले नाप में है, जिसे client नहीं पढ़ सकता; median सीधे दिनों, bills और पाउंड में है।",
+   "analogy": "तीन दोस्त अलग-अलग मोहल्लों में रहते हैं और मिलने की जगह चुनते हैं: सबके पते का बीच। वहाँ किसी का घर हो, ज़रूरी नहीं। चौथा दोस्त दूसरे शहर में जा बसे तो 'बीच' हाईवे पर पहुँच जाता है, जहाँ कोई नहीं रहता।",
+   "misconception": "ग़लतफ़हमी: centroid उस समूह का सबसे आम या सबसे अच्छा ग्राहक है। वह सिर्फ़ औसत जगह है। Client को दिखाने के लिए centroid के पास के असली ग्राहक देखिए, और समूह के medians लिखिए।",
+   "lab": "lab-kmeans",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Clustering → 'K-means' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Elbow method",
+   "hi": "कोहनी देखकर k चुनना",
+   "oneLine": "k बढ़ाते हुए inertia का graph बनाना और वह मोड़ ढूँढना जहाँ से उसका घटना धीमा पड़ जाए।",
+   "explain": "s9 में आपने k = 1 से 8 तक inertia निकाला। सबसे अच्छे बँटवारों की तुलना में k बढ़ने पर वह कभी बढ़ता नहीं: एक और केंद्र मिलने से दूरियाँ घटती हैं, या ज़्यादा से ज़्यादा वैसी ही रहती हैं। k को ग्राहकों की गिनती के बराबर कर दें तो हर ग्राहक ख़ुद अपना केंद्र है और inertia 0। इसलिए 'सबसे छोटा inertia' k चुनने का नियम नहीं हो सकता।\n\nइसकी जगह चाल देखते हैं। s1 के 12 ग्राहकों पर inertia लगभग 543, 137, 35, 17 है (k = 1 से 4)। 3 तक हर नया केंद्र बहुत कुछ घटाता है; 3 से 4 पर सिर्फ़ 18 घटा। मोड़ 3 पर है। चित्र मुड़ी हुई बाँह जैसा दिखता है, इसलिए नाम elbow।\n\nअसली ग्राहकों पर मोड़ अक्सर धुँधला होता है, क्योंकि लोग साफ़ झुंडों में नहीं रहते, वे एक से दूसरे तक लगातार फैले होते हैं। तब graph दो-तीन उम्मीदवार देता है, और फ़ैसला काम से होता है: कितने अलग messages चल पाएँगे, क्या हर समूह की कहानी अलग है, और क्या आधे data पर भी वही समूह बनते हैं।",
+   "analogy": "Phone plan चुनना: ₹200 से ₹300 पर data दोगुना मिलता है, ₹300 से ₹400 पर ज़रा-सा और। आप ₹300 पर रुकते हैं, हालाँकि ₹400 में भी थोड़ा ज़्यादा मिलता है। दाम = k, और हर अगले क़दम पर मिलने वाला data = inertia में कमी।",
+   "misconception": "ग़लतफ़हमी: elbow 'सही' k बता देता है, और साफ़ मोड़ न दिखे तो graph में ग़लती है। मोड़ धुँधला होना अक्सर data की सच्ची बात है। दो समझदार लोग 3 और 5 चुन सकते हैं; ज़रूरी यह है कि कारण लिखा हो।",
+   "lab": "lab-kmeans",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "'K-Means Clustering Algorithm | Geometric Intuition' का elbow method वाला हिस्सा (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Vector",
+   "hi": "numbers की क्रम वाली सूची, या तीर",
+   "oneLine": "कुछ numbers की क्रम वाली सूची, जिसे जगह या तीर की तरह देखा जा सकता है।",
+   "explain": "`rfm` की एक row, जैसे (17, 20, 3100), एक vector है: तीन numbers, पक्के क्रम में। उसे दो तरह से देखिए: तीन axes वाली जगह में एक **बिंदु**, या शुरुआत (0, 0, 0) से उस बिंदु तक जाता **तीर**। K-means ने बिंदु देखा; dot product तीर देखता है।\n\nतीन काम चाहिए, तीनों एक-एक जगह के numbers पर:\n\n- **जोड़:** (3, 1) + (1, 4) = (4, 5)। पहले तीर की नोक से दूसरा शुरू।\n- **किसी number से गुणा:** 2 × (3, 1) = (6, 2)। दिशा वही, लंबाई दोगुनी। Minus से गुणा करने पर तीर उल्टा।\n- **लंबाई:** हर number का वर्ग, जोड़, फिर वर्गमूल। (3, 4) की लंबाई 5 है। दो vectors की दूरी = उनके अंतर की लंबाई।\n\nNumbers 2 हों, 3 हों या 1,024, नियम वही रहते हैं; सिर्फ़ चित्र 3 के बाद नहीं बनता।\n\n`Z` में vector का मतलब और साफ़ है। (0, 0, 0) यानी औसत ग्राहक (log वाले नाप पर)। तीर की **दिशा** बताती है कि यह ग्राहक किस तरह से अलग है, और **लंबाई** कि कितना अलग है। p4m2 में हर अक्षर ऐसा ही एक vector बनेगा।",
+   "analogy": "किसी को रास्ता बताना: '3 किलोमीटर पूरब, 4 किलोमीटर उत्तर।' यही vector (3, 4) है। क्रम बदल दें तो वह दूसरी जगह पहुँचेगा। सीधी उड़ान की दूरी, 5 किलोमीटर, तीर की लंबाई है।",
+   "misconception": "ग़लतफ़हमी: vector सिर्फ़ 2 या 3 numbers का होता है, क्योंकि चित्र उतने का ही बनता है। (300, 55, 10, 15) जैसी चार चीज़ों की ख़रीद भी vector है, और 1,024 pixels वाला अक्षर भी। चित्र समझने का सहारा है, शर्त नहीं।",
+   "lab": "lab-vectors",
+   "deep": [
+    {
+     "res": "3b1b-linalg",
+     "part": "Chapter 1: 'Vectors'"
+    },
+    {
+     "res": "khan-hindi-maths",
+     "part": "Class 12 का vectors वाला हिस्सा (हिंदी; ज़्यादा अभ्यास चाहिए तो)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Dot product",
+   "hi": "दो vectors का मेल, एक number में",
+   "oneLine": "दो vectors के एक-एक जगह के numbers गुणा करके सबको जोड़ना; जवाब बताता है कि दोनों कितने एक तरफ़ हैं।",
+   "explain": "हिसाब एक line का है: (3, 4) और (6, 8) का dot product $3 \\times 6 + 4 \\times 8 = 50$। Code में `(u * v).sum()`।\n\nइसका मतलब तीरों में दिखता है:\n\n$$a \\cdot b = |a| \\times |b| \\times \\cos\\theta$$\n\n$|a|$ यानी $a$ की लंबाई, और $\\theta$ दोनों के बीच का कोण। एक ही दिशा में $\\cos\\theta = 1$ और जवाब सबसे बड़ा; सीधे कोने पर 0; उल्टी दिशा में minus।\n\nध्यान दीजिए: dot product में **दिशा और लंबाई दोनों** हैं। बड़े ग्राहक का dot product अक्सर सिर्फ़ इसलिए बड़ा निकलता है कि उसका तीर लंबा है, चाहे स्वाद थोड़ा ही मिलता हो। सिर्फ़ दिशा चाहिए तो दोनों लंबाइयों से भाग दीजिए; वह **cosine similarity** है, जो -1 से 1 के बीच रहती है। s12 में दुकान 1 दस गुना बड़ी थी, फिर भी दुकान 0 से उसका cosine लगभग 1 निकला: स्वाद वही, सिर्फ़ मात्रा अलग।\n\nयही एक हिसाब आगे हर जगह है: neuron में input और weights का dot product (p2m5 का `z`), PCA में ग्राहक और दिशा का, और attention में text के दो टुकड़ों का (p4m5)।",
+   "analogy": "किराने का bill: मात्रा (2, 1, 3) और दाम (60, 150, 30)। हर चीज़ की मात्रा × दाम, फिर सबका जोड़: ₹360। यह dot product है; आप इसे रोज़ करते हैं। मात्रा = पहला vector, दाम = दूसरा, कुल bill = एक number।",
+   "misconception": "ग़लतफ़हमी: dot product बड़ा है तो दोनों vectors बहुत मिलते-जुलते हैं। हो सकता है कि उनमें से एक बस बहुत लंबा हो। सिर्फ़ दिशा की तुलना करनी हो तो cosine देखिए।",
+   "lab": "lab-vectors",
+   "deep": [
+    {
+     "res": "3b1b-linalg",
+     "part": "'Dot products and duality' का शुरुआती हिस्सा: projection वाला चित्र (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "PCA",
+   "hi": "सबसे काम की छाया",
+   "oneLine": "Data की वे दिशाएँ ढूँढना जिनमें वह सबसे ज़्यादा फैला है, और बिंदुओं को सिर्फ़ उन्हीं पर नापना।",
+   "explain": "PCA यानी principal component analysis। s13 में आपके ग्राहकों के तीन numbers थे और चित्र काग़ज़ पर चाहिए था, यानी दो। PCA पूछता है: किस **दिशा** में ये ग्राहक एक-दूसरे से सबसे ज़्यादा अलग हैं? वह पहली दिशा है, **PC1**। फिर PC1 से सीधे कोने पर, बचे हुए में सबसे ज़्यादा फैलाव वाली दिशा: **PC2**।\n\nहर दिशा लंबाई 1 का एक vector है (`pca.components_` की एक row)। हर column का औसत घटाने के बाद, किसी ग्राहक का PC1 वाला number उसका उस दिशा के साथ dot product है, यानी उस दिशा पर उसकी छाया। आपने एक ग्राहक पर यह ख़ुद मिलाया।\n\nComponent को कोई पुराना column मत समझिए। वह सारे columns का मिश्रण है: PC1 में हर column का अपना हिस्सा है, plus या minus के साथ। इन्हीं हिस्सों को पढ़कर आपने उसे नाम दिया।\n\nPCA कुछ जोड़ता नहीं और label नहीं देखता। वह बस data को ऐसे कोण से दिखाता है जहाँ से सबसे ज़्यादा फ़र्क़ दिखे। वे दिशाएँ निकलती कैसे हैं (eigenvectors), यह p7m1 में।",
+   "analogy": "हाथी की छाया दीवार पर डालनी है। सामने से torch मारें तो एक गोल धब्बा; बग़ल से मारें तो सूँड, पैर, पूँछ सब दिखते हैं। हाथी = data, torch का कोण = चुनी हुई दिशाएँ, छाया = कम numbers वाला चित्र। PCA वह कोण चुनता है जिसमें छाया सबसे फैली हुई हो।",
+   "misconception": "ग़लतफ़हमी: PCA सबसे ज़रूरी columns चुनकर बाक़ी हटा देता है। वह columns नहीं चुनता; सबको मिलाकर नई दिशाएँ बनाता है। और 'सबसे ज़्यादा फैलाव' का मतलब 'client के लिए सबसे ज़रूरी' नहीं होता।",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "'PCA main ideas in only 5 minutes' (अंग्रेज़ी)"
+    },
+    {
+     "res": "kaggle-feature-eng",
+     "part": "Principal Component Analysis वाला lesson (अंग्रेज़ी; वैकल्पिक)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Variance explained",
+   "hi": "पकड़ा गया फैलाव",
+   "oneLine": "कुल फैलाव का कितना हिस्सा चुनी हुई दिशाओं में बच गया, 0 से 1 के बीच।",
+   "explain": "**Variance** फैलाव का नाप है: औसत से दूरी के वर्गों का औसत। p2m5 का std इसी का वर्गमूल है। हर दिशा में data का अपना variance होता है, और सीधे कोने वाली सारी दिशाओं का जोड़ हमेशा वही रहता है, चाहे axes कैसे भी घुमाएँ। m4 में आपने यही देखा: 26 + 36.5 भी 62.5 है और 50 + 12.5 भी।\n\nइसलिए पूछ सकते हैं कि हर दिशा के हिस्से में कितना आया। `explained_variance_ratio_` यही बताता है: PC1 का variance / कुल variance, फिर PC2 का। दो दिशाएँ रखीं और हिस्से 0.6 और 0.3 हैं, तो 0.9 बचा और 0.1 खोया।\n\nDigits में 64 में से 2 दिशाओं ने सिर्फ़ 0.285 पकड़ा, 10 ने 0.738, 20 ने 0.894। 2 वाला चित्र फिर भी काम का था, पर उस पर चढ़े हुए दो अंक असल में अलग हो सकते हैं: जो फ़र्क़ दिखाता था, वह फेंके गए हिस्से में हो सकता है।\n\nकितना काफ़ी है, इसका एक number नहीं है। चित्र के लिए 2 ही रखेंगे, चाहे जितना बचे; model को देने के लिए अक्सर ज़्यादा रखते हैं और validation से जाँचते हैं।",
+   "analogy": "तीन घंटे के match की पाँच मिनट की highlights। सारे चौके-छक्के आ गए, इसलिए 'बड़ा हिस्सा' पकड़ में आ गया; पर जिस एक शांत over में खेल पलटा, हो सकता है वही कट गया हो। पूरा खेल = कुल variance, highlights = चुनी हुई दिशाएँ।",
+   "misconception": "ग़लतफ़हमी: 90% variance explained यानी नतीजा 90% सही है। यह accuracy नहीं है; यहाँ कोई सही जवाब था ही नहीं। इसका मतलब सिर्फ़ इतना है कि फैलाव का 90% इन दिशाओं में है।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Decomposing signals in components → PCA (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Dimensionality reduction",
+   "hi": "columns की गिनती घटाना",
+   "oneLine": "हर चीज़ के बहुत-से numbers को थोड़े numbers में बदलना, इस तरह कि काम की बनावट बची रहे।",
+   "explain": "Dimension यहाँ एक column है: `rfm` में 3, digits में 64, 32x32 वाले अक्षर में 1,024। गिनती घटाने के तीन बड़े कारण:\n\n- **देखना:** इंसान 2 axes का चित्र पढ़ सकता है, 64 का नहीं।\n- **रफ़्तार और जगह:** कम numbers, कम हिसाब।\n- **दोहराव हटाना:** कई columns लगभग एक ही बात कहते हैं। पास-पास के दो pixels अक्सर साथ बदलते हैं; `frequency` और `monetary` भी आम तौर पर साथ चलते हैं।\n\nरास्ते दो हैं। Columns **चुन लेना**, जैसे Bank वाले data के 16 columns में से सिर्फ़ 5 रखना और बाक़ी छोड़ देना। या सारे columns को मिलाकर थोड़े नए numbers **बनाना**, जैसे PCA।\n\nदोनों में कुछ खोता है, और खोया हुआ लौटता नहीं। s21 के 2 दिशाओं वाले चित्र में कुछ अंक एक-दूसरे पर चढ़े दिखे; 64 numbers में वे उतने उलझे नहीं हैं। और एक चीज़ और जाती है: मतलब। 'आख़िरी ख़रीद 40 दिन पहले' client समझता है; 'PC1 = 1.7' नहीं।\n\nइसीलिए हमने समूह RFM पर बनाए और PCA से सिर्फ़ चित्र। p4m2 में embeddings (हर अक्षर के सीखे हुए numbers) को भी 2D में देखेंगे; वहाँ भी यही पूछिए कि चित्र में क्या छिप गया।",
+   "analogy": "Client को 40 पन्नों की report की जगह एक पन्ना देना। Page = dimensions; काम की बात बची, पढ़ना मुमकिन हुआ, पर बारीकियाँ गईं। और एक पन्ने से 40 पन्नों वाली report दोबारा नहीं बन सकती।",
+   "misconception": "ग़लतफ़हमी: columns घटाने से model हमेशा बेहतर होता है। कभी तेज़ और कम उलझा होता है, कभी वही जानकारी फेंक दी जाती है जो जवाब बताती थी। असर validation से नापा जाता है, मान नहीं लिया जाता।",
+   "deep": [
+    {
+     "res": "kaggle-feature-eng",
+     "part": "Principal Component Analysis वाला lesson (अंग्रेज़ी; वैकल्पिक)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "K-means के दो चक्कर, हाथ से",
+   "need": "s6 में यही हिसाब करना है, और s15 में इसी को code बनाना है। जो इसे एक बार हाथ से कर ले, उसके लिए 'clustering' सिर्फ़ दूरी और औसत है।",
+   "explain": "**दूरी का वर्ग:** ग्राहक $(x, y)$ और केंद्र $(p, q)$ के बीच\n\n$$d^2 = (x - p)^2 + (y - q)^2$$\n\n**एक चक्कर:** (1) हर ग्राहक को उस केंद्र से जोड़िए जिसका $d^2$ छोटा है; (2) हर केंद्र को अपने समूह के औसत पर ले जाइए।\n\n**Inertia:** हर ग्राहक का अपने केंद्र से $d^2$, सबका जोड़।\n\n**छोटा उदाहरण:** ग्राहक (1, 1), (3, 1), (8, 6), (10, 6); शुरुआती केंद्र $C_1 = (1, 1)$, $C_2 = (8, 6)$।\n\n(3, 1) के लिए: $C_1$ से $2^2 + 0^2 = 4$; $C_2$ से $5^2 + 5^2 = 50$। इसलिए $C_1$। (10, 6) के लिए: $9^2 + 5^2 = 106$ और $2^2 + 0^2 = 4$। इसलिए $C_2$।\n\nनए केंद्र: $C_1$ = ((1 + 3)/2, (1 + 1)/2) = (2, 1), और $C_2$ = (9, 6)। नए केंद्रों पर inertia = 1 + 1 + 1 + 1 = 4।",
+   "handTask": "एक दुकान के 6 ग्राहक: (महीने में कितनी बार आए, औसत bill ₹ सौ में)\n\nA (9, 8), B (8, 10), C (1, 1), D (2, 2), E (3, 3), F (10, 6)\n\nk = 2, और शुरुआती केंद्र पहले दो ग्राहक ही हैं: $C_1 = (9, 8)$, $C_2 = (8, 10)$।\n\n1. चक्कर 1: सब 6 का दोनों केंद्रों से $d^2$, समूह, और नए केंद्र।\n2. चक्कर 2: **नए** केंद्रों से वही सब दोबारा।\n3. चक्कर 3 में कोई समूह बदलेगा?\n4. Inertia दो जगह निकालिए: चक्कर 1 की table से (शुरुआती केंद्रों पर), और आख़िरी केंद्रों पर।\n5. शुरुआती केंद्र बुरे थे या अच्छे? एक वाक्य।",
+   "answer": "**चक्कर 1**, $d^2$ पहले $C_1 = (9, 8)$ से, फिर $C_2 = (8, 10)$ से:\n\n- A: 0, 5 → 1\n- B: 5, 0 → 2\n- C: 113, 130 → 1\n- D: 85, 100 → 1\n- E: 61, 74 → 1\n- F: 5, 20 → 1\n\nसमूह 1 में A, C, D, E, F; समूह 2 में अकेला B।\n\nनया $C_1$ = ((9 + 1 + 2 + 3 + 10)/5, (8 + 1 + 2 + 3 + 6)/5) = (25/5, 20/5) = **(5, 4)**। $C_2$ वहीं: **(8, 10)**।\n\n**चक्कर 2**, $(5, 4)$ और $(8, 10)$ से:\n\n- A: 32, 5 → 2\n- B: 45, 0 → 2\n- C: 25, 130 → 1\n- D: 13, 100 → 1\n- E: 5, 74 → 1\n- F: 29, 20 → 2\n\nA और F समूह बदलकर 2 में गए, क्योंकि $C_1$ उनसे दूर, बीच में खिसक आया।\n\nनया $C_1$ = (6/3, 6/3) = **(2, 2)**। नया $C_2$ = ((9 + 8 + 10)/3, (8 + 10 + 6)/3) = **(9, 8)**।\n\n**3.** नहीं। (2, 2) और (9, 8) से: A 85, 0; B 100, 5; C 2, 113; D 0, 85; E 2, 61; F 80, 5। समूह वही, इसलिए रुकना।\n\n**4.** शुरुआत में: 0 + 0 + 113 + 85 + 61 + 5 = **264**। आख़िर में: 0 + 5 + 2 + 0 + 2 + 5 = **14**।\n\n**5.** बुरे थे: दोनों एक ही झुंड में थे। यहाँ तरीका फिर भी दो चक्कर में सँभल गया; हर बार नहीं सँभलता, इसलिए `n_init`।\n\nआम चूक: चक्कर 2 में पुराने केंद्र (9, 8) से दूरी नापते रहना।"
+  },
+  {
+   "id": "m2",
+   "topic": "Vector: जोड़, गुणा, लंबाई, दूरी",
+   "need": "K-means की हर दूरी, s11 का `length` और आगे के सारे embeddings इन्हीं चार कामों पर टिके हैं।",
+   "explain": "$a = (a_1, a_2)$ और $b = (b_1, b_2)$ के लिए:\n\n**जोड़:** $a + b = (a_1 + b_1, a_2 + b_2)$। चित्र में: $a$ की नोक से $b$ शुरू कीजिए।\n\n**Number से गुणा:** $2a = (2a_1, 2a_2)$। दिशा वही, लंबाई दोगुनी।\n\n**लंबाई:** पाइथागोरस का नियम, क्योंकि $a_1$ और $a_2$ सीधे कोने पर हैं:\n\n$$|a| = \\sqrt{a_1^2 + a_2^2}$$\n\n**दूरी:** दो नोकों के बीच की दूरी = अंतर की लंबाई: $|a - b|$।\n\nतीन numbers हों तो वर्गमूल के अंदर तीसरा वर्ग भी जुड़ जाता है। Numbers कितने भी हों, नियम यही है।\n\n**उदाहरण:** $a = (3, 1)$, $b = (1, 4)$। $a + b = (4, 5)$। $a - b = (2, -3)$, इसलिए दूरी $\\sqrt{4 + 9} = \\sqrt{13} \\approx 3.61$।",
+   "res": "khan-hindi-maths",
+   "part": "Class 12 का vectors वाला हिस्सा: vector का जोड़ और परिमाण (magnitude, यानी लंबाई), हिंदी में",
+   "handTask": "1. $(2, 3) + (4, -1)$ निकालिए और तीनों तीर graph पर बनाइए।\n2. $(5, 12)$ की लंबाई?\n3. $a = (3, 4)$ है। $2a$ और $-a$ लिखिए, और तीनों की लंबाई।\n4. दो ग्राहक: $p = (1, 2)$ और $q = (4, 6)$। उनके बीच की दूरी?\n5. $(1, 2, 2)$ की लंबाई?\n6. `Z` में एक ग्राहक $(0, 0, 0)$ के बहुत पास है और दूसरे की लंबाई 4 है। कौन-सा 'औसत जैसा' है?",
+   "answer": "1. $(2 + 4, 3 - 1)$ = **(6, 2)**। पहले तीर की नोक (2, 3) से 4 दाएँ और 1 नीचे चलें तो वहीं पहुँचते हैं।\n2. $\\sqrt{25 + 144} = \\sqrt{169}$ = **13**।\n3. $2a = (6, 8)$, लंबाई $\\sqrt{36 + 64}$ = **10**। $-a = (-3, -4)$, लंबाई **5**, $a$ जितनी ही। लंबाई कभी minus नहीं होती; minus सिर्फ़ दिशा पलटता है।\n4. अंतर $(3, 4)$, लंबाई **5**।\n5. $\\sqrt{1 + 4 + 4}$ = **3**।\n6. पहला। `Z` में 0 यानी उस column का औसत, इसलिए छोटा तीर = औसत के पास। लंबाई 4 वाला बहुत अलग है, पर **किस तरह** अलग, यह दिशा बताएगी।\n\nआम चूक: लंबाई के लिए numbers सीधे जोड़ देना, 5 + 12 = 17। वह सड़कों वाला रास्ता है (L1), सीधी उड़ान नहीं।"
+  },
+  {
+   "id": "m3",
+   "topic": "Dot product, कोण और छाया (projection)",
+   "need": "s12 का cosine, s13 में PC1 का हर number, और p4m5 का attention: तीनों में यही एक हिसाब है।",
+   "explain": "**हिसाब:** $a \\cdot b = a_1 b_1 + a_2 b_2$\n\n**मतलब:** $a \\cdot b = |a| \\, |b| \\cos\\theta$, इसलिए\n\n$$\\cos\\theta = \\frac{a \\cdot b}{|a| \\, |b|}$$\n\n$\\cos\\theta$ को अभी एक मिलान-number मानिए: 1 = एक ही दिशा, 0 = सीधा कोना (90 अंश), -1 = उल्टी दिशा।\n\n**छाया:** $u$ की लंबाई ठीक 1 हो (ऐसे vector को **unit vector** कहते हैं), तो $a \\cdot u$ बताता है कि $a$ उस दिशा में कितनी दूर गया: $u$ की रेखा पर $a$ की छाया। कोई भी vector उसकी अपनी लंबाई से भाग देने पर unit बन जाता है।\n\n**उदाहरण:** $a = (2, 1)$, $b = (1, 3)$। $a \\cdot b = 2 + 3 = 5$। $|a| = \\sqrt{5}$, $|b| = \\sqrt{10}$, इसलिए $\\cos\\theta = 5/\\sqrt{50} \\approx 0.71$, यानी 45 अंश। $a$ की छाया पूरब की दिशा $(1, 0)$ पर: 2।",
+   "res": "3b1b-linalg",
+   "part": "'Dot products and duality' का शुरुआती हिस्सा: छाया वाला चित्र (अंग्रेज़ी में; duality अभी छोड़ दीजिए)",
+   "handTask": "$a = (3, 4)$ है।\n\n1. इन चारों के साथ dot product और $\\cos\\theta$: $(6, 8)$, $(8, 6)$, $(-4, 3)$, $(-3, -4)$।\n2. $a$ को दोगुना कर दें तो $(8, 6)$ के साथ dot product और $\\cos\\theta$ का क्या होगा?\n3. $(6, 8)$ को unit vector बनाइए। उस पर $a$ की छाया?\n4. Bill वाला रूप: मात्रा $(2, 1, 3)$, दाम $(60, 150, 30)$। Dot product?",
+   "answer": "1. $|a| = 5$।\n- $(6, 8)$: 18 + 32 = **50**; लंबाई 10; $50/50$ = **1**। एक ही दिशा।\n- $(8, 6)$: 24 + 24 = **48**; लंबाई 10; $48/50$ = **0.96**। लगभग एक दिशा।\n- $(-4, 3)$: -12 + 12 = **0**; $\\cos\\theta$ = **0**। सीधा कोना।\n- $(-3, -4)$: -9 - 16 = **-25**; लंबाई 5; $-25/25$ = **-1**। ठीक उल्टा।\n2. $2a = (6, 8)$: dot product 48 + 48 = **96**, यानी दोगुना। $\\cos\\theta = 96/(10 \\times 10)$ = **0.96**, वही। लंबाई बदली, दिशा नहीं।\n3. लंबाई 10 है, इसलिए $(0.6, 0.8)$। छाया: 1.8 + 3.2 = **5**, यानी $a$ की पूरी लंबाई, क्योंकि दोनों एक ही दिशा में हैं।\n4. 120 + 150 + 90 = **360**, यानी ₹360।\n\nआम चूक: dot product का जवाब vector लिख देना, जैसे (18, 32)। आख़िर में जोड़ना ज़रूरी है: जवाब हमेशा **एक** number है।"
+  },
+  {
+   "id": "m4",
+   "topic": "किस दिशा में फैलाव सबसे ज़्यादा: PCA का विचार",
+   "need": "s13 में `explained_variance_ratio_` छपता है। चार बिंदुओं पर वही number हाथ से निकलेगा, बिना eigenvectors के।",
+   "explain": "**Variance** = औसत से दूरी के वर्गों का औसत। यहाँ हम ऐसे बिंदु लेंगे जिनका औसत (0, 0) है, इसलिए variance = numbers के वर्गों का औसत।\n\nकिसी दिशा $u$ (unit vector) में variance निकालने के दो क़दम:\n\n1. हर बिंदु की छाया $p \\cdot u$ (m3 वाला काम)।\n2. छायाओं के वर्गों का औसत।\n\n**उदाहरण:** बिंदु $(2, 0)$, $(-2, 0)$, $(0, 1)$, $(0, -1)$। दिशा $(1, 0)$ पर छायाएँ 2, -2, 0, 0; variance = 8/4 = 2। दिशा $(0, 1)$ पर 0, 0, 1, -1; variance = 2/4 = 0.5। कुल 2.5, जिसमें पहली दिशा का हिस्सा 2/2.5 = 0.8।\n\nPCA वह दिशा ढूँढता है जिसमें यह variance सबसे बड़ा हो। हम यहाँ दिशाएँ दे रहे हैं; उन्हें **ढूँढने** का maths p7m1 में है।",
+   "handTask": "चार ग्राहक, औसत घटाने के बाद: $(6, 8)$, $(-6, -8)$, $(-4, 3)$, $(4, -3)$।\n\n1. दिशा $(1, 0)$ में variance? दिशा $(0, 1)$ में?\n2. दिशा $u = (0.6, 0.8)$ में? दिशा $v = (-0.8, 0.6)$ में?\n3. दोनों जोड़ियों का कुल variance निकालिए। क्या दिखा?\n4. एक ही number रखना हो तो इन चारों में से कौन-सी दिशा, और कितना हिस्सा बचेगा?\n5. $u \\cdot v$ निकालिए। मतलब?",
+   "answer": "1. $(1, 0)$: छायाएँ 6, -6, -4, 4; वर्ग 36 + 36 + 16 + 16 = 104; /4 = **26**। $(0, 1)$: 8, -8, 3, -3; 64 + 64 + 9 + 9 = 146; /4 = **36.5**।\n2. $u$: पहले बिंदु पर 3.6 + 6.4 = 10; दूसरे पर -10; तीसरे पर -2.4 + 2.4 = 0; चौथे पर 0। वर्ग 200; /4 = **50**। $v$: 0, 0, 3.2 + 1.8 = 5, -5; वर्ग 50; /4 = **12.5**।\n3. 26 + 36.5 = **62.5** और 50 + 12.5 = **62.5**। कुल वही; दिशाएँ घुमाने से फैलाव सिर्फ़ अलग तरह से **बँटता** है।\n4. $u$: 50/62.5 = **0.8**, यानी 80%। सबसे अच्छा पुराना column रखते तो 36.5/62.5 = 58.4% ही बचता। PCA भी इन चार बिंदुओं पर $u$ वाली दिशा ही चुनता है, और `explained_variance_ratio_` 0.8 और 0.2 देता है।\n5. -0.48 + 0.48 = **0**: दोनों दिशाएँ सीधे कोने पर हैं, जैसे PC1 और PC2 हमेशा होते हैं।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "एक gym के data में दो columns हैं: 'महीने में कितने दिन आए' (0 से 30) और 'सालाना आमदनी ₹ में' (2,00,000 से 40,00,000)। आपने बिना किसी बदलाव के K-means चलाया। समूह किस आधार पर बनेंगे?",
+   "options": [
+    "दोनों columns पर बराबर, क्योंकि K-means हर column को एक जैसा वज़न देता है",
+    "लगभग सिर्फ़ आमदनी पर, क्योंकि उसके फ़र्क़ दूरी में लाखों बनकर जुड़ते हैं",
+    "लगभग सिर्फ़ आने के दिनों पर, क्योंकि छोटे numbers ज़्यादा सटीक होते हैं",
+    "किसी पर नहीं; अलग-अलग इकाई वाले columns पर K-means error देता है"
+   ],
+   "answer": 1,
+   "why": "K-means दूरी के वर्ग जोड़ता है। 20 दिनों का फ़र्क़ 400 जोड़ता है, और ₹1,00,000 का फ़र्क़ 10,00,00,00,000। आने के दिन लगभग मिट जाते हैं। वज़न 'बराबर' तब होता है जब पहले scaling की जाए। और कोई error नहीं आता; यही ख़तरा है।"
+  },
+  {
+   "id": "q2",
+   "type": "predict",
+   "concept": "c2",
+   "q": "एक ही column (महीने का ख़र्च, ₹ हज़ार में) पर K-means का एक पूरा चक्कर। क्या छपेगा?",
+   "code": "import numpy as np\nx = np.array([1, 2, 3, 10, 12])\ncenters = np.array([1, 3])\ntable = np.stack([(x - c) ** 2 for c in centers], axis=1)\nlabels = table.argmin(axis=1)\nprint(labels)\nprint(x[labels == 0].mean(), x[labels == 1].mean())",
+   "answer": "[0 0 1 1 1]\n1.5 8.333333333333334",
+   "why": "दूरी के वर्ग पहले centroid 1 से, फिर 3 से: 1 → 0 और 4; 2 → 1 और 1; 3 → 4 और 0; 10 और 12 साफ़ तौर पर 3 के पास। 2 दोनों से बराबर दूर है; `argmin` बराबरी पर पहले वाले को चुनता है, इसलिए 0। नए centroids: (1 + 2)/2 = 1.5 और (3 + 10 + 12)/3 = 8.333...। `mean` अपने पूरे दशमलव छापता है; शुरू के अंक सही हों तो समझ सही है।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "concept": "c3",
+   "q": "एक समूह में चार ग्राहक हैं: (2, 5), (4, 7), (6, 3), (12, 1)। अगले चक्कर में (12, 1) दूसरे समूह में चला गया। नए centroid का **दूसरा** number कितना है?",
+   "answer": 5,
+   "tolerance": 0,
+   "unit": "",
+   "why": "बचे हुए तीन: (2, 5), (4, 7), (6, 3)। दूसरे numbers का औसत (5 + 7 + 3)/3 = 5। पूरा centroid (4, 5) है; पहले वह (6, 4) था। गया हुआ ग्राहक अब इस औसत में नहीं गिना जाता।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "आपके साथी ने k = 2 से 12 तक inertia निकाला और कहता है: 'k = 12 पर सबसे छोटा है, इसलिए client को 12 segments देते हैं।' सबसे सही जवाब?",
+   "options": [
+    "ठीक है; inertia जितना छोटा, segments उतने सही",
+    "12 पर रुकना ग़लत है, k = 20 तक जाना चाहिए, वहाँ inertia और छोटा होगा",
+    "k बढ़ने पर inertia घटता ही है, इसलिए वह अकेला k नहीं चुन सकता; मोड़ देखिए और यह भी कि client 12 अलग काम कर पाएगा या नहीं",
+    "Inertia की जगह accuracy देखिए और जिस k पर वह सबसे ऊँची हो, वह रखिए"
+   ],
+   "answer": 2,
+   "why": "एक और centroid मिलने से बिंदु अपने केंद्र के और पास आते हैं, इसलिए सबसे बड़ा k हमेशा जीतता दिखेगा; k = 20 भी उसी जाल में है। Accuracy यहाँ निकल ही नहीं सकती, क्योंकि मिलाने के लिए कोई label नहीं है।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "इनमें से किस काम के लिए clustering सबसे सही शुरुआत है?",
+   "options": [
+    "पिछले दो साल का record है कि कौन-से ग्राहक छोड़ गए; बताना है कि अब कौन छोड़ेगा",
+    "5,000 दुकानों के order का data है, कोई श्रेणी लिखी नहीं; मालिक जानना चाहता है कि वे मोटे तौर पर कितनी तरह की हैं",
+    "पुराने घरों के दाम पता हैं; नए घर का दाम बताना है",
+    "Emails पर 'spam' या 'spam नहीं' लिखा है; नई email को छाँटना है"
+   ],
+   "answer": 1,
+   "why": "Clustering तब चाहिए जब जवाब वाला column है ही नहीं और हम बनावट देखना चाहते हैं। बाक़ी तीनों में सही जवाब data में लिखा है (छोड़ा या नहीं, दाम, spam), और सवाल उसी के बारे में है, इसलिए वहाँ supervised model बनता है।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "concept": "c5",
+   "q": "क्या छपेगा?",
+   "code": "import numpy as np\na = np.array([1, 2, 2])\nb = np.array([4, 6, 2])\ndef length(v):\n    return np.sqrt((v ** 2).sum())\nprint(length(a))\nprint(length(b - a))\nprint(length(3 * a))",
+   "answer": "3.0\n5.0\n9.0",
+   "why": "पहला: $\\sqrt{1 + 4 + 4} = 3$। दूसरा: अंतर (3, 4, 0), लंबाई $\\sqrt{9 + 16 + 0} = 5$; यही दोनों बिंदुओं की दूरी है। तीसरा: (3, 6, 6), लंबाई $\\sqrt{81} = 9$, यानी पहली की तीन गुना। `np.sqrt` दशमलव वाला number देता है, इसलिए 3.0, 5.0, 9.0।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "concept": "c6",
+   "q": "$u = (1, 2, 2)$ और $v = (2, 1, 2)$ का cosine कितना है? (दो दशमलव तक)",
+   "answer": 0.89,
+   "tolerance": 0.01,
+   "unit": "",
+   "why": "Dot product: 2 + 2 + 4 = 8। दोनों की लंबाई $\\sqrt{9} = 3$। Cosine = 8/(3 × 3) = 0.889। 8 लिखा हो तो लंबाइयों से भाग देना छूट गया; cosine 1 से बड़ा हो ही नहीं सकता।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "एक music app में हर user का vector है: किस तरह के गाने कितनी बार सुने। User A (10 गज़ल, 2 pop) और user B (500 गज़ल, 100 pop)। 'इनकी पसंद एक जैसी है' यह बात किस नाप में दिखेगी?",
+   "options": [
+    "दोनों के बीच की दूरी (L2) में, क्योंकि वह बहुत छोटी निकलेगी",
+    "Dot product में, क्योंकि वह 1 के पास निकलेगा",
+    "दोनों की लंबाई में, क्योंकि वे लगभग बराबर होंगी",
+    "Cosine में, क्योंकि दोनों तीरों की दिशा एक है, सिर्फ़ लंबाई अलग है"
+   ],
+   "answer": 3,
+   "why": "B = 50 × A, यानी ठीक वही दिशा, इसलिए cosine 1 है। दूरी लगभग 500 है, क्योंकि B बहुत ज़्यादा सुनता है। Dot product 5,200 है: उसमें लंबाई भी मिली है, और वह 1 तक सीमित नहीं रहता। B की लंबाई A की 50 गुना है।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c8",
+   "q": "किसी data पर PCA के `explained_variance_ratio_` ये आए: 0.52, 0.24, 0.13, 0.06, 0.05। कम से कम 85% variance रखना है। कितने components चाहिए?",
+   "answer": 3,
+   "tolerance": 0,
+   "unit": "components",
+   "why": "0.52 + 0.24 = 0.76, जो कम है। तीसरा जोड़ने पर 0.89, जो 0.85 से ऊपर है। इसलिए 3; 11% खोया।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक client के 20 columns पर (scaling के बाद) PCA चलाया। PC1 का `explained_variance_ratio_` 0.70 है। कौन-सी बात सही है?",
+   "options": [
+    "20 में से एक column अकेला 70% ज़रूरी है; बाक़ी 19 हटा सकते हैं",
+    "PCA 70% ग्राहकों को सही पहचानता है",
+    "सारे columns से मिली एक दिशा में, scale किए हुए data के फैलाव का 70% हिस्सा है",
+    "70% ग्राहक PC1 समूह में हैं और बाक़ी PC2 में"
+   ],
+   "answer": 2,
+   "why": "PC1 एक दिशा है, जिसमें हर column का कुछ हिस्सा है; वह कोई एक column नहीं। 0.70 फैलाव का हिस्सा है: न accuracy (यहाँ कोई सही जवाब नहीं), न लोगों की गिनती। PCA समूह बनाता ही नहीं; हर ग्राहक को PC1 और PC2 दोनों पर number मिलता है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c1",
+   "q": "एक coaching institute ने 3,000 छात्रों पर K-means (k = 4) चलाया और एक समूह का नाम 'कमज़ोर छात्र' रख दिया। अब वे उस समूह को सस्ते, छोटे batch में डालना चाहते हैं, क्योंकि 'computer ने पहचान लिया है'। समझाइए कि यहाँ computer ने क्या किया, क्या नहीं किया, और फ़ैसले से पहले क्या जाँचना चाहिए।",
+   "rubric": [
+    "Computer ने सिर्फ़ दिए गए columns में पास-पास के छात्रों को 4 समूहों में रखा; 'कमज़ोर' नाम इंसान ने दिया",
+    "4 इंसान ने चुना था; दूसरे k, columns या scaling से समूह बदल सकते हैं",
+    "यहाँ सही जवाब (label) नहीं है, इसलिए accuracy का दावा नहीं हो सकता",
+    "कम से कम एक ठोस जाँच: समूह के असली छात्रों को देखना, आधे data पर दोहराना, या बाद के नतीजों से मिलाना",
+    "सीमा पर बैठे छात्रों या ग़लत नाम के नुक़सान की बात"
+   ],
+   "model": "Computer ने किसी को 'कमज़ोर' नहीं पाया। उसे हर छात्र के कुछ numbers दिए गए, जैसे हाज़िरी और test के अंक, और कहा गया कि 4 समूह बनाओ। उसने पास-पास वालों को साथ रख दिया। 4 हमने चुना, columns हमने चुने, और नाम भी हमने दिया; k 3 या 5 होता तो कई छात्र दूसरे समूह में होते। सही जवाब की कोई सूची नहीं है, इसलिए यह भी नहीं कह सकते कि समूह इतने प्रतिशत सही हैं। फ़ैसले से पहले मैं समूह के 10-15 असली छात्रों को देखूँगा/देखूँगी: हो सकता है कि उनमें बीमार रहे या देर से जुड़े छात्र भी हों। फिर आधे data पर दोबारा चलाकर देखूँगा/देखूँगी कि वही छात्र साथ आते हैं या नहीं, और पिछले साल के data पर देखूँगा/देखूँगी कि ऐसे समूह के नतीजे सच में अलग निकले थे या नहीं। जो छात्र दो समूहों की सीमा पर हैं, उन पर यह ठप्पा लगाना सबसे बड़ा नुक़सान कर सकता है। समूह बात शुरू करने का सहारा हैं, किसी का नतीजा नहीं।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c9",
+   "q": "आपने 64 pixels वाले अंकों का PCA से 2 numbers वाला चित्र बनाया, जिसमें दो अंक एक-दूसरे पर चढ़े दिखते हैं। एक दोस्त कहता है: 'मतलब इन दोनों अंकों को कोई model अलग नहीं कर सकता।' वह कहाँ ग़लत है, और फिर यह चित्र किस काम का है?",
+   "rubric": [
+    "चित्र में सिर्फ़ 2 दिशाएँ हैं; बाक़ी दिशाओं का फैलाव फेंक दिया गया है",
+    "दोनों अंकों का फ़र्क़ फेंके गए हिस्से में हो सकता है; 64 numbers पर model उन्हें अलग कर सकता है",
+    "Variance explained देखकर पता चलता है कि कितना बचा (यहाँ लगभग 28%)",
+    "PCA label नहीं देखता: वह फैलाव ढूँढता है, अंकों को अलग करने वाली दिशा नहीं",
+    "चित्र का काम: मोटी बनावट देखना, सवाल और सुराग़ पाना; फ़ैसला model को परखकर"
+   ],
+   "model": "चित्र 64 numbers की 2 दिशाओं वाली छाया है। उसमें फैलाव का सिर्फ़ लगभग 28% हिस्सा बचा है, बाक़ी फेंका जा चुका है। दो अंक छाया में एक जगह दिख सकते हैं, जबकि असल में किसी तीसरी या दसवीं दिशा में दूर-दूर हों, जैसे आगे-पीछे खड़े दो लोगों की छाया एक हो जाती है। और PCA को पता ही नहीं था कि कौन-सा अंक कौन-सा है; उसने सबसे ज़्यादा फैलाव वाली दिशाएँ चुनीं, अंकों को अलग करने वाली नहीं। इसलिए 'model अलग नहीं कर सकता' कहने के लिए 64 numbers पर model बनाकर validation पर देखना होगा। चित्र फिर भी काम का है: एक नज़र में दिखता है कि कौन-से अंक साफ़ झुंड बनाते हैं, कौन-से उलझते हैं और कोई अजीब नमूना है या नहीं। वह सवाल देता है, आख़िरी जवाब नहीं।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Supervised और unsupervised learning में मुख्य फ़र्क़ क्या है?",
+   "back": "Supervised में हर row का सही जवाब (label) data में होता है; unsupervised में नहीं, सिर्फ़ बनावट ढूँढी जाती है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "K-means के एक चक्कर के दो आधे क़दम?",
+   "back": "हर बिंदु को सबसे पास का centroid दीजिए; फिर हर centroid को अपने बिंदुओं के औसत पर ले जाइए।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "K-means से पहले scaling क्यों?",
+   "back": "वह सिर्फ़ दूरी जानता है; बड़े numbers वाला column अकेला फ़ैसला करने लगता है, और कोई error नहीं आता।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "`KMeans` में `n_init=10` किस मुसीबत का इलाज है?",
+   "back": "बुरी शुरुआत कमज़ोर बँटवारे पर अटका सकती है। दस शुरुआतें चलती हैं और सबसे छोटे inertia वाला नतीजा रखा जाता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "(1, 4), (3, 2), (5, 6) का centroid?",
+   "back": "(3, 4): हर column का अलग औसत।",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "Inertia क्या है?",
+   "back": "हर बिंदु की अपने centroid से दूरी के वर्गों का जोड़। छोटा यानी समूह कसे हुए।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "सबसे छोटे inertia वाला k क्यों नहीं चुन लेते?",
+   "back": "k बढ़ने पर वह घटता ही जाता है, और हर बिंदु का अपना समूह हो तो 0 हो जाता है। इसलिए मोड़ और काम, दोनों देखते हैं।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "(5, 12) की लंबाई कैसे निकलेगी, और कितनी है?",
+   "back": "$\\sqrt{25 + 144} = 13$",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "(2, 3) और (4, -1) का dot product?",
+   "back": "8 - 3 = 5। जवाब हमेशा एक number होता है, vector नहीं।",
+   "concept": "c6"
+  },
+  {
+   "id": "k10",
+   "front": "Dot product 0 निकला। दोनों तीरों के बारे में क्या पता चला?",
+   "back": "वे सीधे कोने (90 अंश) पर हैं: एक की दिशा में दूसरे की छाया 0 है। (या किसी एक की लंबाई ही 0 है।)",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "छोटी दुकान और थोक ख़रीदार की **पसंद** मिलानी है, मात्रा नहीं। दूरी या cosine?",
+   "back": "Cosine: वह सिर्फ़ दिशा देखता है, लंबाई (मात्रा) से फ़र्क़ नहीं पड़ता।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "PCA की पहली दिशा (PC1) कौन-सी होती है?",
+   "back": "जिसमें data सबसे ज़्यादा फैला हो। वह सारे columns का मिश्रण है, कोई एक column नहीं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k13",
+   "front": "दो components के `explained_variance_ratio_` 0.55 और 0.25 हैं। इसका मतलब?",
+   "back": "फैलाव का 80% इन दो दिशाओं में बचा, 20% खोया। यह accuracy नहीं है।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "Client कहे 'AI ने हमारे 4 असली ग्राहक-type खोज लिए'। एक line में सुधार?",
+   "back": "4 हमने चुना और नाम हमने दिए; machine ने सिर्फ़ पास-पास के ग्राहकों को साथ रखा।",
+   "concept": "c1"
+  }
+ ],
+ "rebuild": {
+  "task": "ख़ाली notebook में `retail.csv` के सिर्फ़ आख़िरी 365 दिनों से RFM बनाइए, log और scaling कीजिए, inertia का graph देखकर k चुनिए, समूहों की table बनाइए और client के लिए तीन वाक्य लिखिए।",
+  "criteria": [
+   "AI, पुरानी notebook और इस page के बिना; सिर्फ़ s3 की file खोलने वाली cell copy, और official docs",
+   "45 मिनट के अंदर",
+   "K-means को दी गई table में एक row = एक ग्राहक, और तीनों columns log के बाद scale किए हुए",
+   "हर समूह की गिनती और medians छपे हों, और गिनतियों का जोड़ कुल ग्राहकों के बराबर",
+   "k का कारण एक वाक्य में लिखा हो, और तीन वाक्यों में से एक सावधानी हो"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "बिना answer key के काम को परखना",
+  "tasks": [
+   "Step s17 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "कोरे काग़ज़ पर: 6 अलग-अलग बिंदु ख़ुद चुनिए (1 से 10 के बीच के पूरे numbers)। शुरुआती केंद्र पहले दो बिंदु ही रखिए, क्योंकि s6 वाली cell में `init=six[:2]` यही करता है। K-means के दो चक्कर कीजिए। फिर उस cell में अपने numbers डालिए और `KMeans(...)` के अंदर `max_iter=2` जोड़ दीजिए, ताकि computer भी दो चक्कर से आगे न जाए। मिलान **केंद्रों** का कीजिए: `labels_` कभी-कभी काग़ज़ से अलग दिखेंगे, क्योंकि रुकने के बाद computer आख़िरी केंद्रों से एक बार और बाँटता है। हिसाब में कोई बिंदु दोनों केंद्रों से ठीक बराबर दूर निकले, तो एक number बदलकर दोबारा कीजिए।",
+   "बिना देखे लिखिए: दो ऐसे vectors जिनका dot product बड़ा है पर दिशा अलग, और दो ऐसे जिनकी दूरी बड़ी है पर cosine 1 के पास। हर जोड़ी के numbers निकालकर दिखाइए।"
+  ],
+  "pass": "Rebuild की आठ में से कम से कम 6 चीज़ें पूरी हों, और RFM वाला `groupby` बिना देखे लिखा गया हो; quiz के 12 में से कम से कम 9 सही हों (explain वाले तब सही गिनिए जब rubric के कम से कम 3 बिंदु आपके जवाब में हों); काग़ज़ के केंद्र computer से मिलें, या आपने वह जगह ढूँढ ली हो जहाँ हिसाब फिसला; और दोनों vector जोड़ियाँ `length` और `cosine` functions से जाँची गई हों।"
+ },
+ "tutorPrompts": [
+  "मैंने K-means से ग्राहकों के समूह बनाए हैं। यह मेरी profile table है (सिर्फ़ जोड़ और median, किसी ग्राहक का data नहीं)। मेरे लिए नाम या सलाह मत लिखिए। एक शक्की client बनकर हर समूह पर मुझसे एक-एक सवाल पूछिए, और बताइए कि मेरा कौन-सा जवाब कमज़ोर था: [table और अपने नाम यहाँ चिपकाइए]",
+  "मुझे dot product का अभ्यास कराइए। एक बार में 2 numbers वाले दो vectors दीजिए। पहले मुझसे चित्र देखकर पूछिए कि जवाब plus में होगा, minus में या 0, फिर हिसाब। ग़लती हो तो जवाब मत बताइए, सिर्फ़ यह कि किस क़दम को दोबारा देखूँ।",
+  "मेरा K-means का काग़ज़ वाला हिसाब computer से नहीं मिल रहा। पूरा हल मत दीजिए। मुझसे एक-एक ग्राहक का दूरी वाला हिसाब पूछिए और पहली ग़लत line पर रुक जाइए: [अपने बिंदु, शुरुआती केंद्र और table यहाँ लिखिए]",
+  "मैं PCA को अपने शब्दों में एक दुकानदार को समझा रहा/रही हूँ। बताइए इसमें क्या ग़लत है या क्या छूटा, और मेरे शब्दों में 'फैलाव' और 'accuracy' कहीं मिल तो नहीं गए। सही व्याख्या ख़ुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Bills वाली table (एक row = bill की एक line) सीधे K-means को दे देना।",
+   "fix": "हर बार पूछिए कि एक row क्या है। समूह ग्राहकों के चाहिए, तो पहले `groupby('Customer ID')` से हर ग्राहक की एक row बनाइए।"
+  },
+  {
+   "trap": "`C` वाली rows फेंककर monetary निकालना: जिसने बहुत बड़ा order देकर तुरंत रद्द कर दिया, वह दुकान का सबसे बड़ा ग्राहक दिखने लगता है।",
+   "fix": "Recency और frequency सिर्फ़ ख़रीद से, पर monetary में वापसी घटाइए। फिर सबसे बड़े 5 ग्राहकों के bills आँख से देखिए।"
+  },
+  {
+   "trap": "Scaling भूल जाना। Code चलता है, चार समूह भी मिलते हैं, पर फ़ैसला अकेले `monetary` ने किया होता है।",
+   "fix": "K-means से ठीक पहले `print(Z.mean().round(2), Z.std().round(2))` से देखिए कि औसत 0 और फैलाव 1 हैं, और हर बार समूहों की गिनती देखिए: 1-2 लोगों का समूह चेतावनी है।"
+  },
+  {
+   "trap": "समूह के number को याद रख लेना ('समूह 2 यानी VIP')। Version, k या columns बदलते ही numbers अदल-बदल हो जाते हैं और नाम ग़लत लोगों पर चिपक जाते हैं। s14 के `before` और यहाँ के `rfm` के numbers भी आपस में नहीं मिलते।",
+   "fix": "`random_state` तय रखिए, और `names` लिखने से पहले हर बार `profile(rfm)` देखिए। s14 की दर किसी नाम के आगे लिखनी हो तो `profile(before)` के medians से पहचानिए कि वह कौन-सा समूह है।"
+  },
+  {
+   "trap": "दोनों sheets सीधे जोड़ देना। दिसंबर 2010 के कुछ दिन दोनों में हों तो उन दिनों का ख़र्च दो बार जुड़ता है।",
+   "fix": "जोड़ने से पहले हर sheet की पहली और आख़िरी तारीख़ छापिए। जहाँ वे एक-दूसरे पर चढ़ें, वे दिन सिर्फ़ एक sheet से लीजिए (s2)।"
+  },
+  {
+   "trap": "PCA या clustering के चित्र में साफ़ रंग देखकर मान लेना कि समूह असली हैं।",
+   "fix": "रंग उसी K-means ने दिए हैं, इसलिए चित्र उसका सबूत नहीं है। सबूत बाहर से चाहिए: आधे data वाली जाँच (s9) और बाद में कौन लौटा (s14)।"
+  }
+ ],
+ "refresh": "गणित नहीं बदलता; औज़ार बदलते हैं। इस module का code pandas 2.2 और 3 तथा scikit-learn 1.6 और 1.10 पर जाँचा गया है (दिसंबर 2026 तक), पर दुकान की पूरी file पर नहीं: उसके एक असली टुकड़े (सिर्फ़ 9 दिन) और उसी ढाँचे की बनाई हुई दो साल की file पर; s14 की 90 दिन वाली जाँच और Excel वाला step सिर्फ़ बनाई हुई file पर चले हैं। इसलिए असली file के जवाब यहाँ numbers में नहीं लिखे; आपका output ही जवाब है। Kaggle का पुराना या नया version समूहों को दूसरे numbers दे सकता है। File UCI पर न मिले तो Kaggle की dataset search में 'Online Retail II' खोजिए; वहाँ CSV वाली copies भी मिलती हैं। ऐसी copy में दोनों साल पहले से जुड़े हो सकते हैं: तब `df.drop_duplicates()` से दोहराव हटाइए, और लिख लीजिए कि इससे कुछ सच्ची दोहरी lines भी हट सकती हैं। Kaggle Learn के courses और videos के नाम भी बदल सकते हैं; topic के नाम से खोजिए।"
+}
