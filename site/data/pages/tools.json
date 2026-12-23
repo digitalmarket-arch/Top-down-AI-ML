@@ -13,6 +13,10 @@
    "text": "₹0 में: किस काम के लिए कौन-सा tool"
   },
   {
+   "type": "md",
+   "text": "शुरू में कुछ ख़रीदना या install करना नहीं है, और नीचे के सारे account आज खोलने की ज़रूरत भी नहीं। Module p0m2 में Colab, Kaggle, GitHub और AI गुरु एक-एक करके तैयार करवाए जाते हैं; बाक़ी tools तब, जब कोई module कहे।"
+  },
+  {
    "type": "table",
    "head": [
     "काम",
@@ -23,7 +27,7 @@
     [
      "रोज़ का code",
      "[Google Colab](res:colab)",
-     "Browser में Python चलता है; कुछ install नहीं करना। Free [[GPU]] (training तेज़ करने वाला chip) मिलता है, पर पक्का नहीं। चलती हुई notebook बीच में बंद भी हो सकती है।"
+     "Browser में ही [[Notebook|notebook]] खुलती है, यानी वह page जिसमें Python का code लिखते और चलाते हैं। Free [[GPU]] भी मिलता है, पर पक्का नहीं; यह chip training, यानी model को data से सिखाना, तेज़ करता है। चलती हुई notebook बीच में बंद भी हो सकती है।"
     ],
     [
      "लंबी training",
@@ -33,12 +37,12 @@
     [
      "काम सहेजना",
      "[GitHub](res:github)",
-     "शुरू में सब कुछ website से हो जाता है; कोई command नहीं सीखनी पड़ती।"
+     "आपका code और उसके पुराने रूप internet पर संभालकर रखता है। शुरू में सब कुछ website से हो जाता है; कोई command नहीं सीखनी पड़ती।"
     ],
     [
      "AI गुरु",
      "[ChatGPT](res:chatgpt-study) का Study Mode, [Gemini](res:gemini-guided) का Guided Learning, या [Claude](res:claude-learning)",
-     "Claude से लिखकर कहिए कि वह सीधा जवाब न दे, सवाल पूछकर और इशारे देकर सिखाए। पहले हफ़्ते में तीनों से एक ही सवाल पूछिए; जो Hinglish में सबसे साफ़ समझाए, वही रखिए।"
+     "Claude से लिखकर कहिए कि वह सीधा जवाब न दे, सवाल पूछकर और इशारे देकर सिखाए। चुनने के लिए तीनों से एक ही सवाल पूछिए; जो Hinglish में सबसे साफ़ समझाए, वही रखिए।"
     ],
     [
      "English सामग्री का Hindi सार",
@@ -61,7 +65,7 @@
   {
    "type": "note",
    "kind": "info",
-   "text": "पुराने guides demo के लिए Hugging Face Spaces को free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार उसके free account पर अब नए Gradio apps नहीं बनते।"
+   "text": "पुराने guides demo के लिए Hugging Face Spaces को free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार उसके free account पर अब नए Gradio apps नहीं बनते। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
   },
   {
    "type": "h",
@@ -91,7 +95,7 @@
     [
      "2. [Colab के compute units](res:colab-paid), यानी GPU का prepaid समय",
      "100 units के USD 9.99, लगभग ₹950",
-     "सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT free GPU पर भी बन जाता है।"
+     "सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT, यानी ChatGPT के पीछे वाले model का छोटा रूप, free GPU पर भी बन जाता है।"
     ],
     [
      "3. एक किताब: [Make It Stick](res:make-it-stick), सीखने के तरीके पर",
@@ -101,7 +105,7 @@
     [
      "4. एक बड़ा training run: [nanochat](res:nanochat)",
      "लगभग USD 48, क़रीब ₹4,500",
-     "ज़रूरी नहीं। यह p4m8 के साथ का वैकल्पिक काम है।"
+     "ज़रूरी नहीं। यह Phase 4 के module p4m8 के साथ का वैकल्पिक काम है।"
     ]
    ],
    "caption": "ख़रीदने का क्रम (क़ीमतें दिसंबर 2026 तक)"
@@ -128,7 +132,7 @@
   },
   {
    "type": "h",
-   "text": "शुरू करते समय ये पाँच बातें खुद जाँचिए"
+   "text": "पैसे देने से पहले ये बातें खुद जाँचिए"
   },
   {
    "type": "table",
@@ -144,14 +148,6 @@
     [
      "₹399 (दिसंबर 2026 तक) वाले Google plan में Colab units मिलते हैं या नहीं",
      "[Google AI Plus](res:gemini-guided) के plan के विवरण में, भुगतान से पहले"
-    ],
-    [
-     "Kaggle पर हफ़्ते में कितने GPU घंटे free हैं",
-     "अपने [Kaggle](res:kaggle-notebooks) account की settings में"
-    ],
-    [
-     "Hugging Face Spaces में क्या free है",
-     "[Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर"
     ],
     [
      "जिस plan के पैसे देने हों, उसकी आज की क़ीमत",

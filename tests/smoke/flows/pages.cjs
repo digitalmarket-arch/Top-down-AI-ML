@@ -6,6 +6,12 @@ const RULES = [
   'Code चलाने से पहले लिखिए कि क्या निकलेगा।',
   'Checkpoint, rebuild और एक हफ़्ते बाद वाला quiz AI के बिना।',
 ];
+// Words a reader without coding does not know, and the words that explain them where they are first used.
+const GLOSS = {
+  '#method': [['notebook', 'code लिखते और चलाते हैं'], ['revision cards', 'छोटे सवाल-जवाब'], ['rebuild', 'मुख्य काम फिर से बनाना'],
+    ['training', 'data से सिखाना'], ['GitHub', 'code रखने की website'], ['Kaggle', 'प्रतियोगिताएँ होती हैं'], ['sprint s1', 'छोटा module']],
+  '#tools': [['notebook', 'code लिखते और चलाते हैं'], ['GPU', 'chip'], ['training', 'data से सिखाना'], ['mini-GPT', 'छोटा रूप']],
+};
 const FILE = '**/data/pages/method.json';
 const title = (page) => page.$eval('#main h1', (el) => el.textContent.trim());
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -16,6 +22,15 @@ async function common(page, t, name) {
   t.ok(/दिसंबर 2026/.test(await page.locator('#main .head').innerText()), `${name}: the head says when the page was updated`);
   const text = await page.locator('.article').innerText();
   t.ok(!/\]\(|\[\[|\*\*/.test(text), `${name}: no markup is left in the text`);
+  const flat = text.replace(/\s+/g, ' ');
+  const unexplained = GLOSS[name].filter(([word, meaning]) => {
+    const at = flat.indexOf(word);
+    return at < 0 || !flat.slice(at, at + 160).includes(meaning);
+  });
+  t.eq(unexplained, [], `${name}: a new word is explained where it is first used`);
+  // "p4m8" alone means nothing to a reader: the word module (or sprint) stands with the id.
+  const bare = await page.$$eval('.article .modlink', (all) => all.filter((a) => !/^sprint /.test(a.textContent) && !/module $/i.test((a.previousSibling || {}).data || '')).map((a) => a.textContent));
+  t.eq(bare, [], `${name}: a module id is introduced as a module`);
   const links = await page.$$eval('.article a', (all) => all.map((a) => ({ href: a.getAttribute('href'), res: a.dataset.res || '' })));
   t.eq(links.filter((l) => l.res && !l.href.startsWith('https://')), [], `${name}: every resource opens at its own address`);
   t.ok(links.some((l) => l.href.startsWith('#')), `${name}: it links to other pages of the site`);
@@ -59,6 +74,11 @@ module.exports = {
     t.ok((await page.locator('.article h2').count()) >= 5, '#method: at least five section headings');
     const lists = await page.$$eval('.article ol', (all) => all.map((ol) => [...ol.children].map((li) => li.textContent)));
     t.eq(lists.filter((l) => l[0] === RULES[0]), [RULES], '#method: the five rules of the AI tutor, word for word');
+    // What to do tomorrow morning: the order of a day comes right after the five steps, and leads to the page आज.
+    const day = page.locator('.article .sec').nth(1);
+    t.eq(await day.locator('ol > li > strong').allInnerTexts(), ['Revision।', 'नया काम।', 'डायरी।'], '#method: the second section gives the order of a normal day');
+    t.eq(await day.locator('a[href="#today"]').count(), 1, '#method: and sends the reader to the page आज');
+    t.eq(await page.locator('.article .sec').last().locator('a[href="#today"]').count(), 1, '#method: the page ends with the next step');
     await common(page, t, '#method');
     await pictures(page, t, 'method');
     await page.locator('.article a[href="#prefs"]').first().click();
@@ -91,6 +111,17 @@ module.exports = {
       t.ok(tb.caption && tb.head >= 2 && tb.labels, `#tools: "${tb.caption}" has a caption and header cells`);
       t.ok(tb.rows.every((n) => n === tb.head), `#tools: every row of "${tb.caption}" is as wide as its head`);
     }
+    // What is needed now stands before the list of tools; what to check before paying does not send a beginner to a checkout.
+    const first = await page.locator('.article .sec').first().evaluate((s) => {
+      const link = s.querySelector('a[href="#m-p0m2"]');
+      return !!link && !!(link.compareDocumentPosition(s.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    t.ok(first, '#tools: before the first table it says which module sets the tools up');
+    const last = page.locator('.article .sec').last();
+    t.ok(/^पैसे देने से पहले/.test(await last.locator('h2').innerText()), '#tools: the last section is about the moment before paying');
+    t.ok(!/Kaggle|Hugging Face/.test(await last.innerText()), '#tools: and holds no check of a free tool');
+    t.ok(/settings में दिखेगी/.test(await page.locator('.article tr', { hasText: 'Kaggle Notebooks' }).innerText()), '#tools: the free hours of Kaggle are checked where Kaggle stands');
+    t.eq(await page.locator('.article .note a[data-res="hf-hub"]').count(), 1, '#tools: the free limits of Hugging Face are checked where it is named');
     // A price without a date misleads whoever reads it a year later.
     const undated = await page.$$eval('.article .sec', (all) => all.map((s) => s.textContent).filter((s) => /₹\s?[1-9]|USD\s?\d/.test(s) && !/20\d\d तक/.test(s)));
     t.eq(undated, [], '#tools: every section with a price says until when it holds');
