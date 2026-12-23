@@ -261,6 +261,7 @@
   {
    "id": "q1",
    "type": "mcq",
+   "concept": "c3",
    "q": "`learn.fine_tune(3)` में 3 का क्या मतलब है?",
    "options": [
     "Model पूरी training में सिर्फ़ 3 तस्वीरों से सीखेगा",
@@ -274,6 +275,7 @@
   {
    "id": "q2",
    "type": "mcq",
+   "concept": "c6",
    "q": "Validation set को training से अलग क्यों रखा जाता है?",
    "options": [
     "Training तेज़ करने के लिए",
@@ -287,6 +289,7 @@
   {
    "id": "q3",
    "type": "numeric",
+   "concept": "c6",
    "q": "आपके पास 400 तस्वीरें हैं और `valid_pct=0.2` है। Validation set में कितनी तस्वीरें जाएँगी?",
    "answer": 80,
    "tolerance": 0,
@@ -296,6 +299,7 @@
   {
    "id": "q4",
    "type": "numeric",
+   "concept": "c5",
    "q": "Validation set में 80 तस्वीरें हैं और `error_rate` 0.05 छपा है। Model कितनी तस्वीरों पर ग़लत था?",
    "answer": 4,
    "tolerance": 0,
@@ -305,6 +309,7 @@
   {
    "id": "q5",
    "type": "mcq",
+   "concept": "c5",
    "q": "आपके model का error rate 2% है, पर घर की थाली में रखे समोसे की अपनी खींची तस्वीर पर वह बार-बार ग़लत जवाब देता है। सबसे संभावित कारण क्या है?",
    "options": [
     "error_rate का हिसाब ग़लत है",
@@ -318,6 +323,7 @@
   {
    "id": "q6",
    "type": "mcq",
+   "concept": "c2",
    "q": "Pretrained model से शुरू करने का मुख्य फ़ायदा क्या है?",
    "options": [
     "उसमें आपकी श्रेणियों की तस्वीरें पहले से रखी होती हैं",
@@ -331,6 +337,7 @@
   {
    "id": "q7",
    "type": "mcq",
+   "concept": "c5",
    "q": "Training की दूसरी table की आख़िरी line यह है: `train_loss` 0.08, `valid_loss` 0.31, `error_rate` 0.10। इससे क्या पता चलता है?",
    "options": [
     "Validation की लगभग 10% तस्वीरों पर model का जवाब ग़लत था",
@@ -344,6 +351,7 @@
   {
    "id": "q8",
    "type": "mcq",
+   "concept": "c1",
    "q": "आपने सिर्फ़ समोसा और कचौड़ी पर train किया model जलेबी की तस्वीर पर चलाया। क्या होगा?",
    "options": [
     "Model error देगा",
@@ -357,6 +365,7 @@
   {
    "id": "q9",
    "type": "explain",
+   "concept": "c4",
    "q": "अपने शब्दों में लिखिए: training के दौरान model के अंदर क्या बदलता है, और prediction के समय क्या नहीं बदलता?",
    "rubric": [
     "Training में model के अंदर के numbers (weights) बदलते हैं",
@@ -369,6 +378,7 @@
   {
    "id": "q10",
    "type": "explain",
+   "concept": "c2",
    "q": "किसी ऐसे दोस्त को समझाइए जो coding नहीं जानता: सिर्फ़ 200 तस्वीरों से आपका model कैसे सीख गया, जबकि सुना जाता है कि AI को लाखों तस्वीरें चाहिए?",
    "rubric": [
     "Model शून्य से शुरू नहीं हुआ; वह pretrained था",

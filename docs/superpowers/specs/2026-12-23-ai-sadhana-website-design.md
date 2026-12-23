@@ -469,6 +469,7 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 - `#qz-finish` unlocks when every question is checked: score (`.score`), the missed questions with a link to
   their concept, a button that writes one error-log entry per missed question (`saveEntry`, kind `error`), and
   `फिर से कीजिए`. Under 70% it names the concepts to read again before the repeat.
+  Every question carries `concept`, the id of the concept to read again (`tools/validate.mjs` asks for it).
 - Finishing calls `addQuizAttempt(mid, { score, total, wrong: [question ids] })` and ticks the module's `quiz`
   step (`setStep`). The attempt object is flat (an array is fine, a nested object is not) and has no key `u` or
   `day`: `addQuizAttempt` sets those.

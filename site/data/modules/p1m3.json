@@ -443,6 +443,7 @@
   {
    "id": "q1",
    "type": "predict",
+   "concept": "c1",
    "q": "अक्षर गिने जा रहे हैं, पर dictionary ख़ाली शुरू नहीं हुई। क्या छपेगा?",
    "code": "score = {\"a\": 1}\nfor ch in \"abcad\":\n    score[ch] = score.get(ch, 0) + 1\nprint(score[\"a\"], len(score))",
    "answer": "3 4",
@@ -451,6 +452,7 @@
   {
    "id": "q2",
    "type": "numeric",
+   "concept": "c11",
    "q": "`len(\"स्त्री\")` क्या देगा? बिना चलाए, हर code point अलग लिखकर गिनिए।",
    "answer": 6,
    "tolerance": 0,
@@ -460,6 +462,7 @@
   {
    "id": "q3",
    "type": "mcq",
+   "concept": "c1",
    "q": "Client के Hindi feedback में आँख से 'अच्छा' 5 बार दिखता है। Program `text.split()` से शब्द गिनता है और `counts[\"अच्छा\"]` 3 देता है। कोई error नहीं। सबसे संभावित कारण?",
    "options": [
     "Python 'च्छ' जैसे संयुक्ताक्षर को बीच से काट देता है",
@@ -473,6 +476,7 @@
   {
    "id": "q4",
    "type": "mcq",
+   "concept": "c9",
    "q": "यह traceback आया:\n\n```\nTraceback (most recent call last):\n  File \"report.py\", line 9, in <module>\n    send_report(rows)\n  File \"report.py\", line 6, in send_report\n    avg = average(rows)\n  File \"report.py\", line 2, in average\n    return sum(rows) / len(rows)\nZeroDivisionError: division by zero\n```\n\n`average` सही लिखा हुआ है। अगला क़दम क्या हो?",
    "options": [
     "सबसे ऊपर की line, `send_report(rows)`, हटा देना, क्योंकि गड़बड़ वहीं से शुरू होती है",
@@ -486,6 +490,7 @@
   {
    "id": "q5",
    "type": "predict",
+   "concept": "c3",
    "q": "क्या छपेगा? हर शब्द के code points पहले लिखिए।",
    "code": "words = [\"न\", \"कि\", \"श्री\", \"राम\"]\nprint([len(w) for w in words if len(w) > 2])",
    "answer": "[4, 3]",
@@ -494,6 +499,7 @@
   {
    "id": "q6",
    "type": "mcq",
+   "concept": "c8",
    "q": "10 leads में से 6 का budget ₹30,000 है और 4 का ख़ाली। Program ख़ाली budget पर `except ValueError: return 0` करता है, फिर दसों का जोड़ और औसत निकालता है। Client को क्या दिखेगा?",
    "options": [
     "जोड़ सही, पर औसत ₹30,000 की जगह ₹18,000",
@@ -507,6 +513,7 @@
   {
    "id": "q7",
    "type": "predict",
+   "concept": "c10",
    "q": "एक ही class से दो objects बने हैं। क्या छपेगा?",
    "code": "class Cart:\n    def __init__(self):\n        self.items = []\n\n    def add(self, x):\n        self.items.append(x)\n\na = Cart()\nb = Cart()\na.add(\"logo\")\na.add(\"reel\")\nb.add(\"ad\")\nprint(len(a.items), len(b.items))",
    "answer": "2 1",
@@ -515,6 +522,7 @@
   {
    "id": "q8",
    "type": "mcq",
+   "concept": "c6",
    "q": "एक program रोज़ शाम उस दिन की leads `open(\"all_leads.csv\", \"w\", encoding=\"utf-8\")` से file में लिखता है। 30 दिन बाद file में क्या होगा?",
    "options": [
     "तीसों दिन की leads, क्रम से",
@@ -528,6 +536,7 @@
   {
    "id": "q9",
    "type": "mcq",
+   "concept": "c7",
    "q": "CSV से `budgets = [lead[\"budget\"] for lead in leads]` बनाया। File में budgets 30000, 9000, 12000 और 5000 हैं। `print(max(budgets))` ने 9000 छापा। क्यों?",
    "options": [
     "`max` सबसे बड़ी नहीं, सबसे छोटी value देता है",
@@ -541,6 +550,7 @@
   {
    "id": "q10",
    "type": "mcq",
+   "concept": "c10",
    "q": "यह code पहली बार देख रहे हैं:\n\n```python\nclass PriceModel(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.step1 = nn.Linear(4, 8)\n        self.step2 = nn.Linear(8, 1)\n\n    def forward(self, x):\n        return self.step2(self.step1(x))\n```\n\nकौन-सी बात सही है?",
    "options": [
     "`PriceModel()` लिखते ही `forward` चलता है और जवाब मिल जाता है",
@@ -554,6 +564,7 @@
   {
    "id": "q11",
    "type": "explain",
+   "concept": "c11",
    "q": "एक website form में शीर्षक की सीमा 20 characters है। आपका Hindi शीर्षक गिनने पर 13 अक्षरों का है, फिर भी form कहता है कि वह लंबा है। Client को समझाइए कि यह कैसे हो सकता है, 'श्री' के उदाहरण के साथ, और आप आगे क्या करेंगे।",
    "rubric": [
     "एक दिखने वाला अक्षर कई code points से बन सकता है",
@@ -566,6 +577,7 @@
   {
    "id": "q12",
    "type": "explain",
+   "concept": "c9",
    "q": "आपका leads वाला program बिना error चलता है, पर छपा हुआ कुल budget sheet के जोड़ से ₹12,000 कम है। आप कारण कैसे ढूँढेंगे? क़दम लिखिए, और एक ठोस संभावित कारण भी।",
    "rubric": [
     "Error न आने का मतलब सही जवाब नहीं है; यहाँ traceback मदद नहीं करेगा",

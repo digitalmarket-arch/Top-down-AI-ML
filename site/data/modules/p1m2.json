@@ -460,6 +460,7 @@
   {
    "id": "q1",
    "type": "predict",
+   "concept": "c1",
    "q": "Freelancer की दर बीच में बदली गई। क्या छपेगा?",
    "code": "rate = 500\nhours = 4\nbill = rate * hours\nrate = 800\nprint(bill)",
    "answer": "2000",
@@ -468,6 +469,7 @@
   {
    "id": "q2",
    "type": "mcq",
+   "concept": "c2",
    "q": "`budget = input(\"Budget? \")` पर client ने `1000` लिखा। अगली line `print(budget * 3)` है। क्या छपेगा?",
    "options": [
     "3000",
@@ -481,6 +483,7 @@
   {
    "id": "q3",
    "type": "predict",
+   "concept": "c7",
    "q": "Leads की संख्या में से 'बड़े दिन' गिने जा रहे हैं। क्या छपेगा?",
    "code": "leads = [12, 30, 25, 8, 40]\nbig = 0\nfor n in leads:\n    if n > 25:\n        big = big + 1\nprint(big)",
    "answer": "2",
@@ -489,6 +492,7 @@
   {
    "id": "q4",
    "type": "mcq",
+   "concept": "c10",
    "q": "कल notebook ठीक चल रही थी। आज आपने उसे खोला, code में कुछ नहीं बदला, और सीधे चौथी cell चलाई। संदेश आया: `NameError: name 'services' is not defined`। सबसे संभावित कारण क्या है?",
    "options": [
     "`services` list ख़ाली हो गई है",
@@ -502,6 +506,7 @@
   {
    "id": "q5",
    "type": "numeric",
+   "concept": "c2",
    "q": "एक service ₹999.75 की है। 18% GST निकालिए और नियम 'आधा paisa या ज़्यादा हो तो ऊपर' से 2 दशमलव तक round कीजिए। GST कितने रुपये होगा?",
    "answer": 179.96,
    "tolerance": 0.001,
@@ -511,6 +516,7 @@
   {
    "id": "q6",
    "type": "mcq",
+   "concept": "c8",
    "q": "यह code चलाने पर क्या होगा?\n\n```python\ndef commission(amount):\n    print(amount * 10 // 100)\n\ntotal = 1000 + commission(1000)\nprint(total)\n```",
    "options": [
     "`1100` छपेगा",
@@ -524,6 +530,7 @@
   {
    "id": "q7",
    "type": "mcq",
+   "concept": "c6",
    "q": "एक agency का नियम: 100 या ज़्यादा leads पर 'शानदार', 50 या ज़्यादा पर 'ठीक', वरना 'कम'। Program ने 120 leads पर 'ठीक' छापा और कोई error नहीं आया। कौन-सा कारण इससे मेल खाता है?",
    "options": [
     "`>= 50` वाली शर्त `>= 100` वाली से पहले लिखी है",
@@ -537,6 +544,7 @@
   {
    "id": "q8",
    "type": "mcq",
+   "concept": "c2",
    "q": "₹1,000 को 3 channels में बाँटना है और client की sheet में जोड़ ठीक ₹1,000 आना चाहिए। कौन-सा तरीका हर रकम पर भरोसेमंद है?",
    "options": [
     "हर हिस्सा `round(1000 / 3, 2)` रखना",
@@ -550,6 +558,7 @@
   {
    "id": "q9",
    "type": "predict",
+   "concept": "c3",
    "q": "Form में शहर के आगे-पीछे space आ गई है। क्या छपेगा?",
    "code": "city = \" Mumbai \"\nprint(len(city), city.strip().lower() == \"mumbai\")",
    "answer": "8 True",
@@ -558,6 +567,7 @@
   {
    "id": "q10",
    "type": "explain",
+   "concept": "c9",
    "q": "आपका बनाया invoice program बिना किसी error के चलता है, पर client कहता है कि Total ग़लत है। समझाइए: Python ने आपको बताया क्यों नहीं, और आप गड़बड़ कैसे ढूँढेंगे?",
    "rubric": [
     "Python सिर्फ़ यह देखता है कि जो line चल रही है वह चल सकती है या नहीं; उसे नहीं पता कि सही जवाब क्या होना चाहिए",
@@ -571,6 +581,7 @@
   {
    "id": "q11",
    "type": "explain",
+   "concept": "c5",
    "q": "यह function किसी ऐसे दोस्त को समझाइए जो coding नहीं जानता, और बताइए कि `is_hot(50000, False)` क्या लौटाएगा और क्यों:\n\n```python\ndef is_hot(budget, replied):\n    return budget >= 50000 and replied\n```",
    "rubric": [
     "`is_hot` एक काम का नाम है जो दो चीज़ें लेता है: budget और जवाब आया या नहीं",

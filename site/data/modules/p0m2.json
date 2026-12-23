@@ -292,6 +292,7 @@
   {
    "id": "q1",
    "type": "mcq",
+   "concept": "c1",
    "q": "रात को आपने Colab में हिसाब चलाया। सुबह notebook खोली तो cell के नीचे `29500.0` दिख रहा है। सबसे नीचे नई cell में `print(total)` चलाया और `NameError` आया। सबसे संभावित कारण क्या है?",
    "options": [
     "Drive ने रात में notebook का code मिटा दिया",
@@ -305,6 +306,7 @@
   {
    "id": "q2",
    "type": "numeric",
+   "concept": "c2",
    "q": "Cell A में `count = 10` है और Cell B में `count = count * 2`। आपने नए session में cells इस क्रम से चलाईं: A, B, B, A, B। अब `count` में क्या है?",
    "answer": 20,
    "tolerance": 0,
@@ -314,6 +316,7 @@
   {
    "id": "q3",
    "type": "mcq",
+   "concept": "c5",
    "q": "इनमें से किस काम के लिए GPU चालू करना समझदारी है?",
    "options": [
     "हज़ारों तस्वीरों पर neural network train करना",
@@ -327,6 +330,7 @@
   {
    "id": "q4",
    "type": "mcq",
+   "concept": "c7",
    "q": "कल शाम आपने notebook GitHub पर सहेजी और link एक client को भेजा। आज आपने Colab में दो cells जोड़ीं; Colab ने दिखाया कि बदलाव save हो गए। Client link खोलेगा तो क्या देखेगा?",
    "options": [
     "आज वाला रूप, क्योंकि Colab हर बदलाव खुद GitHub तक पहुँचाता है",
@@ -340,6 +344,7 @@
   {
    "id": "q5",
    "type": "numeric",
+   "concept": "c5",
    "q": "मान लीजिए Kaggle इस हफ़्ते 30 GPU घंटे देता है। आपने 5 दिन, रोज़ 2.5 घंटे GPU वाला session चालू रखा, पर हर दिन सिर्फ़ 45 मिनट training चली; बाक़ी समय आप पढ़ते रहे। कोटे में कितने घंटे बचे?",
    "answer": 17.5,
    "tolerance": 0,
@@ -349,6 +354,7 @@
   {
    "id": "q6",
    "type": "predict",
+   "concept": "c2",
    "q": "यह code क्या छापेगा? पहले हर line के बाद लिखिए कि किस नाम में क्या है।",
    "code": "fees = 15000\ntotal = fees + fees * 18 / 100\nfees = 30000\nprint(total)",
    "answer": "17700.0",
@@ -357,6 +363,7 @@
   {
    "id": "q7",
    "type": "mcq",
+   "concept": "c6",
    "q": "आपने ग़लती से client के ग्राहकों के phone numbers वाली file public repo में commit कर दी। दस मिनट बाद file delete करके फिर commit किया। अब क्या स्थिति है?",
    "options": [
     "सब ठीक है; delete वाला commit पुराने को भी साफ़ कर देता है",
@@ -370,6 +377,7 @@
   {
    "id": "q8",
    "type": "mcq",
+   "concept": "c8",
    "q": "एक error पर आप 12 मिनट से खुद कोशिश कर रहे हैं। AI tutor contract के हिसाब से सबसे अच्छा अगला कदम कौन-सा है?",
    "options": [
     "AI से सही code माँगना और उसे देखकर हर line खुद type करना, क्योंकि type करना ही नियम है",
@@ -383,6 +391,7 @@
   {
    "id": "q9",
    "type": "mcq",
+   "concept": "c5",
    "q": "Colab में `!nvidia-smi` चलाने पर `command not found` आया। सबसे संभावित कारण क्या है?",
    "options": [
     "आपके laptop में graphics card नहीं है",
@@ -396,6 +405,7 @@
   {
    "id": "q10",
    "type": "explain",
+   "concept": "c3",
    "q": "आपका laptop चोरी हो गया, और उसी समय Colab का runtime भी बंद हो गया। किसी दोस्त को समझाइए कि आपके काम का क्या बचा, क्या गया, और नए laptop पर आप कैसे आगे बढ़ेंगे।",
    "rubric": [
     "Notebook Google Drive में है, laptop पर नहीं; इसलिए बची",
@@ -408,6 +418,7 @@
   {
    "id": "q11",
    "type": "explain",
+   "concept": "c8",
    "q": "आपकी agency का एक नया कर्मचारी कहता है: \"AI से code लिखवाता हूँ तो अभ्यास दुगनी रफ़्तार से निपटता है, यानी मैं दुगना सीख रहा हूँ।\" उसे क्या जवाब देंगे? कम से कम एक study का सहारा लीजिए और उसकी सीमा भी बताइए।",
    "rubric": [
     "काम जल्दी निपटना और सीखना अलग चीज़ें हैं; सीख की परख AI हटाकर होती है",

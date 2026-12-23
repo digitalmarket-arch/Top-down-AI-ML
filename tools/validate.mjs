@@ -23,6 +23,7 @@ try {
 }
 
 const STAGES = ['run', 'study', 'fill', 'rebuild', 'lock'];
+const OPTION_PLACE = /(?:option|विकल्प)\s*(?:[1-4]|[A-Da-d]|[कखगघ])(?![\p{L}\p{M}\p{N}])|(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|चौथा|चौथे|आख़िरी|ऊपर वाला|नीचे वाला)\s+(?:option|विकल्प)|(?:ऊपर|नीचे) के सभी/u;
 const STEP_TYPES = new Set(['setup', 'do', 'watch', 'read', 'practice', 'predict', 'build', 'explain', 'quiz', 'review']);
 const KINDS = new Set(['project', 'foundation', 'checkpoint', 'sprint']);
 const DEV = /[\u0900-\u097F]/g;
@@ -164,6 +165,9 @@ function validate(file) {
     if (!(q.type in counts)) { E(`${n}: type "${q.type}" is not valid`); return; }
     counts[q.type]++;
     str(q.q, `${n}.q`, 10); T(q.q, `${n}.q`);
+    if (!(m.concepts || []).some((c) => c.id === q.concept)) E(`${n}: concept must be the id of the concept to read again after a wrong answer (got ${JSON.stringify(q.concept)})`);
+    // The site mixes the options from the second attempt on, so a text that points at one by its place or letter goes wrong.
+    if (q.type === 'mcq' && OPTION_PLACE.test([q.q, q.why, ...(q.options || [])].join(' '))) E(`${n}: names an option by its place or letter; name what it says instead`);
     if (q.type === 'mcq') {
       if (!Array.isArray(q.options) || q.options.length !== 4) E(`${n}: mcq needs exactly 4 options`);
       else { q.options.forEach((o, k) => { str(o, `${n}.options[${k}]`, 1); T(o, `${n}.options`); }); if (new Set(q.options).size !== 4) E(`${n}: options must be distinct`); }

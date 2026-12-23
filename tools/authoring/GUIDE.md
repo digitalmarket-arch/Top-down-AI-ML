@@ -141,10 +141,10 @@ Not allowed: raw HTML, URLs, images, tables, headings (`#`), the dollar symbol f
      "res": "resource-id", "part": "…", "handTask": "…", "answer": "…"}
   ],
   "quiz": [                     // 8-12 questions
-    {"id": "q1", "type": "mcq", "q": "…", "options": ["…", "…", "…", "…"], "answer": 1, "why": "…"},
-    {"id": "q2", "type": "predict", "q": "…", "code": "print(2 ** 3)", "answer": "8", "why": "…"},
-    {"id": "q3", "type": "numeric", "q": "…", "answer": 80, "tolerance": 0, "unit": "तस्वीरें", "why": "…"},
-    {"id": "q4", "type": "explain", "q": "…", "rubric": ["…", "…", "…"], "model": "…"}
+    {"id": "q1", "type": "mcq", "concept": "c1", "q": "…", "options": ["…", "…", "…", "…"], "answer": 1, "why": "…"},
+    {"id": "q2", "type": "predict", "concept": "c2", "q": "…", "code": "print(2 ** 3)", "answer": "8", "why": "…"},
+    {"id": "q3", "type": "numeric", "concept": "c1", "q": "…", "answer": 80, "tolerance": 0, "unit": "तस्वीरें", "why": "…"},
+    {"id": "q4", "type": "explain", "concept": "c3", "q": "…", "rubric": ["…", "…", "…"], "model": "…"}
   ],
   "cards": [ {"id": "k1", "front": "…", "back": "…", "concept": "c1"} ],   // 8-14
   "rebuild": {"task": "…", "criteria": ["…"], "minutes": 45},
@@ -167,6 +167,10 @@ Field rules:
   misconceptions; `why` says why the right one is right and why the tempting wrong one is wrong); at least 2
   `explain` (3-5 rubric points and a model answer); `predict` or `numeric` questions wherever the module has
   code or numbers (at least 2 in such modules).
+  - Every question names its `concept`: the id of the one concept of this module that a learner who got it wrong
+    should read again. The result page of the quiz links to it.
+  - The site mixes the options from the second attempt on: never name an option by its place or letter ("दूसरा
+    विकल्प", "option B", "ऊपर के सभी"); say what it says.
   - `predict`: `code` must be pure Python 3 standard library or NumPy only, under 15 lines, deterministic.
     `answer` is the exact printed output. **Run it.**
   - `numeric`: `answer` is a number; `tolerance` is the absolute tolerance; compute it with Python.
