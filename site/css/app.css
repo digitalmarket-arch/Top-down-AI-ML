@@ -341,6 +341,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .queues h3 { font-size: 16px; font-weight: 700; color: var(--ink-2); }
 .queues .big { font: 800 40px/1.2 var(--font-display); font-stretch: 112%; font-variant-numeric: tabular-nums; }
 .queues p { font-size: 15.5px; line-height: 1.55; color: var(--ink-2); margin: 2px 0 10px; }
+@media (max-width: 760px) { /* one short row, so that the card is on the first screen of a phone */
+  .queues { grid-template-columns: 1.15fr 1fr 1fr; gap: 0 14px; margin-bottom: 24px; }
+  .queues .big { font-size: 32px; }
+  .queues p { margin-bottom: 0; }
+}
 .flash { max-width: 720px; }
 .flash .card { min-height: 230px; display: flex; flex-direction: column; gap: 14px; padding: clamp(20px, 3.4vw, 34px); background: var(--surface); border: 2px solid var(--ink); box-shadow: 8px 8px 0 var(--line); }
 .flash .from { font-size: 14.5px; color: var(--ink-2); }
@@ -353,6 +358,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .rate button[data-g="1"] { border-color: var(--kumkum); }
 .rate button[data-g="3"] { border-color: var(--mor); }
 .flash .prog { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: var(--ink-2); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .flash { scroll-margin: 72px 0 96px; } } /* clear of the bars of the narrow layout */
+.flash [tabindex="-1"]:focus { outline: none; } /* focus rests here for the reading order; it is no control */
+.flash .act { margin-top: 18px; }
+.flash .hint { margin: 12px 0 0; }
+.flash .card > p { margin: 0; }
+@media (hover: none) { .flash .keys { display: none; } }
 .cardlist { margin: 0; padding: 0; list-style: none; max-width: 860px; }
 .cardlist li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 22px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 16.5px; line-height: 1.6; }
 .cardlist li:first-child { border-top: 4px solid var(--ink); }
@@ -360,6 +371,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 @media (max-width: 700px) { .cardlist li { grid-template-columns: 1fr; } }
 .duelist { margin: 0; padding: 0; list-style: none; max-width: 760px; }
 .duelist li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.duelist li > div { flex: 1 1 180px; min-width: 0; }
 
 /* ---------- lists: resources, glossary, labs, journal ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 22px; }
