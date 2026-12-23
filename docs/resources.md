@@ -138,7 +138,7 @@
 - ध्यान रखें: Online version pandas 2.0 और Python 3.10 तक update हुआ है (दिसंबर 2026 तक), यानी pandas 3.0 से पहले का है (copy-on-write और नया string dtype उसके बाद आए)। किताब coding से नए व्यक्ति के लिए घनी और भारी है।
 
 **[Python Language Full Course (Apna College)](https://www.youtube.com/playlist?list=PLGjplNEQ1it8-0CmoljS5yeV-GlKSUEt0)**, Apna College / Shradha Khapra
-- भाषा: Hinglish। खर्च: Free (YouTube पर free है। Notes भी Apna College की site पर free हैं।)। दर्जा: A। Modules: p1m2, p1m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: Hinglish। खर्च: Free (YouTube पर free है। Notes भी Apna College की site पर free हैं।)। दर्जा: A। Modules: p1m2, p1m3, p3m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hinglish में Python की playlist, बिल्कुल शुरू से: लगभग 9 lectures, 9-10 घंटे का video। इसमें variables और data types, strings और conditionals, lists और tuples, dictionaries और sets, loops, functions और recursion, file I/O और OOP आते हैं, और हर lecture में अभ्यास के सवाल हैं।
 - कैसे इस्तेमाल करें: यह CodeWithHarry की जगह Hinglish में समझने का दूसरा विकल्प है; दोनों में से एक ही चुनिए। Kaggle के हर topic के लिए लगभग 1 घंटे का एक lecture देखिए और साथ-साथ Colab में खुद type कीजिए; lecture के नाप के टुकड़े रोज़ के समय में ठीक बैठ जाते हैं। अभ्यास के साथ लगभग 20 घंटे मानिए।
 - ध्यान रखें: Lectures की गिनती और लंबाई third-party listings से ली गई है (9 videos, लगभग 9 घंटे; एक listing के आँकड़े मेल नहीं खाते)। Playlist के title का साल अपने-आप बदलता रहता है; lectures असल में जनवरी-फ़रवरी 2024 के हैं। अंदाज़ college placement की तैयारी वाला है। पढ़ाई local VS Code में है और exercises की जाँच अपने-आप नहीं होती।
@@ -735,7 +735,7 @@
 - कैसे इस्तेमाल करें: Phase 4 के makemore वाले modules में इस्तेमाल कीजिए: इसका code पढ़िए और अपने लिखे हुए code से मिलाकर देखिए।
 
 **[microgpt](https://karpathy.ai/microgpt.html)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m7, p3m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: लगभग 200 lines के शुद्ध Python में लिखा पूरा GPT, जिसे चलाने के लिए और कुछ install नहीं करना पड़ता: autograd, tokenizer, transformer, training और inference, सब इसी में हैं। यह Andrej Karpathy का code है, फ़रवरी 2026 का।
 - कैसे इस्तेमाल करें: Zero to Hero के बाद इसे checkpoint की तरह कीजिए: हर line के आगे अपनी टिप्पणी लिखिए और उसे बोलकर समझाइए। इससे याद पक्की होती है और यह साबित होता है कि पूरा, चलता हुआ GPT आपको समझ में आता है। पढ़ने-समझने में 5-10 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: यह पढ़ने का code है, course नहीं। इससे सिर्फ़ बहुत छोटे models train होते हैं, और वह भी धीरे।
