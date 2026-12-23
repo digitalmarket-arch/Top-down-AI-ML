@@ -359,10 +359,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .entries { margin: 0; padding: 0; list-style: none; max-width: 780px; }
 .entries li { border-top: 1px solid var(--line); padding: 14px 0 16px; }
 .entries .when { font-size: 14.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.entries .txt { white-space: pre-wrap; margin: 4px 0 0; }
+.entries .txt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
 .entries .err { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 6px 0 0; }
 .entries .err dt { color: var(--ink-2); font-weight: 600; font-size: 15.5px; }
-.entries .err dd { margin: 0; white-space: pre-wrap; }
+.entries .err dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.entries li > .row, .entries li > .form { margin-top: 12px; }
 .form { display: grid; gap: 12px; max-width: 780px; }
 .article .md { font-size: 18.5px; }
 .article .sec > .md + .md { margin-top: 1em; }

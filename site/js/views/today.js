@@ -63,12 +63,12 @@ export function today(el) {
           short ? null : h('label', { class: 'row small', for: cb.id }, cb, 'हो गया')))));
     }
     // 3. diary
-    const ta = h('textarea', { id: 'td-diary', placeholder: 'आज क्या किया, क्या समझ आया, कहाँ अटके?', value: uiGet('draft:diary', ''), oninput: (e) => uiSet('draft:diary', e.target.value) });
+    const ta = h('textarea', { id: 'td-diary', maxlength: '4000', placeholder: 'आज क्या किया, क्या समझ आया, कहाँ अटके?', value: uiGet('draft:diary', ''), oninput: (e) => uiSet('draft:diary', e.target.value) });
     items.push(h('li', null, h('div', { class: 't', text: '5 मिनट' }), h('div', null,
       h('h3', { text: 'डायरी: आज की तीन lines' }),
       h('p', { text: 'अपने शब्दों में लिखना सीख को पक्का करता है, और अटकनों का हिसाब रखता है।' }),
       h('div', { class: 'form' }, h('label', { class: 'sr', for: 'td-diary', text: 'आज की डायरी' }), ta,
-        h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', text: 'डायरी में सहेजिए', onclick: () => { const text = ta.value.trim(); if (!text) { toast('पहले कुछ लिखिए।'); return; } saveEntry({ kind: 'note', text, mod: steps[0] ? steps[0].mid : cur }); ta.value = ''; uiSet('draft:diary', ''); toast('डायरी में सहेज लिया।'); } }),
+        h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', text: 'डायरी में सहेजिए', onclick: () => { const text = ta.value.trim(); if (!text) { toast('पहले कुछ लिखिए।'); return; } ta.value = ''; uiSet('draft:diary', ''); saveEntry({ kind: 'note', text, mod: steps[0] ? steps[0].mid : cur }); toast('डायरी में सहेज लिया।'); } }),
           h('a', { class: 'small', href: '#journal', text: 'पूरी डायरी' }))))));
 
     const curPhase = phaseOf(cur);
