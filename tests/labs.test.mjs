@@ -206,10 +206,10 @@ const CHECKS = {
         if (/Learning rate बहुत छोटा/.test(text)) assert.equal(rate, small, at2);
       });
     }
-    // The last item of “try this”: from every line of the sliders with a loss below 3, the large rate runs away in one long run.
+    // The last item of “try this”: from every line of the sliders with a loss below 3.5, the large rate runs away in one long run.
     let close = 0;
     for (let a = 10 * mLo; a <= 10 * mHi; a++) for (let b = 10 * cLo; b <= 10 * cHi; b++) {
-      if (m.mse(MONTHS, a / 10, b / 10) >= 3) continue;
+      if (m.mse(MONTHS, a / 10, b / 10) >= 3.5) continue;
       close++;
       assert.ok(run([a / 10, b / 10], large, RUN).losses.at(-1) > LIMIT, `from ${a / 10}, ${b / 10}`);
     }
