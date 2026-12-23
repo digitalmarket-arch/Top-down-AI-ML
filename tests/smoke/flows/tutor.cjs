@@ -31,6 +31,34 @@ const turns = (page) => page.evaluate(() => import('./js/core.js').then((c) => (
 const count = (page, sel) => page.locator(sel).count();
 const says = (page, text) => page.locator('.tutor [role="status"]').getByText(text).waitFor();
 
+// Streams two pieces, then waits; it rejects as soon as it is stopped, as the host does.
+const STREAM = `
+  return new Promise((yes, no) => {
+    let text;
+    const piece = (all) => { if (!opts.signal.aborted) { text = all; opts.onText({ text, delta: all }); } };
+    setTimeout(() => piece('आधा'), 400);
+    setTimeout(() => piece('आधा पूरा'), 1900);
+    setTimeout(() => yes({ text: 'आधा पूरा', truncated: false }), 2500);
+    opts.signal.addEventListener('abort', () => no({ code: 'cancelled', message: 'x', text }));
+  });`;
+const TRACEBACK = `मैंने learn.fine_tune(3) वाली cell चलाई और यह error आया:
+---------------------------------------------------------------------------
+NameError                                 Traceback (most recent call last)
+Cell In[7], line 1
+----> 1 learn = vision_learner(dls, resnet18, metrics=error_rate)
+      2 learn.fine_tune(3)
+
+File /opt/conda/lib/python3.10/site-packages/fastai/vision/learner.py:232, in vision_learner(dls, arch)
+    230     n_out = get_c(dls)
+--> 232 meta = model_meta.get(arch, _default_meta)
+    233 model_args = {'init':init, 'custom_head':custom_head}
+
+NameError: name 'dls' is not defined
+मुझे लगता है कोई library छूट गई है।
+इसका मतलब क्या है?`;
+const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.className);
+const status = (page) => page.locator('.tutor [role="status"]').textContent();
+
 /** One rejected call on a fresh page. `check` runs once the question has been asked. */
 const rejected = (name, claude, check) => ({
   name: `tutor-${name}`,
@@ -196,7 +224,140 @@ rejected('cut-off', fails({ code: 'boom', text: 'नम' }), async (page, t) => 
   await says(page, 'गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।');
   t.eq(await page.locator('.msg.ai').textContent(), 'नम', 'the partial reply stays');
   t.eq(await page.locator('.msg.ai + .row').getByText('अधूरा', { exact: true }).count(), 1, 'and is marked');
+  await t.go('#m-p1m1-steps');
+  await t.go(TAB);
+  await page.locator('.msg.ai').waitFor();
+  t.eq(await page.locator('.msg.ai + .row').getByText('अधूरा', { exact: true }).count(), 1, 'the mark is still there after a tab change');
 }),
+{
+  name: 'tutor-keyboard',
+  claude: host(STREAM),
+  async run(page, t) {
+    await t.go(TAB);
+    await page.fill('#tu-input', Q);
+    await page.focus('#tu-send');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    t.eq(await calls(page), 1, 'two presses ask once');
+    t.ok(await page.locator('#tu-stop').isVisible(), 'and the call is still running');
+    t.eq(await focused(page), 'msg ai muted', 'focus waits on the reply');
+    await page.keyboard.press('Tab');
+    t.eq(await focused(page), 'tu-stop', 'Stop is one Tab away');
+    await page.locator('.msg.ai').filter({ hasText: 'आधा' }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    t.eq(await calls(page), 1, 'a second press on Stop does not ask again');
+    t.eq(await page.locator('.msg').allTextContents(), [Q, 'आधा'], 'what was written stays');
+    t.eq(await focused(page), 'msg ai', 'focus is on the reply again');
+
+    // A key held down for a second. It is let go before the reply ends.
+    await page.fill('#tu-input', 'दूसरा सवाल');
+    await page.focus('#tu-send');
+    for (let i = 0; i < 30; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(33); }
+    await page.keyboard.up('Enter');
+    t.eq(await calls(page), 2, 'a held Enter asks once');
+    t.ok(await page.locator('#tu-stop').isVisible(), 'and that call is still running');
+    t.eq(await page.inputValue('#tu-input'), '', 'and it types nothing into the box');
+    await page.focus('#tu-stop');
+    await page.locator('#tu-stop').waitFor({ state: 'hidden' });
+    t.eq(await focused(page), 'msg ai', 'the keyboard is not lost when Stop goes away');
+
+    // Stopped before any text.
+    await page.fill('#tu-input', 'तीसरा सवाल');
+    await page.focus('#tu-send');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    t.eq([await calls(page), await focused(page), await page.inputValue('#tu-input')], [3, 'tu-input', 'तीसरा सवाल'], 'a stopped question is back in the box, with the focus');
+  },
+}, {
+  name: 'tutor-double-click',
+  claude: host(STREAM),
+  async run(page, t) {
+    await t.go(TAB);
+    await page.fill('#tu-input', Q);
+    await page.dblclick('#tu-send');
+    t.eq(await calls(page), 1, 'a double click asks once');
+    // Wherever the page has moved to, the second click of a double click presses nothing.
+    await page.locator('#tu-stop').dispatchEvent('click', { detail: 2 });
+    await page.waitForTimeout(200);
+    t.ok(await page.locator('#tu-stop').isVisible(), 'and does not stop the call');
+    await page.locator('#tu-stop').click();
+    await page.locator('#tu-stop').waitFor({ state: 'hidden' });
+    t.eq(await page.inputValue('#tu-input'), Q, 'a single click does');
+  },
+}, {
+  name: 'tutor-leave',
+  claude: host(STREAM),
+  async run(page, t) {
+    await t.go(TAB);
+    // Before the first text: the question comes back, with a line that says why.
+    await ask(page);
+    t.ok(await page.getByText('दूसरे tab या page पर जाने से जवाब रुक जाएगा।').isVisible(), 'the page says that leaving stops the answer');
+    await t.go('#roadmap');
+    await t.go(TAB);
+    await page.locator('#tu-input').waitFor();
+    t.eq(await status(page), 'आप दूसरे tab या page पर गए थे, इसलिए जवाब रुक गया। आपका सवाल नीचे box में है; चाहें तो फिर पूछिए।', 'why there is no reply');
+    t.eq(await page.inputValue('#tu-input'), Q, 'the question is back');
+
+    // In the middle of the reply.
+    await page.click('#tu-send');
+    t.eq(await status(page), '', 'the line goes with the next question');
+    await page.locator('.msg.ai').filter({ hasText: 'आधा' }).waitFor();
+    await t.go('#roadmap');
+    await t.go(TAB);
+    await page.locator('.msg.ai').waitFor();
+    t.eq(await page.locator('.msg').allTextContents(), [Q, 'आधा'], 'what was written stays');
+    t.eq(await page.locator('.msg-acts .chip').allTextContents(), ['अधूरा'], 'and is marked');
+    t.eq(await status(page), 'आप दूसरे tab या page पर गए थे, इसलिए जवाब बीच में रुक गया।', 'and the page says why');
+    await t.shot('tutor-left');
+    await t.go('#m-p1m1-steps');
+    await t.go(TAB);
+    await page.locator('.msg.ai').waitFor();
+    t.eq(await page.locator('.msg-acts .chip').allTextContents(), ['अधूरा'], 'the mark stays');
+    t.eq(await status(page), '', 'the line was for one time');
+    t.eq((await turns(page)).map((x) => Object.keys(x).join()), ['role,content', 'role,content'], 'a turn keeps its two fields');
+    t.eq(await calls(page), 2, 'one call per click');
+  },
+}, {
+  // A pasted error is the main use of the tab: on a phone the reply has to be on the screen too.
+  name: 'tutor-traceback',
+  viewport: { width: 390, height: 800 },
+  claude: host(`await wait(1200); return { text: 'पहले आप बताइए: कौन-सा नाम Python को नहीं मिला?\\n\\nवह cell इस बार चली थी या नहीं?', truncated: false };`),
+  async run(page, t) {
+    /** Is all of `sel` between the top bar and the bottom bar (which a wide screen does not have)? */
+    const seen = (sel) => page.evaluate((s) => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [el, top, bottom] = [s, '.topbar', '.tabs-bottom'].map(box);
+      return el.height > 0 && el.top >= top.bottom && el.bottom <= (bottom.height ? bottom.top : innerHeight);
+    }, sel);
+    const still = () => page.waitForFunction(() => { const y = window.scrollY; const same = window.__y === y; window.__y = y; return same; }, null, { polling: 150 });
+    for (const [width, height, text] of [[390, 800, TRACEBACK], [390, 800, Array(3).fill(TRACEBACK).join('\n')], [1280, 800, TRACEBACK]]) {
+      const at = `${text.split('\n').length} lines at ${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await t.go('#roadmap');
+      await page.evaluate(() => import('./js/core.js').then((c) => { delete c.session.tutor; }));
+      await t.go(TAB);
+      await page.fill('#tu-input', text);
+      // As the learner has it: the button just above the bottom bar.
+      await page.evaluate(() => window.scrollBy({ top: document.querySelector('#tu-send').getBoundingClientRect().bottom - (innerHeight - 110), behavior: 'instant' }));
+      await page.click('#tu-send');
+      await still();
+      t.eq(await page.locator('.msg.ai').textContent(), 'गुरु सोच रहे हैं…', `${at}: still waiting`);
+      for (const sel of ['.msg.me', '.msg.ai', '#tu-stop']) t.ok(await seen(sel), `${at}: ${sel} is on the screen while the tutor thinks`);
+      await page.locator('.msg-acts').waitFor();
+      t.ok(await seen('.msg.ai'), `${at}: the reply is on the screen`);
+      t.eq(await page.locator('.msg.me').getAttribute('tabindex'), '0', `${at}: the keyboard can scroll the question`);
+      await page.focus('.msg.me');
+      await page.keyboard.press('End');
+      await page.waitForFunction(() => { const q = document.querySelector('.msg.me'); return q.scrollTop > 0 && q.scrollTop + q.clientHeight >= q.scrollHeight - 1; });
+      if (text === TRACEBACK) await t.shot(`tutor-traceback-${width}`);
+    }
+  },
+},
 {
   // A reply of a real length, to look at; the flow checks that nothing sticks out.
   name: 'tutor-long',

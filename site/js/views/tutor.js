@@ -31,12 +31,17 @@ const LINES = {
   refused: 'गुरु इस सवाल का जवाब नहीं दे पाए; सवाल बदलकर पूछिए।',
   prompt_too_large: 'बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।',
 };
+const LEAVING = 'दूसरे tab या page पर जाने से जवाब रुक जाएगा।';
+const LEFT_REPLY = 'आप दूसरे tab या page पर गए थे, इसलिए जवाब बीच में रुक गया।';
+const LEFT_QUESTION = 'आप दूसरे tab या page पर गए थे, इसलिए जवाब रुक गया। आपका सवाल नीचे box में है; चाहें तो फिर पूछिए।';
 const NO_COPY = 'Copy नहीं हो सका; हाथ से select कीजिए';
 
 // Errors after which the chat stays away until the page is opened again.
 const GONE = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
 let gone = false;
 let pausedUntil = 0;
+const cut = new WeakSet(); // the replies in session.tutor.turns that broke off, so that a redraw marks them again
+const leftNotes = new Map(); // module id -> the line to show there once, after leaving stopped an answer
 
 /** What the tab shows: only the checkpoint notice, the chat with the prompts, or the prompts alone. */
 export function tutorMode(m, hasSample) {
@@ -97,25 +102,33 @@ function chatBox(m, sample, onGone) {
   let live = null; // the call that is running: { q, text, ctl, me, ai }
   let timer = 0;
 
+  // One press is one action: sending moves the page, so the second click of a double click can land on the other
+  // button, and a held Enter presses a button again and again.
+  const onePress = (act) => (e) => { if (e.detail < 2) act(); };
+  const noRepeat = (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
+
   const chat = h('div', { class: 'chat', role: 'log', 'aria-label': 'गुरु से बातचीत' });
   const status = h('div', { role: 'status' });
   const input = h('textarea', { id: 'tu-input', rows: '4', 'aria-describedby': 'tu-usage', placeholder: 'क्या करने की कोशिश की, क्या हुआ, और आपको क्या लगता है?', value: uiGet(draftKey, ''), oninput: () => saveDraft() });
-  const sendBtn = h('button', { class: 'btn primary', id: 'tu-send', type: 'button', text: 'गुरु से पूछिए', onclick: () => send() });
-  const stopBtn = h('button', { class: 'btn', id: 'tu-stop', type: 'button', text: 'जवाब रोकिए', onclick: () => live && live.ctl.abort() });
+  const sendBtn = h('button', { class: 'btn primary', id: 'tu-send', type: 'button', text: 'गुरु से पूछिए', onclick: onePress(() => send()), onkeydown: noRepeat });
+  const stopBtn = h('button', { class: 'btn', id: 'tu-stop', type: 'button', text: 'जवाब रोकिए', onclick: onePress(() => live && live.ctl.abort()), onkeydown: noRepeat });
+  const waiting = h('div', { class: 'row' }, stopBtn, h('span', { class: 'small muted', text: LEAVING }));
 
   // A question on its way still counts as unsent text: if the page is reloaded now, it is back in the box.
   const saveDraft = () => uiSet(draftKey, [live && live.q, input.value].filter(Boolean).join('\n\n'));
   const say = (text, cls = 'note bad') => { clear(status); if (text) status.append(h('div', { class: cls, text })); };
   const setButtons = () => {
-    const at = document.activeElement;
     sendBtn.disabled = !!live || Date.now() < pausedUntil;
-    stopBtn.hidden = !live;
-    // Keep the keyboard's place when the button that had it goes away.
-    if (at === sendBtn || at === stopBtn) (live ? stopBtn : sendBtn.disabled ? input : sendBtn).focus({ preventScroll: true });
+    waiting.hidden = !live;
   };
 
-  const bubble = (role) => h('div', { class: role === 'user' ? 'msg me' : 'msg ai', role: 'group', 'aria-label': role === 'user' ? 'आपका सवाल' : 'गुरु का जवाब' });
+  const bubble = (role) => h('div', { class: role === 'user' ? 'msg me' : 'msg ai', role: 'group', tabindex: '-1', 'aria-label': role === 'user' ? 'आपका सवाल' : 'गुरु का जवाब' });
   const mine = (q) => { const el = bubble('user'); el.textContent = q; return el; };
+  // A long question scrolls inside its bubble (see .msg.me); then the keyboard has to be able to reach it.
+  const sizes = new ResizeObserver(() => {
+    for (const el of chat.querySelectorAll('.msg.me')) el.tabIndex = el.scrollHeight > el.clientHeight ? 0 : -1;
+  });
+  sizes.observe(chat);
   // md() builds nodes and never takes HTML, so a reply can be shown with its lists and code.
   const fill = (el, text) => clear(el).append(md(text));
   const actions = (q, reply, unfinished) => h('div', { class: 'row msg-acts' },
@@ -126,17 +139,20 @@ function chatBox(m, sample, onGone) {
     clear(chat);
     let q = '';
     for (const t of turns()) {
-      if (t.role === 'user') { q = t.content; chat.append(mine(q)); } else { const el = bubble('assistant'); fill(el, t.content); chat.append(el, actions(q, t.content)); }
+      if (t.role === 'user') { q = t.content; chat.append(mine(q)); } else { const el = bubble('assistant'); fill(el, t.content); chat.append(el, actions(q, t.content, cut.has(t))); }
     }
   };
 
   /** End the running call: the pair joins the conversation if there is any reply, else the question goes back. */
   const settle = (reply, unfinished) => {
     const { q, me, ai } = live;
+    const at = document.activeElement;
     live = null;
     if (reply.trim()) {
       if (!session.tutor || session.tutor.mid !== m.id) session.tutor = { mid: m.id, turns: [] };
-      session.tutor.turns.push({ role: 'user', content: q }, { role: 'assistant', content: reply });
+      const turn = { role: 'assistant', content: reply };
+      if (unfinished) cut.add(turn);
+      session.tutor.turns.push({ role: 'user', content: q }, turn);
       ai.classList.remove('muted');
       ai.removeAttribute('aria-busy');
       fill(ai, reply);
@@ -148,6 +164,9 @@ function chatBox(m, sample, onGone) {
     }
     saveDraft();
     setButtons();
+    // Keep the keyboard's place when what had it goes away, but never on the button that would undo the last press.
+    if (!ai.isConnected && [me, ai, stopBtn].includes(at)) input.focus({ preventScroll: true });
+    else if (at === stopBtn) ai.focus({ preventScroll: true });
   };
 
   const pause = () => {
@@ -177,8 +196,11 @@ function chatBox(m, sample, onGone) {
     saveDraft();
     say('');
     chat.append(call.me, call.ai);
+    // Focus waits on the reply: Stop is the next Tab stop, and a second Enter does nothing.
+    if (document.activeElement === sendBtn) call.ai.focus({ preventScroll: true });
     setButtons();
-    call.me.scrollIntoView({ block: 'nearest' });
+    // The question goes to the top of the screen, so that the reply has the room below it.
+    call.me.scrollIntoView({ block: 'start' });
 
     let res = null;
     let error = null;
@@ -203,21 +225,26 @@ function chatBox(m, sample, onGone) {
 
   const el = h('div', null,
     h('p', { class: 'muted', text: 'गुरु आपकी screen या notebook नहीं देख सकते। जहाँ अटके हैं वह error या code की line यहाँ चिपका दीजिए।' }),
-    chat, status,
+    chat, waiting, status,
     h('div', { class: 'form' },
       h('p', { class: 'small muted', id: 'tu-usage', text: 'गुरु के जवाब आपके Claude plan की usage में गिने जाते हैं।' }),
       h('label', { class: 'field', for: 'tu-input' }, h('span', { text: 'आपका सवाल' }), input),
-      h('div', { class: 'row' }, sendBtn, stopBtn),
+      h('div', { class: 'row' }, sendBtn),
       h('p', { class: 'small muted', text: 'यह बातचीत कहीं सहेजी नहीं जाती। Page बंद करने पर या किसी दूसरे module में गुरु से पूछने पर यह मिट जाएगी; काम की बात डायरी में जोड़ लीजिए।' })));
   drawTurns();
   setButtons();
+  const note = leftNotes.get(m.id);
+  leftNotes.delete(m.id);
+  if (note === LEFT_QUESTION || turns().length) say(note, 'note');
   if (Date.now() < pausedUntil) pause();
 
   const stop = () => {
     clearTimeout(timer);
+    sizes.disconnect();
     if (!live) return;
     live.ctl.abort();
-    settle(live.text, false);
+    leftNotes.set(m.id, live.text.trim() ? LEFT_REPLY : LEFT_QUESTION);
+    settle(live.text, true);
   };
   return { el, stop };
 }
