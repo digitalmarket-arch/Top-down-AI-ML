@@ -407,6 +407,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .hits .k { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .hits a { font-weight: 650; }
 .hits p { margin: 0; font-size: 15.5px; color: var(--ink-2); line-height: 1.55; }
+.sec > .hits li:first-child { border-top: 0; padding-top: 0; }
+.hits + .rest { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+#sr-n:not(:empty) { margin: 8px 0 0; }
+#sr-out .sec { margin-top: 36px; }
+#sr-out .note { margin-top: 20px; }
 
 /* ---------- dialog / sheet ---------- */
 .scrim { position: fixed; inset: 0; z-index: 70; background: rgba(15, 19, 48, 0.55); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
