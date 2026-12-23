@@ -764,13 +764,13 @@
   "kind": "book",
   "lang": "english",
   "cost": "paid",
-  "costNote": "Code GitHub पर free है। 17 घंटे के videos free हैं या नहीं, यह unconfirmed है। किताब भारत में लगभग ₹3,990-3,999 की है, Flipkart और एक और retailer की listing के अनुसार (दिसंबर 2026 तक)।",
+  "costNote": "Code GitHub पर free है। किताब के साथ code लिखकर दिखाने वाले videos की YouTube playlist भी free है। 17 घंटे वाला video course अलग चीज़ है: वह Manning पर paid है। किताब भारत में लगभग ₹3,900-4,200 की है और दाम बदलता रहता है (दिसंबर 2026 तक)।",
   "hours": 17,
   "tier": "A",
   "level": "intermediate",
   "what": "LLM को scratch से बनाना सिखाने वाली English किताब (सितंबर 2024), साथ में 17 घंटे का video course (2025)। इसमें tokenization, attention, GPT architecture, pretraining, weights load करना, और classification तथा instructions के लिए fine-tuning आते हैं; सारा code PyTorch में है।",
   "use": "Zero to Hero के बाद इस्तेमाल कीजिए। Karpathy के GPT videos के साथ यह किताब लिखित और सिलसिलेवार साथी का काम करती है, और fine-tuning तक पहुँचने का पुल बनती है। पूरा काम करते हुए पढ़ने में 60-80 घंटे का अंदाज़ा रखिए।",
-  "caveat": "Python में अच्छी रवानी मानकर चलती है। भारत में महँगी है। Reasoning models पर इसकी अगली किताब अभी early access में है।",
+  "caveat": "Python में अच्छी रवानी मानकर चलती है। भारत में महँगी है। Reasoning models पर इसकी अगली किताब 'Build a Reasoning Model (From Scratch)' जून 2026 में छप चुकी है (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {

@@ -80,13 +80,13 @@
   "kind": "dataset",
   "lang": "multi",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Sanskrit और English की अलग-अलग CSV files हैं, कुल लगभग 42 MB। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "S",
   "level": "intermediate",
-  "what": "Ramayana और Mahabharata से लिए गए लगभग 93,000 Sanskrit श्लोक और उनके English अनुवाद के जोड़े; तीन splits 75,162 / 6,149 / 11,722 के हैं और licence Apache-2.0 दर्ज है। इसके पीछे peer-reviewed paper है, और यह datasets library से एक ही line में load हो जाता है।",
+  "what": "Ramayana और Mahabharata से लिए गए लगभग 93,000 Sanskrit श्लोक और उनके English अनुवाद के जोड़े; तीन splits 75,162 / 6,149 / 11,722 के हैं और licence Apache-2.0 दर्ज है। इसके पीछे peer-reviewed paper है।",
   "use": "यह course का बार-बार लौटने वाला text corpus है: Sanskrit वाला हिस्सा makemore, tokenizer और mini-GPT वाले projects में, और Sanskrit-English जोड़े LoRA translation वाले project में काम आते हैं। पहली बार load करके splits के आकार और कुछ नमूने खुद देख लीजिए।",
-  "caveat": "English वाला हिस्सा M. N. Dutt के 19वीं सदी के translations हैं, इसलिए भाषा पुरानी है। अब तक के सबसे अच्छे published models भी सिर्फ़ 7-8 BLEU तक पहुँचे हैं, इसलिए translation से उम्मीद उसी हिसाब से रखिए। OCR और alignment की गड़बड़ियाँ होने की संभावना है।",
+  "caveat": "एक line वाला load_dataset अब शायद न चले: इस dataset में पुराने ढंग की loading script है, और datasets library ने version 4.0 से ऐसी scripts का support हटा दिया है। Error आए तो page के Files हिस्से से CSV files सीधे लीजिए, जैसे train.sn.csv (Sanskrit) और train.en.csv (English) (दिसंबर 2026 तक)। English वाला हिस्सा M. N. Dutt के 19वीं सदी के translations हैं, इसलिए भाषा पुरानी है। अब तक के सबसे अच्छे published models भी सिर्फ़ 7-8 BLEU तक पहुँचे हैं, इसलिए translation से उम्मीद उसी हिसाब से रखिए। OCR और alignment की गड़बड़ियाँ होने की संभावना है।",
   "urlConcern": ""
  },
  {
@@ -122,7 +122,7 @@
   "level": "intermediate",
   "what": "GitHub पर रखी एक मुफ़्त किताब: लगभग 250 lines का Sanskrit GPT, code-point और akshara tokenization की तुलना करने वाला Devanagari tokenizer, data की सफ़ाई, नए सिरे से बनाया गया modern model और ईमानदार testing।",
   "use": "Tokenizer और mini-GPT वाले projects में इसे साथी की तरह पढ़िए (supplement के तौर पर लगभग 5-8 घंटे, अनुमान)। Devanagari की ख़ास दिक़्क़तों, जैसे orphaned vowel signs (अकेली छूट गई मात्राएँ), पर यही एक walkthrough मिला है।",
-  "caveat": "हर chapter पर 'Draft' लिखा है और यह एक ही लेखक का 2026 का project है; कोई स्वतंत्र community review नहीं मिला, यानी इसकी साख अभी साबित नहीं है। इसे Karpathy के साथ supplement की तरह इस्तेमाल कीजिए, मुख्य रास्ते की तरह कभी नहीं।",
+  "caveat": "ज़्यादातर chapters पर 'Draft' लिखा है और कुछ अभी सिर्फ़ 'Outline' हैं (दिसंबर 2026 तक)। यह एक ही लेखक का 2026 का project है; कोई स्वतंत्र community review नहीं मिला, यानी इसकी साख अभी साबित नहीं है। इसे Karpathy के साथ supplement की तरह इस्तेमाल कीजिए, मुख्य रास्ते की तरह कभी नहीं।",
   "urlConcern": ""
  },
  {
