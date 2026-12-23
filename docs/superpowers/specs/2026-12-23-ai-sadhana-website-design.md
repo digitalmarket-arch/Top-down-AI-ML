@@ -143,18 +143,26 @@ server's `guide` (topic `pages`) and `describe_capabilities` (with types) for `d
 Those pages win over this section where they differ.
 
 - Entry file `site/index.html`; every other file is loaded by relative path; no server code.
-- Scripts: only the page's own files (everything is vendored; no CDN). Stylesheets may come from
-  `fonts.googleapis.com`, fonts from `fonts.gstatic.com`. Images only `data:` or `blob:`. No `fetch`, XHR or
-  WebSocket to another host: all data is the page's own JSON files.
+- Scripts: only the page's own files. The platform would also allow a few CDNs; this site uses none, so that it
+  also runs from a plain file server (everything is vendored). Stylesheets may come from `fonts.googleapis.com`,
+  fonts from `fonts.gstatic.com`. Images only `data:` or `blob:`. No `fetch`, XHR or WebSocket to another host:
+  all data is the page's own JSON files.
 - Refused in the sandbox: `alert`, `confirm`, `prompt`, `window.print`, downloads started by the page, clipboard
   reads, camera, microphone, service workers. Confirmations are in-page dialogs. External links are plain
-  `<a href target="_blank" rel="noopener">`. `navigator.clipboard.writeText` only inside a click handler.
+  `<a href>` elements, which the host opens outside the page; `window.open` fails for most viewers and is not
+  used. The existing code adds `target="_blank" rel="noopener"`: the post-publish list checks that a resource
+  link opens, and the attributes go if it does not. `navigator.clipboard.writeText` only inside a click handler,
+  with the refusal caught.
+- `index.html` keeps its `<meta name="claude:search">` right after `<title>` (two to four plain sentences, under
+  600 characters, on what the page is); correct it when the page changes what it is.
 - `localStorage` may be missing or throw, and is not for state that must last. It is a cache here.
 - A new published version reloads open pages; `window.claude.hot` keeps UI state (already used in `app.js`).
 - Hash routes: only letters, digits and hyphens after `#`. Reserved by the host: `settings`, `sidebar`,
   `customize`, `upgrade`, `downloads`, `comment-*`.
 - Limits: 16 MiB per page file, 256 files per publish call, 32 MiB per file, 64 MiB in all.
-- Capabilities are reached only with `await claude.use(name)`: it may return `null` and may take a minute.
+- Capabilities are reached only with `await claude.use(name)`: it resolves later, never during the script's
+  first run, with the capability or with `null`, and `null` can take more than a minute. The object it gives is
+  frozen. Permission prompts, rate limits and refusals arrive on the calls, never from `use()`.
 
 The site must also run from any static file server with no `window.claude`: local mode, with a visible notice.
 
@@ -247,11 +255,16 @@ sync.js   initSync() → Promise<void>      status() → 'local' | 'saving' | 's
 ```
 
 1. `initSync()` runs after the first render. `db = await cap('db')`, `user = await cap('user')`. Either one
-   `null`: status `local`, and Settings plus the rail say "सिर्फ़ इस browser में सहेजा जा रहा है"।
+   `null`: status `local`, and Settings plus the rail say "सिर्फ़ इस browser में सहेजा जा रहा है"। A capability
+   that answers after `cap`'s timeout is still used: `caps.js` keeps the pending promise and `initSync` starts
+   over when it resolves with a capability.
 2. Documents live at `data/users/<await user.id()>/<docId>`, one database document per store document.
-3. Read every document of that collection and wait for an answer from the server. A cached answer that finds
-   nothing proves nothing. **No write happens before this read has succeeded.** On failure: status `error`,
-   retry with backoff (5 s, 15 s, 60 s, then every 60 s) and on the `online` event.
+3. Read every document of that collection (`db.collection('data/users/' + id)`: three segments name a
+   collection, four a document) and wait for an answer from the server. A snapshot has `exists` (a boolean, not
+   a method), `data()` (frozen: copy before changing) and `metadata.fromCache`; a collection's snapshot has
+   `docs`. Nothing found with `fromCache` true proves nothing. **No write happens before this read has
+   succeeded.** A read that has not answered within 10 seconds counts as failed. On failure: status `error`,
+   retry with backoff (5 s, 15 s, 60 s, then every 60 s) and on the `online` event; the page is never reloaded.
 4. `meta` is merged first. Reset rule: `t = max(local resetAt, remote meta.reset.at)`; `prune(doc, t)` on both
    copies. Then per document: `merged = merge(local, remote)`; `adopt(id, merged)` when it differs from the local copy
    (`stable()`); queue a write when it differs from the remote copy. Local documents the server lacks are queued.
@@ -264,8 +277,9 @@ sync.js   initSync() → Promise<void>      status() → 'local' | 'saving' | 's
 8. A document larger than the size cap in the capability's types is not sent: status `error` with the reason,
    data stays local.
 
-**Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`; when the
-capability is missing, a read-only text area with the JSON and a Copy button. Import takes a `.json` file or pasted
+**Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`, called
+from the button's click; when the capability is missing or the save is refused (the viewer may decline it), a
+read-only text area with the JSON and a Copy button. Import takes a `.json` file or pasted
 text. `importAll(data)` merges it (newer record wins) and returns the number of documents read; it throws on a
 file that is not a backup of this site. After a reset, records of the backup that are older than the reset are
 re-dated to the time of the import, so a backup made before "erase everything" comes back whole and the reset
@@ -477,8 +491,10 @@ Labs are built with the phase that first needs them: six for the first release.
   terms in English), the five rules restated as instructions (ask what the learner tried; hints and questions
   before explanations; never a finished solution or full code; ask for a prediction before any code is run), and
   the module's title, outcomes and concept one-liners. Quiz answers, model answers and rubrics are never sent.
-- Replies stream in through `onText`; `signal` backs a Stop button. The conversation lives in memory only and
-  the page says so; each reply has `Copy` and `डायरी में जोड़िए`.
+- Replies stream in through `onText({ text })`, where `text` is the whole answer so far (assign it, do not
+  append); `signal` (a new `AbortController` per call) backs a Stop button. Calls pass `cache: false` and never
+  `modelTier: 'quick'`. A call rejects with `{ code, message }`. The conversation lives in memory only and the
+  page says so; each reply has `Copy` and `डायरी में जोड़िए`.
 - Two pure functions carry the rules: `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
   `buildMessages(m, history, question) → messages`.
 - In a checkpoint module the tab shows only: "यह checkpoint बिना AI के है। गुरु यहाँ बंद है; अटकें तो अपनी

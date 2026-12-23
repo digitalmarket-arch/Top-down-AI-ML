@@ -567,7 +567,7 @@ test('the conversation ends on the question', () => {
 
 - [ ] **Step 4: Write the flow `tutor`**
 
-Without `window.claude`: `#m-p1m1-tutor` shows `.contract` with five rules and `.prompts` with as many items as `m.tutorPrompts`, each with a Copy button; there is no `#tu-input`. With `claude` set to a fake whose `use('sample')` returns a function that calls `onText` with `नम`, then `नमस्ते`, and resolves `{ text: 'नमस्ते', truncated: false }`: type into `#tu-input`, click `#tu-send`: `.msg.me` holds the question and `.msg.ai` holds `नमस्ते`. With a fake that rejects with `rate_limited`: a message appears and `#tu-send` is disabled.
+Without `window.claude`: `#m-p1m1-tutor` shows `.contract` with five rules and `.prompts` with as many items as `m.tutorPrompts`, each with a Copy button; there is no `#tu-input`. With `claude` set to a fake whose `use('sample')` resolves a function that calls `opts.onText({ text: 'नम', delta: 'नम' })`, then `opts.onText({ text: 'नमस्ते', delta: 'स्ते' })`, and resolves `{ text: 'नमस्ते', truncated: false }`: type into `#tu-input`, click `#tu-send`: `.msg.me` holds the question and `.msg.ai` holds exactly `नमस्ते` (the whole text is assigned, not appended); the fake records that `opts.cache` was `false`. With a fake that rejects with `{ code: 'rate_limited', message: 'x' }`: a message appears and `#tu-send` is disabled. With `{ code: 'not_granted' }`: the chat is removed and the prompts stay.
 
 - [ ] **Step 5: Run it, see it fail, write `renderTutor` (B8), run and see it pass**
 
@@ -586,11 +586,11 @@ git commit -m "Add the tutor: rules, ready prompts and the in-page chat"
 
 **Interfaces:**
 - Consumes: `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types. Three facts about them: `adopt()` does not mark a document for upload, so sync compares the merged document with the server's copy (`stable()`) to decide whether to write; `meta` is merged before any other document, and `prune(doc, resetAt())` follows every merge; merging is last-writer-wins on device clocks.
-- Produces: `cap(name, ms = 60000) → Promise<capability | null>`; `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `retry()`; `bus` event `sync` with the status.
+- Produces: `cap(name, ms = 60000) → Promise<capability | null>` (a capability that answers later is still handed to `initSync`, B4 step 1); `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `retry()`; `bus` event `sync` with the status.
 
 - [ ] **Step 1: Read the capability documentation**
 
-Call `guide` (topic `pages`) and `describe_capabilities` for `db` and `user` with types. Where they differ from B4, follow them and correct B4 in the same commit. Write `tests/fake-db.mjs` with the same method names and snapshot shapes as the real `db` (frozen data, a `fromCache` flag), plus test controls: `fake.delay(ms)`, `fake.failNext(n)`, `fake.cacheOnlyFirst()`, `fake.writes` (a log), `fake.remoteSet(docId, data)` (a change from another device).
+Call `guide` (topic `pages`) and `describe_capabilities` for `db` and `user` with types. Where they differ from B4, follow them and correct B4 in the same commit. Write `tests/fake-db.mjs` with the same method names and snapshot shapes as the real `db` (`snap.exists` as a boolean, `snap.data()` frozen, `snap.metadata.fromCache`, `docs` on a collection snapshot), plus test controls: `fake.delay(ms)`, `fake.failNext(n)`, `fake.cacheOnlyFirst()`, `fake.writes` (a log), `fake.remoteSet(docId, data)` (a change from another device).
 
 - [ ] **Step 2: Write `tests/sync.test.mjs`**
 
@@ -598,6 +598,7 @@ One test per line; each builds a `world()` and a fake database:
 
 ```js
 test('no host', ...)                      // cap resolves null → status 'local'; fake.writes is empty
+test('a late capability is still used', ...)         // use() answers after cap's timeout → 'local' first, then sync runs
 test('no write before the first server read', ...)   // local change during a delayed read → fake.writes empty until the read resolves
 test('a cached empty answer is not trusted', ...)    // cacheOnlyFirst → no document is written as new
 test('both sides are merged', ...)        // local has step s1, remote has s2 → store has both; the write holds both
@@ -607,7 +608,7 @@ test('offline on both sides', ...)        // devices A and B each tick a differe
 test('an empty device erases nothing', ...)          // B has no own cards and calls deleteOwnCard('x'); after sync A still has its cards
 test('a reset reaches a stale device', ...)          // remote meta.reset.at newer than B's records → after sync B has none of them
 test('frozen snapshot data never breaks a later change', ...)  // adopt from the fake, then setStep → no throw
-test('read never answers', ...)           // the read hangs → status 'saving' then 'error' after the timer; the site data is untouched
+test('read never answers', ...)           // the read hangs → status 'saving', then 'error' after 10 s; the site data is untouched
 test('failure then retry', ...)           // failNext(2) → 'error', timers advance 5 s then 15 s → 'synced'
 test('one write in flight per document', ...)        // three quick changes → writes to that document never overlap; the last holds all three
 test('dirty documents survive a reload', ...)        // change, reload before the debounce → the write is sent after initSync
@@ -828,7 +829,7 @@ git commit -m "Accessibility, visual and loading-time pass"
 - Modify: `tools/authoring/published-ids.json`
 
 **Interfaces:**
-- Consumes: the artifact server tools `guide`, `publish_files`, `declare_capabilities`, `read_declaration`, `list_files`, `db_list`.
+- Consumes: the artifact server tools `guide`, `publish_files`, `declare_capabilities`, `read_declaration`, `list_files`, `db_usage`.
 - Produces: a private artifact titled "AI साधना" and its link.
 
 - [ ] **Step 1: Final checks**
@@ -846,7 +847,7 @@ Run: `node tools/check-ids.mjs --write`, commit `published-ids.json`.
 
 - [ ] **Step 4: Post-publish check with the owner**
 
-Give the owner the link and ask them, in Hinglish, to do four things and say what they see: open the page; tick the first step of the first module and wait for "सहेजा गया"; open the same link on their phone and see the tick; ask the tutor one question. After the tick, `db_list` shows a `prog-p0m1` document for one user. Fix anything that fails and republish with `slug` and `base_version` (call `list_files` first).
+Give the owner the link and ask them, in Hinglish, to do five things and say what they see: open the page; tick the first step of the first module and wait for "सहेजा गया"; open the same link on their phone and see the tick; ask the tutor one question; open one resource link (if it does not open, remove `target="_blank"` from the external links, B1). The tick showing on the phone is the proof that sync works: a learner's documents are private even from the owner's tools, so `db_list` may show nothing; `db_usage` shows whether the database has taken data. Fix anything that fails and republish with `slug` and `base_version` (call `list_files` first).
 
 - [ ] **Step 5: Commit and push**
 
