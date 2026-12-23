@@ -80,7 +80,7 @@ const walk = (size) => ({
   viewport: { ...size, height: size.width === 390 ? 640 : size.height }, // a low window, as with a keyboard on the screen
   async run(page, t) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const route of [...ROUTES, '#m-p1m1', '#m-p1m1-steps', '#m-p1m1-concepts', '#m-p1m1-rebuild', '#m-p2m1', '#lab-first-model']) {
+    for (const route of [...ROUTES, '#m-p1m1', '#m-p1m1-steps', '#m-p1m1-concepts', '#m-p1m1-math', '#m-p1m1-quiz', '#m-p1m1-cards', '#m-p1m1-rebuild', '#m-p1m1-tutor', '#m-p2m1', '#lab-first-model']) {
       await t.go(route);
       const wrong = [];
       for (const key of ['Tab', 'Shift+Tab']) {
@@ -90,6 +90,7 @@ const walk = (size) => ({
           const saw = await look(page);
           if (saw === null) break;
           if (saw) wrong.push(`${key}: ${saw}`);
+          if (i % 100 === 99) t.ok(true, 'the walk goes on'); // a long list takes longer than the runner waits for a sign of life
         }
         const missed = await page.evaluate(() => {
           const { all, met } = window.__walk;

@@ -273,8 +273,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .stage > header p { margin: 0 0 0 auto; font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .stage > .what { color: var(--ink-2); font-size: 16px; margin: 0 0 6px; max-width: 64ch; }
 .steps { margin: 0; padding: 0; list-style: none; }
-.step { border-top: 1px solid var(--line); scroll-margin-top: 12px; }
-@media (max-width: 900px) { .step { scroll-margin-top: 64px; } } /* clear of the top bar */
+.step { border-top: 1px solid var(--line); scroll-margin: 12px 0 24px; }
 .step:first-child { border-top: 0; }
 .step-h { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 13px 0; }
 .check { appearance: none; -webkit-appearance: none; width: 30px; height: 30px; margin: 1px 0 0; border: 2px solid var(--ink); border-radius: 3px; background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: none; }
@@ -290,8 +289,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .step-x svg { transition: transform 0.2s; }
 .step[data-open="1"] .step-x svg { transform: rotate(180deg); }
 .step-b { padding: 2px 0 20px 46px; }
-.step { scroll-margin: 12px 0 24px; }
-@media (max-width: 900px) { .step { scroll-margin: 66px 0 96px; } } /* clear of the bars of the narrow layout */
 .step-b .when { border-left: 4px solid var(--mor); padding: 2px 0 2px 14px; max-width: 70ch; }
 .step-b .lab-open { margin-top: 16px; }
 .step-end { margin-top: 18px; }
@@ -333,7 +330,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .q .qt { font-size: 19px; font-weight: 550; line-height: 1.6; margin: 2px 0 12px; }
 .q, .score { scroll-margin-top: 80px; }
 .q:focus, .why:focus, .score:focus { outline: none; }
-@media (max-width: 900px) { .q :is(button, input, textarea, a, pre), .qend .btn { scroll-margin: 72px 0 96px; } } /* a focused control stays clear of the bars of the narrow layout */
 .q > .codewrap { max-width: 760px; }
 .q code, .q pre, .q .mono, .ans-row input, .ans-row textarea { font-variant-ligatures: none; } /* >= must look like the two keys the learner types */
 .quiz-intro .note { margin-top: 22px; }
@@ -544,7 +540,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
    between them. The scroll margins above are for the wide layout, which has no bars, and would come on top. */
 @media (max-width: 900px) {
   html { scroll-padding: 72px 0 96px; }
-  .q, .score, .why, .gloss-letter, .msg { scroll-margin: 0; }
+  .step, .q, .score, .why, .gloss-letter, .msg { scroll-margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
