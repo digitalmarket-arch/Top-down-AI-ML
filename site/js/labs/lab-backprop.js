@@ -146,6 +146,8 @@ export function tellProbe(graph, inputs, id, known) {
   };
 }
 
+/** What tanh is. It stands beside the second graph from the start: whoever goes to the end at once has to meet it too. */
+export const TANH = 'tanh किसी भी number को −1 और 1 के बीच ले आता है। 0 से जितना दूर जाएँ, उसकी रेखा उतनी सपाट होती जाती है, यानी n बदलने पर o उतना ही कम बदलता है।';
 /** What the tanh of the second graph lets through on the way back. */
 export function tellSlope(values) {
   const through = 1 / Math.cosh(values.n) ** 2;
@@ -287,8 +289,8 @@ export function mount(root, ctx) {
     checked.textContent = p.sum;
     about.textContent = !forwardDone() ? `${out} निकल आए, तब यहाँ देख सकेंगे कि ${pick} को ज़रा हिलाने पर ${out} सच में कितना हिलता है।`
       : s.pushed ? p.line : `इससे पता चलेगा कि ${out} सच में कितना बदलता है, और gradient ने कितना कहा था।`;
-    flat.hidden = !(s.key === 'neuron' && known.grads.has('n'));
-    flat.textContent = flat.hidden ? '' : tellSlope(values);
+    flat.hidden = s.key !== 'neuron';
+    flat.textContent = flat.hidden ? '' : known.grads.has('n') ? `${TANH} ${tellSlope(values)}` : TANH;
 
     clear(rows).append(...steps(graph).filter((v) => v.pass === 'back').map(({ id, from }, i) => {
       const on = known.grads.has(id), parts = on ? tellStep(graph, inputs, graph.nodes.length + 2 + i).parts : null;
