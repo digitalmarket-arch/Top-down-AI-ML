@@ -1,5 +1,4 @@
-// The line that offers a comment on the page: at the foot of every tab of a module, and in Settings. The platform shows
-// it by taking `hidden` off its tag <claude-comment>.
+// The line that offers a comment on the page: at the foot of every tab of a module. The platform shows it by taking `hidden` off its tag <claude-comment>.
 const fs = require('fs');
 const path = require('path');
 
@@ -19,7 +18,7 @@ const VIEWER = `
 module.exports = [{
   name: 'comment-none',
   async run(page, t) {
-    for (const hash of [...TABS.map((k) => '#m-p1m1-' + k), '#prefs']) {
+    for (const hash of TABS.map((k) => '#m-p1m1-' + k)) {
       await t.go(hash);
       t.eq([await line(page).count(), await line(page).isVisible()], [1, false], `${hash}: without the viewer the line is not to be seen`);
       t.ok(!(await page.locator('#main').innerText()).includes('comment छोड़ दीजिए'), `${hash}: nor any part of it`);
@@ -57,10 +56,10 @@ module.exports = [{
     await page.keyboard.press('Enter');
     t.eq(await page.evaluate(() => window.__comments), 1, 'and its press arrives at the tag');
 
-    await t.go('#prefs');
-    t.ok(await line(page).isVisible(), 'the same line in Settings');
-    await t.shot('comment-prefs-320');
     await page.evaluate(() => { window.__offer = false; document.querySelector('claude-comment').setAttribute('hidden', ''); });
     t.ok(await line(page).isHidden(), 'when comments are no longer offered the whole line goes');
+
+    await t.go('#prefs');
+    t.eq(await line(page).count(), 0, 'not in Settings, where it would mark no place in a lesson');
   },
 }];

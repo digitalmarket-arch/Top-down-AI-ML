@@ -7,7 +7,6 @@ import { exportAll, importAll, wipeAll, stable, storage } from '../store.js';
 import { cap } from '../caps.js';
 import { status, problem, retry } from '../sync.js';
 import { confirmDialog } from '../ui/dialog.js';
-import { commentLine } from '../ui/comment.js';
 import { applyTheme } from '../app.js';
 import { seg, paceLines, MIN_OPTS, DAY_OPTS, WEEKEND_OPTS } from './home.js';
 
@@ -279,7 +278,6 @@ function about() {
   return section('इस course के बारे में',
     para(`पूरे course में ${totals.modules} modules हैं, लगभग ${fmtHours(totals.hours)} का काम। ${totals.ready < totals.modules ? `अभी इनमें से ${totals.ready} पूरे लिखे जा चुके हैं; बाक़ी जुड़ रहे हैं।` : 'सब पूरे लिखे जा चुके हैं।'} पिछला update: ${fmtDate(built)}।`),
     para('Course का text AI से लिखवाया गया है और फिर जाँचा गया है। इसके बाद भी कहीं ग़लती रह सकती है। ग़लती दिखे तो Claude की chat में module का नाम और ग़लती लिखकर बताइए।'),
-    commentLine(),
     h('div', null, h('claude-share'))); // drawn by the host, where sharing is offered; nothing anywhere else
 }
 

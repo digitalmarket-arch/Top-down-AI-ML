@@ -593,7 +593,7 @@ problem line (B4); `#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset n
 in-page dialog, then `wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a
 last block with the build date, the counts, a plain statement that the course text was written with AI and
 checked, the sentence "ग़लती दिखे तो Claude की chat में module का नाम और ग़लती लिखकर बताइए।" (no `mailto:` link),
-the comment line (B6.9), and the platform's Share control as an empty `<claude-share>` tag: it draws itself where
+and the platform's Share control as an empty `<claude-share>` tag: it draws itself where
 sharing is offered and nothing anywhere else (B12).
 
 **B6.8 Search: `search(el)` in `views/search.js`.** `#sr-q`, debounced 150 ms, query kept in the `ui` key `q`.
@@ -836,7 +836,7 @@ the five capabilities.
 
 `ui: { claims: "all" }` removes the platform's row of Share, Comment and who-is-here, as the platform asks of
 an app. The site draws two of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7), and Comment, as
-a `<claude-comment>` tag around a button, at the foot of every tab of a module and in Settings (B6.9).
+a `<claude-comment>` tag around a button, at the foot of every tab of a module (B6.9). Settings names the chat instead: a comment there would mark no place in a lesson.
 
 **Every later release.** Take the slug from `published.json` (or from `list_artifacts` with
 `query: "AI साधना"`); a publish without `slug` creates a second artifact with an empty database, so it is never

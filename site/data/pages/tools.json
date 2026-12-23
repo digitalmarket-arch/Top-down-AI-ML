@@ -65,7 +65,7 @@
   {
    "type": "note",
    "kind": "info",
-   "text": "पुराने guides demo के लिए Hugging Face Spaces को free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार उसके free account पर अब नए Gradio apps नहीं बनते। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
+   "text": "Hugging Face पर demo app रखने की जगह को Space कहते हैं। पुराने guides इसे पूरी तरह free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार free account पर Gradio से बने apps के लिए सिर्फ़ 2 तक ZeroGPU Spaces मिलते हैं। ZeroGPU यानी ऐसा GPU जो रोज़ बस कुछ मिनट (लगभग 5) मिलता है। इसके लिए email verified और account 30 दिन से पुराना होना चाहिए। बिना Python वाले सादे web pages (static Spaces) free हैं। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
   },
   {
    "type": "h",
@@ -90,7 +90,7 @@
     [
      "1. एक AI plan: [Google AI Plus](res:gemini-guided) या [ChatGPT Go](res:chatgpt-study)",
      "दोनों लगभग ₹399 महीना",
-     "जब AI गुरु की free सीमा बार-बार कम पड़े। एक ही काफ़ी है।"
+     "शुरू में किसी paid plan की ज़रूरत नहीं है। Free सीमा बार-बार कम पड़े, तभी लीजिए; और सिर्फ़ एक, उसी tutor का जिससे आप रोज़ पढ़ते हैं।"
     ],
     [
      "2. [Colab के compute units](res:colab-paid), यानी GPU का prepaid समय",
