@@ -5,6 +5,7 @@
 // keyboard; colours only from ctx.colors() so light and dark both work; text in Hinglish; no animation
 // that starts by itself when ctx.reduced is true.
 import { h, clear, reduceMotion } from '../core.js';
+import { tidy } from '../ui/seg.js';
 
 const TOKENS = ['paper', 'surface', 'ink', 'ink-2', 'line', 'neel', 'mor', 'genda', 'kumkum', 'neel-soft', 'mor-soft', 'genda-soft', 'kumkum-soft', 'code-bg'];
 
@@ -79,7 +80,7 @@ function makeCtx(root, opts) {
       const paint = () => { for (const b of group.children) b.setAttribute('aria-pressed', String(b.dataset.v === String(cur))); };
       for (const [v, text] of options) group.append(h('button', { type: 'button', id: `${id}-${v}`, 'data-v': String(v), text, onclick: () => { cur = v; paint(); if (onchange) onchange(v); } }));
       paint();
-      return { el: h('div', { class: 'lab-choice' }, h('span', { text: label }), group), get value() { return cur; }, set(v) { cur = v; paint(); } };
+      return { el: h('div', { class: 'lab-choice' }, h('span', { text: label }), tidy(group)), get value() { return cur; }, set(v) { cur = v; paint(); } };
     },
     /** A labelled number that you update. Returns { el, set(text) }. */
     readout(label, value = '') {

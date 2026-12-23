@@ -40,10 +40,61 @@ const home = {
   },
 };
 
+// X29
+/** What is wrong with the rows of choices that start with `ids`: [] when every row is full, its cells are equal and each inner line is drawn once. */
+const untidy = (page, ids) => page.evaluate((all) => all.flatMap((id) => {
+  const group = document.getElementById(id).parentElement;
+  const rows = [];
+  for (const b of group.children) { const r = b.getBoundingClientRect(); const row = rows.find((x) => Math.abs(x[0].top - r.top) < 2); const cs = getComputedStyle(b); const cell = { top: r.top, left: r.left, right: r.right, width: r.width, line: [parseFloat(cs.borderRightWidth), parseFloat(cs.borderBottomWidth)] }; if (row) row.push(cell); else rows.push([cell]); }
+  const box = group.getBoundingClientRect();
+  const bad = [];
+  const near = (a, b) => Math.abs(a - b) < 1.5;
+  rows.forEach((row, i) => {
+    if (!near(row[0].left, box.left + 2) || !near(row[row.length - 1].right, box.right - 2)) bad.push(`${id}: row ${i + 1} is not full`);
+    if (rows.length > 1 && (row.length < 2 || !row.every((c) => near(c.width, row[0].width)))) bad.push(`${id}: row ${i + 1} has unequal cells or only one: ${row.map((c) => Math.round(c.width))}`);
+    if (!row.every((c, k) => (c.line[0] > 0) === (k < row.length - 1) && (c.line[1] > 0) === (i < rows.length - 1))) bad.push(`${id}: a line is missing or stray in row ${i + 1}`);
+  });
+  if (box.right > group.parentElement.getBoundingClientRect().right + 1) bad.push(`${id}: wider than its column`);
+  return bad;
+}), ids);
+const choices = {
+  name: 'home-choices',
+  async run(page, t) {
+    const three = (name) => [[30, 'min'], [5, 'days'], [0, 'wk']].map(([v, k]) => `${name}-${k}-${v}`);
+    const settle = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+    for (const [width, reducedMotion] of [[320, 'reduce'], [360, 'reduce'], [320], [360], [390], [768], [901], [1041]]) {
+      await page.emulateMedia({ reducedMotion: reducedMotion || 'no-preference' }); // app.css gives every property a transition there
+      await page.setViewportSize({ width, height: 800 });
+      await t.go('#home');
+      await settle();
+      t.eq(await untidy(page, three('pace')), [], `the calculator at ${width} px`);
+      await page.getByRole('button', { name: START }).click();
+      await settle();
+      t.eq(await untidy(page, three('ob')), [], `the dialog at ${width} px`);
+      await t.shot(`home-choices-${width}`);
+      await page.keyboard.press('Escape');
+      await t.go('#prefs');
+      await settle();
+      t.eq(await untidy(page, [...three('pf'), 'pf-theme-auto']), [], `Settings at ${width} px`);
+      await t.go('#journal');
+      await settle();
+      t.eq(await untidy(page, ['jn-k-note']), [], `the diary at ${width} px`);
+    }
+    await page.setViewportSize({ width: 320, height: 800 });
+    await t.go('#home');
+    await settle();
+    t.eq(await rows(page, '[aria-labelledby="pace-min-l"] button'), 2, 'five choices take two rows on the smallest phone');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await settle();
+    t.eq([await rows(page, '[aria-labelledby="pace-min-l"] button'), await untidy(page, three('pace'))], [1, []], 'and one row again when the window gets wider');
+  },
+};
+
 // V8, V26
 const onboarding = {
   name: 'home-onboarding',
   async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // no gliding: the scroll position is read below
     await t.go('#home');
     await page.click('#pace-min-90'); await page.click('#pace-days-5'); await page.click('#pace-wk-2');
     const start = page.getByRole('button', { name: START });
@@ -138,4 +189,4 @@ const roadmap = {
   },
 };
 
-module.exports = [home, onboarding, onboardingLate, solo, complete, roadmap];
+module.exports = [home, choices, onboarding, onboardingLate, solo, complete, roadmap];

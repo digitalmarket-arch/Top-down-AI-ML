@@ -5,13 +5,17 @@ module.exports = [{
   name: 'router',
   async run(page, t) {
     // V16
-    await t.go('#m-p1m1-about');
-    await scrollTo(page, 1e6);
-    await page.getByRole('link', { name: 'पहला कदम खोलिए' }).evaluate((a) => a.click()); // without scrolling to it first
-    await page.waitForSelector('.steps');
-    await page.waitForTimeout(100);
-    const top = await page.$eval('.mtabs', (el) => el.getBoundingClientRect().top);
-    t.ok(top >= 0 && top < 800, `"पहला कदम खोलिए" shows the tabs and the start of the steps (${Math.round(top)}px)`);
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await t.go('#m-p1m1-about');
+      await page.evaluate(() => import('./js/store.js').then((m) => m.uiSet('open:p1m1', ''))); // no step opened yet: the steps would go back to it
+      await scrollTo(page, 1e6);
+      await page.getByRole('link', { name: 'पहला कदम खोलिए' }).evaluate((a) => a.click()); // without scrolling to it first
+      await page.waitForSelector('.steps');
+      await page.waitForTimeout(100);
+      const [bar, top] = await page.evaluate(() => ['.topbar', '.mtabs'].map((s, i) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(i ? r.top : r.bottom); }));
+      t.ok(top >= bar && top < 200, `"पहला कदम खोलिए" shows the tabs and the start of the steps at ${width} px (${top}px, the top bar ends at ${bar}px)`);
+    }
 
     // V17
     await t.go('#m-p1m1-concepts');
@@ -38,6 +42,29 @@ module.exports = [{
     await page.click('#again');
     await page.waitForFunction((want) => Math.abs(document.getElementById('c-c3').getBoundingClientRect().top - want) < 3, first, { timeout: 2000 }).catch(() => {});
     t.ok(Math.abs(await at() - first) < 3, 'a link to the open address goes to its concept once more');
+  },
+}, {
+  // A press on the tab or menu entry that is open already does nothing: a redraw would end what is under way there.
+  name: 'router-open-link',
+  claude: `window.claude = { use: async (name) => (name !== 'sample' ? null : (input, opts) => new Promise((yes, no) => {
+    window.__answer = 'running';
+    opts.signal.addEventListener('abort', () => { window.__answer = 'stopped'; no({ code: 'cancelled', message: 'x' }); });
+  })) };`,
+  async run(page, t) {
+    await t.go('#m-p1m1-tutor');
+    await page.fill('#tu-input', 'loss क्या है?');
+    await page.click('#tu-send');
+    await page.waitForFunction(() => window.__answer === 'running');
+    await page.click('.mtabs a[aria-current="true"]');
+    await page.waitForTimeout(200);
+    t.eq(await page.evaluate(() => window.__answer), 'running', 'a press on the open tab does not cut off an answer of गुरु');
+    for (const route of ['#review', '#home']) {
+      await t.go(route);
+      await page.evaluate(() => { document.querySelector('#main > *').dataset.mark = '1'; });
+      await page.click(`.rail a[href="${route}"]`);
+      await page.waitForTimeout(200);
+      t.eq(await page.locator('#main > [data-mark]').count(), 1, `${route}: a press on the open entry of the menu does not start the page again`);
+    }
   },
 }, {
   name: 'router-popover',

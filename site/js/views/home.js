@@ -4,6 +4,7 @@ import { course, STAGES, settings, setSettings, forecast, remaining, mod } from 
 import { uiGet, uiSet } from '../store.js';
 import { mountLab } from '../labs/kit.js';
 import { openModal } from '../ui/dialog.js';
+import { tidy } from '../ui/seg.js';
 
 export function seg(id, label, options, value, onPick) {
   const wrap = h('div', { class: 'field' }, h('span', { id: id + '-l', text: label }));
@@ -11,7 +12,7 @@ export function seg(id, label, options, value, onPick) {
   for (const [v, text] of options) {
     group.append(h('button', { type: 'button', id: `${id}-${v}`, 'aria-pressed': String(v === value), text, onclick: () => { for (const b of group.children) b.setAttribute('aria-pressed', String(b.id === `${id}-${v}`)); onPick(v); } }));
   }
-  wrap.append(group);
+  wrap.append(tidy(group));
   return wrap;
 }
 

@@ -143,6 +143,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .seg button:last-child { border-right: 0; border-radius: 0 2px 2px 0; }
 @media (max-width: 480px) { .seg button { padding-inline: 8px; } } /* five choices in one row on a phone */
 .seg button:focus-visible { z-index: 1; } /* its ring lies over the neighbours */
+/* Choices that do not fit in one row (ui/seg.js): full rows of equal cells, each line between them drawn once. */
+.seg, .seg button { transition-property: none; } /* it is measured while it changes; the rule for reduced motion below would have it still on its way */
+.seg[data-grid] { width: 100%; }
+.seg[data-grid] button { flex: 1 1 0; min-width: 0; padding-inline: 4px; border-radius: 0; overflow-wrap: anywhere; }
+.seg[data-grid="2"] button { flex-basis: 40%; }
+.seg[data-grid="3"] button { flex-basis: 30%; }
+.seg[data-grid="2"] button:nth-child(2n), .seg[data-grid="3"] button:nth-child(3n) { border-right: 0; }
+.seg[data-grid="2"] button:nth-child(-n + 2), .seg[data-grid="3"] button:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; font-weight: 600; line-height: 1.7; color: var(--ink-2); white-space: nowrap; }
 .chip.ok { border-color: var(--mor); color: var(--mor); }
@@ -280,7 +288,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .aifree { color: var(--kumkum); font-weight: 650; }
 .concept { border-top: 1px solid var(--line); padding: 18px 0 22px; }
 .concept:first-of-type { border-top: 4px solid var(--ink); }
-@media (max-width: 900px) { .concept { scroll-margin-top: 58px; } }
 .concept h3 { font-weight: 750; font-size: 23px; line-height: 1.4; }
 .concept h3 small { font-weight: 500; font-size: 16px; color: var(--ink-2); margin-left: 8px; }
 .concept .one { font-size: 18.5px; font-weight: 550; margin: 4px 0 12px; max-width: 64ch; }
@@ -382,7 +389,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .rate button[data-g="1"] { border-color: var(--kumkum); }
 .rate button[data-g="3"] { border-color: var(--mor); }
 .flash .prog { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: var(--ink-2); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .flash { scroll-margin: 72px 0 96px; } } /* clear of the bars of the narrow layout */
 .flash [tabindex="-1"]:focus { outline: none; } /* focus rests here for the reading order; it is no control */
 .flash .act { margin-top: 18px; }
 .flash .hint { margin: 12px 0 0; }
@@ -501,6 +507,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .tutor .form p { margin: 0; }
 #tu-input::placeholder { color: var(--ink-2); opacity: 1; }
 .contract { margin: 0; padding-left: 1.3em; font-size: 16.5px; }
+
+/* The narrow layout has a bar at the top and one at the bottom. Whatever is scrolled to, also by the keyboard, stops
+   between them. The scroll margins above are for the wide layout, which has no bars, and would come on top. */
+@media (max-width: 900px) {
+  html { scroll-padding: 72px 0 96px; }
+  .q, .score, .why, .gloss-letter, .msg { scroll-margin: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

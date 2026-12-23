@@ -158,12 +158,50 @@ const refreshCounts = debounce(() => {
   for (const el of $$('[data-count="review"]')) { el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); }
 }, 120);
 
+/** How far down the bar of the narrow layout covers the page; 0 in the wide layout, which has none. */
+const barEnd = () => $('.topbar').getBoundingClientRect().bottom;
+const scrollNow = (top) => window.scrollTo({ top, left: 0, behavior: 'instant' });
+
+/** Where the page stands: `y`, and the step or concept at the top of the screen, for what is above it can change its height. */
+function place() {
+  const end = barEnd();
+  const el = $$('.step, .concept', main).find((x) => x.getBoundingClientRect().bottom > end);
+  const top = el ? el.getBoundingClientRect().top : Infinity;
+  return top < window.innerHeight ? { y: window.scrollY, id: el.id, top } : { y: window.scrollY };
+}
+let hold = new AbortController(); // what `holdAt` set up last; an abort lets the page go
 /**
- * Draw the page of the address. `restoreY`: draw the open page again and keep it at that scroll position.
+ * Bring the page to a `place` and hold it there: a view may scroll by itself in the next frame, and a lab arrives
+ * after its page and makes it longer. The learner's own hand ends it, and so does the next render.
+ */
+function holdAt({ y, id, top }) {
+  const mine = hold = new AbortController();
+  const { signal } = mine;
+  const back = () => {
+    const el = id && document.getElementById(id);
+    if (!el) { scrollNow(y); return; }
+    const now = el.getBoundingClientRect();
+    // A step that was open and is closed now may be too short to reach down from where it began.
+    scrollNow(window.scrollY + now.top - (top + now.height > barEnd() ? top : barEnd()));
+  };
+  const size = new ResizeObserver(back);
+  signal.addEventListener('abort', () => size.disconnect());
+  for (const hand of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(hand, () => mine.abort(), { capture: true, passive: true, signal });
+  setTimeout(() => mine.abort(), 10000);
+  back();
+  size.observe(main);
+  // Without gliding until the view has had its frame: a glide that has begun moves the page a little even when it is stopped.
+  root.style.scrollBehavior = 'auto';
+  requestAnimationFrame(() => { if (!signal.aborted) back(); root.style.scrollBehavior = ''; });
+}
+
+/**
+ * Draw the page of the address. `at`: draw the open page again and keep it at that place (see `place`).
  * The file of a view can arrive after the learner has moved on: such a late render leaves the page alone.
  */
-async function render(restoreY) {
+async function render(at) {
   const mine = ++turn;
+  hold.abort();
   const route = parse(location.hash);
   const key = route.view + ':' + (route.id || '');
   const sameView = key === current.key;
@@ -188,13 +226,12 @@ async function render(restoreY) {
   // A view may have put the focus on something of its own. When the site opens, the focus stays where the browser has it.
   if (!sameView && !first && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
 
-  const to = (top) => window.scrollTo({ top, left: 0, behavior: 'instant' });
-  if (typeof restoreY === 'number') to(restoreY);
+  if (at) holdAt(at);
   else if (route.at && document.getElementById('c-' + route.at)) { /* a named concept: the view has scrolled to it */ }
-  else if (!sameView) to(0);
-  else { const strip = $('.mtabs', main); if (strip && strip.getBoundingClientRect().top < 0) strip.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+  else if (!sameView) scrollNow(0);
+  else { const strip = $('.mtabs', main); if (strip && strip.getBoundingClientRect().top < barEnd()) strip.scrollIntoView({ block: 'start', behavior: 'instant' }); }
 }
-export const rerender = () => render(window.scrollY);
+export const rerender = () => render(place());
 
 function errorPage(e) {
   const again = () => { current.key = 'again'; render(); }; // as a new page: from its top, with the focus on it
@@ -238,10 +275,11 @@ async function start(saved) {
   loadResources().catch(() => {});
   if (saved && saved.hash && saved.hash !== location.hash) location.hash = saved.hash;
   window.addEventListener('hashchange', () => render());
-  // A link to the address that is already open changes no hash; it draws the page again, so that it leads to its place once more.
+  // A link to the open address changes no hash and does nothing. One that names a concept must lead to it once more, so
+  // the page is drawn again; for the others that would only cut off an answer of गुरु or a Revision session.
   document.addEventListener('click', (e) => {
     const link = e.target.closest && e.target.closest('a[href^="#"]');
-    if (link && link.getAttribute('href') === location.hash && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey) render();
+    if (link && link.getAttribute('href') === location.hash && parse(location.hash).at && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey) render();
   });
   bus.on('data', (id) => {
     refreshCounts();
@@ -251,7 +289,7 @@ async function start(saved) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
   bus.on('onboard', openOnboarding);
   refreshCounts();
-  await render(saved && typeof saved.y === 'number' ? saved.y : undefined);
+  await render(saved && typeof saved.y === 'number' ? { y: saved.y } : undefined);
   setInterval(checkDay, 60000);
   document.addEventListener('visibilitychange', checkDay);
 

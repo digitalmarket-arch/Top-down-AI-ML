@@ -275,6 +275,78 @@ const newDay = {
   },
 };
 
+// X3, "at the same place", with the page gliding as it does for most learners
+const newDayPlace = {
+  name: 'shell-day-place',
+  async run(page, t) {
+    const START = new Date('2026-12-24T01:00:00').getTime();
+    const DAY = 24 * 3600e3;
+    await page.clock.install({ time: START });
+    const where = (sel) => page.evaluate((s) => Math.round(s ? document.querySelector(s).getBoundingClientRect().top : window.scrollY), sel);
+    let night = 0;
+    /** Scroll until `sel` stands at `top` (without `sel`: to that scroll position), let the day change, and see where it stands. */
+    const over = async (sel, top) => {
+      await page.clock.pauseAt(START + night * DAY + 3600e3 * 1.9);
+      await page.evaluate(([s, y]) => { document.activeElement.blur(); window.scrollTo({ top: s ? window.scrollY + document.querySelector(s).getBoundingClientRect().top - y : y, behavior: 'instant' }); document.querySelector('#main > *').dataset.mark = '1'; }, [sel, top]);
+      await page.waitForTimeout(100);
+      await page.clock.fastForward('10:00');
+      await page.waitForFunction(() => !document.querySelector('#main > [data-mark]') && document.querySelector('#main .steps, #main .lab canvas'), null, { polling: 100 });
+      for (let i = 0; i < 10; i++) { await page.clock.runFor(100); await page.waitForTimeout(40); } // time for a glide, and for the lab
+      const got = await where(sel);
+      await page.clock.resume();
+      night++;
+      return got;
+    };
+    const near = (a, b) => Math.abs(a - b) <= 2;
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await t.go('#m-p1m1-steps');
+      await page.click('#st-s8 .step-t');
+      await page.click('#st-s6 .step-t'); // the last one opened: the view goes there when it is drawn
+      let y = await over('#st-s12', 329);
+      t.ok(near(y, 329), `${width} px: the steps stay where they are, not at the last opened one (step 12 at ${y}px)`);
+      y = await over('#st-s6', -100);
+      t.ok(near(y, -100), `${width} px: also in the middle of the open step (${y}px)`);
+      await t.go('#lab-first-model');
+      await page.waitForSelector('.lab canvas');
+      y = await over('', 400);
+      t.ok(near(y, 400), `${width} px: a lab page stays too, although its lab arrives later (${y}px)`);
+    }
+  },
+};
+
+// The bars of the narrow layout lie over the page: what the keyboard reaches must not stop behind them.
+const covered = {
+  name: 'shell-focus',
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [width, height, route, key] of [[320, 640, '#home', 'Tab'], [390, 844, '#home', 'Tab'], [390, 844, '#home', 'Shift+Tab'], [390, 844, '#roadmap', 'Tab'], [390, 844, '#roadmap', 'Shift+Tab']]) {
+      await page.setViewportSize({ width, height });
+      await t.go(route);
+      if (route === '#home') await page.waitForSelector('.hero-lab button');
+      const n = await page.evaluate((back) => {
+        const all = [...document.querySelectorAll('#main a, #main button')].filter((el) => el.getClientRects().length);
+        all[back ? all.length - 1 : 0].focus();
+        return all.length;
+      }, key !== 'Tab');
+      const behind = [];
+      for (let i = 1; i < n; i++) {
+        await page.keyboard.press(key);
+        const bad = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el.closest('#main') || el.id === 'main') return '';
+          const r = el.getBoundingClientRect();
+          const [top, bottom] = [document.querySelector('.topbar').getBoundingClientRect().bottom, document.querySelector('.tabs-bottom').getBoundingClientRect().top];
+          return r.top < top || r.bottom > bottom ? `${el.id || el.textContent.slice(0, 20)}: ${Math.round(r.top)} to ${Math.round(r.bottom)}, free ${top} to ${Math.round(bottom)}` : '';
+        });
+        if (bad) behind.push(bad);
+      }
+      t.ok(n > 15, `${route} has controls to go through (${n})`);
+      t.eq(behind, [], `${route} at ${width} px with ${key}: no focused control is behind a bar`);
+    }
+  },
+};
+
 // X25: the "और" sheet of the narrow layout
 const more = {
   name: 'shell-more',
@@ -312,4 +384,4 @@ const more = {
   },
 };
 
-module.exports = [shell, slowFonts, missingFile, errorPage, ownFocus, theme, hostTheme, newDay, more];
+module.exports = [shell, slowFonts, missingFile, errorPage, ownFocus, theme, hostTheme, newDay, newDayPlace, covered, more];

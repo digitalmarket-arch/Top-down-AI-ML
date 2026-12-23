@@ -200,6 +200,7 @@ The site must also run from any static file server with no `window.claude`: loca
 | `site/js/labs/kit.js` | exists | lab toolkit |
 | `site/js/plan.js` | new | pure time model (B5) |
 | `site/js/quizlogic.js` | new | pure grading helpers (B6.1) |
+| `site/js/ui/seg.js` | new | `tidy(group)`: a row of choices that does not fit becomes full rows of equal cells |
 | `site/js/ui/dialog.js` | new | `confirmDialog({ title, body, okLabel, danger, word }) → Promise<boolean>`: the in-page replacement for `confirm()` |
 | `site/js/caps.js` | new | the only file that calls `claude.use` |
 | `site/js/sync.js` | new | sync with the artifact's database (B4) |
@@ -590,7 +591,12 @@ query: a line on what can be searched; nothing found: "कुछ नहीं �
 - Everything that lies over the page (questions, the pace dialog, the "और" sheet) goes through `openModal` in
   `ui/dialog.js`: focus kept inside and given back, Escape or a press and release on the scrim closes it, the page
   behind does not scroll.
-- A click on a link to the address that is already open draws the page again.
+- A click on a link to the address that is already open does nothing, unless the address names a concept: then the
+  page is drawn again, so that it leads to the concept once more. (For any other page a redraw would cut off an
+  answer of गुरु or start a Revision session again.)
+- Narrow layout: whatever is scrolled to, by a link or by the keyboard, stops clear of the top and the bottom bar
+  (`scroll-padding` on `html`).
+- A row of choices (`.seg`) that does not fit in one row becomes full rows of equal cells (`tidy` in `ui/seg.js`).
 - A single concept has an address of its own, `#m-<id>-concepts-<concept id>` (`route.at`). The concepts tab opens
   with that concept at the top of the screen and the focus on its heading; the router leaves scroll and focus
   alone. An id the module does not have opens the tab as without it. Every link that means one concept (glossary
