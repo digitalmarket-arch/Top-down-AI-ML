@@ -30,6 +30,11 @@ const wrote = (words, value, msg) => {
   const v = Number(words.replace(/[,₹%]/g, '').replace('−', '-')), nd = (words.split('.')[1] || '').length;
   assert.ok(words !== '' && Math.abs(v - value) <= 0.5 * 10 ** -nd + 1e-9, `${words} should be ${value}: ${msg}`);
 };
+/** The same for a number that carries “≈” where it was rounded to 0 or 1: it must be near, and not it. */
+const wroteNear = (words, value, msg) => {
+  wrote(words.replace('≈', ''), value, msg);
+  if (words.startsWith('≈')) assert.ok(Number(words.replace('≈', '').replace('−', '-')) !== value || Math.abs(value) === 1, msg);
+};
 /** The groups of `re` in `text`; the test fails if it does not match. */
 const read = (text, re, msg) => { const g = text.match(re); assert.ok(g, `${re} not found: ${msg}`); return g.slice(1); };
 
@@ -698,6 +703,116 @@ const CHECKS = {
     const mixed = tellElbow({ ...best, 5: stuck[5] }, best);
     assert.match(mixed, /k = 5 .*ख़राब शुरुआत/);
     assert.doesNotMatch(mixed, /के बाद/);
+  },
+
+  'lab-backprop'(m, f, { STEP, num, steps, reached, tellStep, meaning, tellProbe, tellSlope, isStart }) {
+    assert.equal(STEP, 0.01);
+    for (const name of ['chain', 'neuron']) {
+      const graph = m.GRAPHS[name], values = m.forward(graph, f[name].in);
+      near(values, { ...f[name].in, ...f[name].forward }, 1e-6, `${name}: values`);
+      near(m.backward(graph, values), f[name].grad, 1e-6, `${name}: gradients`);
+      assert.deepEqual(Object.keys(values).sort(), Object.keys(f[name].grad).sort(), `${name}: a value and a gradient for every box`);
+      assert.deepEqual(graph.start, f[name].in, `${name}: opens with the numbers of the fixture`);
+    }
+    // Every gradient against a small change of its input, over many inputs; a box that feeds two others adds both ways up.
+    const rand = rng(5);
+    for (const graph of Object.values(m.GRAPHS)) for (let i = 0; i < 200; i++) {
+      const inputs = Object.fromEntries(graph.inputs.map((id) => [id, 4 * rand() - 2]));
+      const grads = m.backward(graph, m.forward(graph, inputs));
+      for (const id of graph.inputs) {
+        const at = (e) => m.forward(graph, { ...inputs, [id]: inputs[id] + e })[graph.out];
+        near(grads[id], (at(1e-5) - at(-1e-5)) / 2e-5, 1e-6, `d${graph.out}/d${id}`);
+      }
+    }
+    const twice = { inputs: ['a'], out: 's', nodes: [{ id: 'b', op: 'add', from: ['a', 'a'] }, { id: 's', op: 'add', from: ['b', 'a'] }] };
+    assert.deepEqual(m.backward(twice, m.forward(twice, { a: 5 })), { a: 3, b: 1, s: 1 });
+
+    // Numbers as the page writes them: exact in the first graph, and never a plain 0 or 1 for what is only near it.
+    assert.deepEqual([-6, 0, -0, 1087.125, -0.5, 1 / 3, 0.0004, -0.0004, 1e-14, 0.99999, -0.99999, 0.1 + 0.2].map(num), ['−6', '0', '0', '1,087.125', '−0.5', '0.333', '≈0', '≈0', '≈0', '≈1', '≈−1', '0.3']);
+
+    // The steps: every box with an operation once forward; then the last box, and each arrow once backward.
+    const order = (graph) => steps(graph).map((s) => (s.pass === 'back' ? `${s.id}<${s.from}` : s.pass === 'seed' ? `${s.id}=1` : s.id));
+    assert.deepEqual(order(m.GRAPHS.chain), ['e', 'd', 'L', 'L=1', 'd<L', 'f<L', 'e<d', 'c<d', 'a<e', 'b<e']);
+    assert.deepEqual(order(m.GRAPHS.neuron), ['n', 'o', 'o=1', 'n<o', 'x1<n', 'w1<n', 'x2<n', 'w2<n', 'b<n']);
+
+    // Every sentence at every step, over many inputs: its numbers are read back and multiplied here.
+    const N = '(≈?−?[\\d,.]*\\d)', back = (words) => Number(words.replace(/[≈,]/g, '').replace('−', '-'));
+    const many = (graph) => [graph.start, ...Array.from({ length: 60 }, () => Object.fromEntries(graph.inputs.map((id) => { const [lo, hi] = graph.range(id); return [id, Math.round(2 * (lo + (hi - lo) * rand())) / 2]; })))];
+    for (const [name, graph] of Object.entries(m.GRAPHS)) for (const inputs of many(graph)) {
+      const values = m.forward(graph, inputs), grads = m.backward(graph, values), all = steps(graph);
+      for (let at = 0; at <= all.length; at++) {
+        const said = tellStep(graph, inputs, at), msg = `${name} ${JSON.stringify(inputs)}, step ${at}: ${JSON.stringify(said)}`;
+        assert.doesNotMatch(JSON.stringify(said), /NaN|undefined|Infinity|[^\w]-\d|\+ −|× −/, msg);
+        const step = all[at - 1], known = reached(graph, at);
+        assert.equal(known.values.size, graph.inputs.length + Math.min(at, graph.nodes.length), msg);
+        assert.equal(known.grads.size, Math.max(0, at - graph.nodes.length), msg);
+        if (!step) { assert.equal(said.parts, null, msg); continue; }
+        if (step.pass === 'forward') {
+          assert.match(said.title, new RegExp(`^Forward pass, कदम\\s${at}/${graph.nodes.length}: ${step.id} `), msg);
+          near(back(read(said.sum, new RegExp(`= ${N}$`), msg)[0]), values[step.id], 0.0011, msg);
+          continue;
+        }
+        assert.match(said.title, new RegExp(`^Backward pass, कदम\\s${at - graph.nodes.length}/${all.length - graph.nodes.length}: ${step.id} `), msg);
+        if (step.pass === 'seed') { assert.equal(grads[step.id], 1); continue; }
+        // upstream × local = the gradient that goes on, and why the local one is what it is.
+        const [up, local, out] = said.parts, node = graph.nodes.find((n) => n.id === step.from);
+        assert.ok(up.why.includes(`${step.from} का gradient`) && out.why.includes(`${step.id} का gradient`), msg);
+        wroteNear(up.text, grads[step.from], msg);
+        wroteNear(out.text, grads[step.id], msg);
+        const k = node.from.indexOf(step.id), partner = node.op === 'mul' ? node.from[1 - k] : node.op === 'neuron' && k < 4 ? node.from[k ^ 1] : null;
+        if (partner) { wroteNear(local.text, values[partner], msg); assert.ok(local.why.includes(`${partner} का value`), msg); }
+        else if (node.op === 'tanh') { near(grads.n, 1 - values.o ** 2, 1e-9, msg); wroteNear(local.text, grads.n, msg); assert.ok(local.why.includes('1 − o²'), msg); }
+        else { assert.equal(local.text, '1', msg); assert.match(local.why, /जोड़ में हमेशा 1/, msg); }
+      }
+      for (const id of [...graph.inputs, ...graph.nodes.map((n) => n.id)]) {
+        const text = meaning(id, grads[id], graph.out), g = grads[id], msg = `${name} ${id} ${g}: ${text}`;
+        assert.ok(text.startsWith(`${id} थोड़ा बढ़े, तो ${graph.out} `), msg);
+        if (Math.abs(g) < 0.0005) assert.match(text, g === 0 ? /नहीं बदलेगा/ : /लगभग नहीं बदलेगा/, msg);
+        else {
+          const [way, by] = read(text, /(बढ़ेगा|घटेगा): .*0\.01 .* ([\d.,]+) (?:बढ़ेगा|घटेगा)/, msg);
+          assert.equal(way === 'बढ़ेगा', g > 0, msg);
+          near(Number(by.replace(/,/g, '')), 0.01 * Math.abs(g), 0.0000051, msg);
+        }
+      }
+      // The push by 0.01: what really happened against what the gradient had promised.
+      for (const id of graph.inputs) {
+        const p = tellProbe(graph, inputs, id, true), msg = `${name} ${JSON.stringify(inputs)}, ${id}: ${JSON.stringify(p)}`;
+        near([p.real, p.promise], [m.forward(graph, { ...inputs, [id]: inputs[id] + 0.01 })[graph.out] - values[graph.out], 0.01 * grads[id]], 1e-9, msg);
+        assert.doesNotMatch(p.sum + p.line, /NaN|undefined|-\d/, msg);
+        if (name === 'chain') { near(p.real, p.promise, 1e-9, 'only products and sums: the promise is kept exactly'); assert.match(p.line, /ठीक बराबर/, msg); }
+        else {
+          assert.equal(/ठीक बराबर/.test(p.line), grads[id] === 0, msg);
+          const [real, promise] = [/सच में बदला: (.+)/, /कहा था: .* = (.+)$/].map((re) => read(p.sum, re, msg)[0]);
+          if (/ज़रा-सा फ़र्क/.test(p.line)) assert.notEqual(real, promise, `a difference is only named where it shows: ${msg}`);
+          else assert.equal(real, promise, msg);
+        }
+        assert.doesNotMatch(tellProbe(graph, inputs, id, false).sum, /Gradient ने कहा/, 'no promise from a gradient that is not there yet');
+      }
+    }
+    // What tanh lets through: called flat only where it is.
+    const neuron = m.GRAPHS.neuron;
+    for (let b = -10; b <= 10; b += 0.5) {
+      const values = m.forward(neuron, { ...neuron.start, b }), through = 1 - values.o ** 2, text = tellSlope(values);
+      assert.equal(/vanishing gradient/.test(text), through < 0.01, `n ${values.n}: ${text}`);
+      wroteNear(read(text, new RegExp(`n = ${N}`), text)[0], values.n, text);
+      const seen = tellStep(neuron, { ...neuron.start, b }, 4).parts;
+      assert.equal(seen[2].text === '≈0', through < 0.0005, 'a tiny gradient is not written as 0');
+      assert.notEqual(seen[2].text, '0');
+    }
+
+    // “इसे आज़माइए”. 1: at the start all four inputs keep their promise, and the numbers differ.
+    const chain = m.GRAPHS.chain;
+    assert.deepEqual(chain.inputs.map((id) => tellProbe(chain, chain.start, id, true).real.toFixed(4)), ['0.0600', '-0.0400', '-0.0200', '0.0400']);
+    // 2: b = 10 instead of 6.88: next to nothing arrives at w1, with the same x1.
+    const w1 = (b) => m.backward(neuron, m.forward(neuron, { ...neuron.start, b })).w1;
+    assert.ok(w1(neuron.start.b) > 0.999 && Math.abs(w1(10)) < 0.005, `${w1(neuron.start.b)}, ${w1(10)}`);
+    assert.match(tellSlope(m.forward(neuron, { ...neuron.start, b: 10 })), /vanishing gradient/);
+    // 3: with f = 0 only f itself still has a gradient.
+    const zero = m.backward(chain, m.forward(chain, { ...chain.start, f: 0 }));
+    assert.deepEqual(chain.inputs.map((id) => zero[id] || 0), [0, 0, 0, 4]);
+
+    assert.ok(isStart(chain, { ...chain.start }, 0));
+    assert.ok(!isStart(chain, { ...chain.start }, 1) && !isStart(chain, { ...chain.start, a: 3 }, 0));
   },
 };
 

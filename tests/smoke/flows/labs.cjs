@@ -606,4 +606,84 @@ const kmeans = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, loading];
+const backprop = {
+  name: 'labs-backprop',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-backprop');
+    await page.locator('#lbp-next').waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const boxes = () => page.locator('.lab-graph > :is(div, button)').evaluateAll((els) => els.map((el) => [...el.children].slice(1).map((c) => c.textContent).join(' ').trim()).join(' | '));
+    const parts = () => page.locator('.lab-pass b').allTextContents();
+    const off = (sel) => page.locator(sel).getAttribute('aria-disabled');
+
+    // By keyboard, forward and backward, one step at a time.
+    t.eq([await boxes(), await off('#lbp-push'), await page.locator('#lbp-back').isVisible()], ['2 | −3 | ? | 10 | ? | −2 | ?', 'true', false], 'opens with the inputs alone');
+    await page.focus('#lbp-next');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+    t.eq(await boxes(), '2 | −3 | −6 | 10 | 4 | −2 | −8', 'all the values');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    t.eq([await title(), await parts()], ['Backward pass, कदम\u00a03/7: f का gradient', ['1', '4', '4']], 'upstream times local');
+    t.eq(await boxes(), '2 | −3 | −6 | 10 | 4 −2 | −2 4 | −8 1', 'only the boxes that were reached have a gradient');
+    t.ok((await hidden(page))[0].includes('f थोड़ा बढ़े, तो L बढ़ेगा'), 'each step is read out');
+    // A push before its gradient is there promises nothing; the promise follows with the gradient.
+    await page.click('#lbp-push');
+    const check = page.locator('.lab .lab-out');
+    t.eq(await check.textContent(), 'a को 0.01 बढ़ाया\nL सच में बदला: +0.06', 'what really happened');
+    await page.click('#lbp-end');
+    t.eq([await boxes(), await off('#lbp-next')], ['2 6 | −3 −4 | −6 −2 | 10 −2 | 4 −2 | −2 4 | −8 1', 'true'], 'at the end');
+    t.ok((await check.textContent()).endsWith('Gradient ने कहा था: 0.01 × 6 = +0.06'), await check.textContent());
+    t.eq(await page.locator('.lab-back tbody tr').last().innerText(), 'e → b\t−2\t2\t−4', 'the table has every sum');
+
+    // The graph, its slider and the button fit on a phone together; so do the steps and the graph.
+    const room = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, steps: box('.lab-graph').bottom - box('#lbp-next').top, tries: box('#lbp-push').bottom - box('.lab-graph').top };
+    });
+    t.ok(room.steps <= room.room && room.tries <= room.room, `390 x 664: ${JSON.stringify(room)}`);
+
+    // f = 0: only f itself keeps a gradient. The numbers follow the slider at once, and the old check is gone.
+    await page.click('#lbp-box-f');
+    await slide(page, '#lbp-value', 0);
+    t.eq([await boxes(), await readouts(page)], ['2 0 | −3 0 | −6 0 | 10 0 | 4 0 | 0 4 | 0 1', ['0', '4', '0']], 'f = 0');
+    t.ok(!await check.isVisible(), 'the old check is gone');
+    await page.click('#lbp-end');
+    t.eq(await boxes(), '2 | −3 | ? | 10 | ? | 0 | ?', 'from the first step again, with the changed input');
+    await page.click('#lbp-back');
+    t.eq([await boxes(), await page.locator('#lbp-back').isVisible(), await page.evaluate(() => document.activeElement.id)], ['2 | −3 | ? | 10 | ? | −2 | ?', false, 'lbp-next'], 'back to the start');
+
+    // The neuron, and what is left of its gradients far out.
+    await page.click('#lbp-graph-neuron');
+    await page.click('#lbp-end');
+    t.ok((await boxes()).startsWith('2 −1.5 | −3 1 | 0 0.5 | 1 0 | 6.881 0.5 | 0.881 0.5'), await boxes());
+    await page.click('#lbp-box-b');
+    t.ok((await page.locator('label[for="lbp-value"]').textContent()).includes('6.881'), 'the slider says the number itself');
+    await slide(page, '#lbp-value', 10);
+    t.ok((await boxes()).startsWith('2 −0.004 | −3 0.003 |'), await boxes());
+    t.ok((await lab(page).innerText()).includes('vanishing gradient'), 'and it is named');
+    await slide(page, '#lbp-value', -10);
+    t.ok((await boxes()).includes('≈0'), `near 0, not 0: ${await boxes()}`);
+    await page.click('#lbp-graph-chain');
+    t.eq(await boxes(), '2 | −3 | ? | 10 | ? | −2 | ?', 'the other graph has kept its place');
+
+    // Arrows from top to bottom on a phone, from left to right on a wide page; no box covers another.
+    for (const width of [320, 390, 1280]) for (const graph of ['chain', 'neuron']) {
+      await page.setViewportSize({ width, height: 664 });
+      await page.click(`#lbp-graph-${graph}`);
+      await page.waitForTimeout(100);
+      const seen = await page.locator('.lab-graph > :is(div, button)').evaluateAll((els) => {
+        const r = els.map((el) => el.getBoundingClientRect());
+        const cut = els.filter((el) => [...el.children].some((c) => c.scrollWidth > c.clientWidth + 1)).length;
+        const over = r.some((p, i) => r.some((q, j) => i < j && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1));
+        return { cut, over, down: r.at(-1).top > r[0].bottom && r.at(-1).left < r[0].right };
+      });
+      t.eq(seen, { cut: 0, over: false, down: width < 700 }, `${graph} at ${width} px`);
+      t.eq(await page.locator('.lab-graph path').count(), 6, `${graph} at ${width} px: its arrows`);
+    }
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, loading];
