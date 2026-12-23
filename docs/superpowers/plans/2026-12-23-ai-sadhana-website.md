@@ -1,0 +1,880 @@
+# AI साधना Website Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Finish, test and publish the AI साधना learning site with the content of Phase 0 and 1, then extend it one phase at a time.
+
+**Architecture:** Plain ES modules with no build step, published as a multi-file Claude artifact. Course content is JSON checked by scripts. Learner data is a set of mergeable documents, cached in `localStorage` and synced to the artifact's per-user database. Every duration and date comes from one pure time model that mirrors a Python reference.
+
+**Tech Stack:** HTML, CSS, JavaScript (ES2022 modules, no framework); KaTeX 0.16 (vendored); Node 22 test runner; Playwright with the pre-installed Chromium; Python 3 with NumPy for content tools; Claude artifact capabilities `db`, `user`, `sample`, `downloads`.
+
+**Spec:** `docs/superpowers/specs/2026-12-23-ai-sadhana-website-design.md` (Part B is the contract; B-numbers below refer to it). Companion: `docs/superpowers/specs/2026-12-23-site-code-reference.md` (every existing function, DOM contract and CSS class; "reference" below).
+
+## Global Constraints
+
+- No framework, no build step, no new runtime dependency, nothing loaded from a CDN. Test-only packages go in `tools/package.json`.
+- Only `site/js/caps.js` calls `claude.use`. No file reads `window.claude.db`.
+- Never: `alert`, `confirm`, `prompt`, `window.print`, a service worker, a download started by the page, `fetch` to another host, an image that is not `data:` or `blob:`.
+- Hash routes use letters, digits and hyphens. Never `settings`, `sidebar`, `customize`, `upgrade`, `downloads`, `comment-*`.
+- DOM is built with `h()` from `core.js`. Data never reaches `innerHTML`.
+- Interface text is Hinglish under the voice rules of `tools/authoring/GUIDE.md`: आप, short sentences, no hype, no emoji, no exclamation marks, `।` as the full stop. Digits are Latin; money as `₹1,50,000`; dates as `23 दिसंबर 2026`.
+- A stored shape, an id, a route or the time model changes only together with the spec.
+- Published ids (module, step, concept, card, quiz question) never change and are never reused.
+- Time model: `GAPS = [2, 7, 30, 90]`, `QUIZ_GAP = 7`, `QUIZ_REPEAT = 15`, `DAILY_FIXED = 15`, `WEEKLY_REVIEW = 30`, `REBUILD_CAP = 45`, `MIN_DAY = 10`.
+- Input caps: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000, own card side 600.
+- Works from 320 px wide; every control usable by keyboard with a visible focus ring; text contrast at least 4.5 to 1 in both themes; `prefers-reduced-motion` respected.
+- Git: commit on the session's working branch after every task; no pull request unless the owner asks; no model name in commits, code or published files.
+- Tools that spend the owner's credits or reach their other accounts (vidIQ, Canva, Figma, Gmail, Drive, Hugging Face, Ahrefs) are not used.
+- The owner is a beginner who reads Hinglish: every message to them is in simple Hinglish, with jargon explained.
+
+## Review Focus
+
+Conditions the spec implies and a learner will meet, most likely first. Each is pinned to a test in the task that owns the code.
+
+1. **Phone and laptop used on the same day before either has synced.** Expected: no tick, rating or minute is lost. Test `offline on both sides` in Task 12.
+2. **Every written module is finished and the next one is not written yet.** Expected: Today says so and offers revision; forecasts still work. Tests `[D09]` in Task 2 and flow `today-nothing-written` in Task 13.
+3. **`localStorage` throws, or the database never answers.** Expected: the site stays usable and says where data is being kept. Tests `no host`, `read never answers` in Task 12; flow `storage-blocked` in Task 13.
+4. **A content fix removes or reorders steps or cards after progress exists.** Expected: progress on the remaining ids is intact and counts are right; a removed published id fails the build. Tests `[D07]` in Task 2 and `check-ids` in Task 15.
+5. **Numbers typed the Indian way in a quiz** (`१,५०,०००`, `80 तस्वीरें`, `20%`). Expected: graded as the number meant. Test `parseNumber` in Task 4.
+
+## File Map
+
+```
+site/js/plan.js            new   Task 3     pure time model
+site/js/quizlogic.js       new   Task 4     pure grading helpers
+site/js/caps.js            new   Task 1, 12 claude.use wrapper
+site/js/sync.js            new   Task 1, 12 database sync
+site/js/views/quiz.js      new   Task 4     tutor.js Task 11 · review.js Task 5 · journal.js Task 6
+site/js/views/library.js   new   Task 7     pages.js Task 8 · prefs.js Task 9 · search.js Task 10
+site/js/labs/lab-*.js      new   Task 14 (six), Task 19 (eleven)
+site/data/pages/*.json     new   Task 8
+site/data/modules/*.json   new   Task 15 (nine), Task 19 (fifty-two)
+site/js/store.js, course.js, core.js, app.js, views/home.js, today.js, module.js, roadmap.js, css/app.css   modify   Tasks 2, 3, 13
+tools/build-index.mjs      modify Task 2, 7  tools/validate.mjs modify Task 8  tools/check-ids.mjs new Task 15
+tests/*.test.mjs           plan, quizlogic, store, labs, sync, search, tutor new; course, srs exist
+tests/smoke/run.cjs, tests/smoke/flows/*.cjs   new   Task 1 onward
+```
+
+Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12 and 13 need 4 to 11. Tasks 14, 15 and 16 are independent of each other and of 4 to 13. Tasks 17 and 18 come last.
+
+---
+
+### Task 1: Test harness and a shell that boots
+
+**Files:**
+- Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
+- Modify: `.gitignore` (add `tests/smoke/shots/`)
+
+**Interfaces:**
+- Consumes: the view contract and the list of expected exports in the reference, sections 1 and 5.
+- Produces:
+  - `npm test` = `node --test tests/`; `npm run smoke` = `node tests/smoke/run.cjs`; `npm run check` = `node tools/validate.mjs && node tools/validate-resources.mjs`.
+  - `node tests/smoke/run.cjs [--only <flow,...>] [--shots]`: serves `site/` on a free local port; runs every `tests/smoke/flows/*.cjs`; exits 1 with a list of failures.
+  - A flow file: `module.exports = { name, state, claude, run }`. `state` is an object of `localStorage` keys set before the page loads; `claude` is an optional script source that defines `window.claude` before the page loads; `run(page, t)` drives the page. `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it.
+  - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `cap(name, ms = 60000)` (resolves `null`).
+
+- [ ] **Step 1: Pre-flight**
+
+Read spec Part B, the reference and `tools/authoring/GUIDE.md`. Then:
+
+Run: `cd tools && npm ci && cd .. && node tests/srs.test.mjs && node tools/validate.mjs && node tools/build-index.mjs && node tests/course.test.mjs | head -3`
+Expected: the FSRS test reports 22,400 matching values; `validate` reports 0 failing files; the index builds; `course.test.mjs` reports failed assertions (the known defects of Task 2).
+
+- [ ] **Step 2: Write `tests/smoke/run.cjs` and the flow `boot`**
+
+`boot` visits, at 390×844 and 1280×800, in light and dark (`data-theme` on `<html>`): `#home`, `#today`, `#roadmap`, `#review`, `#labs`, `#resources`, `#glossary`, `#method`, `#tools`, `#journal`, `#prefs`, `#search`, `#m-p1m1` and its tabs `about steps concepts math quiz cards rebuild tutor`, `#m-p2m1`, `#lab-first-model`. For each: `t.ok(!(await page.$('#boot')), 'booted')`, `t.ok(await page.$('#main h1'), 'has a title')`, and with `--shots` a screenshot `tests/smoke/shots/<route>-<width>-<theme>.png`. Chromium: `require('playwright').chromium.launch()`.
+
+- [ ] **Step 3: Run it and see it fail**
+
+Run: `node tests/smoke/run.cjs --only boot`
+Expected: FAIL on the first route, `#boot` still present (the view files do not exist).
+
+- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js` and `sync.js`**
+
+- [ ] **Step 5: Run it and see it pass**
+
+Run: `node tests/smoke/run.cjs --only boot`
+Expected: PASS, 23 routes × 2 widths × 2 themes.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add package.json .gitignore tests/smoke site/js
+git commit -m "Add the smoke test harness and placeholders so the shell boots"
+```
+
+### Task 2: Store and course-logic defects
+
+**Files:**
+- Modify: `site/js/store.js`, `site/js/course.js`, `site/js/core.js`, `tools/build-index.mjs`
+- Create: `tests/store.test.mjs`
+- Test: `tests/course.test.mjs` (exists: 34 scenarios; the assertions labelled `[D01]` to `[D12]` fail today), `tests/shim.mjs` (exists: clock, storage and fetch shim; `world()` gives a fresh copy of the site modules)
+
+**Interfaces:**
+- Consumes: `world()`, `makeStorage()`, `clock` from `tests/shim.mjs`.
+- Produces:
+  - `merge(a, b)`: unchanged signature. No `u` key below the document root. The result shares no object with either input.
+  - `importAll(data, { restamp = false } = {}) → { docs, changed }`: `changed` counts documents whose `stable()` form differs after the import; with `restamp` every imported record gets `u = now` before the merge.
+  - `exportAll()` returns a deep copy.
+  - `act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards, u }` where `dev` is `uiGet('dev')`, created once with `uid()`; `activity(day)` sums over devices.
+  - `index.json`: `modules[id].cardIds` (ids of the module's cards, written modules only); `totals.coreHours` = 457.
+  - `currentModule()`: the first module in `order()` that is not done, written or not. `nextSteps()` stops at the first unwritten module that is not done.
+  - `remaining(mid) → minutes`, `rebuildMinutes(mid) → minutes` (B5).
+
+Rules for each defect (ids as in spec B14):
+
+| id | rule after the fix |
+|---|---|
+| D01 | `merge` writes `u` at the root only; readers of maps (`rebuilds`, `quizAttempts`, `ownCards`, `journalEntries`) skip values that are not objects |
+| D02 | `store.js` listens to the `storage` event and merges another tab's write into memory (then `bus.emit('data', id)`); before writing a document it merges what is in storage |
+| D03 | `importAll` reports `changed`; `restamp` restores a backup older than a reset |
+| D04 | done minutes of a module are scaled: `hours * 60 * minDone / minTotal`; `remaining(mid) = round(hours * 60 * (1 - minDone / minTotal))`, `hours * 60` with nothing ticked |
+| D05 | `merge`, `adopt` and `exportAll` copy; a frozen input never ends up inside the store |
+| D06 | accepted: a study day runs 03:00 to 03:00 by the clock offset in force; India has no summer time. Delete the `[D06]` assertions; add one comment line at `dayKey` |
+| D07 | `cardCounts` counts stored card states only for ids in `cardIds` |
+| D08 | activity is kept per device and summed |
+| D09 | as in Produces |
+| D10 | closed by Task 3; mark its assertion `todo` until then |
+| D11 | the `ui` object is written on `pagehide`; `wipeAll` writes the emptied `ui` at once |
+| D12 | `coreHours` counts the sprints inside phases p0 to p4 |
+| V3 | a rebuild logged on the day the first rebuild was finished is part of the first rebuild: repeats count only with `day > first` |
+| V9 | `fmtMin(115)` is `1 घंटा 55 मिनट` |
+| V14 | `tools/build-index.mjs` maps a raw resource `kind` into the vocabulary: `video course` → `course`, `single video` → `video`, `project` → `code`, `reference` → `docs` |
+
+- [ ] **Step 1: Write `tests/store.test.mjs`**
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world, makeStorage } from './shim.mjs';
+
+test('merge keeps maps free of u below the root', async () => {
+  const { store } = await world();
+  const m = store.merge({ u: 1, steps: { a: { d: 1, u: 1 } } }, { u: 2, steps: { b: { d: 1, u: 2 } } });
+  assert.deepEqual(Object.keys(m.steps).sort(), ['a', 'b']);
+  assert.equal(m.u, 2);
+});
+test('an empty map never beats a map with records', async () => {
+  const { store } = await world();
+  assert.equal(store.merge({ u: 5, steps: {} }, { u: 1, steps: { s1: { d: 1, u: 9 } } }).steps.s1.d, 1);
+});
+test('merge shares nothing with its inputs', async () => {
+  const { store } = await world();
+  const remote = Object.freeze({ u: 3, steps: Object.freeze({ s1: Object.freeze({ d: 1, u: 3 }) }) });
+  const m = store.merge({ u: 1 }, remote);
+  m.steps.s2 = { d: 1, u: 4 };
+  assert.equal(Object.keys(remote.steps).length, 1);
+});
+test('import reports what changed, and restamp restores after a reset', async () => {
+  const { store, course } = await world();
+  course.setStep('p1m1', 's1', true);
+  const backup = store.exportAll();
+  assert.deepEqual(store.importAll(backup), { docs: Object.keys(backup.docs).length, changed: 0 });
+  store.wipeAll();
+  assert.equal(store.importAll(backup).changed, 0);
+  assert.ok(store.importAll(backup, { restamp: true }).changed > 0);
+  assert.equal(course.stepDone('p1m1', 's1'), true);
+});
+test('two tabs keep each other\'s ticks', async () => {
+  const shared = makeStorage();
+  const a = await world({ storage: shared }), b = await world({ storage: shared });
+  a.course.setStep('p1m1', 's1', true); a.flush();
+  b.course.setStep('p1m1', 's2', true); b.flush();
+  const c = await world({ storage: shared });
+  assert.ok(c.course.stepDone('p1m1', 's1') && c.course.stepDone('p1m1', 's2'));
+});
+```
+
+Adapt the option names (`storage`, `flush`) to what `tests/shim.mjs` offers; read its header first.
+
+- [ ] **Step 2: Run both test files and see them fail**
+
+Run: `node --test tests/store.test.mjs; node tests/course.test.mjs | head -3`
+Expected: `store.test.mjs` fails in every test; `course.test.mjs` reports 38 failed assertions.
+
+- [ ] **Step 3: Apply the rules of the table to `store.js`, `course.js`, `core.js`, `tools/build-index.mjs`; update the `[D06]` and `[D08]` assertions as the table says; run `node tools/build-index.mjs`**
+
+- [ ] **Step 4: Run and see them pass**
+
+Run: `node --test tests/store.test.mjs && node tests/course.test.mjs | head -3`
+Expected: `store.test.mjs` passes; `course.test.mjs` reports 0 failed apart from the `[D10]` assertion marked `todo`.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site/js tools/build-index.mjs site/data/index.json tests
+git commit -m "Fix merge, import, two-tab, activity and progress-total defects found by the audit"
+```
+
+### Task 3: Time model
+
+**Files:**
+- Create: `site/js/plan.js`, `tests/plan.test.mjs`
+- Modify: `site/js/course.js` (`weeklyMinutes`, `forecast`, `phaseProgress`, `overall`), `site/js/views/home.js` (`WEEKEND_OPTS`, `paceLines`)
+- Test data: `tests/fixtures/forecast-reference.json` (exists; written by `python3 tools/build-course-plan.py`; keys `order`, `firstPass`, `rebuild`, `paces[]`, `cases[]`)
+
+**Interfaces:**
+- Consumes: `remaining(mid)`, `rebuildMinutes(mid)` from Task 2; `rebuildDue`, `quizDue`.
+- Produces (B5):
+  - `plan.js`: `GAPS`, `QUIZ_GAP`, `QUIZ_REPEAT`, `DAILY_FIXED`, `WEEKLY_REVIEW`, `REBUILD_CAP`, `MIN_DAY`, `rebuildEstimate(hours) → minutes`, `dayBudget(d, minutes, days, weekend) → minutes`, `weeklyWork(minutes, days, weekend) → minutes`, `simulate({ order, firstPass, rebuild, minutes, days, weekend, due = [] }) → { finish: { [id]: day }, end: day }` with `due` items `{ day, minutes, id, round }`.
+  - `course.js`: `forecast(s = settings(), today = dayKey())` with the shape it has now; `weeklyMinutes(s)` = `weeklyWork(...)`.
+  - `home.js`: `WEEKEND_OPTS = [[0, 'नहीं'], [2, '2 घंटे'], [4, '4 घंटे'], [6, '6 घंटे']]`.
+
+- [ ] **Step 1: Write `tests/plan.test.mjs`**
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { simulate, weeklyWork, rebuildEstimate, dayBudget } from '../site/js/plan.js';
+const ref = JSON.parse(fs.readFileSync(new URL('./fixtures/forecast-reference.json', import.meta.url)));
+
+for (const p of ref.paces) test(`pace ${p.key} reproduces the reference`, () => {
+  const r = simulate({ order: ref.order, firstPass: ref.firstPass, rebuild: ref.rebuild, minutes: p.minutes, days: p.days, weekend: p.weekend });
+  assert.deepEqual(r.finish, p.finish);
+  assert.equal(r.end, p.end);
+  assert.equal(weeklyWork(p.minutes, p.days, p.weekend), p.weeklyMinutes);
+});
+for (const c of ref.cases) test(`case: ${c.name}`, () => {
+  const r = simulate({ order: c.order, firstPass: c.firstPass, rebuild: ref.rebuild, minutes: c.minutes, days: c.days, weekend: c.weekend, due: c.due });
+  assert.deepEqual(r.finish, c.finish);
+  assert.equal(r.end, c.end);
+});
+test('rebuildEstimate', () => assert.deepEqual([3, 4, 5, 6, 20].map(rebuildEstimate), [25, 30, 40, 45, 45]));
+test('dayBudget', () => {
+  assert.equal(dayBudget(0, 60, 7, 0), 45);
+  assert.equal(dayBudget(6, 60, 7, 0), 15);
+  assert.equal(dayBudget(6, 60, 7, 2), 135);
+  assert.equal(dayBudget(5, 60, 5, 0), 0);
+  assert.equal(dayBudget(0, 20, 7, 0), 10);
+});
+```
+
+- [ ] **Step 2: Run it and see it fail**
+
+Run: `node --test tests/plan.test.mjs`
+Expected: FAIL, cannot find `site/js/plan.js`.
+
+- [ ] **Step 3: Write `site/js/plan.js`**
+
+Port `simulate`, `day_budget`, `weekly_work` and `rebuild_estimate` from `tools/build-course-plan.py` line for line. Keep the order of work inside a day: due repeats sorted by due day and then creation order, then first passes. Whole minutes and whole days only; no floating-point division.
+
+- [ ] **Step 4: Run it and see it pass**
+
+Run: `node --test tests/plan.test.mjs`
+Expected: PASS, 4 paces and 4 cases.
+
+- [ ] **Step 5: Wire `course.js` and `home.js` to it (B5), remove the `todo` mark from `[D10]`**
+
+Run: `node tests/course.test.mjs | head -3 && node tests/smoke/run.cjs --only boot`
+Expected: 0 failed; boot passes.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add site/js tests
+git commit -m "Add the time model and use it for every forecast"
+```
+
+### Task 4: Quiz
+
+**Files:**
+- Create: `site/js/quizlogic.js`, `tests/quizlogic.test.mjs`, `tests/smoke/flows/quiz.cjs`
+- Modify: `site/js/views/quiz.js`
+
+**Interfaces:**
+- Consumes: `quizAttempts`, `addQuizAttempt`, `quizDue`, `explainDraft`, `setExplain`, `setStep`, `saveEntry` (course.js); `md`, `inline`, `codeBlock` (md.js); quiz item shapes in `tools/authoring/GUIDE.md`.
+- Produces: `renderQuiz(body, m) → stop function` (sync); `quizlogic.js` exports `parseNumber`, `gradeNumeric`, `normOutput`, `gradePredict`, `gradeExplain`, `optionOrder` exactly as in B6.1. Saved attempt: `{ score, total, wrong: [question ids] }`.
+
+- [ ] **Step 1: Write `tests/quizlogic.test.mjs`**
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseNumber, gradeNumeric, normOutput, gradePredict, gradeExplain, optionOrder } from '../site/js/quizlogic.js';
+
+test('parseNumber', () => {
+  const cases = [['80', 80], ['८०', 80], ['1,50,000', 150000], ['१,५०,०००', 150000], [' 0.2 ', 0.2], ['20%', 20],
+    ['-3.5', -3.5], ['80 तस्वीरें', 80], ['अस्सी', null], ['', null], ['1.2.3', null], ['80 से 20', null]];
+  for (const [text, want] of cases) assert.equal(parseNumber(text), want, text);
+});
+test('gradeNumeric uses the tolerance', () => {
+  assert.equal(gradeNumeric({ answer: 0.67, tolerance: 0.01 }, '0.666'), true);
+  assert.equal(gradeNumeric({ answer: 80, tolerance: 0 }, '81'), false);
+});
+test('gradePredict ignores trailing spaces and blank edges', () => {
+  assert.equal(normOutput('\r\n8 \r\n[1, 2]\n\n'), '8\n[1, 2]');
+  assert.equal(gradePredict({ answer: '8' }, ' 8\n'), false);
+  assert.equal(gradePredict({ answer: '8' }, '8 \n'), true);
+});
+test('gradeExplain needs 60% of the rubric', () => {
+  assert.equal(gradeExplain({ rubric: ['a', 'b', 'c', 'd'] }, [0, 2]), false);
+  assert.equal(gradeExplain({ rubric: ['a', 'b', 'c', 'd'] }, [0, 2, 3]), true);
+});
+test('optionOrder', () => {
+  assert.deepEqual(optionOrder(4, 0), [0, 1, 2, 3]);
+  for (let a = 1; a < 7; a++) assert.deepEqual([...optionOrder(4, a)].sort(), [0, 1, 2, 3]);
+  assert.deepEqual(optionOrder(4, 3), optionOrder(4, 3));
+  assert.ok([1, 2, 3, 4, 5, 6].some((a) => optionOrder(4, a).join() !== '0,1,2,3'));
+});
+```
+
+- [ ] **Step 2: Run it and see it fail** (`node --test tests/quizlogic.test.mjs`: cannot find the module)
+
+- [ ] **Step 3: Write `site/js/quizlogic.js`**
+
+- [ ] **Step 4: Run it and see it pass**
+
+- [ ] **Step 5: Write the flow `quiz`**
+
+Reads `site/data/modules/p1m1.json` for the answers. `t.go('#m-p1m1-quiz')`; assert the text of `#main` does not contain the first question's `why`; click `#qz-start`; answer every question right except the first `mcq`; for `explain` type any text, open the model answer and tick every rubric box; click `#qz-finish`. Assert: `.score` shows `total - 1` and `total`; `t.store('prog-p1m1').quiz` has one attempt with `wrong` equal to that one question id; the module's `quiz` step is ticked. Reload: the intro lists one earlier attempt. Start a second attempt: the options of the first `mcq` are not in file order for at least one question.
+
+- [ ] **Step 6: Run it, see it fail, write `renderQuiz` (B6.1), run it and see it pass**
+
+Run: `node tests/smoke/run.cjs --only quiz`
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add site/js tests
+git commit -m "Add the module quiz with grading, attempts and the delayed repeat"
+```
+
+### Task 5: Revision
+
+**Files:**
+- Modify: `site/js/views/review.js`
+- Create: `tests/smoke/flows/review.cjs`
+
+**Interfaces:**
+- Consumes: `cardCounts`, `buildQueue`, `rateCard`, `dueWork`, `dueDay`, `settings` (course.js); `preview` (srs.js); `fmtIvl`, `relDay` (core.js).
+- Produces: `review(el, route, sameView) → cleanup`. Ids and classes as in B6.3.
+
+- [ ] **Step 1: Write the flow `review`**
+
+State: `srs-p1m1 = { u: 1, on: { u: 1, v: 1 } }`. `t.go('#review')`: `.queues` shows 6 cards (the default daily limit). Click `#rv-show`; the four `.rate button[data-g]` each show an interval text. Rate the first card `1`, the others `3`. After the sixth: the first card comes back with one button `देख लिया` and no rating buttons. Click it: the end summary shows 6 cards and 1 "फिर से". `t.store('srs-p1m1').cards` has 6 entries, each with `due` greater than today's day number. Keyboard: on a fresh state, `Space` shows the answer and `3` rates. With no cards switched on: the page explains how to switch them on and links to `#m-p1m1-cards`.
+
+- [ ] **Step 2: Run it and see it fail** (`node tests/smoke/run.cjs --only review`)
+
+- [ ] **Step 3: Write `review` (B6.3)**
+
+- [ ] **Step 4: Run it and see it pass**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site/js/views/review.js tests/smoke/flows/review.cjs
+git commit -m "Add the revision page: card sessions and due repeats"
+```
+
+### Task 6: Diary
+
+**Files:**
+- Modify: `site/js/views/journal.js`, `site/js/views/today.js` (defect V1), `site/js/views/module.js` (defect V1, rebuild note)
+- Create: `tests/smoke/flows/journal.cjs`
+
+**Interfaces:**
+- Consumes: `journalEntries`, `saveEntry`, `deleteEntry`, `saveOwnCard`, `mod`, `order` (course.js); `uiGet`, `uiSet` (store.js).
+- Produces: `journal(el, route, sameView) → cleanup`; entry kinds `note`, `error`, `weekly` with the field mapping of B6.6; ui keys `jform` (kind to preselect) and `draft:jn`.
+- Defect V1: a draft is cleared from the `ui` object before the redraw that a save triggers.
+
+- [ ] **Step 1: Write the flow `journal`**
+
+`t.go('#journal')`; type into `#jn-text`, click `#jn-save`: the entry is first in `.entries` and `#jn-text` is empty. Switch to the error kind, fill the three fields, save: the entry shows three labelled parts. Click `इसे card बनाइए`, save the card: `t.store('own-cards').cards` has one card. Delete the note: an in-page confirm appears; confirm: the entry is gone and the stored record has `del: 1`. A 4,001-character text is cut to 4,000. `t.go('#today')`: type in `#td-diary`, save: the box is empty and `#journal` lists the text once (defect V1).
+
+- [ ] **Step 2: Run it and see it fail**
+
+- [ ] **Step 3: Write `journal` (B6.6); fix the save order in `today.js` and `module.js`**
+
+- [ ] **Step 4: Run it and see it pass**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site/js tests/smoke/flows/journal.cjs
+git commit -m "Add the diary with error log and weekly review"
+```
+
+### Task 7: Library
+
+**Files:**
+- Modify: `site/js/views/library.js`, `site/js/labs/kit.js` (defect V6), `site/css/app.css` (defect V2), `tools/build-index.mjs` (`checked`)
+- Create: `tests/smoke/flows/library.cjs`
+
+**Interfaces:**
+- Consumes: `loadResources`, `course.index` (`glossary`, `labs`), `currentModule`, `mod` (course.js); `mountLab` (kit.js); resource fields in the reference, section 7.
+- Produces: `resources(el)`, `glossary(el)`, `labs(el)`, `labView(el, route)`, each returning a cleanup. `resources.json` entries carry `checked` (`'YYYY-MM-DD'` or `''`) from `tools/authoring/resource-fixes.json` (`{ <id>: { url?, checked?, note? } }`).
+- Defect V2: `.resrow` and `.inl` are styled wherever they appear. Defect V6: a lab whose file arrives after its root was removed is stopped at once and never mounted.
+
+- [ ] **Step 1: Write the flow `library`**
+
+Reads `site/data/resources.json` and `site/data/index.json` for expected counts. `#resources`: the visible count equals the file's length; choosing the Hinglish language filter shows exactly the entries with `lang === 'hinglish'`; typing a title's first word into `#rs-q` shows that entry; a resource with an empty `url` shows its search phrase and no link; one without `checked` shows "Link अभी जाँचा नहीं गया"। Reload: the filter is still set. `#glossary`: typing `gradient` into `#gl-q` leaves at least one entry and each visible entry contains the word; a letter button scrolls without changing `location.hash`. `#labs`: 17 entries. `#lab-first-model` then at once `#today`, wait one second: no `.lab` element in the document.
+
+- [ ] **Step 2: Run it and see it fail**
+
+- [ ] **Step 3: Write the four views (B6.4); fix V2 and V6; pass `checked` through `tools/build-index.mjs`; rebuild the index**
+
+- [ ] **Step 4: Run it and see it pass**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site tools/build-index.mjs tests/smoke/flows/library.cjs
+git commit -m "Add resources, glossary and labs pages"
+```
+
+### Task 8: Article pages
+
+**Files:**
+- Create: `site/data/pages/method.json`, `site/data/pages/tools.json`, `tests/smoke/flows/pages.cjs`
+- Modify: `site/js/views/pages.js`, `tools/validate.mjs`
+
+**Interfaces:**
+- Consumes: `loadPage(name)` (course.js); `md`, `inline` (md.js); `docs/course-plan.md` sections 4, 5, 6, 12 (method) and 10 (tools).
+- Produces: `article(el, route, name) → cleanup`; page files in the shape of B3; `node tools/validate.mjs` also checks every `site/data/pages/*.json`: required keys, block types `h | md | table | note`, table rows as wide as `head`, `updated` as `YYYY-MM`, every `res:` id present in the registry.
+
+- [ ] **Step 1: Add the page check to `tools/validate.mjs` and run it on a page file with a wrong block type**
+
+Expected: FAIL naming the file and the block.
+
+- [ ] **Step 2: Write `method.json` and `tools.json`**
+
+Rewrite the plan's sections for the site, in the voice rules: no durations or finish dates (link to `#roadmap` and `#prefs` instead); every price with "दिसंबर 2026 तक"; the tools table and the order of paid purchases as `table` blocks; the five tutor rules word for word.
+
+- [ ] **Step 3: Write the flow `pages`**
+
+`#method`: an `h1`, at least five section headings, the five rules as an ordered list. `#tools`: at least one `table` with a header row. Rename a page file in the served copy: the view shows the error note with a retry button, not an empty page.
+
+- [ ] **Step 4: Run, see it fail, write `article` (B6.5), run and see it pass; run `node tools/validate.mjs`**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site tools/validate.mjs tests/smoke/flows/pages.cjs
+git commit -m "Add the method and tools pages"
+```
+
+### Task 9: Settings, backup and reset
+
+**Files:**
+- Modify: `site/js/views/prefs.js`
+- Create: `tests/smoke/flows/prefs.cjs`
+
+**Interfaces:**
+- Consumes: `settings`, `setSettings` (course.js); `paceLines`, `seg`, `MIN_OPTS`, `DAY_OPTS`, `WEEKEND_OPTS` (home.js); `exportAll`, `importAll`, `wipeAll`, `resetAt` (store.js); `applyTheme` (app.js); `cap` (caps.js); `status`, `retry` (sync.js, placeholders until Task 12).
+- Produces: `prefs(el, route, sameView) → cleanup`; ids `#pf-export`, `#pf-import`, `#pf-reset`; an in-page confirm dialog helper `confirmDialog({ title, body, word? }) → Promise<boolean>` exported from `prefs.js` (with `word`, the confirm button stays disabled until that word is typed). Tasks 6 and 13 use it.
+
+- [ ] **Step 1: Write the flow `prefs`**
+
+State: one ticked step in `prog-p1m1`. `#prefs`: choose 2 hours a day; `t.store('meta').settings.minutes` is 120 and the pace lines change. Choose the dark theme: `<html data-theme="dark">`. `#pf-export` (no `downloads` capability in the test): a read-only text area holds JSON with `"app":"ai-sadhana"`. Paste it into the import box, import: the message says nothing changed. `#pf-reset`: the confirm button is disabled until `मिटाओ` is typed; confirm: the step is no longer ticked and `t.store('meta').reset.at` is above 0. Import the same text again: the message says nothing changed and offers restore; restore with the typed word: the step is ticked again. Pasting `{"x":1}` shows "यह AI साधना का backup नहीं लगता।"
+
+- [ ] **Step 2: Run it and see it fail**
+
+- [ ] **Step 3: Write `prefs` (B6.7, B4 Backup)**
+
+- [ ] **Step 4: Run it and see it pass**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site/js/views/prefs.js tests/smoke/flows/prefs.cjs
+git commit -m "Add settings with backup, import and reset"
+```
+
+### Task 10: Search
+
+**Files:**
+- Modify: `site/js/views/search.js`
+- Create: `tests/search.test.mjs`, `tests/smoke/flows/search.cjs`
+
+**Interfaces:**
+- Consumes: `course.index`, `loadResources` (course.js); `norm` (core.js).
+- Produces: `search(el, route, sameView) → cleanup`; pure `find(query, { index, resources }) → [{ key: 'modules' | 'steps' | 'glossary' | 'resources' | 'labs', total, hits: [{ title, sub, href }] }]` with at most 20 hits a group, groups without hits left out.
+
+- [ ] **Step 1: Write `tests/search.test.mjs`**
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { find } from '../site/js/views/search.js';
+const data = { index: JSON.parse(fs.readFileSync('site/data/index.json')), resources: JSON.parse(fs.readFileSync('site/data/resources.json')) };
+
+test('every word must occur; title matches come first', () => {
+  const g = find('gradient descent', data).find((x) => x.key === 'glossary');
+  assert.ok(g && /^gradient descent/i.test(g.hits[0].title));
+});
+test('a module id finds the module', () => assert.equal(find('p4m8', data)[0].hits[0].href, '#m-p4m8'));
+test('case, spacing and Devanagari are handled', () => {
+  assert.deepEqual(find('  TOKEN ', data).map((x) => x.key), find('token', data).map((x) => x.key));
+  assert.ok(find('गणित', data).length > 0);
+});
+test('nothing found gives an empty list', () => assert.deepEqual(find('zzqqxx', data), []));
+test('groups are capped at 20 and report the total', () => {
+  for (const g of find('a', data)) { assert.ok(g.hits.length <= 20); assert.ok(g.total >= g.hits.length); }
+});
+```
+
+`search.js` must import nothing that needs a browser at import time; if `core.js` does, give `find` its own two-line normaliser.
+
+- [ ] **Step 2: Run it and see it fail; write `find`; run it and see it pass**
+
+- [ ] **Step 3: Write the flow `search`** (`#sr-q` typed `token`: at least two groups in `.hits`; clicking the first hit changes the route; `zzqqxx`: "कुछ नहीं मिला"; reload keeps the query) **and the view (B6.8); run and see it pass**
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add site/js/views/search.js tests
+git commit -m "Add search over modules, glossary, resources and labs"
+```
+
+### Task 11: Tutor
+
+**Files:**
+- Modify: `site/js/views/tutor.js`
+- Create: `tests/tutor.test.mjs`, `tests/smoke/flows/tutor.cjs`
+
+**Interfaces:**
+- Consumes: `cap('sample')` (caps.js); `copyText`, `toast` (core.js); `saveEntry` (course.js); module fields `tutorPrompts`, `title`, `outcomes`, `concepts[].term`, `concepts[].oneLine`, `kind`.
+- Produces: `renderTutor(body, m) → stop function`; pure `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and `buildMessages(m, history, question) → [{ role, content }]` (ends on a user message; the first user message carries the role, the five rules as instructions and the module context of B8).
+
+- [ ] **Step 1: Before writing code, call the artifact server's `describe_capabilities` for `sample` with types**
+
+Note in the file header which option carries a system text, if any; otherwise the preface goes into the first user message as specified.
+
+- [ ] **Step 2: Write `tests/tutor.test.mjs`**
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { tutorMode, buildMessages } from '../site/js/views/tutor.js';
+const m = JSON.parse(fs.readFileSync('site/data/modules/p1m1.json'));
+
+test('checkpoints are closed', () => assert.equal(tutorMode({ kind: 'checkpoint' }, true), 'closed'));
+test('chat needs the capability', () => {
+  assert.equal(tutorMode(m, true), 'chat');
+  assert.equal(tutorMode(m, false), 'prompts');
+});
+test('the preface never carries quiz answers', () => {
+  const text = JSON.stringify(buildMessages(m, [], 'loss क्या है?'));
+  for (const q of m.quiz) for (const secret of [q.why, q.model]) if (secret) assert.ok(!text.includes(secret.slice(0, 40)));
+  assert.ok(text.includes(m.title));
+});
+test('the conversation ends on the question', () => {
+  const msgs = buildMessages(m, [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], 'c');
+  assert.deepEqual(msgs.at(-1), { role: 'user', content: 'c' });
+});
+```
+
+- [ ] **Step 3: Run it, see it fail, write the two functions, run and see it pass**
+
+- [ ] **Step 4: Write the flow `tutor`**
+
+Without `window.claude`: `#m-p1m1-tutor` shows `.contract` with five rules and `.prompts` with as many items as `m.tutorPrompts`, each with a Copy button; there is no `#tu-input`. With `claude` set to a fake whose `use('sample')` returns a function that calls `onText` with `नम`, then `नमस्ते`, and resolves `{ text: 'नमस्ते', truncated: false }`: type into `#tu-input`, click `#tu-send`: `.msg.me` holds the question and `.msg.ai` holds `नमस्ते`. With a fake that rejects with `rate_limited`: a message appears and `#tu-send` is disabled.
+
+- [ ] **Step 5: Run it, see it fail, write `renderTutor` (B8), run and see it pass**
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add site/js/views/tutor.js tests
+git commit -m "Add the tutor: rules, ready prompts and the in-page chat"
+```
+
+### Task 12: Sync with the account database
+
+**Files:**
+- Modify: `site/js/caps.js`, `site/js/sync.js`, `site/js/app.js` (rail status), `site/js/views/prefs.js` (status block)
+- Create: `tests/fake-db.mjs`, `tests/sync.test.mjs`
+
+**Interfaces:**
+- Consumes: `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types.
+- Produces: `cap(name, ms = 60000) → Promise<capability | null>`; `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `retry()`; `bus` event `sync` with the status.
+
+- [ ] **Step 1: Read the capability documentation**
+
+Call `guide` (topic `pages`) and `describe_capabilities` for `db` and `user` with types. Where they differ from B4, follow them and correct B4 in the same commit. Write `tests/fake-db.mjs` with the same method names and snapshot shapes as the real `db` (frozen data, a `fromCache` flag), plus test controls: `fake.delay(ms)`, `fake.failNext(n)`, `fake.cacheOnlyFirst()`, `fake.writes` (a log), `fake.remoteSet(docId, data)` (a change from another device).
+
+- [ ] **Step 2: Write `tests/sync.test.mjs`**
+
+One test per line; each builds a `world()` and a fake database:
+
+```js
+test('no host', ...)                      // cap resolves null → status 'local'; fake.writes is empty
+test('no write before the first server read', ...)   // local change during a delayed read → fake.writes empty until the read resolves
+test('a cached empty answer is not trusted', ...)    // cacheOnlyFirst → no document is written as new
+test('both sides are merged', ...)        // local has step s1, remote has s2 → store has both; the write holds both
+test('offline on both sides', ...)        // devices A and B each tick a different step and log minutes on the same day,
+                                          // then sync in turn → both ticks are there and activity(day).min is the sum
+test('a reset reaches a stale device', ...)          // remote meta.reset.at newer than B's records → after sync B has none of them
+test('frozen snapshot data never breaks a later change', ...)  // adopt from the fake, then setStep → no throw
+test('read never answers', ...)           // the read hangs → status 'saving' then 'error' after the timer; the site data is untouched
+test('failure then retry', ...)           // failNext(2) → 'error', timers advance 5 s then 15 s → 'synced'
+test('one write in flight per document', ...)        // three quick changes → writes to that document never overlap; the last holds all three
+test('dirty documents survive a reload', ...)        // change, reload before the debounce → the write is sent after initSync
+test('a document over the size cap is not sent', ...) // status 'error'; local data intact
+```
+
+- [ ] **Step 3: Run it and see it fail** (`node --test tests/sync.test.mjs`)
+
+- [ ] **Step 4: Write `caps.js` and `sync.js` (B4); show the status in the rail and in Settings**
+
+- [ ] **Step 5: Run it and see it pass; run the whole suite**
+
+Run: `npm test && node tests/smoke/run.cjs`
+Expected: all pass; in the smoke run the rail reads "सिर्फ़ इस browser में सहेजा जा रहा है"।
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add site/js tests
+git commit -m "Sync learner data with the account database, with the browser copy as cache"
+```
+
+### Task 13: Shell and existing views
+
+**Files:**
+- Modify: `site/js/app.js`, `site/js/views/today.js`, `home.js`, `module.js`, `roadmap.js`, `site/css/app.css`
+- Create: `tests/smoke/flows/shell.cjs`, `tests/smoke/flows/today.cjs`
+
+**Interfaces:**
+- Consumes: `currentModule`, `nextSteps`, `forecast`, `journalEntries` (course.js); `confirmDialog` (prefs.js).
+- Produces: the behaviour of B6.9 and these fixes:
+
+| id | rule after the fix |
+|---|---|
+| V4 | each `render()` has a serial number; a view that finishes after a newer render started is cleaned up at once and its cleanup is not kept |
+| V5 | a short day shows cards (10 minutes) and diary (5 minutes); the step row is marked optional and adds no minutes |
+| V7 | after a route change (not on `sameView`): `document.title = '<h1 text> | AI साधना'`, focus on `#main` |
+| V8 | the onboarding dialog starts from saved settings; the `pace` ui key only feeds the home calculator |
+| V9 | `.seg` inside `.field` keeps its natural width |
+| V10 | `.concept:first-of-type` carries the top bar (`:first-child` never matched) |
+| V11 | `.pace-out li > b` is the only `nowrap` rule there; `#home` has no sideways scroll at 320 px |
+| V12 | `ul.md` and `ol.md` get the same spacing as `.md ul` and `.md ol` |
+| V13 | the unused import `course` is gone from `today.js` |
+
+- [ ] **Step 1: Write the flows**
+
+`shell`: at 320 px wide, `#home` has `document.documentElement.scrollWidth <= 320` (V11). `#roadmap` then `#today`: `document.title` starts with the page's `h1` text and `document.activeElement.id` is `main`. Call `location.hash = '#m-p1m1'` twice within one frame, then leave: ticking a step afterwards fires no listener of the left view (count `data` handlers through a test hook on `bus`). Flow `storage-blocked`: with `localStorage.setItem` made to throw before load, the site boots, a toast says progress is not being saved in this browser, and ticking a step works for the session.
+
+`today`: state with every step of `p1m1` ticked and nothing else written (flow `today-nothing-written`): Today names the next module and says it is not written yet, offers `#review`, and shows no step row. On a Saturday (clock set through `page.clock`) with no `weekly` entry: a 30-minute weekly-review row links to `#journal`; after a `weekly` entry is saved it is gone. Short day: the rows add up to 15 minutes. An unwritten module page (`#m-p2m1`) shows the date the learner would reach it.
+
+- [ ] **Step 2: Run them and see them fail**
+
+- [ ] **Step 3: Apply B6.9 and the table**
+
+- [ ] **Step 4: Run them and see them pass; run the whole suite**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site tests/smoke/flows
+git commit -m "Fix shell and view defects; handle unwritten modules on Today"
+```
+
+### Task 14: Labs for the first release
+
+**Files:**
+- Create: `site/js/labs/lab-first-model.js`, `lab-tokenizer.js`, `lab-pixels.js`, `lab-overfit.js`, `lab-neuron.js`, `lab-nn-playground.js`, `tests/labs.test.mjs`, `tests/smoke/flows/labs.cjs`
+- Test data: `tests/fixtures/labs-reference.json` (exists; `python3 tools/build-lab-fixtures.py` writes it and states the rule behind each number)
+
+**Interfaces:**
+- Consumes: the lab toolkit `ctx` (reference, section 3, labs/kit.js).
+- Produces: each file exports `mount(root, ctx)` and `model` with the functions of B7. `tests/labs.test.mjs` skips labs whose file does not exist and fails for a lab file without a fixture check.
+
+- [ ] **Step 1: Write `tests/labs.test.mjs`**
+
+A helper `near(a, b, tol = 1e-6)` compares numbers and nested arrays. One test per lab, each feeding the fixture's inputs to `model` and comparing with the fixture's outputs. For the six labs of this task:
+
+```js
+// lab-first-model: W = zero matrix of chars.length squared; run step() 400 times with lr from the fixture;
+//   for every [n, loss] in loss_before_step: near(loss recorded before step n, loss)
+// lab-tokenizer: utf8(text) and codePoints(text) for every utf8 case; bpeTrain(utf8(text), merges) → { ids, table } for every bpe case
+// lab-pixels: stats(gray) → { mean, min, max }; threshold(gray, t) → out
+// lab-overfit: for every fit: near(polyfit(xs, ys, degree), coeffs, 1e-6); near(mse(xs, ys, coeffs), fit.mse, 1e-6)
+// lab-neuron: sigmoid(z) for every pair; out(w, b, x) for every case
+// lab-nn-playground: forward(net, X) → { hidden, p }; lossGrads(net, X, y) → { loss, grads };
+//   lossGrads(sgdStep(net, grads, lr), X, y).loss → loss_after_one_step
+```
+
+- [ ] **Step 2: Run it and see it fail for the first lab; write that lab's `model`; run and see it pass; repeat for the six**
+
+- [ ] **Step 3: Write each `mount` (B7: what the learner does and sees; three `tryThis` items, the last a prediction)**
+
+- [ ] **Step 4: Write the flow `labs`**
+
+For each built lab: open `#<lab id>`; a canvas or table is present; moving the first slider with the keyboard changes a readout; no animation runs when the page is opened with reduced motion; at 320 px wide nothing overflows the page (`document.documentElement.scrollWidth <= 320`). `#home` shows the hero lab once `lab-first-model` exists.
+
+- [ ] **Step 5: `node tools/build-index.mjs` (flips `ready`), run `npm test` and the smoke suite, commit**
+
+```bash
+git add site tests
+git commit -m "Add the six labs used by Phase 0 and 1"
+```
+
+### Task 15: Content for Phase 0 and 1
+
+**Files:**
+- Create: `site/data/modules/p0m1.json`, `p0m2.json`, `p0m3.json`, `s1.json`, `p1m2.json`, `p1m3.json`, `p1m4.json`, `p1m5.json`, `p1m6.json`; `tools/check-ids.mjs`; `tools/authoring/published-ids.json`
+- Modify: `site/data/index.json` (generated)
+
+**Interfaces:**
+- Consumes: `tools/authoring/GUIDE.md`, `python3 tools/authoring/brief.py <id>`, `node tools/validate.mjs <file>`, `python3 tools/check_quiz_code.py <file>`, `site/data/modules/p1m1.json` as the worked example. A starting script for running writers and reviewers in parallel is in `tools/authoring/workflows/`.
+- Produces: nine module files that pass every check; `node tools/check-ids.mjs` (compares the ids in `site/data/modules/` with `published-ids.json` and exits 1 when a listed module, step, concept, card or quiz id is missing; `--write` rewrites the list and is run only in Task 18).
+
+- [ ] **Step 1: Write `tools/check-ids.mjs` and test it**
+
+Run: `node tools/check-ids.mjs --write`, delete one card from a copy of `p1m1.json` in a temporary folder, run `node tools/check-ids.mjs --modules <that folder>`.
+Expected: exit 1 naming the missing card id. Restore `published-ids.json` to an empty list until Task 18.
+
+- [ ] **Step 2: For each module, in course order, run the pipeline of spec B11**
+
+Writer and reviewer are different agents; the reviewer gets the file and the guide, not the writer's reasoning. The reviewer's report lists: quiz answers it disagreed with; claims it could not confirm, with the source it tried; `part` pointers it could not find; voice-rule breaks; steps whose minutes look wrong. A module is done when the reviewer has no open finding and both checkers pass.
+
+Run per module: `node tools/validate.mjs site/data/modules/<id>.json && python3 tools/check_quiz_code.py site/data/modules/<id>.json`
+Expected: `ok` with 0 errors; every `predict` snippet prints its stated answer.
+
+- [ ] **Step 3: Build and test**
+
+Run: `node tools/build-index.mjs && npm test && node tests/smoke/run.cjs`
+Expected: the index reports 10 written modules; all tests pass. Extend the `boot` flow to open every written module and each of its tabs.
+
+- [ ] **Step 4: Read-through as the learner**
+
+A fresh agent, told only that it is a beginner with no coding background who reads Hinglish, reads `p0m1` to `p1m2` in the running site (screenshots at 390 px) and reports every term used before it is explained and every step it could not follow. Fix the findings.
+
+- [ ] **Step 5: Commit** (one commit per module is fine)
+
+```bash
+git add site/data tools/check-ids.mjs tools/authoring/published-ids.json
+git commit -m "Write the modules of Phase 0 and 1"
+```
+
+### Task 16: Resource links for Phase 0 and 1
+
+**Files:**
+- Create: `tools/authoring/resource-fixes.json`, `tools/check-resources-checked.mjs`
+- Modify: `site/data/resources.json` (generated), `docs/resources.md` (generated)
+
+**Interfaces:**
+- Consumes: `site/data/resources.json` (`mods`, `url`, `search`); web search and fetch.
+- Produces: `node tools/check-resources-checked.mjs p0 p1` exits 1 listing every resource used by those phases that has a `url` and no `checked` date.
+
+- [ ] **Step 1: Write the checker and run it**
+
+Expected: FAIL listing the resources used by Phase 0 and 1.
+
+- [ ] **Step 2: Check each listed resource**
+
+Open the link or search for it. Confirm that it is the named resource by the named author, that the part named in the modules exists, and whether it is free. Record `{ "checked": "<today>" }`, a corrected `url`, or `"url": ""` with a `note` when it cannot be confirmed. Correct the `nanochat` cost note (the README quotes about US$48 on demand; the registry says about US$100).
+
+- [ ] **Step 3: Rebuild and run the checker**
+
+Run: `node tools/build-index.mjs && python3 tools/build-course-plan.py && node tools/check-resources-checked.mjs p0 p1`
+Expected: PASS.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add tools site/data docs
+git commit -m "Check the resource links used by Phase 0 and 1"
+```
+
+### Task 17: Whole-site pass
+
+**Files:**
+- Modify: whatever the findings touch
+- Create: `tests/smoke/flows/a11y.cjs`
+
+**Interfaces:**
+- Consumes: every view; `axe-core` as a development dependency in `tools/`.
+- Produces: a clean accessibility run and a reviewed set of screenshots.
+
+- [ ] **Step 1: Write the flow `a11y`**
+
+On every route of `boot`, in both themes, inject `axe-core` and run it. Fail on any violation of impact `serious` or `critical`. Also: with the keyboard alone, reach and operate the first control of every view; every dialog closes on Escape and returns focus to its opener.
+
+- [ ] **Step 2: Run it, fix what it finds, run it again until it passes**
+
+- [ ] **Step 3: Review the screenshots**
+
+Run: `node tests/smoke/run.cjs --shots`. A fresh agent reviews the 390 px and 1280 px screenshots of every view in both themes against B9 and B10 and reports: overflow, clipped Devanagari, text under 14 px, controls under 44 px on the narrow width, sections that look like rows of identical cards, anything not in Hinglish. Fix the findings.
+
+- [ ] **Step 4: Measure**
+
+In the smoke run, log for `#today`: time until `#main` has content from a warm cache (target under 1 second on the test machine) and the bytes loaded before it (target under 400 KB without fonts). Record both in the commit message.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add site tests tools/package.json tools/package-lock.json
+git commit -m "Accessibility, visual and loading-time pass"
+```
+
+### Task 18: Publish
+
+**Files:**
+- Modify: `tools/authoring/published-ids.json`
+
+**Interfaces:**
+- Consumes: the artifact server tools `guide`, `publish_files`, `declare_capabilities`, `read_declaration`, `list_files`, `db_list`.
+- Produces: a private artifact titled "AI साधना" and its link.
+
+- [ ] **Step 1: Final checks**
+
+Run: `node tools/build-index.mjs && npm run check && npm test && node tests/smoke/run.cjs && node tools/check-ids.mjs`
+Expected: all pass.
+
+- [ ] **Step 2: Publish every file under `site/` with `publish_files`**
+
+`as` is the path relative to `site/`; `index.html` at the root; title `AI साधना`; icon `book`. Then `declare_capabilities` with `{ db: {}, user: {}, sample: {}, downloads: true }` and confirm with `read_declaration`.
+
+- [ ] **Step 3: Record the published ids**
+
+Run: `node tools/check-ids.mjs --write`, commit `published-ids.json`.
+
+- [ ] **Step 4: Post-publish check with the owner**
+
+Give the owner the link and ask them, in Hinglish, to do four things and say what they see: open the page; tick the first step of the first module and wait for "सहेजा गया"; open the same link on their phone and see the tick; ask the tutor one question. After the tick, `db_list` shows a `prog-p0m1` document for one user. Fix anything that fails and republish with `slug` and `base_version` (call `list_files` first).
+
+- [ ] **Step 5: Commit and push**
+
+```bash
+git add tools/authoring/published-ids.json
+git commit -m "Record the ids of the first published version"
+git push -u origin <working branch>
+```
+
+### Task 19: Later phases, one release each
+
+Run this task once per phase, when the learner is about halfway through the phase before it.
+
+| release | modules to write | labs to build | first-pass hours |
+|---|---|---|---|
+| Phase 2 | p2m1 to p2m9, s2 | `lab-threshold`, `lab-line-fit`, `lab-softmax`, `lab-kmeans`, `lab-vectors` | 111 |
+| Phase 3 | p3m1 to p3m8, s3 | `lab-backprop`, `lab-optimizers`, `lab-conv` | 117 |
+| Phase 4 | p4m1 to p4m10 | `lab-bigram`, `lab-attention` | 150 |
+| Phase 5 | p5m1 to p5m8 | none | 130 |
+| Phase 6 | p6m1 to p6m7 | `lab-diffusion` | 120 |
+| Phase 7 | p7m1 to p7m8 | none | 238 |
+
+**Files:** the module files and lab files of the row; `tools/authoring/resource-fixes.json`; `tools/authoring/published-ids.json`.
+
+**Interfaces:** as in Tasks 14, 15, 16 and 18.
+
+- [ ] **Step 1: Ask the owner three things, in Hinglish**
+
+Which modules of the last phase took much longer than planned; where they got stuck (their error log in the diary helps); whether the order after the own GPT still suits them (before Phase 5 only).
+
+- [ ] **Step 2: Refresh what has aged**
+
+Search again for every tool, price, free-tier limit and library version named in the briefs of this phase (`tools/authoring/briefs.json`), and for a better or newer resource where a brief's resource is more than two years old. Update the briefs first, then run `python3 tools/build-course-plan.py`.
+
+- [ ] **Step 3: Build the labs of the row** (Task 14, steps 1 to 5, for these labs)
+
+- [ ] **Step 4: Write the modules of the row** (Task 15, steps 2 to 4)
+
+- [ ] **Step 5: Check the links of the phase** (Task 16 with this phase's id)
+
+- [ ] **Step 6: Test, publish as a new version, record ids, commit** (Task 18; `node tools/check-ids.mjs` must pass before publishing)

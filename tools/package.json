@@ -1,0 +1,10 @@
+{
+  "name": "ai-sadhana-tools",
+  "private": true,
+  "type": "module",
+  "description": "Authoring and test tools for the AI साधना course site. Not part of the published site.",
+  "dependencies": {
+    "katex": "^0.16.11",
+    "ts-fsrs": "^4.5.0"
+  }
+}

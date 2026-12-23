@@ -1,0 +1,32 @@
+/* Shared styles for the interactive labs (see js/labs/kit.js). */
+.lab { background: var(--surface); border: 2px solid var(--ink); padding: clamp(14px, 2.4vw, 22px); display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; font-size: 16.5px; line-height: 1.6; }
+.lab > h3, .lab .lab-title { font: 750 20px/1.4 var(--font-display); margin: 0; }
+.lab-hero { box-shadow: 10px 10px 0 var(--genda); }
+.lab-canvas { width: 100%; min-width: 0; line-height: 0; }
+.lab-canvas canvas { display: block; touch-action: none; }
+.lab-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.lab-readouts { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.lab-readout { display: flex; flex-direction: column; min-width: 84px; }
+.lab-readout span { font-size: 13.5px; font-weight: 600; color: var(--ink-2); line-height: 1.4; }
+.lab-readout b { font: 700 22px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
+.lab-slider { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 150px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.lab-slider output { font-family: var(--font-mono); color: var(--ink); font-weight: 700; }
+.lab-slider input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--neel); }
+.lab-choice { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.lab-choice .seg button { padding: 4px 11px; font-size: 15px; }
+.lab-caption { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); max-width: 70ch; }
+.lab-try { border-top: 3px solid var(--genda); padding-top: 8px; font-size: 16px; }
+.lab-try b { font-weight: 700; }
+.lab-try ul { margin: 4px 0 0; padding-left: 1.3em; }
+.lab-try li { margin: 2px 0; }
+.lab-open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 12px 0 0; }
+.lab-open .lab-slot { flex: 1 1 100%; min-width: 0; }
+.lab-open .lab-slot:empty { display: none; }
+.lab-grid { display: grid; gap: 2px; }
+.lab-out { font: 500 15px/1.6 var(--font-mono); background: var(--code-bg); padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lab table { border-collapse: collapse; font: 500 14.5px/1.5 var(--font-mono); }
+.lab td, .lab th { border: 1px solid var(--line); padding: 3px 8px; text-align: right; }
+.lab th { color: var(--ink-2); font-weight: 600; }
+.lab-names { display: flex; flex-wrap: wrap; gap: 6px 14px; min-height: 96px; align-content: flex-start; margin: 0; padding: 0; list-style: none; font: 600 clamp(19px, 2.2vw, 24px)/1.5 var(--font-display); }
+.lab-names li { border-top: 3px solid var(--ink); padding-top: 1px; }
+.lab-names[data-stage="raw"] li { border-top-color: var(--line); color: var(--ink-2); }

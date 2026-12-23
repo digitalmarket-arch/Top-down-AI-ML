@@ -1,0 +1,343 @@
+// Course data (read-only files under data/) and everything derived from it together with the learner's
+// progress: what is done, what is due, what to do today, and when each phase would finish at their pace.
+import { dayKey, dayNum, numDay, addDays, norm } from './core.js';
+import { doc, peek, change, docIds } from './store.js';
+import * as srs from './srs.js';
+
+export const course = { index: null, resources: null, resMap: new Map(), glossary: new Map() };
+const modCache = new Map();
+const pages = new Map();
+
+export const STAGES = [
+  { key: 'run', name: 'चलाओ', what: 'पहले पूरा काम चलाकर देखिए। अभी हर line समझना ज़रूरी नहीं।' },
+  { key: 'study', name: 'समझो', what: 'जो चलाया, उसे खोलकर पढ़िए: पहले अंदाज़ा, फिर जाँच।' },
+  { key: 'fill', name: 'भरो', what: 'आधा बना हुआ काम पूरा कीजिए: ख़ाली जगहें खुद भरिए।' },
+  { key: 'rebuild', name: 'खुद बनाओ', what: 'खाली notebook से, बिना AI के, दोबारा बनाइए।' },
+  { key: 'lock', name: 'पक्का करो', what: 'Quiz, अपने शब्दों में व्याख्या और cards, ताकि सीख टिके।' },
+];
+export const KIND = { project: 'Project', foundation: 'नींव', checkpoint: 'Checkpoint', sprint: 'Agency sprint' };
+export const STEP_TYPE = { setup: 'तैयारी', do: 'करके देखिए', watch: 'Video', read: 'पढ़िए', practice: 'अभ्यास', predict: 'पहले अंदाज़ा', build: 'बनाइए', explain: 'समझाइए', quiz: 'Quiz', review: 'दोहराव' };
+export const REBUILD_GAPS = [2, 7, 30, 90];
+
+const baseTerm = (t) => norm(String(t).replace(/\s*\([^)]*\)\s*$/, ''));
+
+async function getJson(path) {
+  const r = await fetch(path, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+}
+
+export async function loadIndex() {
+  course.index = await getJson('data/index.json');
+  for (const g of course.index.glossary) {
+    const k = baseTerm(g.t);
+    (course.glossary.get(k) || course.glossary.set(k, []).get(k)).push(g);
+  }
+  return course.index;
+}
+export function loadModule(id) {
+  if (!modCache.has(id)) modCache.set(id, getJson(`data/modules/${id}.json`).catch((e) => { modCache.delete(id); throw e; }));
+  return modCache.get(id);
+}
+let resLoading = null;
+export function loadResources() {
+  if (!resLoading) {
+    resLoading = getJson('data/resources.json').then((list) => {
+      course.resources = list;
+      for (const r of list) course.resMap.set(r.id, r);
+      return list;
+    }).catch((e) => { resLoading = null; throw e; });
+  }
+  return resLoading;
+}
+export function loadPage(name) {
+  if (!pages.has(name)) pages.set(name, getJson(`data/pages/${name}.json`).catch((e) => { pages.delete(name); throw e; }));
+  return pages.get(name);
+}
+
+export const mod = (id) => (course.index ? course.index.modules[id] : null);
+export const order = () => course.index.order;
+export const phaseOf = (id) => course.index.phases.find((p) => p.id === mod(id).phase);
+export const termEntries = (t) => course.glossary.get(baseTerm(t)) || null;
+
+// ---------- settings ----------
+const DEFAULTS = { minutes: 60, days: 7, weekend: 0, newCards: 6, theme: 'auto', onboarded: 0, start: '' };
+export function settings() { return { ...DEFAULTS, ...(peek('meta') && peek('meta').settings) }; }
+export function setSettings(patch) {
+  change('meta', (d, now) => { d.settings = { ...DEFAULTS, ...d.settings, ...patch, u: now }; });
+}
+/** Minutes of new work in a week at this pace: each study day keeps about 15 minutes for revision and diary. */
+export function weeklyMinutes(s = settings()) {
+  return Math.max(10, s.minutes - 15) * s.days + s.weekend * 60;
+}
+
+// ---------- steps and progress ----------
+export const stepDone = (mid, sid) => { const p = peek('prog-' + mid); return !!(p && p.steps && p.steps[sid] && p.steps[sid].d); };
+export function setStep(mid, sid, done) {
+  const m = mod(mid);
+  const st = m && m.steps && m.steps.find((x) => x[0] === sid);
+  const minutes = st ? st[2] : 0;
+  const prev = peek('prog-' + mid) && peek('prog-' + mid).steps && peek('prog-' + mid).steps[sid];
+  if (!!(prev && prev.d) === !!done) return;
+  const today = dayKey();
+  change('prog-' + mid, (d, now) => { (d.steps ||= {})[sid] = { u: now, d: done ? 1 : 0, t: done ? now : 0, day: done ? today : '' }; });
+  const day = done ? today : (prev && prev.day) || today;
+  logActivity(day, { min: done ? minutes : -minutes, steps: done ? 1 : -1 });
+}
+export function logActivity(day, add) {
+  change('act-' + day.slice(0, 4), (d, now) => {
+    const cur = (d.days ||= {})[day] || { min: 0, steps: 0, cards: 0 };
+    d.days[day] = { u: now, min: Math.max(0, (cur.min || 0) + (add.min || 0)), steps: Math.max(0, (cur.steps || 0) + (add.steps || 0)), cards: Math.max(0, (cur.cards || 0) + (add.cards || 0)) };
+  });
+}
+export function activity(day) {
+  const d = peek('act-' + day.slice(0, 4));
+  return (d && d.days && d.days[day]) || { min: 0, steps: 0, cards: 0 };
+}
+export function progress(mid) {
+  const m = mod(mid);
+  if (!m || !m.steps) return { done: 0, total: 0, minDone: 0, minTotal: (m ? m.hours : 0) * 60, p: 0, status: 'todo' };
+  let done = 0, minDone = 0, minTotal = 0;
+  for (const s of m.steps) { minTotal += s[2]; if (stepDone(mid, s[0])) { done++; minDone += s[2]; } }
+  const p = minTotal ? minDone / minTotal : 0;
+  return { done, total: m.steps.length, minDone, minTotal, p, status: done === 0 ? 'todo' : done === m.steps.length ? 'done' : 'doing' };
+}
+export function stageProgress(mid, si) {
+  const m = mod(mid);
+  const steps = (m.steps || []).filter((s) => s[1] === si);
+  return { done: steps.filter((s) => stepDone(mid, s[0])).length, total: steps.length, min: steps.reduce((a, s) => a + s[2], 0) };
+}
+export function phaseProgress(pid) {
+  const ph = course.index.phases.find((p) => p.id === pid);
+  let minDone = 0, minTotal = 0;
+  for (const id of ph.mods) { const pr = progress(id); minDone += pr.minDone; minTotal += mod(id).hours * 60; }
+  return { minDone, minTotal, p: minTotal ? minDone / minTotal : 0 };
+}
+export function overall() {
+  let minDone = 0, minTotal = 0, coreDone = 0, coreTotal = 0, modsDone = 0;
+  for (const id of order()) {
+    const pr = progress(id);
+    const t = mod(id).hours * 60;
+    minDone += pr.minDone; minTotal += t;
+    if (/^p[0-4]$/.test(mod(id).phase)) { coreDone += pr.minDone; coreTotal += t; }
+    if (pr.status === 'done') modsDone++;
+  }
+  return { minDone, minTotal, coreDone, coreTotal, modsDone, p: minTotal ? minDone / minTotal : 0 };
+}
+
+/** Where each module would finish at the learner's pace, counted from today on the work still left. */
+export function forecast(s = settings()) {
+  const perWeek = weeklyMinutes(s);
+  const today = dayKey();
+  const start = s.start && s.start > today ? s.start : today;
+  let cum = 0;
+  const out = { perWeek, mods: {}, phases: {} };
+  for (const id of order()) {
+    const pr = progress(id);
+    cum += mod(id).hours * 60 - Math.min(pr.minDone, mod(id).hours * 60);
+    const weeks = cum / perWeek;
+    out.mods[id] = { weeks, day: addDays(start, Math.ceil(weeks * 7)) };
+  }
+  for (const ph of course.index.phases) {
+    const last = ph.mods[ph.mods.length - 1];
+    out.phases[ph.id] = out.mods[last];
+  }
+  out.end = out.mods[order()[order().length - 1]];
+  return out;
+}
+
+/** The next steps not yet done, in learning order, to fill about `budget` minutes. */
+export function nextSteps(budget, max = 4) {
+  const out = [];
+  let used = 0;
+  for (const mid of order()) {
+    const m = mod(mid);
+    if (!m.ready) continue;
+    for (const s of m.steps) {
+      if (stepDone(mid, s[0])) continue;
+      if (out.length && (used + s[2] > budget || out.length >= max)) return out;
+      out.push({ mid, sid: s[0], stage: s[1], minutes: s[2], type: s[3], title: s[4] });
+      used += s[2];
+      if (used >= budget) return out;
+    }
+  }
+  return out;
+}
+export function currentModule() {
+  for (const mid of order()) { const m = mod(mid); if (m.ready && progress(mid).status !== 'done') return mid; }
+  return order()[0];
+}
+
+export function streak(today = dayKey()) {
+  let n = 0;
+  let d = today;
+  const active = (k) => { const a = activity(k); return a.min > 0 || a.cards > 0; };
+  if (!active(d)) d = addDays(d, -1);
+  while (active(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+export function week(today = dayKey()) {
+  const out = [];
+  for (let i = 6; i >= 0; i--) { const k = addDays(today, -i); out.push({ day: k, ...activity(k) }); }
+  return out;
+}
+
+// ---------- quiz, rebuild, checkpoint ----------
+export function quizAttempts(mid) {
+  const p = peek('prog-' + mid);
+  return Object.entries((p && p.quiz) || {}).map(([t, v]) => ({ t: +t, ...v })).sort((a, b) => a.t - b.t);
+}
+export function addQuizAttempt(mid, a) {
+  change('prog-' + mid, (d, now) => { (d.quiz ||= {})[now] = { u: now, day: dayKey(now), ...a }; });
+}
+export function explainDraft(mid, qid) { const p = peek('prog-' + mid); return (p && p.explain && p.explain[qid] && p.explain[qid].text) || ''; }
+export function setExplain(mid, qid, text) { change('prog-' + mid, (d, now) => { (d.explain ||= {})[qid] = { u: now, text }; }); }
+export function rebuilds(mid) {
+  const p = peek('prog-' + mid);
+  return Object.entries((p && p.rebuild) || {}).map(([t, v]) => ({ t: +t, ...v })).filter((r) => !r.del).sort((a, b) => a.t - b.t);
+}
+export function addRebuild(mid, ok, note) {
+  change('prog-' + mid, (d, now) => { (d.rebuild ||= {})[now] = { u: now, ok: ok ? 1 : 0, note: note || '', day: dayKey(now) }; });
+}
+export function checkpoint(mid) { const p = peek('prog-' + mid); return (p && p.checkpoint) || null; }
+export function setCheckpoint(mid, pass) { change('prog-' + mid, (d, now) => { d.checkpoint = { u: now, pass: pass ? 1 : 0, day: dayKey(now) }; }); }
+
+/** The day the first rebuild was finished: the latest tick among the module's rebuild-stage steps, once all are ticked. */
+function firstRebuildDay(mid) {
+  const m = mod(mid);
+  if (!m || !m.steps) return '';
+  const p = peek('prog-' + mid);
+  const rs = m.steps.filter((s) => s[1] === 3);
+  if (!rs.length || !p || !p.steps) return '';
+  let last = '';
+  for (const s of rs) { const r = p.steps[s[0]]; if (!r || !r.d) return ''; if (r.day > last) last = r.day; }
+  return last;
+}
+/** Next repeat of a module's rebuild: {mid, due, round (1-4)} or null when not started or all four are done. */
+export function rebuildDue(mid) {
+  const first = firstRebuildDay(mid);
+  if (!first) return null;
+  const ok = rebuilds(mid).filter((r) => r.ok && r.day >= first);
+  if (ok.length >= REBUILD_GAPS.length) return null;
+  const from = ok.length ? ok[ok.length - 1].day : first;
+  return { mid, due: addDays(from, REBUILD_GAPS[ok.length]), round: ok.length + 1 };
+}
+/** The delayed repeat of a module quiz: due one week after the first attempt, until a later attempt exists. */
+export function quizDue(mid) {
+  const a = quizAttempts(mid);
+  if (!a.length) return null;
+  const first = a[0].day || dayKey(a[0].t);
+  const due = addDays(first, 7);
+  if (a.some((x) => (x.day || dayKey(x.t)) >= due)) return null;
+  return { mid, due };
+}
+export function dueWork(today = dayKey()) {
+  const rb = [], qz = [];
+  for (const mid of order()) {
+    const r = rebuildDue(mid); if (r) rb.push(r);
+    const q = quizDue(mid); if (q) qz.push(q);
+  }
+  const by = (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+  return { rebuilds: rb.sort(by), quizzes: qz.sort(by), rebuildsNow: rb.filter((x) => x.due <= today), quizzesNow: qz.filter((x) => x.due <= today) };
+}
+
+// ---------- cards ----------
+export const cardsOn = (mid) => { const d = peek('srs-' + mid); return !!(d && d.on && d.on.v); };
+export function setCardsOn(mid, on) { change('srs-' + mid, (d, now) => { d.on = { u: now, v: on ? 1 : 0 }; }); }
+export const cardState = (mid, kid) => { const d = peek('srs-' + mid); return (d && d.cards && d.cards[kid]) || null; };
+export function ownCards() {
+  const d = peek('own-cards');
+  return Object.entries((d && d.cards) || {}).filter(([, c]) => !c.del).map(([id, c]) => ({ id, ...c }));
+}
+export function saveOwnCard(id, front, back, mid) {
+  change('own-cards', (d, now) => { const cur = (d.cards ||= {})[id] || {}; d.cards[id] = { ...cur, u: now, front, back, mod: mid || cur.mod || '', del: 0 }; });
+}
+export function deleteOwnCard(id) { change('own-cards', (d, now) => { if (d.cards && d.cards[id]) d.cards[id] = { u: now, del: 1 }; }); }
+
+/** Counts for badges, from stored state only (no module files needed). */
+export function cardCounts(today = dayKey()) {
+  const tn = dayNum(today);
+  let due = 0, fresh = 0, introduced = 0, total = 0, learned = 0;
+  for (const id of docIds()) {
+    if (!id.startsWith('srs-')) continue;
+    const mid = id.slice(4);
+    const d = peek(id);
+    const m = mod(mid);
+    if (!d || !d.on || !d.on.v || !m || !m.n) continue;
+    const cards = d.cards || {};
+    let seen = 0;
+    for (const c of Object.values(cards)) {
+      if (!c.s) continue;
+      seen++;
+      if (c.due <= tn) due++;
+      if (c.first === tn) introduced++;
+    }
+    learned += seen;
+    total += m.n.cards;
+    fresh += Math.max(0, m.n.cards - seen);
+  }
+  for (const c of ownCards()) {
+    total++;
+    if (!c.s) fresh++; else { learned++; if (c.due <= tn) due++; if (c.first === tn) introduced++; }
+  }
+  const limit = settings().newCards;
+  const freshToday = Math.max(0, Math.min(fresh, limit - introduced));
+  return { due, fresh, freshToday, total, learned, now: due + freshToday };
+}
+
+/** Build today's review queue. Loads the module files that hold the card text. */
+export async function buildQueue(today = dayKey()) {
+  const tn = dayNum(today);
+  const dueList = [], freshList = [];
+  let introduced = 0;
+  for (const mid of order()) {
+    if (!cardsOn(mid) || !mod(mid).ready) continue;
+    let m;
+    try { m = await loadModule(mid); } catch { continue; }
+    for (const k of m.cards) {
+      const st = cardState(mid, k.id);
+      const item = { key: `${mid}:${k.id}`, mid, kid: k.id, front: k.front, back: k.back, from: mod(mid).title, st };
+      if (!st || !st.s) freshList.push(item);
+      else { if (st.first === tn) introduced++; if (st.due <= tn) dueList.push(item); }
+    }
+  }
+  for (const c of ownCards()) {
+    const item = { key: `own:${c.id}`, own: c.id, front: c.front, back: c.back, from: c.mod && mod(c.mod) ? mod(c.mod).title : 'आपका अपना card', st: c.s ? c : null };
+    if (!c.s) freshList.push(item); else { if (c.first === tn) introduced++; if (c.due <= tn) dueList.push(item); }
+  }
+  dueList.sort((a, b) => a.st.due - b.st.due);
+  const room = Math.max(0, settings().newCards - introduced);
+  return [...dueList, ...freshList.slice(0, room)];
+}
+export function rateCard(item, grade, today = dayKey()) {
+  const tn = dayNum(today);
+  const next = srs.review(item.st, grade, tn);
+  const first = item.st && item.st.first ? item.st.first : tn;
+  if (item.own) change('own-cards', (d, now) => { const cur = (d.cards ||= {})[item.own] || {}; d.cards[item.own] = { ...cur, ...next, first, u: now }; });
+  else change('srs-' + item.mid, (d, now) => { (d.cards ||= {})[item.kid] = { ...next, first, u: now }; });
+  logActivity(today, { cards: 1 });
+  return next;
+}
+export const dueDay = (st) => numDay(st.due);
+
+// ---------- journal ----------
+export function journalEntries() {
+  const out = [];
+  for (const id of docIds()) {
+    if (!id.startsWith('journal-')) continue;
+    const d = peek(id);
+    for (const [eid, e] of Object.entries((d && d.entries) || {})) if (!e.del) out.push({ id: eid, doc: id, ...e });
+  }
+  return out.sort((a, b) => b.t - a.t);
+}
+export function saveEntry(entry) {
+  const t = entry.t || Date.now();
+  const day = entry.day || dayKey(t);
+  const id = entry.id || t.toString(36) + Math.random().toString(36).slice(2, 6);
+  const docId = entry.doc || 'journal-' + day.slice(0, 7);
+  change(docId, (d, now) => { (d.entries ||= {})[id] = { u: now, t, day, kind: entry.kind || 'note', text: entry.text || '', mod: entry.mod || '', cause: entry.cause || '', fix: entry.fix || '', del: 0 }; });
+  return id;
+}
+export function deleteEntry(entry) { change(entry.doc, (d, now) => { if (d.entries && d.entries[entry.id]) d.entries[entry.id] = { u: now, del: 1 }; }); }
+
+export { doc };
