@@ -402,6 +402,27 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .form { display: grid; gap: 12px; max-width: 780px; }
 .article .md { font-size: 18.5px; }
 .article .sec > .md + .md { margin-top: 1em; }
+.article .note .md { font-size: inherit; }
+.article .sec > :not(h2) + .note, .article .sec > :not(h2) + .atable, .article .sec > .atable + .md { margin-top: 1.2em; }
+.atable { width: 100%; border-collapse: collapse; font-size: 16.5px; line-height: 1.6; }
+.atable caption { padding: 0 0 8px; text-align: left; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.atable th, .atable td { padding: 11px 22px 12px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.atable tr > :last-child { padding-right: 0; }
+.atable thead th { border-top: 4px solid var(--ink); padding-block: 7px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.atable tbody th { width: 30%; font-weight: 650; }
+@media (min-width: 701px) { .atable.stack tbody th { width: 24%; } }
+@media (max-width: 700px) {
+  .atable tbody th { width: 44%; }
+  .atable th, .atable td { padding-right: 14px; }
+  .atable.stack, .atable.stack caption, .atable.stack tbody, .atable.stack tr, .atable.stack tbody th, .atable.stack td { display: block; width: auto; }
+  .atable.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .atable.stack tr { border-top: 1px solid var(--line); padding: 13px 0 15px; }
+  .atable.stack tbody tr:first-child { border-top: 4px solid var(--ink); }
+  .atable.stack tbody th, .atable.stack td { border: 0; padding: 0; }
+  .atable.stack tbody th { font-size: 18px; }
+  .atable.stack td { margin-top: 6px; }
+  .atable.stack td::before { content: attr(data-label); display: block; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--ink-2); }
+}
 .sources { margin: 0; padding-left: 1.3em; font-size: 16px; }
 .hits { margin: 0; padding: 0; list-style: none; max-width: 820px; }
 .hits li { border-top: 1px solid var(--line); padding: 10px 0; }

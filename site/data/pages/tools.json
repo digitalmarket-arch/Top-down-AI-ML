@@ -1,0 +1,160 @@
+{
+ "title": "Tools और खर्च",
+ "lede": "पूरा course ₹0 में हो सकता है। यहाँ देखिए कि कौन-सा tool किस काम का है, पैसे कब लगाने चाहिए, और भुगतान कहाँ अटकता है।",
+ "updated": "2026-12",
+ "blocks": [
+  {
+   "type": "note",
+   "kind": "info",
+   "text": "यहाँ की क़ीमतें और free सीमाएँ दिसंबर 2026 तक की हैं और web search से ली गई हैं; checkout page खोलकर नहीं देखी गईं। ये बदलती रहती हैं, इसलिए पैसे देने से पहले official page देखिए।"
+  },
+  {
+   "type": "h",
+   "text": "₹0 में: किस काम के लिए कौन-सा tool"
+  },
+  {
+   "type": "md",
+   "text": "शुरू में कुछ ख़रीदना या install करना नहीं है, और नीचे के सारे account आज खोलने की ज़रूरत भी नहीं। Module p0m2 में Colab, Kaggle, GitHub और AI गुरु एक-एक करके तैयार करवाए जाते हैं; बाक़ी tools तब, जब कोई module कहे।"
+  },
+  {
+   "type": "table",
+   "head": [
+    "काम",
+    "Tool",
+    "ध्यान रखें"
+   ],
+   "rows": [
+    [
+     "रोज़ का code",
+     "[Google Colab](res:colab)",
+     "Browser में ही [[Notebook|notebook]] खुलती है, यानी वह page जिसमें Python का code लिखते और चलाते हैं। Free [[GPU]] भी मिलता है, पर पक्का नहीं; यह chip training, यानी model को data से सिखाना, तेज़ करता है। चलती हुई notebook बीच में बंद भी हो सकती है।"
+    ],
+    [
+     "लंबी training",
+     "[Kaggle Notebooks](res:kaggle-notebooks)",
+     "हफ़्ते में लगभग 30 GPU घंटे बताए जाते हैं; आपकी असली सीमा Kaggle की settings में दिखेगी। Phone verification ज़रूरी है।"
+    ],
+    [
+     "काम सहेजना",
+     "[GitHub](res:github)",
+     "आपका code और उसके पुराने रूप internet पर संभालकर रखता है। शुरू में सब कुछ website से हो जाता है; कोई command नहीं सीखनी पड़ती।"
+    ],
+    [
+     "AI गुरु",
+     "[ChatGPT](res:chatgpt-study) का Study Mode, [Gemini](res:gemini-guided) का Guided Learning, या [Claude](res:claude-learning)",
+     "Claude से लिखकर कहिए कि वह सीधा जवाब न दे, सवाल पूछकर और इशारे देकर सिखाए। चुनने के लिए तीनों से एक ही सवाल पूछिए; जो Hinglish में सबसे साफ़ समझाए, वही रखिए।"
+    ],
+    [
+     "English सामग्री का Hindi सार",
+     "[Gemini Notebook](res:notebooklm) (पहले नाम NotebookLM था)",
+     "Notes या chapter upload करके Hindi में audio सार बनवाइए; रोज़ लगभग 3 free हैं। सार में बारीकियाँ छूट सकती हैं; यह अभ्यास की जगह नहीं लेता।"
+    ],
+    [
+     "याद रखना",
+     "इसी site का [Revision](#review)",
+     "दूसरे app की ज़रूरत नहीं। [Anki](res:anki) पसंद हो तो वह भी free है; सिर्फ़ उसका iPhone app paid है।"
+    ],
+    [
+     "Demo दिखाना",
+     "[Streamlit Community Cloud](res:streamlit-cloud); जल्दी में [Gradio](res:gradio) का share link",
+     "12 घंटे कोई न आए, तो Streamlit का app सो जाता है; client को link भेजने से पहले खुद खोलकर देखिए। Gradio का link अस्थायी है: ज़्यादा से ज़्यादा 1 हफ़्ता, और तभी तक जब तक Colab चल रहा हो।"
+    ]
+   ],
+   "caption": "Free tools (दिसंबर 2026 तक)"
+  },
+  {
+   "type": "note",
+   "kind": "info",
+   "text": "पुराने guides demo के लिए Hugging Face Spaces को free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार उसके free account पर अब नए Gradio apps नहीं बनते। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
+  },
+  {
+   "type": "h",
+   "text": "Laptop: 8 GB RAM काफ़ी है, GPU वाला मत ख़रीदिए"
+  },
+  {
+   "type": "md",
+   "text": "सारा भारी काम cloud में होता है, यानी internet पर रखे दूसरे computers पर। आपके laptop में बस 8 GB RAM (16 GB आरामदायक), Chrome और ठीक-ठाक broadband चाहिए।\n\nGPU वाले laptop पर पैसे मत लगाइए। Free cloud GPU ज़्यादातर gaming laptops से बेहतर है।"
+  },
+  {
+   "type": "h",
+   "text": "पैसे लगाने हों, तो इस क्रम में"
+  },
+  {
+   "type": "table",
+   "head": [
+    "क्या",
+    "खर्च",
+    "कब"
+   ],
+   "rows": [
+    [
+     "1. एक AI plan: [Google AI Plus](res:gemini-guided) या [ChatGPT Go](res:chatgpt-study)",
+     "दोनों लगभग ₹399 महीना",
+     "जब AI गुरु की free सीमा बार-बार कम पड़े। एक ही काफ़ी है।"
+    ],
+    [
+     "2. [Colab के compute units](res:colab-paid), यानी GPU का prepaid समय",
+     "100 units के USD 9.99, लगभग ₹950",
+     "सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT, यानी ChatGPT के पीछे वाले model का छोटा रूप, free GPU पर भी बन जाता है।"
+    ],
+    [
+     "3. एक किताब: [Make It Stick](res:make-it-stick), सीखने के तरीके पर",
+     "लगभग ₹350 से ₹600",
+     "वैकल्पिक है; course free सामग्री पर चलता है। Phase 5 में [AI Engineering](res:huyen-ai-eng) भी बार-बार काम आती है (लगभग ₹2,250 से ₹2,500)।"
+    ],
+    [
+     "4. एक बड़ा training run: [nanochat](res:nanochat)",
+     "लगभग USD 48, क़रीब ₹4,500",
+     "ज़रूरी नहीं। यह Phase 4 के module p4m8 के साथ का वैकल्पिक काम है।"
+    ]
+   ],
+   "caption": "ख़रीदने का क्रम (क़ीमतें दिसंबर 2026 तक)"
+  },
+  {
+   "type": "md",
+   "text": "ज़्यादातर महीनों में खर्च ₹0 से ₹400 के बीच रहेगा; यह दिसंबर 2026 तक की क़ीमतों पर अनुमान है।"
+  },
+  {
+   "type": "h",
+   "text": "विदेशी plan का भुगतान अटके, तो यह कीजिए"
+  },
+  {
+   "type": "md",
+   "text": "RBI के नियमों में हर महीने अपने-आप कटने वाले भुगतान के लिए पहले से मंज़ूरी चाहिए, जिसे e-mandate कहते हैं। विदेशी मुद्रा वाले card payments में यह अक्सर अटकती है, और कई विदेशी सेवाओं पर RuPay card से बनती ही नहीं। इसलिए:\n\n- जहाँ हो सके, ₹ में क़ीमत वाला plan लीजिए।\n- UPI से, या Play Store या App Store के रास्ते भुगतान कीजिए।\n- GPU के समय के लिए हर महीने का plan नहीं, prepaid top-up लीजिए।"
+  },
+  {
+   "type": "h",
+   "text": "GST: क़ीमत में जुड़ा है या नहीं, checkout पर देखिए"
+  },
+  {
+   "type": "md",
+   "text": "कुछ क़ीमतें GST समेत बताई जाती हैं। कुछ में, जैसे भारतीय GPU clouds में, 18% GST अलग से जुड़ता है।\n\nइसे agency के खर्च में दिखाना हो, चुकाए हुए GST का फ़ायदा लेना हो (input credit), या विदेशी सेवा पर GST खुद भरना हो (reverse charge), तो अपने CA से पूछिए। यह page कर की सलाह नहीं है।"
+  },
+  {
+   "type": "h",
+   "text": "पैसे देने से पहले ये बातें खुद जाँचिए"
+  },
+  {
+   "type": "table",
+   "head": [
+    "क्या",
+    "कहाँ देखें"
+   ],
+   "rows": [
+    [
+     "Colab के units की ₹ में क़ीमत",
+     "[Colab](res:colab) में sign in करके, units ख़रीदने वाले page पर"
+    ],
+    [
+     "₹399 (दिसंबर 2026 तक) वाले Google plan में Colab units मिलते हैं या नहीं",
+     "[Google AI Plus](res:gemini-guided) के plan के विवरण में, भुगतान से पहले"
+    ],
+    [
+     "जिस plan के पैसे देने हों, उसकी आज की क़ीमत",
+     "उसी plan के checkout page पर"
+    ]
+   ],
+   "caption": "क्या जाँचना है और कहाँ"
+  }
+ ]
+}
