@@ -913,6 +913,93 @@ const CHECKS = {
     // Never a rounded 0 or 1 for something that is only near it.
     assert.deepEqual([1e-9, 0.0004, 0.0006, 0.5, 0.9994, 0.9999].map((p) => weightText(p)), ['<0.001', '<0.001', '0.001', '0.500', '0.999', '>0.999']);
   },
+
+  'lab-diffusion'(m, f, { T, LINEAR, COSINE, START, SEED, at, state, part, tell, tellSchedules, tellPixel, tellBack }) {
+    const lin = m.abarLinear(f.T, f.linear.beta_first, f.linear.beta_last), cos = m.abarCosine(f.T, f.cosine.s, f.cosine.beta_max);
+    assert.deepEqual([lin.length, cos.length], [f.T, f.T]);
+    f.t.forEach((t, i) => { // 1e-6 relative; the fixture has 8 digits
+      near(lin[t - 1], f.linear.abar[i], 1e-6 * f.linear.abar[i], `linear, t ${t}`);
+      near(cos[t - 1], f.cosine.abar[i], 1e-6 * f.cosine.abar[i], `cosine, t ${t}`);
+    });
+    near(m.noisy(f.noisy.x0, f.noisy.eps, f.noisy.abar), f.noisy.x);
+    assert.deepEqual([LINEAR, COSINE], [lin, cos], 'the page uses the schedules of the fixture');
+    assert.deepEqual([at(LINEAR, 0), at(LINEAR, 1), at(COSINE, T)], [1, lin[0], cos[T - 1]]);
+    for (const abar of [lin, cos]) abar.forEach((v, i) => { if (i) assert.ok(v < abar[i - 1] && v > 0, `falls at every step, ${i}`); });
+
+    // The noise: around 0, with a spread of 1, so that the numbers keep their spread at every step.
+    const rand = rng(SEED), eps = m.gauss(1024, rand), slip = m.gauss(1024, rand);
+    const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+    for (const e of [eps, slip]) { assert.ok(Math.abs(mean(e)) < 0.1, `${mean(e)}`); assert.ok(Math.abs(mean(e.map((v) => v * v)) - 1) < 0.15); }
+
+    // Knowing the noise exactly gives the letter back, even from the last step; a mistake grows by factor().
+    const x0 = eps.map((_, i) => (i % 3 ? -1 : 1)), back = (t, miss) => x0.map((x, i) => m.clean(m.noisy(x, eps[i], at(lin, t)), eps[i] + miss * slip[i], at(lin, t)));
+    const off = (t, miss) => mean(back(t, miss).map((x, i) => Math.abs(x - x0[i])));
+    for (const t of [0, 1, 300, 1000]) assert.ok(off(t, 0) < 1e-9, `step ${t}`);
+    for (const t of [100, 500, 1000]) near(off(t, 0.2) / mean(slip.map((v) => Math.abs(v * 0.2))), m.factor(at(lin, t)), 1e-6);
+
+    // Two decimals, never a 0 or a 1 for something that is only near it.
+    assert.deepEqual([1, 0.9999, 0.6301, 0.0049, 0.00001, 0].map(part), ['1', '>0.99', '0.63', '<0.01', '<0.01', '0']);
+
+    // Both sentences at every step.
+    const words = { letter: 'अक्षर noise से भारी है', noise: 'noise अक्षर से भारी है', gone: 'अक्षर लगभग मिट चुका है' };
+    const seen = new Set();
+    for (let t = 0; t <= T; t++) {
+      const { title, line } = tell(t), msg = `${title} | ${line}`, [a, b] = [at(lin, t), at(cos, t)], [sa, sb] = [state(a), state(b)];
+      seen.add(`${sa} ${sb}`);
+      assert.doesNotMatch(msg, /NaN|undefined|null|Infinity/, msg);
+      assert.ok(title.startsWith(`Step ${t}:`), msg);
+      if (!t) { assert.match(title, /साफ़ अक्षर/); continue; }
+      for (const [s, v] of [[sa, a], [sb, b]]) assert.equal(s, Math.sqrt(v) < 0.1 ? 'gone' : v > 1 - v ? 'letter' : 'noise', msg);
+      if (sa === sb) assert.ok(title.endsWith(`दोनों में ${words[sa]}`), msg);
+      else assert.ok(title.endsWith(`linear में ${words[sa]}, cosine में ${words[sb]}`), msg);
+      if (/ज़्यादा हिस्सा मिटा दिया/.test(line)) assert.ok(part(Math.sqrt(a)) !== part(Math.sqrt(b)) && a < b, msg);
+      if (/लगभग एक जैसे/.test(line)) assert.ok(t < T / 10 && Math.abs(Math.sqrt(a) - Math.sqrt(b)) < 0.02, msg);
+      else assert.ok(line.includes(`linear में ${part(Math.sqrt(a))} है और cosine में ${part(Math.sqrt(b))}`), msg);
+      assert.equal(/शुद्ध noise/.test(line), sa === 'gone' && sb === 'gone', msg);
+      if (/बेकार/.test(line)) {
+        const [step, rest] = read(line, /step (\d+) से आगे .* आख़िरी (\d+) steps/, msg).map(Number);
+        assert.equal(rest, lin.filter((v) => Math.sqrt(v) < 0.1).length, msg);
+        assert.ok(step + rest === T + 1 && t >= step, msg);
+      }
+    }
+    assert.deepEqual([...seen], ['clean clean', 'letter letter', 'noise letter', 'noise noise', 'gone noise', 'gone gone']);
+
+    // Experiment 1: linear loses the letter long before cosine does, by both marks.
+    const [h1, h2, g1, g2] = read(tellSchedules(), /step (\d+) पर ही .*में step (\d+) पर। .*step (\d+) पर 0\.1.*step (\d+) पर/, tellSchedules()).map(Number);
+    for (const [abar, n, v] of [[lin, h1, 0.5], [cos, h2, 0.5], [lin, g1, 0.01], [cos, g2, 0.01]]) assert.ok(at(abar, n) < v && at(abar, n - 1) >= v, tellSchedules());
+    assert.ok(h2 > h1 + 200 && g2 > g1 + 200, tellSchedules());
+
+    // The sum for one pixel: rounded numbers, but the result of the full ones.
+    for (const t of [0, 1, 300, 700, 1000]) for (const [x, e] of [[1, -0.53], [1, 1.2], [-1, 0.001], [1, -0.004]]) {
+      const text = tellPixel(x, e, t);
+      assert.doesNotMatch(text, /NaN|undefined|−0(?![.\d])|[×+] −/, text);
+      const [first, second] = read(text, /Linear: .* = (−?[\d.]+)\nCosine: .* = (−?[\d.]+)$/, text);
+      wrote(first, m.noisy(x, e, at(lin, t)), text);
+      wrote(second, m.noisy(x, e, at(cos, t)), text);
+    }
+
+    // The way back in words, for every step and mistake.
+    const kinds = new Set();
+    for (let t = 0; t <= T; t += 20) for (let k = 0; k <= 10; k++) {
+      const miss = k / 20, moved = off(t, miss), { title, line, kind } = tellBack(t, miss, moved), msg = `${t}, ${miss}, ${moved}: ${title} | ${line}`;
+      assert.doesNotMatch(msg.slice(msg.indexOf(':')), /NaN|undefined|null|Infinity/, msg);
+      assert.equal(/पूरा लौट आया/.test(title), !!t && !miss, msg);
+      if (!t || !miss) continue;
+      kinds.add(kind);
+      const [size, step, times] = read(line, /में (\d+)% .*Step (\d+) पर .*उसे ([\d.,]+) गुना/, msg);
+      assert.deepEqual([Number(size), Number(step)], [5 * k, t], msg);
+      wrote(times, m.factor(at(lin, t)), msg);
+      if (!/0\.01 से भी कम/.test(line)) wrote(read(line, /औसतन ([\d.]+) हट/, msg)[0], moved, msg);
+    }
+    assert.equal(kinds.size, 4, [...kinds].join());
+    // Experiment 2: the same 10% is harmless at step 100 and ruins the letter at step 800.
+    assert.deepEqual([100, 800].map((t) => tellBack(t, 0.1, off(t, 0.1)).kind), ['near', 'lost']);
+    assert.ok(off(800, 0.1) > 30 * off(100, 0.1));
+    // Experiment 3: other noise changes the pictures, not what is left of the letter; the same seed gives the same noise.
+    assert.deepEqual(m.gauss(1024, rng(SEED)), eps);
+    assert.notDeepEqual(m.gauss(1024, rng(SEED + 1)), eps);
+    assert.ok(state(at(lin, START.t)) === 'noise' && state(at(cos, START.t)) === 'letter', 'the page opens where the two differ');
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));

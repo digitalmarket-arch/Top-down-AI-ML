@@ -23,8 +23,8 @@ export const model = {
   },
 };
 
-/** The letter drawn large in the page font, white on black with a margin of one pixel, and read back as N × N numbers. */
-function readLetter(letter, family) {
+/** The letter drawn large in the page font, white on black with a margin of one pixel, and read back as n × n numbers. */
+export function readLetter(letter, family, n = N) {
   const size = N * 16;
   const g = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d', { willReadFrequently: true });
   const box = (px) => {
@@ -36,7 +36,7 @@ function readLetter(letter, family) {
   const b = box((100 * size * (N - 2)) / N / Math.max(first.w, first.h));
   g.fillText(letter, (size - b.w) / 2 + b.left, (size - b.h) / 2 + b.up);
   const { data } = g.getImageData(0, 0, size, size);
-  return model.shrink(Array.from({ length: size * size }, (_, i) => data[i * 4 + 3]), size, N);
+  return model.shrink(Array.from({ length: size * size }, (_, i) => data[i * 4 + 3]), size, n);
 }
 
 const grey = (v) => `rgb(${v}, ${v}, ${v})`;

@@ -740,4 +740,62 @@ const attention = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, bigram, attention, loading];
+const diffusion = {
+  name: 'labs-diffusion',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-diffusion');
+    await page.locator('#ldi-t').waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('.lab-pic canvas')[4].width > 60);
+    const title = (i) => page.locator('.lab b').filter({ hasText: /^Step|^Noise ठीक|^अक्षर/ }).nth(i).textContent();
+    const pictures = () => page.locator('.lab-pic canvas').evaluateAll((els) => els.map((el) => el.toDataURL()));
+    const graph = () => page.locator('.lab-side canvas').evaluate((el) => el.toDataURL());
+    /** How far two pictures are apart: the average difference of a grey, 0 to 255. */
+    const apart = (a, b) => page.evaluate(async ([p, q]) => {
+      const read = async (src) => { const im = new Image(); im.src = src; await im.decode(); const g = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; };
+      const [x, y] = [await read(p), await read(q)];
+      return x.reduce((sum, v, i) => sum + Math.abs(v - y[i]), 0) / x.length;
+    }, [a, b]);
+
+    const open = [await title(0), await readouts(page), await pictures()];
+    t.eq(open.slice(0, 2), ['Step 300: linear में noise अक्षर से भारी है, cosine में अक्षर noise से भारी है', ['0.63', '0.78', '0.89', '0.46']], 'when the page opens');
+
+    // Experiment 1: at step 0 both are the clean letter; at 700 linear has nearly lost it.
+    await slide(page, '#ldi-t', 0);
+    const [clean, clean2] = await pictures();
+    t.eq([clean === clean2, await readouts(page)], [true, ['1', '0', '1', '0']], 'step 0');
+    await slide(page, '#ldi-t', 700);
+    t.eq([await title(0), await readouts(page)], ['Step 700: linear में अक्षर लगभग मिट चुका है, cosine में noise अक्षर से भारी है', ['0.08', '>0.99', '0.45', '0.89']], 'step 700');
+    t.ok((await hidden(page))[0].startsWith('Step 700'), 'read out');
+    const near = await together(page, '.lab-pics', '#ldi-t', '.lab-chart > b');
+    t.ok(near.fits, `experiment 1: ${JSON.stringify(near)}`);
+
+    // Experiment 3: the way to a step does not matter. Other noise: other pictures, the same graph and numbers.
+    const [first, curve, parts] = [await pictures(), await graph(), await readouts(page)];
+    await slide(page, '#ldi-t', 1000);
+    for (const v of [900, 100, 650, 700]) await slide(page, '#ldi-t', v);
+    t.eq(await pictures(), first, 'step 700 again: the same pictures');
+    await page.click('#ldi-noise');
+    t.ok((await pictures())[0] !== first[0] && await graph() === curve && String(await readouts(page)) === String(parts), 'other noise');
+
+    // Experiment 2, the way back: exact with the noise known; the same mistake is small early and ruins the letter late.
+    t.eq([await title(1), (await apart((await pictures())[4], (await pictures())[4]))], ['Noise ठीक-ठीक पता है: अक्षर पूरा लौट आया', 0], 'nothing guessed wrong');
+    await slide(page, '#ldi-t2', 100);
+    t.eq(await page.inputValue('#ldi-t'), '100', 'both sliders are the same step');
+    const exact = (await pictures())[4];
+    await slide(page, '#ldi-miss', 0.1);
+    const early = await apart(exact, (await pictures())[4]);
+    t.eq(await title(1), 'अक्षर लगभग वैसा ही लौटा', 'step 100');
+    await slide(page, '#ldi-t2', 800);
+    const late = await apart(exact, (await pictures())[4]);
+    t.eq(await title(1), 'अक्षर वापस नहीं आया', 'step 800');
+    t.ok(early < 10 && late > 40, `off by ${early} and ${late} greys`);
+    const both = await together(page, '.lab-pics3', '#ldi-t2', '#ldi-miss');
+    t.ok(both.fits, `experiment 2: ${JSON.stringify(both)}`);
+
+    await page.click('#ldi-again');
+    t.eq([await title(0), await readouts(page), await pictures(), await page.locator('#ldi-again').isVisible(), await page.evaluate(() => document.activeElement.id)], [...open, false, 'ldi-t'], 'the way back to the first state');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, bigram, attention, diffusion, loading];
