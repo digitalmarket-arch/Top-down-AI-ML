@@ -110,7 +110,7 @@ From `parse()` (app.js:43-51) and `VIEWS` (app.js:17-23). The leading `#` is dro
 |---|---|---|
 | empty | `{ view: 'today' }` if `settings().onboarded`, else `{ view: 'home' }` | `today` / `home` |
 | `#home`, `#today`, `#roadmap` | `{ view: <same word> }` | `home`, `today`, `roadmap` (views/home.js, today.js, roadmap.js) |
-| `#m-<id>` or `#m-<id>-<tab>` | `{ view: 'module', id, tab }` (`tab` is `''` when absent) | `moduleView` (views/module.js) |
+| `#m-<id>`, `#m-<id>-<tab>` or `#m-<id>-concepts-<concept id>` | `{ view: 'module', id, tab, at }` (`tab` and `at` are `''` when absent; `at` is a concept id, `c` and digits) | `moduleView` (views/module.js) |
 | `#review` | `{ view: 'review' }` | `review` (views/review.js, missing) |
 | `#labs`, `#resources`, `#glossary` | `{ view: <same word> }` | `labs`, `resources`, `glossary` (views/library.js, missing) |
 | `#lab-<name>` | `{ view: 'lab', id: 'lab-<name>' }` | `labView` (views/library.js, missing) |

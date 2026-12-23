@@ -45,7 +45,7 @@ function parse(hash) {
   const s = (hash || '').replace(/^#/, '');
   let m;
   if (!s) return { view: settings().onboarded ? 'today' : 'home' };
-  if ((m = /^m-(p[0-7]m\d{1,2}|s[1-3])(?:-([a-z]+))?$/.exec(s)) && mod(m[1])) return { view: 'module', id: m[1], tab: m[2] || '' };
+  if ((m = /^m-(p[0-7]m\d{1,2}|s[1-3])(?:-([a-z]+)(?:-(c\d+))?)?$/.exec(s)) && mod(m[1])) return { view: 'module', id: m[1], tab: m[2] || '', at: m[3] || '' };
   if (/^lab-[a-z0-9-]+$/.test(s) && course.index.labs.some((l) => l.id === s)) return { view: 'lab', id: s };
   if (Object.hasOwn(VIEWS, s) && s !== 'module' && s !== 'lab') return { view: s };
   return { view: 'home' };
@@ -135,7 +135,7 @@ async function render(restoreY) {
       h('p', null, h('button', { class: 'btn', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: () => render() }))));
   }
   if (typeof restoreY === 'number') window.scrollTo(0, restoreY);
-  else if (!sameView) window.scrollTo(0, 0);
+  else if (!sameView && !route.at) window.scrollTo(0, 0); // `at` names a concept: the view has scrolled to it
 }
 export const rerender = () => render(window.scrollY);
 

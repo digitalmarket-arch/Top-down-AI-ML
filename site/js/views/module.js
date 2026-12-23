@@ -263,7 +263,13 @@ export async function moduleView(el, route) {
   };
   drawTab();
   clear(el).append(page);
-  if (tab === 'concepts' || tab === 'steps') { /* scroll targets handled inside */ }
+  const named = tab === 'concepts' && route.at && body.querySelector(`#c-${route.at}`);
+  if (named) {
+    const title = named.querySelector('h3');
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+    named.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }
 
   const off = bus.on('data', (docId) => {
     if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && !docId.startsWith('own-cards-')) return;

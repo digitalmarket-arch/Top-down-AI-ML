@@ -580,6 +580,10 @@ query: a line on what can be searched; nothing found: "कुछ नहीं �
 
 - Shell: after a route change (not on `sameView`) set `document.title` to "<page title> | AI साधना" and move
   focus to `#main`.
+- A single concept has an address of its own, `#m-<id>-concepts-<concept id>` (`route.at`). The concepts tab opens
+  with that concept at the top of the screen and the focus on its heading; the router leaves scroll and focus
+  alone. An id the module does not have opens the tab as without it. Every link that means one concept (glossary
+  popover, glossary, search, quiz result) uses this address.
 - `session`, exported by `core.js`: a plain object, empty at load, for state of the open page that a new
   published version must not lose. It is never written to `localStorage` and never synced. `app.js` adds it to
   the `hot` snapshot and copies `saved.session` back into it in `start`, before the first render. Its two keys:
