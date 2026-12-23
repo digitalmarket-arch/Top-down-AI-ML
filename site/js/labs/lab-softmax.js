@@ -132,7 +132,7 @@ export function mount(root, ctx) {
   const own = ctx.readout('चुने शब्द की probability');
   const total = ctx.readout('सातों का जोड़');
   const slider = ctx.slider({ id: 'lsm-score', label: `“${WORDS[chosen][0]}” का score:`, min: -4, max: 8, step: 0.5, value: scores[chosen], fmt: score,
-    oninput: (z) => { scores[chosen] = z; forget(); paint(); heard.say(line.textContent); } });
+    oninput: (z) => { scores[chosen] = z; forget(); paint(); heard.say(line.textContent); heard2.say(''); } }); // the settings now give other numbers
   const name = slider.el.querySelector('span').firstChild;
 
   const bar = () => h('div', { class: 'lab-bar' }, h('i'));

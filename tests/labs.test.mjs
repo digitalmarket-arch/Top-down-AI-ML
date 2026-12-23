@@ -314,7 +314,7 @@ const CHECKS = {
     assert.equal(new Set(names).size, names.length);
   },
 
-  'lab-vectors'(m, f, { START, EDGE, tell, tellScale, cosText }) {
+  'lab-vectors'(m, f, { START, EDGE, TURN, tell, tellScale, cosText }) {
     for (const c of f.cases) near({ dot: m.dot(c.a, c.b), norm_a: m.norm(c.a), norm_b: m.norm(c.b), cosine: m.cosine(c.a, c.b) }, { dot: c.dot, norm_a: c.norm_a, norm_b: c.norm_b, cosine: c.cosine }, 1e-6, `${c.a} · ${c.b}`);
     for (const c of f.cases) near(m.angleDeg(c.a, c.b), c.angle_deg, 2e-6, `angle ${c.a}, ${c.b}`); // written with 6 decimals
     // An arrow without a length has no direction: cosine is taken as 0, and there is no angle.
@@ -355,7 +355,17 @@ const CHECKS = {
     assert.match(tellScale(a, [0, 0], 'b', 2), /लंबाई 0 है/);
     assert.doesNotMatch(tellScale(a, [0, 0], 'a', 2), /Cosine/, 'nothing about a cosine that is not there');
     assert.match(tellScale(a, b, 'a', 0.5), /आधा/);
-    // “इसे आज़माइए”: the longer dish wins by the dot product, the other one by the cosine.
+    // “एक ही दिशा में”: from there the dot product grows only when an arrow gets longer, and the line says that.
+    for (const a of grid) for (const b of grid) {
+      if (tell(a, b).kind !== 'same') continue;
+      assert.match(tell(a, b).line, /तभी बढ़ेगा, जब कोई तीर और लंबा हो/);
+      for (let x = -EDGE; x <= EDGE; x++) for (let y = -EDGE; y <= EDGE; y++) if (m.dot(a, [x, y]) > m.dot(a, b)) assert.ok(m.norm([x, y]) > m.norm(b), `${a} · ${b}, then ${x},${y}`);
+    }
+    // “इसे आज़माइए”, one turn: every arrow equally long, so the products follow the angles alone.
+    assert.deepEqual(TURN.dishes.map((d) => m.dot(TURN.customer, d)), [20, 25, 15, 0, -25]);
+    assert.deepEqual(TURN.dishes.map((d) => tell(TURN.customer, d).kind), ['near', 'same', 'near', 'right', 'opposite']);
+    for (const v of [TURN.customer, ...TURN.dishes]) assert.equal(m.norm(v), 5);
+    // The longer dish wins by the dot product, the other one by the cosine.
     assert.ok(m.dot(a, [8, 8]) > m.dot(a, [3, 1]) && m.cosine(a, [8, 8]) < m.cosine(a, [3, 1]));
   },
 

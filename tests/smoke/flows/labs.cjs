@@ -13,6 +13,11 @@ const lab = (page) => page.locator('.lab');
 const slide = (page, sel, value) => page.locator(sel).evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
 /** What the visible status lines of the lab say. */
 const status = async (page) => (await page.locator('.lab [role="status"]:not(.sr)').allTextContents()).join(' ');
+/** What the hidden lines of the lab hold, once nothing waits to be said. */
+async function hidden(page) {
+  await page.waitForTimeout(600);
+  return page.locator('.lab .sr[role="status"]').allTextContents();
+}
 /** Drag a handle (ctx.handle) by so many pixels, holding it a little beside its middle. */
 async function drag(page, sel, dx, dy) {
   await page.locator(sel).evaluate((el) => el.parentElement.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -229,6 +234,19 @@ const softmax = {
     await slide(page, '#lsm-t', 0.1);
     await page.click('#lsm-draw');
     t.ok(Number((await rows(1))[0][3]) >= 99, 'near temperature 0 nearly always the favourite');
+
+    // The hidden line about the settings does not outlive the scores it was worked out from, said or still waiting.
+    await slide(page, '#lsm-t', 3);
+    t.ok((await hidden(page))[1].includes('“पानी” की probability'), 'the settings are read out');
+    await page.click('#lsm-word-1');
+    await slide(page, '#lsm-score', 6);
+    let lines = await hidden(page);
+    t.ok(lines[0].includes('“लस्सी” का score 6.0'), `the score is read out: ${lines[0]}`);
+    t.eq(lines[1], '', 'a new score: nothing old is left about the settings');
+    await slide(page, '#lsm-t', 2);
+    await slide(page, '#lsm-score', 0);
+    lines = await hidden(page);
+    t.eq(lines[1], '', 'nor does it come late');
   },
 };
 
@@ -279,6 +297,48 @@ const vectors = {
     await slide(page, '#lve-x', 5);
     await page.click('#lve-twice');
     t.ok((await status(page)).includes('चित्र से बाहर'), 'too long for the picture: the button says so');
+
+    // The button answers in the open; the hidden line keeps no numbers from before it, said or still waiting.
+    await place('a', 4, 1);
+    await place('b', 2, 3);
+    await page.focus('#lve-tip-b');
+    await page.keyboard.press('ArrowUp');
+    t.ok((await hidden(page))[0].includes('Dot product 12'), 'an arrow key is read out');
+    await page.click('#lve-twice');
+    t.eq([(await readouts(page))[0], ...await hidden(page)], ['24', ''], 'doubled after a pause');
+    await page.focus('#lve-tip-b');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await page.click('#lve-which-a');
+    await page.click('#lve-twice');
+    t.eq([(await readouts(page))[0], ...await hidden(page)], ['48', ''], 'doubled at once');
+
+    // The first experiment: arrows of one length, the largest product in the same direction, the smallest in the opposite one.
+    const turn = await page.locator('.lab-try li').first().textContent();
+    const [customer, ...dishes] = [...turn.matchAll(/\((−?\d),\s(−?\d)\)/g)].map((m) => m.slice(1).map((v) => Number(v.replace('−', '-'))));
+    await place('a', ...customer);
+    const seen = [];
+    for (const d of dishes) { await place('b', ...d); seen.push((await readouts(page)).join(' ')); }
+    t.eq(seen, ['20 0.80 36.9°', '25 1 0°', '15 0.60 53.1°', '0 0 90°', '−25 −1 180°'], 'one turn');
+
+    // On a phone the numbers stand with the whole picture, and the picture holds still while they change.
+    for (const [width, height] of [[390, 664], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
+      const see = () => page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const numbers = box('.lab .lab-readouts'), canvas = box('.lab .lab-canvas');
+        return { both: Math.max(numbers.bottom, canvas.bottom) - Math.min(numbers.top, canvas.top), room: box('.tabs-bottom').top - box('.topbar').bottom, at: canvas.top + scrollY };
+      });
+      await place('a', 0, 1);
+      await place('b', 0, 1);
+      const { both, room, at } = await see();
+      t.ok(both <= room, `${width} x ${height}: numbers and picture take ${both} of ${room} px`);
+      await place('a', 8, 7);
+      await place('b', -7, -6);
+      t.eq((await readouts(page))[1], '−0.9999', 'the longest cosine');
+      t.eq((await see()).at, at, `${width}: long numbers move nothing`);
+    }
   },
 };
 

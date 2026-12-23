@@ -4,6 +4,8 @@ import { legend } from './draw.js';
 
 export const EDGE = 8; // both numbers of an arrow run from -8 to 8, in whole numbers, so that every sum can be done by hand
 export const START = { a: [4, 1], b: [2, 4] };
+/** The first experiment. All these arrows are 5 long, so that only the direction changes from dish to dish. */
+export const TURN = { customer: [4, 3], dishes: [[5, 0], [4, 3], [0, 5], [-3, 4], [-4, -3]] };
 
 /** Vectors of any length. */
 export const model = {
@@ -41,7 +43,7 @@ export function tell(a, b) {
   }
   if (cross === 0) {
     return d > 0
-      ? { kind: 'same', title: 'दोनों तीर एक ही दिशा में हैं', line: 'Cosine 1 है, इससे बड़ा वह हो नहीं सकता। इतने ही लंबे तीरों को किसी भी तरफ़ घुमाइए, dot product घटेगा।' }
+      ? { kind: 'same', title: 'दोनों तीर एक ही दिशा में हैं', line: 'Cosine 1 है, इससे बड़ा वह हो नहीं सकता। इतनी लंबाई के तीरों का dot product भी इससे बड़ा नहीं हो सकता। वह तभी बढ़ेगा, जब कोई तीर और लंबा हो।' }
       : { kind: 'opposite', title: 'दोनों तीर उल्टी दिशाओं में हैं', line: 'Cosine −1 है, इससे छोटा वह हो नहीं सकता। Dish का स्वाद ग्राहक की पसंद का ठीक उल्टा है।' };
   }
   const deg = angleText(a, b);
@@ -91,6 +93,7 @@ export function mount(root, ctx) {
       note = tellScale(arrows.a, arrows.b, which, times);
       arrows[which] = [x * times, y * times];
       doubled[which] = times === 2 && !!(x || y);
+      heard.say(''); // its numbers are from before; the visible line speaks
     }
     paint();
   }, { primary: true, id: 'lve-twice' });
@@ -188,6 +191,7 @@ export function mount(root, ctx) {
     });
   }
 
+  const place = (v) => `(${v.map(minus).join(',\u00a0')})`; // a pair stays on one line
   const inside = (v) => (v < 0 ? `(${minus(v)})` : String(v));
   function paint() {
     const { a, b } = arrows, d = model.dot(a, b), said = tell(a, b);
@@ -220,20 +224,19 @@ export function mount(root, ctx) {
   root.append(title, heard.el,
     ctx.caption('Vector यानी numbers की एक सूची, जिसमें क्रम तय है। यहाँ हर vector में दो numbers हैं: कितना मीठा और कितना तीखा, −8 से 8 तक। ग्राहक के लिए plus मतलब पसंद, minus मतलब नापसंद। Dish के लिए plus मतलब औसत dish से ज़्यादा, minus मतलब उससे कम। गुलाब जामुन कुछ ऐसा होगा: मीठा 7, तीखा −5। दो numbers हों, तो vector को तीर की तरह बना सकते हैं।'),
     h('div', { class: 'lab-two' },
-      h('div', { class: 'lab-chart lab-plane' }, chart.el, legend([['blue', 'ग्राहक की पसंद'], ['gold', 'Dish का स्वाद']])),
+      h('div', { class: 'lab-chart lab-plane lab-watch' }, ctx.readouts(dot.el, cosine.el, angle.el), chart.el, legend([['blue', 'ग्राहक की पसंद'], ['gold', 'Dish का स्वाद']])),
       h('div', { class: 'lab-side' },
         ctx.caption('तीर की नोक पकड़कर घुमाइए या खींचिए, या तीर चुनकर sliders से बदलिए।'),
         pick.el,
         h('div', { class: 'lab-stack' }, sweet.el, hot.el),
         ctx.controls(twice),
         scaled,
-        ctx.readouts(dot.el, cosine.el, angle.el),
         line)),
     sum,
     ctx.caption('Dot product ऐसे बनता है: पहले से पहला, दूसरे से दूसरा number गुणा कीजिए, फिर सब जोड़ दीजिए। Cosine वही dot product है, दोनों लंबाइयों से भाग देकर। इसलिए उसमें सिर्फ़ दिशा बचती है: 1 यानी एक ही दिशा, 0 यानी समकोण, −1 यानी उल्टी दिशा।'),
     ctx.caption('कई search tools हर लेख और हर सवाल को embedding में बदलते हैं, यानी ऐसे vector में जिसकी दिशा उसका मतलब बताती है, और मिलान अक्सर cosine से होता है, ताकि तीर की लंबाई नतीजा न बदले। वहाँ हर vector में दो नहीं, सैकड़ों numbers होते हैं, पर हिसाब यही रहता है।'),
     ctx.tryThis([
-      'Dish के तीर को, लगभग उतना ही लंबा रखते हुए, एक पूरा चक्कर घुमाइए। Dot product कब सबसे बड़ा होता है, कब 0, और कब minus में सबसे नीचे?',
+      `ग्राहक को ${place(TURN.customer)} पर रखिए (पहला number मीठा, दूसरा तीखा)। Dish को बारी-बारी से ${TURN.dishes.map(place).join(', ')} पर ले जाइए। ये सब तीर बराबर लंबे हैं, सिर्फ़ दिशा बदलती है। Dot product कहाँ सबसे बड़ा है, कहाँ 0, और कहाँ minus में सबसे नीचे? हर बार कोण भी देखिए।`,
       'ग्राहक को मीठा 4, तीखा 1 पर रखिए। Dish पहले मीठा 3, तीखा 1 कीजिए, फिर मीठा 8, तीखा 8। Dot product किस dish को आगे रखता है, और cosine किसे? ग्राहक की पसंद जैसी कौन-सी है?',
       'पहले अंदाज़ा लगाकर लिखिए: अगर दोनों तीर दोगुने कर दें, तो dot product कितने गुना होगा? और cosine का क्या होगा? अब दोनों तीर बारी-बारी से चुनकर button दबाइए और मिलाइए।',
     ]));

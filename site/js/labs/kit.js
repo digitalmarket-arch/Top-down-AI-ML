@@ -113,12 +113,13 @@ function makeCtx(root, opts) {
     /**
      * A line for screen readers only. `say(text)` reads it out once nothing new has come for half a second, so a drag is
      * one message and not a hundred. For what changes with a slider; a button's answer can be a visible role="status".
+     * say('') empties the line at once and drops what was waiting: for a change that makes its text untrue.
      */
     live() {
       let wait = 0;
       const el = h('p', { class: 'sr', role: 'status' });
       stops.push(() => clearTimeout(wait));
-      return { el, say(text) { clearTimeout(wait); wait = setTimeout(() => { el.textContent = text; }, 500); } };
+      return { el, say(text) { clearTimeout(wait); if (text) wait = setTimeout(() => { el.textContent = text; }, 500); else el.textContent = ''; } };
     },
     controls(...kids) { return h('div', { class: 'lab-controls' }, kids); },
     readouts(...kids) { return h('div', { class: 'lab-readouts' }, kids); },

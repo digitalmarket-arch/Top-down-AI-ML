@@ -141,7 +141,9 @@ ul.lab-caption { padding-left: 1.3em; }
 .lab-handle { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .lab-handle:active { cursor: grabbing; }
 .lab-handle:focus-visible { border-radius: 50%; outline-offset: -3px; }
-/* lab-vectors */
+/* lab-vectors: the numbers above the picture, always in one row, so that the picture holds still under the finger */
+.lab-watch > .lab-readouts { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 0 8px; margin-bottom: 10px; }
+.lab-watch .lab-readout { min-width: 0; white-space: nowrap; }
 .lab-legend i[data-kind="blue"]::before { top: 4px; border-top: 7px solid var(--neel); }
 .lab-legend i[data-kind="gold"]::before { top: 4px; height: 7px; border: solid var(--ink); border-width: 1.5px 0; background: var(--genda); }
 .lab-legend i[data-kind="blue"]::after, .lab-legend i[data-kind="gold"]::after { display: none; }
