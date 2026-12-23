@@ -290,7 +290,8 @@ A stamp can therefore be ahead of the clock and only orders changes: days and ti
 the keys of quiz attempts and rebuilds) come from the clock itself.
 
 One browser, several tabs: a tab merges what is stored into its memory before every change and before every
-write, and on the `storage` event; at load, and whenever a newer reset marker arrives, records older than the
+write, and on the `storage` event; what was new in it is announced as `data` each time (the event that comes later
+finds nothing new). At load, and whenever a newer reset marker arrives, records older than the
 reset are dropped (D02). The `ui` object (open tabs, filters, unsent drafts; never synced) is shared by the tabs
 too: a tab writes only the keys it changed, over what is stored at that moment, and writes nothing when it
 changed nothing. When a newer reset marker arrives from another tab, its unsaved keys are dropped and the stored
@@ -387,8 +388,8 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    help, because one document is `too-big` or was refused (`stopped` while the listener is alive; `problem()`
    then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
    there is no account copy it is "सहेजा नहीं जा रहा", in the look of `error`, also a link to `#prefs`. A hidden
-   `role="status"` line in the rail says when sync stops and when it is back, and nothing else. Settings shows the
-   same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
+   `role="status"` line in the rail says when the keeping stops ("Sync रुका है", "सहेजा नहीं जा रहा") and when it is
+   back (`synced`), and nothing else: not that a new try has begun, for it can fail again. Settings shows the same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
    सुरक्षित है; जुड़ते ही account में चला जाएगा।"; `too-big` "<नाम> इतना बड़ा हो गया है कि account में नहीं सहेजा
    जा सकता। वह इस browser में है; backup ले लीजिए।" (the document named in words: the diary or the own cards of
    a month, a module by its title); `full` "Account का database भर गया है। नया काम सिर्फ़ इस browser में है;
@@ -611,6 +612,12 @@ its concept (B6.9). The matching is one pure function,
 - Everything that lies over the page (questions, the pace dialog, the "और" sheet) goes through `openModal` in
   `ui/dialog.js`: focus kept inside and given back, Escape or a press and release on the scrim closes it, the page
   behind does not scroll.
+- Back, Forward and a reload lead to the place where the learner left the page; a link opens a page at its top. The
+  browser's own restoring is off (`history.scrollRestoration = 'manual'`), since it can come before the page is
+  drawn and is then undone by the router. The router keeps `scrollY` in `history.state.y` of the entry when the
+  scrolling stops and before a click, never while a page is being drawn, and `hashchange` draws with it.
+- A page that is asked for once more before it is drawn (two quick clicks) is still a new page: it opens at its top or
+  its kept place, with the focus on it.
 - A click on a link to the address that is already open does nothing, unless the address names a concept: then the
   page is drawn again, so that it leads to the concept once more. (For any other page a redraw would cut off an
   answer of गुरु or start a Revision session again.)

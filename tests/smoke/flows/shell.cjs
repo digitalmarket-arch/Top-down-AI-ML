@@ -65,7 +65,19 @@ const shell = {
     await page.focus('.mtabs a:nth-child(3)');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.mtabs a:nth-child(3)').getAttribute('aria-current') === 'true');
-    t.ok(await focusId(page) !== 'main', 'a tab inside the module is not a new page: the focus is not moved to its start');
+    t.eq(await page.evaluate(() => document.activeElement === document.querySelector('.mtabs a:nth-child(3)')), true, 'a tab inside the module is not a new page: the focus stays on the tab');
+
+    // A new page that is asked for once more before its file has come is still a new page.
+    let send;
+    const waits = new Promise((done) => { send = done; });
+    await page.route('**/data/modules/p1m2.json', async (route) => { await waits; await route.continue(); });
+    await page.evaluate(() => { location.hash = '#m-p1m2'; });
+    await page.waitForTimeout(50);
+    await page.evaluate(() => { location.hash = '#m-p1m2-concepts'; });
+    await page.waitForTimeout(50);
+    send();
+    await page.waitForSelector('#c-c1');
+    t.eq([await focusId(page), await page.evaluate(() => window.scrollY)], ['main', 0], 'it opens at its top, with the focus on it');
 
     // V4: two renders of the same module on their way at once leave one listener, and none after the module is left.
     await t.go('#method');
@@ -147,6 +159,7 @@ const errorPage = {
     t.eq(await h1(page), 'यह page खुल नहीं पाया।', 'V36: the error page');
     const text = await page.locator('#main').innerText();
     t.ok(text.includes('not today') && !text.includes('file load नहीं हुई'), 'names the error, not a cause it does not know');
+    t.ok(text.startsWith('यह page खुल नहीं पाया।\n\nInternet चल रहा है या नहीं, देख लीजिए'), 'and what to look at first');
     await t.shot('shell-error');
     await page.evaluate(() => { window.__ok = true; });
     await page.locator('#main button').click();

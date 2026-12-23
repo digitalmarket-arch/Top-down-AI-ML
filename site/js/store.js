@@ -20,9 +20,11 @@ const docs = new Map();
 const pending = new Set();
 export const storage = { ok: true, wrote: true }; // ok: this browser keeps what it is given; wrote: the last save of documents was kept whole
 
-function lsGet(k) { try { return localStorage.getItem(k); } catch { storage.ok = false; return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { if (storage.ok) { storage.ok = false; bus.emit('storage-failed'); } return false; } }
-function lsDel(k) { try { localStorage.removeItem(k); } catch { storage.ok = false; } }
+/** The browser refused: whoever shows where the work is kept hears of it, once. */
+function refused() { if (!storage.ok) return; storage.ok = false; bus.emit('storage-failed'); }
+function lsGet(k) { try { return localStorage.getItem(k); } catch { refused(); return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { refused(); return false; } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch { refused(); } }
 
 export function loadLocal() {
   try {
@@ -45,7 +47,7 @@ export function loadLocal() {
 const readStored = (id) => { try { return JSON.parse(lsGet(NS + 'doc:' + id) || 'null'); } catch { return null; } };
 function storedIds() {
   const out = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(NS + 'doc:')) out.push(k.slice(NS.length + 4)); } } catch { storage.ok = false; }
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(NS + 'doc:')) out.push(k.slice(NS.length + 4)); } } catch { refused(); }
   return out;
 }
 /** Fold a copy of a document that another tab saved into this tab's memory. True if that changed anything here. */
@@ -62,16 +64,28 @@ function absorb(id, incoming) {
   return stable(docs.get(id)) !== before;
 }
 
+/**
+ * What this tab took in by the way: the storage event that comes later finds nothing new in it. So the page and sync.js
+ * hear of it here; they would otherwise never know. `t0`: resetAt() before it was taken in.
+ */
+function announce(ids, t0) {
+  if (resetAt() !== t0) bus.emit('data', '*'); else for (const id of ids) bus.emit('data', id);
+}
+
 const flush = debounce(() => {
   let all = true;
-  absorb('meta', readStored('meta')); // first: an erase made in another tab must be known before anything is written back
+  const t0 = resetAt();
+  const news = [];
+  const take = (id) => { if (absorb(id, readStored(id))) news.push(id); };
+  take('meta'); // first: an erase made in another tab must be known before anything is written back
   for (const id of pending) {
-    absorb(id, readStored(id)); // another tab may have saved this document since this tab read it: add to it, never overwrite it
+    take(id); // another tab may have saved this document since this tab read it: add to it, never overwrite it
     const d = docs.get(id);
     if (d) all = lsSet(NS + 'doc:' + id, JSON.stringify(d)) && all; else lsDel(NS + 'doc:' + id);
   }
   pending.clear();
   storage.wrote = all;
+  announce(news, t0);
 }, 200);
 window.addEventListener('pagehide', () => { flush.flush(); saveUi.flush(); });
 // On a phone the page is often frozen and discarded without "pagehide"; "hidden" is the last moment that is sure to come.
@@ -112,19 +126,21 @@ const stampAfter = (...times) => Math.max(Date.now(), resetAt() + 1, ...times.ma
  */
 export function change(id, fn) {
   // Start from what is saved, not from what this tab remembers: a tab left open since yesterday must not undo today's work.
-  if (id !== 'meta') absorb('meta', readStored('meta'));
-  absorb(id, readStored(id));
+  const t0 = resetAt();
+  const news = [...new Set(['meta', id])].filter((x) => absorb(x, readStored(x)));
   const had = docs.has(id);
   const d = doc(id);
   const before = stable(d);
   const now = stampAfter(d.u);
   fn(d, now);
-  if (stable(d) === before) { if (!had) docs.delete(id); return; } // nothing changed: no new time stamp, nothing to save or announce
-  d.u = now;
-  pending.add(id);
-  flush();
-  if (remote) remote.touch(id);
-  bus.emit('data', id);
+  if (stable(d) !== before) {
+    d.u = now;
+    pending.add(id);
+    flush();
+    if (remote) remote.touch(id);
+    if (!news.includes(id)) news.push(id);
+  } else if (!had) docs.delete(id); // nothing changed: no new time stamp, nothing to save
+  announce(news, t0);
 }
 
 /** Replace a document with a merged copy that came from the server. Does not mark it for upload. */

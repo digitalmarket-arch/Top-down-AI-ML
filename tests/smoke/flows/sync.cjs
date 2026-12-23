@@ -6,6 +6,13 @@ const CLAUDE = "window.claude = { use: (n) => import('/__fake-db.mjs').then((m) 
 const serveFake = (to) => to.route('**/__fake-db.mjs', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../../fake-db.mjs'), 'utf8') }));
 const rail = (page) => page.$eval('#sync', (el) => [el.dataset.s, el.textContent]);
 const said = (page) => page.$eval('.rail [role="status"]', (el) => el.textContent);
+/** Everything that a screen reader hears from the rail from now on, in order. */
+const listen = (page) => page.evaluate(() => {
+  window.__heard = [];
+  const line = document.querySelector('.rail [role="status"]');
+  new MutationObserver(() => window.__heard.push(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
+});
+const heard = (page) => page.evaluate(() => window.__heard);
 const control = (page) => page.$eval('#sync', (el) => { const c = el.lastElementChild; return c.tagName === 'A' ? c.getAttribute('href') : c.tagName; });
 const reads = (page, s) => page.waitForFunction((want) => document.getElementById('sync').dataset.s === want, s, { timeout: 3000 }).then(() => true, () => false);
 
@@ -94,9 +101,30 @@ module.exports = [{
     t.eq((await toasts()).length, 1, 'one warning');
     t.ok(!(await toasts())[0].includes('चला जाएगा'), 'which does not say that the work goes when the page closes');
     t.eq((await rail(page))[1], 'सहेजा गया', 'the rail says that the work is saved');
+    t.eq(await said(page), '', 'nothing has stopped, so nothing is said to have come back');
+    await listen(page);
     await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
     t.eq([(await rail(page))[0], (await rail(page))[1], await control(page)], ['error', 'सहेजा नहीं जा रहा', '#prefs'], 'without the account nothing is kept any more');
     t.ok((await toasts()).some((x) => x.includes('चला जाएगा')), 'and now the learner is warned of that');
+    const retry = () => page.evaluate(() => import('./js/sync.js').then((m) => m.retry()));
+    await retry();
+    t.ok(await reads(page, 'synced'), 'the account is back');
+    await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
+    t.eq(await heard(page), ['सहेजा नहीं जा रहा', 'Sync फिर चल रहा है', 'सहेजा नहीं जा रहा'], 'every stop and every return is said');
+  },
+}, {
+  // A new try that fails is not a return. (Here with a stand-in for sync.js, whose states can be set.)
+  name: 'sync-said',
+  async run(page, t) {
+    await page.route('**/js/sync.js', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: `
+      window.__sync = 'synced';
+      export const status = () => window.__sync, problem = () => (window.__sync === 'error' ? { kind: 'unreachable' } : null), retry = () => true, initSync = async () => {};` }));
+    await t.go('#today');
+    await listen(page);
+    for (const s of ['synced', 'saving', 'synced', 'error', 'saving', 'error', 'saving', 'synced', 'saving', 'error', 'local']) {
+      await page.evaluate((now) => { window.__sync = now; return import('./js/core.js').then(({ bus }) => bus.emit('sync')); }, s);
+    }
+    t.eq(await heard(page), ['Sync रुका है', 'Sync फिर चल रहा है', 'Sync रुका है', 'सिर्फ़ इस browser में सहेजा जा रहा है'], 'a stop and a return are said once, a try is not');
   },
 }, {
   // A diary month that the database would refuse, in Settings.

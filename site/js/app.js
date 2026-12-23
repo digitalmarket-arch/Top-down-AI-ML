@@ -33,7 +33,8 @@ const FONTS = 'https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wgh
 const SYNC_TEXT = { local: 'सिर्फ़ इस browser में सहेजा जा रहा है', saving: 'सहेजा जा रहा है', synced: 'सहेजा गया', error: 'Sync रुका है', nowhere: 'सहेजा नहीं जा रहा' };
 
 let main = null;
-let current = { key: '', cleanup: null };
+let current = { key: '', hash: '', at: undefined, done: false, cleanup: null }; // the open page; `done` when it is drawn
+let opened = false; // true once a first page has been drawn
 let turn = 0;      // the number of the last render: one that finds a newer number has been overtaken
 let drawnDay = ''; // the study day that the page on screen was drawn for
 
@@ -110,6 +111,7 @@ function openMore() {
 /** Blocked or full storage and no account behind it: then nothing is kept anywhere (as `lost` in views/prefs.js). */
 const nowhere = () => !storage.ok && !['saving', 'synced'].includes(status());
 
+let stopped = ''; // what has been said aloud about a stop: '', 'error' or 'nowhere'
 /** The rail says where the work is kept. When something is wrong, the text is what helps: a new try, or the way to Settings. */
 function drawSync() {
   const el = $('#sync');
@@ -129,10 +131,11 @@ function drawSync() {
   const focused = el.lastChild === document.activeElement;
   el.lastChild.replaceWith(words);
   if (focused) { if (words.tagName === 'SPAN') words.tabIndex = -1; words.focus({ preventScroll: true }); }
-  // Said aloud only when sync stops and when it is back, not at every tick that is being saved.
+  // Said aloud only when the keeping stops and when it is back: not at every tick that is being saved, and not while a
+  // new try is under way, for it can fail again. A browser that never kept anything is left to the toast (warnStorage).
   const said = $('.rail [role="status"]');
-  if (s === 'error') said.textContent = SYNC_TEXT.error;
-  else if (was.startsWith('error')) said.textContent = s === 'saving' || s === 'synced' ? 'Sync फिर चल रहा है' : SYNC_TEXT[s];
+  if (s === 'error' || (s === 'nowhere' && was !== 'local')) { if (stopped !== s) said.textContent = SYNC_TEXT[s]; stopped = s; }
+  else if (stopped && (s === 'synced' || s === 'local')) { said.textContent = s === 'synced' ? 'Sync फिर चल रहा है' : SYNC_TEXT.local; stopped = ''; }
 }
 
 let warned = ''; // the worst that the learner has been told: '', 'account' or 'nowhere'
@@ -157,6 +160,25 @@ const refreshCounts = debounce(() => {
   const n = c.now + w.rebuildsNow.length + w.quizzesNow.length;
   for (const el of $$('[data-count="review"]')) { el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); }
 }, 120);
+
+// ---- the place on a page ----
+// The browser gives the old scroll position back at a moment of its own, often before the page is drawn, and the
+// router's scroll to the top then wins. So the position is kept here, with the entry of the history it belongs to.
+let settled = false; // false while a page is being drawn: where it stands then is not the learner's choice
+let placeTimer = 0;
+/** Where the learner was on this entry of the history, for `render`; undefined when the entry is new. */
+const kept = () => (history.state && typeof history.state.y === 'number' ? { y: history.state.y } : undefined);
+function keepPlace() {
+  clearTimeout(placeTimer);
+  if (!settled || (kept() || {}).y === window.scrollY) return;
+  try { history.replaceState({ ...history.state, y: window.scrollY }, ''); } catch { /* a browser that limits these calls: the next one counts */ }
+}
+function watchPlace() {
+  history.scrollRestoration = 'manual';
+  window.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 150); }, { passive: true });
+  document.addEventListener('click', keepPlace, true); // before a link leads away
+  window.addEventListener('popstate', () => clearTimeout(placeTimer)); // from here on it is another entry
+}
 
 /** How far down the bar of the narrow layout covers the page; 0 in the wide layout, which has none. */
 const barEnd = () => $('.topbar').getBoundingClientRect().bottom;
@@ -202,12 +224,15 @@ function holdAt({ y, id, top }) {
 async function render(at) {
   const mine = ++turn;
   hold.abort();
+  settled = false;
   const route = parse(location.hash);
   const key = route.view + ':' + (route.id || '');
-  const sameView = key === current.key;
-  const first = !current.key;
+  const { hash } = location;
+  // Asked for once more before it was drawn, as by a double click: it is still a new page, and its place is still wanted.
+  if (!current.done && hash === current.hash) at = at || current.at;
+  const sameView = key === current.key && current.done;
   if (current.cleanup) { try { current.cleanup(); } catch (e) { console.error(e); } }
-  current = { key, cleanup: null };
+  current = { key, hash, at, done: false, cleanup: null };
   drawnDay = dayKey();
   markNav(route);
   if (!sameView) clear(main);
@@ -224,19 +249,20 @@ async function render(at) {
   const title = $('h1', main);
   document.title = (title ? `${title.textContent.trim()} | ` : '') + 'AI साधना';
   // A view may have put the focus on something of its own. When the site opens, the focus stays where the browser has it.
-  if (!sameView && !first && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+  if (!sameView && opened && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
 
   if (at) holdAt(at);
   else if (route.at && document.getElementById('c-' + route.at)) { /* a named concept: the view has scrolled to it */ }
   else if (!sameView) scrollNow(0);
   else { const strip = $('.mtabs', main); if (strip && strip.getBoundingClientRect().top < barEnd()) strip.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+  current.done = opened = settled = true;
 }
 export const rerender = () => render(place());
 
 function errorPage(e) {
   const again = () => { current.key = 'again'; render(); }; // as a new page: from its top, with the focus on it
   clear(main).append(h('div', { class: 'page narrow' }, h('div', { class: 'head' }, h('h1', { text: 'यह page खुल नहीं पाया।' })),
-    h('div', { class: 'note bad' }, h('p', { text: 'दोबारा कोशिश कीजिए। फिर भी न खुले तो Claude की chat में यह line लिखकर बताइए:' }), h('p', { class: 'mono', text: String((e && e.message) || e) })),
+    h('div', { class: 'note bad' }, h('p', { text: 'Internet चल रहा है या नहीं, देख लीजिए और दोबारा कोशिश कीजिए। फिर भी न खुले तो Claude की chat में यह line लिखकर बताइए:' }), h('p', { class: 'mono', text: String((e && e.message) || e) })),
     h('p', { style: { 'margin-top': '18px' } }, h('button', { class: 'btn', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: again }))));
 }
 
@@ -274,7 +300,8 @@ async function start(saved) {
   drawSync();
   loadResources().catch(() => {});
   if (saved && saved.hash && saved.hash !== location.hash) location.hash = saved.hash;
-  window.addEventListener('hashchange', () => render());
+  watchPlace();
+  window.addEventListener('hashchange', () => render(kept())); // Back and Forward lead to the old place, a link to the top
   // A link to the open address changes no hash and does nothing. One that names a concept must lead to it once more, so
   // the page is drawn again; for the others that would only cut off an answer of गुरु or a Revision session.
   document.addEventListener('click', (e) => {
@@ -289,7 +316,7 @@ async function start(saved) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
   bus.on('onboard', openOnboarding);
   refreshCounts();
-  await render(saved && typeof saved.y === 'number' ? { y: saved.y } : undefined);
+  await render(saved && typeof saved.y === 'number' ? { y: saved.y } : kept());
   setInterval(checkDay, 60000);
   document.addEventListener('visibilitychange', checkDay);
 

@@ -67,6 +67,51 @@ module.exports = [{
     }
   },
 }, {
+  name: 'router-back',
+  async run(page, t) {
+    const y = () => page.evaluate(() => Math.round(window.scrollY));
+    const rest = () => page.waitForTimeout(300); // the place is noted a moment after the scrolling stops
+    const near = async (want, label) => { await rest(); const now = await y(); t.ok(Math.abs(now - want) <= 4, `${label}: ${now} px, wanted ${want} px`); };
+    const ready = (sel) => page.waitForSelector(sel);
+
+    await t.go('#m-p1m1-concepts');
+    await scrollTo(page, 3000);
+    await rest();
+    await t.go('#roadmap');
+    await near(0, 'a link opens a page at its top');
+    await scrollTo(page, 700);
+    await rest();
+    await page.goBack();
+    await ready('#c-c1');
+    await near(3000, 'Back leads to the old place');
+    await page.goForward();
+    await ready('.phase');
+    await near(700, 'and so does Forward');
+    await t.go('#m-p1m1-concepts');
+    await near(0, 'a link to a page seen before opens it at its top');
+
+    // A tab of the same module, and a scroll right before the click that leads away.
+    await scrollTo(page, 2000);
+    await page.evaluate(() => { document.querySelector('.mtabs a[href="#m-p1m1-about"]').click(); });
+    await ready('.mtabs a[aria-current="true"][href="#m-p1m1-about"]');
+    await rest();
+    await page.goBack();
+    await ready('#c-c1');
+    await near(2000, 'Back to another tab leads to the old place too');
+
+    // The file of the page arrives late: its empty frame is not the place that the reader left.
+    await page.route('**/data/modules/p1m1.json', async (route) => { await new Promise((done) => { setTimeout(done, 700); }); await route.continue(); });
+    await page.reload();
+    await ready('#c-c1');
+    await near(2000, 'a reload keeps the place');
+    await t.go('#roadmap');
+    await page.reload();
+    await ready('.phase');
+    await page.goBack();
+    await ready('#c-c1');
+    await near(2000, 'Back to a page whose file is slow leads to the old place');
+  },
+}, {
   name: 'router-popover',
   async run(page, t) {
     await t.go('#m-p1m1-steps');

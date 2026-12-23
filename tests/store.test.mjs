@@ -249,6 +249,17 @@ test('a write that fails later is announced once', async () => {
   assert.equal(told, 1);
 });
 
+test('a browser that stops reading as well is noticed too', async () => {
+  const storage = makeStorage();
+  const { store, course, core } = await world({ storage });
+  let told = 0;
+  core.bus.on('storage-failed', () => { told++; });
+  storage._opts.failRead = storage._opts.failWrite = true;
+  course.setStep('p1m1', 's1', true); clock.runTimers();
+  assert.deepEqual([store.storage.ok, told], [false, 1]);
+  assert.equal(course.stepDone('p1m1', 's1'), true); // the work itself is still there while the page is open
+});
+
 test('an import and an erase know at once whether they were stored', async () => {
   const storage = makeStorage();
   const { store, course } = await world({ storage });

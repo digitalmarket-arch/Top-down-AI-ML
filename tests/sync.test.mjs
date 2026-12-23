@@ -584,6 +584,31 @@ test('an erase of a tab that dies before its writes is sent by the other tab', a
   assert.deepEqual(two.said(), DONE);
 });
 
+// The second tab changes something of its own before its storage event comes. It then takes the other tab's work in by
+// the way, and the event finds nothing new: sync.js has to hear of it all the same.
+for (const [what, act] of [
+  ['a setting', (w) => w.course.setSettings({ minutes: 30 })],
+  ['an erase', (w) => w.store.wipeAll()],
+]) {
+  test(`${what} of a tab that died is sent, also when the other tab was just at work`, async () => {
+    const fake = makeFake();
+    const { one, two } = await twoTabs(fake);
+    act(one);
+    crash(fake, one, (w) => w.storage.getItem('aisadhana:v1:doc:meta'));
+    const seen = [];
+    two.core.bus.on('data', (id) => seen.push(id));
+    two.course.setStep('p1m2', 's2', true);
+    assert.ok(seen.includes(what === 'an erase' ? '*' : 'meta'), 'the page is told as well');
+    two.hear();
+    assert.deepEqual(two.said(), ['saving', null]);
+    await pass(10000);
+    assert.deepEqual(two.said(), DONE);
+    assert.deepEqual(fake.remoteGet('meta'), JSON.parse(two.storage.getItem('aisadhana:v1:doc:meta')));
+    assert.ok(fake.remoteGet('prog-p1m2').steps.s2, 'and its own change');
+    if (what === 'an erase') assert.equal(fake.remoteGet('prog-p1m1').steps?.s1, undefined);
+  });
+}
+
 test('a change that the other tab sends itself is not sent twice', async () => {
   const fake = makeFake();
   const { one, two } = await twoTabs(fake);
