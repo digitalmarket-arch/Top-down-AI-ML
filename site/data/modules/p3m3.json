@@ -1,0 +1,716 @@
+{
+ "id": "p3m3",
+ "phase": "p3",
+ "title": "micrograd: अपना autograd engine",
+ "tagline": "लगभग 150 lines का engine, जो किसी भी हिसाब का backward खुद चला लेता है।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p3m2"
+ ],
+ "outcomes": [
+  "खाली notebook में `Value` class लिख सकेंगे, जो `+`, `*` और `tanh` से बने किसी भी हिसाब के सारे gradients एक `backward()` से निकाल दे।",
+  "बता सकेंगे कि `a + b` लिखने पर Python असल में क्या चलाता है, और एक सादी class में अपने `+` और `*` जोड़ सकेंगे।",
+  "दो सबसे आम bugs को numbers देखकर पहचान सकेंगे: दो जगह काम आए number का अधूरा gradient, और पिछले चक्कर का बचा हुआ gradient।",
+  "अपने engine पर `Neuron`, `Layer` और `MLP` बनाकर training loop चला सकेंगे, और हर gradient को PyTorch से मिलाकर साबित कर सकेंगे।",
+  "नापकर बता सकेंगे कि एक-एक number वाला engine धीमा क्यों है और असली libraries पूरी tables पर क्यों चलती हैं।"
+ ],
+ "why": "p3m2 में आपने `backward` हाथ से लिखा, पर वह सिर्फ़ उसी एक network का था। एक layer बढ़ाइए तो नई lines लिखनी पड़ेंगी। यहाँ आप ऐसा program बनाएँगे जो किसी भी हिसाब का graph खुद याद रखता है और backward खुद चलाता है। PyTorch के अंदर यही विचार बैठा है, और आगे CNN से लेकर आपके GPT तक हर model उसी पर चलेगा। इसे एक बार खुद बना लेने के बाद `loss.backward()` जादू नहीं रहेगा।",
+ "project": {
+  "name": "micrograd: अपने हाथ का autograd engine",
+  "brief": "पहले एक बनी-बनाई library से नौ gradients और एक छोटी training चलवाकर देखेंगे कि मंज़िल क्या है। फिर Andrej Karpathy का video 5 से 20 मिनट के टुकड़ों में देखते हुए वही चीज़ खुद बनाएँगे: `Value` class, operations, `backward()`, फिर `Neuron`, `Layer`, `MLP` और training loop। बीच में engine की परीक्षा होगी, उसके bugs आप खुद ढूँढेंगे, और जवाब PyTorch से मिलाएँगे।",
+  "deliverable": "Kaggle notebooks `p3m3-micrograd` (पूरा engine, MLP, training और PyTorch से मिलान) और `p3m3-khali` (खाली notebook से, बिना मदद लिखा हुआ engine), दोनों `ai-sadhana` repo में दर्ज।",
+  "dataset": "कोई download नहीं। काग़ज़ वाले छोटे graphs, video के 4 examples, और NumPy से बनाए 60 बिंदु जिन्हें कोई सीधी रेखा अलग नहीं कर सकती।",
+  "compute": "सब कुछ CPU पर; Accelerator `None`। सिर्फ़ पहली notebook में एक छोटी library install करने के लिए Internet `On` चाहिए। Colab में भी चलेगा।",
+  "stretch": "अपने engine में `log` और `sigmoid` जोड़िए और p2m5 का log loss उसी पर चलाइए; हर नए operation को `check` से गुज़ारिए। बहुत बाद में, p4m7 के आसपास, [microgpt](res:microgpt) खोलिए: लगभग 200 lines का पूरा GPT, जिसके बीच में ऐसी ही एक `Value` class बैठी है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "नौ gradients, और backward की एक भी line नहीं",
+     "minutes": 30,
+     "detail": "p3m2 इस सवाल पर ख़त्म हुआ था: क्या कोई program graph देखकर backward की lines खुद चला सकता है? जवाब पहले चलाकर देखिए, बनाएँगे उसके बाद।\n\n**1. Library लाइए (5 मिनट).** Kaggle पर नई notebook `p3m3-library` बनाइए: Accelerator `None`, Internet `On`। पहली cell:\n\n```python\n!pip install -q micrograd\n```\n\n`micrograd` Andrej Karpathy की लिखी एक बहुत छोटी library है। इस module के आख़िर तक यही चीज़ आपके अपने हाथ की होगी, इसलिए **इसका code अभी मत खोलिए**।\n\n**2. p3m2 की lab वाली कड़ी (10 मिनट).** चारों gradients का काग़ज़ सामने रखिए। फिर:\n\n```python\nfrom micrograd.engine import Value\n\na = Value(2.0)\nb = Value(-3.0)\nc = Value(10.0)\nf = Value(-2.0)\nL = (a * b + c) * f\nL.backward()\nprint(L.data)\nprint(a.grad, b.grad, c.grad, f.grad)\n```\n\n`Value(2.0)` एक number को डिब्बे में रखता है। `.data` उसका value है और `.grad` वही सवाल: यह थोड़ा बढ़े तो `L` कितना बदलेगा? काग़ज़ से मिलाइए।\n\n**3. पूरा Milestone M2 (12 मिनट).** अब 9 parameters वाला network। M2 का काग़ज़ निकालिए और type कीजिए:\n\n```python\nw11, w12 = Value(1.0), Value(2.0)     # x1 से: पहले neuron में, दूसरे में\nw21, w22 = Value(1.5), Value(0.5)     # x2 से: पहले neuron में, दूसरे में\nb1, b2 = Value(-1.0), Value(-2.0)\nv1, v2, b3 = Value(1.5), Value(-0.5), Value(1.0)\nx1, x2, y = 1.0, 2.0, 6.0\n\na1 = (x1 * w11 + x2 * w21 + b1).relu()\na2 = (x1 * w12 + x2 * w22 + b2).relu()\no = a1 * v1 + a2 * v2 + b3\nloss = (o - y) ** 2\nloss.backward()\nfor p in [w11, w12, w21, w22, b1, b2, v1, v2, b3]:\n    print(p.grad)\n```\n\nकाग़ज़ पर इन्हीं नौ numbers में आपकी दो बैठकें लगी थीं।\n\n**4. एक अंदाज़ा (3 मिनट).** आपने सिर्फ़ forward और loss लिखा; backward किसी ने नहीं लिखा। डायरी में एक वाक्य: 'एक `Value` के अंदर number के अलावा क्या-क्या रखा होगा कि वह पीछे लौट सका?' s12 में इसे मिलाएँगे।\n\nहो गया जब: कड़ी वाले चार और M2 वाले नौ gradients आपके p3m2 वाले काग़ज़ों से मिलें, और अंदाज़ा लिखा हो।",
+     "tip": "`pip` वाली cell में connection का error आए या बाद में `ModuleNotFoundError` दिखे, तो Session options में Internet देखिए, `On` करके पहली cell फिर चलाइए। नौ में से दूसरा और तीसरा gradient आपस में बदले हुए हों तो `w12` और `w21` देखिए: नाम में पहला अंक input का है, दूसरा neuron का।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "वही library चार examples से सीखती है",
+     "minutes": 25,
+     "detail": "Gradients मिल गए, तो training भी हो सकती है। `p3m3-library` में ही (नया session हो तो `pip` वाली cell पहले चलाइए)।\n\nचार examples हैं, हर एक में तीन numbers, और सही जवाब 1 या −1। Numbers का कोई मतलब नहीं है; ये Karpathy के video के हैं, ताकि आगे मिलान हो सके।\n\n```python\nimport random\nfrom micrograd.nn import MLP\n\nxs = [[2.0, 3.0, -1.0], [3.0, -1.0, 0.5], [0.5, 1.0, 1.0], [1.0, 1.0, -1.0]]\nys = [1.0, -1.0, -1.0, 1.0]\n\nrandom.seed(3)\nnet = MLP(3, [4, 4, 1])\n```\n\n`MLP(3, [4, 4, 1])` यानी 3 inputs, 4-4 neurons की दो hidden layers, और 1 output। p3m1 जैसा ही network है, बस एक hidden layer ज़्यादा।\n\n**1. काग़ज़ पर पहले (5 मिनट).** p3m1 के तरीके से इसके parameters गिनिए, biases समेत। फिर `print(len(net.parameters()))` से मिलाइए।\n\n**2. Training (12 मिनट).** Type कीजिए। चलाने से पहले लिखिए कि आख़िरी line में कैसे चार numbers आने चाहिए।\n\n```python\nfor k in range(101):\n    loss = sum((net(x) - y) ** 2 for x, y in zip(xs, ys))\n    net.zero_grad()                    # यह line क्यों? s19 में\n    loss.backward()\n    for p in net.parameters():\n        p.data -= 0.02 * p.grad\n    if k % 20 == 0:\n        print(k, round(loss.data, 4))\nprint([round(net(x).data, 2) for x in xs])\n```\n\n`net(x)` एक example का जवाब देता है। Loss चारों चूकों के वर्गों का जोड़ है, और update वाली line वही है जो p2m4 से चली आ रही है।\n\n**3. एक line हटाइए (8 मिनट).** `net.zero_grad()` के आगे `#` लगाइए। **अंदाज़ा लिखिए**, फिर `random.seed(3)` वाली cell से दोबारा चलाइए। क्या बदला? कारण अभी मत ढूँढिए; सवाल लिखकर रखिए। फिर `#` हटा दीजिए।\n\nहो गया जब: पूरी training में loss 0 के पास पहुँचे और चारों जवाब 1, −1, −1, 1 के पास हों; और डायरी में लिखा हो कि एक line हटाने पर क्या हुआ।",
+     "tip": "Loss बिल्कुल न घटे, तो देखिए कि `random.seed(3)` और `MLP(...)` वाली cell training से ठीक पहले चली थी या नहीं। इतने छोटे network में कुछ शुरुआतें सोए हुए ReLU neurons पर अटक जाती हैं; seed इसीलिए तय किया है।"
+    },
+    {
+     "id": "s3",
+     "type": "watch",
+     "title": "Karpathy से मंज़िल: micrograd क्या है",
+     "minutes": 15,
+     "detail": "अब वह video जिसके साथ आप यह library खुद बनाएँगे। पूरा video लगभग ढाई घंटे का है और अंग्रेज़ी में है। उसे एक साथ नहीं देखना। **हर टुकड़े का तरीका एक ही रहेगा:**\n\n1. एक chapter चलाइए, captions चालू, ज़रूरत हो तो 0.75x। Chapters के नाम video के नीचे description में हैं।\n2. रोकिए। दिए गए सवालों के जवाब लिखिए।\n3. अगले step में वही code **खुद** type कीजिए।\n4. Video और code बंद करके वही हिस्सा नई cell में दोबारा लिखिए।\n\nआज सिर्फ़ शुरुआत: परिचय और 'micrograd overview', लगभग 8 मिनट। Code type मत कीजिए। तीन जवाब ढूँढिए:\n\n1. micrograd एक-एक number पर चलता है। असली libraries किस पर चलती हैं, और Karpathy के हिसाब से गणित बदलता है या सिर्फ़ रफ़्तार?\n2. Engine वाली file में और neural network वाली file में लगभग कितनी-कितनी lines हैं?\n3. वे एक लंबे उदाहरण के बाद `a.grad` छापते हैं। वह number किस सवाल का जवाब है?\n\nफिर डायरी में पाँच टुकड़ों की सूची बनाइए, जिन पर आगे टिक लगाते जाएँगे: (क) number वाला डिब्बा, `Value` (s6), (ख) हर operation का backward (s11), (ग) सही क्रम में पूरा backward (s12), (घ) `Neuron`, `Layer`, `MLP` (s18), (ङ) सीखने का loop (s19)।\n\nइसके बाद के दो chapters derivative समझाते हैं (एक input, फिर कई inputs)। वह आप p2m4 में हिलाकर नाप चुके हैं; चाहें तो किसी दिन 1.5x पर देख लीजिए।\n\nहो गया जब: तीनों जवाब और पाँच टुकड़ों की सूची डायरी में हो।",
+     "res": "kz2h-micrograd",
+     "part": "शुरू का परिचय और 'micrograd overview' (लगभग 8 मिनट), derivative वाले chapters से पहले तक",
+     "tip": "Chapters के नाम न दिखें तो video के नीचे description पूरा खोलिए (`...more`)। अंग्रेज़ी तेज़ लगे तो captions पढ़ते हुए 0.75x पर चलिए और वाक्य नहीं, सवालों के जवाब पकड़िए।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "practice",
+     "title": "Python पहले: एक class जिसे + और * आते हैं",
+     "minutes": 45,
+     "detail": "Video मानकर चलता है कि आपको classes आती हैं। p1m3 में आपने एक class पढ़ी थी; आज पहली बार अपनी लिखेंगे, रुपयों पर। सूची का पहला टुकड़ा (`Value`) इसी साँचे का होगा। नई notebook `p3m3-python`।\n\n**1. डिब्बा (8 मिनट).**\n\n```python\nclass Price:\n    def __init__(self, rupees):\n        self.rupees = rupees\n\ntea = Price(20)\nsamosa = Price(15)\nprint(tea.rupees)\nprint(tea)\n```\n\n`Price(20)` लिखते ही `__init__` चला; `self` यानी यही वाला object, और 20 उसके अंदर `rupees` नाम से रखा गया। दूसरी `print` में पढ़ने लायक कुछ नहीं है। Python को बताना पड़ेगा कि इस object को दिखाएँ कैसे। Class में जोड़िए:\n\n```python\n    def __repr__(self):\n        return f'₹{self.rupees}'\n```\n\n**2. अपना `+` (12 मिनट).** `tea + samosa` चलाइए। Error पढ़िए: Python नहीं जानता कि दो `Price` कैसे जुड़ते हैं। अब class में:\n\n```python\n    def __add__(self, other):\n        return Price(self.rupees + other.rupees)\n```\n\nनियम यह है: `a + b` लिखने पर Python असल में **`a.__add__(b)`** चलाता है। `self` बाईं तरफ़ वाला है, `other` दाईं तरफ़ वाला। `tea + samosa` और `tea.__add__(samosa)`, दोनों चलाकर देखिए। दोनों तरफ़ दो underscore वाले ऐसे नाम Python के तय किए हुए हैं।\n\n**3. अपना `*`, और एक अड़चन (12 मिनट).** `__mul__(self, count)` खुद लिखिए, ताकि `tea * 3` से `₹60` आए; यहाँ `count` सादा number है। फिर **अंदाज़ा लिखिए** और `3 * tea` चलाइए।\n\nError इसलिए आया कि बाईं तरफ़ अब 3 है, और सादे number को `Price` से गुणा करना नहीं आता। तब Python दाईं तरफ़ वाले से पूछता है: 'क्या तुम्हारे पास `__rmul__` है?' (`r` यानी right।) वह हो तो `tea.__rmul__(3)` चलता है:\n\n```python\n    def __rmul__(self, count):\n        return self * count\n```\n\n**4. बंद करके, नई class (13 मिनट).** ऊपर का code हटाए बिना नीचे जाइए और बिना देखे `Duration` class लिखिए, जिसके अंदर `minutes` हो। `Duration(90) + Duration(45)` और `2 * Duration(70)` चलने चाहिए, और छपाई `2 घंटे 15 मिनट` जैसी हो (`//` और `%`, p1m2)।\n\nआख़िर में **Concepts** में [[Operator overloading]] पढ़िए।\n\nहो गया जब: `print(Duration(90) + Duration(45))` से `2 घंटे 15 मिनट` और `print(2 * Duration(70))` से `2 घंटे 20 मिनट` छपे, और आप लिख सकें कि `a + b` में `self` कौन है।",
+     "res": "python-tutor",
+     "part": "`Price` वाला code चिपकाकर `tea + samosa` पर एक-एक क़दम चलिए और देखिए कि `self` और `other` किस पर टिके हैं",
+     "tip": "Class की cell बदलने के बाद नीचे की cells भी फिर चलाइए: `tea` पुरानी class से बना था और उसे नया `__add__` नहीं मिलता। यह बात पूरे module में काम आएगी। `takes 1 positional argument but 2 were given` का मतलब है कि किसी method में `self` छूटा है।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "Video 1: Value का डिब्बा और उसका चित्र",
+     "minutes": 20,
+     "detail": "Chapter: **'starting the core Value object of micrograd and its visualization'**, लगभग 13 मिनट। Karpathy वही कर रहे हैं जो आपने `Price` में किया, बस एक नई बात के साथ: हर नया number याद रखता है कि वह किनसे बना।\n\nदेखते हुए जवाब लिखिए:\n\n1. `__init__` में `_children` नाम की चीज़ आती है। `a * b` से बने number में उसमें क्या जाता है, और सीधे लिखे `Value(2.0)` में वह ख़ाली क्यों रहती है?\n2. `_op` में क्या रखा जाता है?\n3. चित्र में चौकोर डिब्बों के बीच छोटे गोल डिब्बे आते हैं। क्या वे भी `Value` objects हैं?\n\nनाम के आगे का एक underscore (`_prev`) सिर्फ़ इशारा है: 'यह अंदर की चीज़ है, बाहर से मत छेड़िए।' Python उसे रोकता नहीं।\n\nचित्र बनाने वाला `draw_dot` function समझने की कोशिश में मत अटकिए; वह एक औज़ार है और आपको बना-बनाया मिलेगा।\n\nहो गया जब: तीनों जवाब लिखे हों, और `e = a * b` के लिए आपने काग़ज़ पर लिखा हो कि `e` के अंदर `data`, `_prev` और `_op` में क्या होगा।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'starting the core Value object of micrograd and its visualization' (लगभग 13 मिनट)",
+     "tip": "Video की notebook में indentation 2 ख़ाली जगहों की है, हमारे code में 4 की। दोनों चलते हैं, पर एक ही class में मिलाने पर `IndentationError` आता है।"
+    },
+    {
+     "id": "s6",
+     "type": "build",
+     "title": "Value लिखिए: number जो अपना जन्म याद रखता है",
+     "minutes": 45,
+     "detail": "नई notebook `p3m3-micrograd`। यही आपके engine की notebook है; आगे इसी में बढ़ेंगे।\n\n**1. Class (15 मिनट).** पहली cell। `____` वाली जगहें s5 के जवाबों से भरिए:\n\n```python\nimport math\n\nclass Value:\n    def __init__(self, data, _children=(), _op='', label=''):\n        self.data = data\n        self.grad = 0.0\n        self._prev = set(_children)\n        self._op = _op\n        self.label = label\n\n    def __repr__(self):\n        return f'Value(data={self.data})'\n\n    def __add__(self, other):\n        return Value(self.data + other.data, (____, ____), '+')\n\n    def __mul__(self, other):\n        return Value(____, ____, ____)\n```\n\n`_children=()` का मतलब: कुछ न दिया जाए तो ख़ाली। `set` एक थैला है जिसमें कोई चीज़ दो बार नहीं रहती; उस पर s9 में खेलेंगे। `grad` video में थोड़ी देर बाद आता है; हम अभी से रख रहे हैं, 0.0 यानी 'अभी निकला नहीं'।\n\n**2. चित्र वाला औज़ार (5 मिनट).** यह दूसरी cell copy कर सकते हैं:\n\n```python\nfrom graphviz import Digraph\n\ndef trace(root):\n    nodes, edges = set(), set()\n    def build(v):\n        if v not in nodes:\n            nodes.add(v)\n            for child in v._prev:\n                edges.add((child, v))\n                build(child)\n    build(root)\n    return nodes, edges\n\ndef draw_dot(root):\n    dot = Digraph(format='svg', graph_attr={'rankdir': 'LR'})\n    nodes, edges = trace(root)\n    for n in nodes:\n        uid = str(id(n))\n        text = '{ %s | data %.4f | grad %.4f }' % (n.label, n.data, n.grad)\n        dot.node(name=uid, label=text, shape='record')\n        if n._op:\n            dot.node(name=uid + n._op, label=n._op)\n            dot.edge(uid + n._op, uid)\n    for n1, n2 in edges:\n        dot.edge(str(id(n1)), str(id(n2)) + n2._op)\n    return dot\n```\n\n**3. वही पुरानी कड़ी (10 मिनट).** तीसरी cell:\n\n```python\na = Value(2.0, label='a')\nb = Value(-3.0, label='b')\nc = Value(10.0, label='c')\nf = Value(-2.0, label='f')\ne = a * b; e.label = 'e'\nd = e + c; d.label = 'd'\nL = d * f; L.label = 'L'\ndraw_dot(L)\n```\n\n`;` एक ही line में दो छोटे काम अलग करता है: पहले `e` बना, फिर उस पर नाम की चिट लगी।\n\nचित्र p3m2 के s3 वाला graph होना चाहिए। फिर `print(d._prev, d._op)` और `print(a._prev)` से देखिए कि `d` को अपने माँ-बाप याद हैं और `a` का कोई नहीं।\n\n**4. बंद करके फिर (15 मिनट).** ऊपर की class को नज़र से हटाइए। नीचे नई cell में पूरी class याद से लिखिए, `__init__` से `__mul__` तक, और कड़ी वाली cell उस पर चलाइए। चल जाए तो नीचे वाली cell मिटा दीजिए और पहली cell से सब फिर चलाइए।\n\n**Concepts** में [[Value object]] पढ़िए।\n\nहो गया जब: चित्र में सात चौकोर डिब्बे हों, `L` का data −8 हो, सारे grad 0 हों, और class एक बार याद से लिखकर चल चुकी हो।",
+     "tip": "`ExecutableNotFound` आए तो चित्र बनाने वाला program नहीं है: नई cell में `!apt-get install -y graphviz` चलाइए (Internet `On`)। चित्र में तीर न दिखें और डिब्बा एक ही हो, तो `Value(...)` में दूसरी चीज़ (किनसे बना) नहीं पहुँची।"
+    },
+    {
+     "id": "s7",
+     "type": "practice",
+     "title": "Video 2: वही graph, Karpathy के हाथ से पीछे की तरफ़",
+     "minutes": 35,
+     "detail": "Chapters: **'manual backpropagation example #1: simple expression'** और उसके बाद का छोटा **'preview of a single optimization step'**, मिलाकर लगभग 21 मिनट।\n\nयह graph आप p3m2 में lab पर और काग़ज़ पर कर चुके हैं, numbers भी वही हैं (यह हिस्सा p3m2 के साथ देख लिया हो तो 1.5x पर चलाइए)। इसलिए यहाँ देखना नहीं, **मुक़ाबला** करना है: Karpathy किसी gradient पर पहुँचें तो video रोकिए, पहले अपना जवाब बोलिए, फिर चलाइए। उनके साथ-साथ `p3m3-micrograd` में `L.grad = 1.0`, `d.grad = ...` हाथ से भरते जाइए और `draw_dot(L)` फिर चलाइए। (Session नया हो तो पहले ऊपर की तीनों cells।)\n\nतीन जवाब लिखिए:\n\n1. वे chain rule को एक कार, एक साइकिल और एक पैदल आदमी से समझाते हैं। उसमें 'गुणा' किन दो numbers का है, और `c` का gradient निकालते समय वे दो numbers कौन-से हैं?\n2. वे एक अलग function बनाकर उसमें `h` जोड़ते हैं। p3m2 में आपने इसी काम को क्या नाम दिया था?\n3. दूसरे chapter में वे हर input को `0.01 × grad` से **बढ़ाते** हैं। `L` घटा या बढ़ा? Training में निशान उल्टा क्यों होता है?\n\nहो गया जब: आपके graph के सातों डिब्बों में सही grad हों, और तीनों जवाब लिखे हों।",
+     "res": "kz2h-micrograd",
+     "part": "Chapters 'manual backpropagation example #1: simple expression' और 'preview of a single optimization step' (मिलाकर लगभग 21 मिनट)",
+     "tip": "Numbers याद हों तो 1.25x या 1.5x पर चलाइए, पर रोकना मत छोड़िए। जहाँ आपका जवाब Karpathy से अलग निकले, वहीं दो मिनट रुकिए: वही जगह आपकी है।"
+    },
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "एक neuron हाथ से: दस डिब्बे, दस gradients",
+     "minutes": 45,
+     "detail": "अब पहला असली neuron: `n = x1*w1 + x2*w2 + b`, फिर मोड़ `o = tanh(n)`। p3m2 की lab में आप इसे देख चुके हैं; वहाँ `n` एक ही डिब्बा था, यहाँ हर गुणा और हर जोड़ अलग डिब्बा होगा।\n\n**1. एक नया operation (5 मिनट).** `p3m3-micrograd` खोलिए। Class में यह जोड़िए, फिर notebook ऊपर से चलाइए:\n\n```python\n    def tanh(self):\n        return Value(math.tanh(self.data), (self,), 'tanh')\n```\n\n`(self,)` में comma ज़रूरी है: एक ही चीज़ वाला tuple ऐसे ही लिखा जाता है।\n\n**2. Graph (5 मिनट).** Bias का अजीब number इसलिए चुना गया है कि gradients साफ़ निकलें।\n\n```python\nx1, x2 = Value(2.0, label='x1'), Value(0.0, label='x2')\nw1, w2 = Value(-3.0, label='w1'), Value(1.0, label='w2')\nb = Value(6.8813735870195432, label='b')\nx1w1 = x1 * w1; x1w1.label = 'x1w1'\nx2w2 = x2 * w2; x2w2.label = 'x2w2'\nboth = x1w1 + x2w2; both.label = 'both'\nn = both + b; n.label = 'n'\no = n.tanh(); o.label = 'o'\ndraw_dot(o)\n```\n\n**3. काग़ज़ पर, video से पहले (15 मिनट).** दसों डिब्बे बनाइए। `o` से शुरू करके हर एक का gradient लिखिए। औज़ार तीन ही हैं: जोड़ की ढलान 1, गुणा में साथी का value, और `tanh` की ढलान $1 - o^2$ (**गणित** tab का m1 इसे खोलता है)। लिखने के बाद बताइए: `w2` का gradient ऐसा क्यों निकला, जबकि `w2` खुद 1 है?\n\n**4. मिलाइए (5 मिनट).** Lab का दूसरा graph खोलिए; शुरुआती numbers यही हैं। पाँचों inputs के gradients अपने काग़ज़ से मिलाइए।\n\n**5. Karpathy का रास्ता (15 मिनट).** Chapter **'manual backpropagation example #2: a neuron'**, लगभग 16 मिनट का, 1.25x या 1.5x पर। एक चीज़ पकड़िए: जोड़ वाले डिब्बे पीछे आते gradient के साथ क्या करते हैं? वे उसे एक शब्द में कहते हैं। वह शब्द और उसका मतलब लिखिए।\n\nहो गया जब: दसों gradients काग़ज़ पर हों, पाँचों inputs वाले lab से मिलें, और `w2` वाला कारण एक वाक्य में लिखा हो।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'manual backpropagation example #2: a neuron' (लगभग 16 मिनट), काग़ज़ वाला हिस्सा पूरा करने के बाद",
+     "lab": "lab-backprop",
+     "tip": "`tanh` की ढलान में `n` नहीं, `o` लगता है: $1 - 0.7071^2$। सारे gradients दोगुने निकल रहे हों तो आपने यह ढलान लगाई ही नहीं और 1 मान ली।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Python फिर: याद रखने वाला function, थैला, और खुद को बुलाना",
+     "minutes": 40,
+     "detail": "अगले दो टुकड़ों में video तीन Python चालें बिना समझाए इस्तेमाल करता है। पहले उन्हें छोटे उदाहरणों पर देख लीजिए। Notebook `p3m3-python`। हर `print` से पहले अंदाज़ा लिखिए।\n\n**1. Function के अंदर function (12 मिनट).**\n\n```python\ndef make_reminder(client, amount):\n    def remind():\n        print(client, 'से', amount, 'रुपये बाक़ी')\n    return remind\n\nfirst = make_reminder('Asha Stores', 5000)\nsecond = make_reminder('Ravi Motors', 12000)\nsecond()\nfirst()\n```\n\n`make_reminder` ने काम नहीं किया, **काम करने वाला function बनाकर** लौटाया। `first` के पीछे `()` नहीं है तो वह चलता नहीं, सिर्फ़ रखा रहता है। और चलने पर उसे अपना client याद है, हालाँकि `make_reminder` कब का ख़त्म हो चुका। अपने आसपास के नाम साथ रखने वाले ऐसे function को **closure** कहते हैं।\n\nएक बारीक बात। चलाने से पहले बताइए कि क्या छपेगा:\n\n```python\nbox = {'grad': 0}\ndef show():\n    print(box['grad'])\nlater = show\nbox['grad'] = 7\nlater()\n```\n\nFunction ने number की photo नहीं रखी; वह चलते समय ताज़ा value पढ़ता है। `lambda: None` ऐसा function है जो कुछ नहीं करता।\n\n**2. `set`, यानी थैला (8 मिनट).**\n\n```python\nbag = set()\nbag.add('tea'); bag.add('tea'); bag.add('samosa')\nprint(len(bag), 'tea' in bag)\nt = Price(20)\nprint(len({t, t}), len({Price(20), Price(20)}))\n```\n\n(`Price` वाली cell पहले चलाइए।) आख़िरी line में पहला number दूसरे से अलग क्यों है? `{t, t}` में चीज़ें हैं पर `:` नहीं, इसलिए यह dictionary नहीं, `set` है। उसमें **एक ही object** दो बार है; दूसरे में दो अलग objects हैं जिनमें संयोग से 20 लिखा है।\n\n**3. खुद को बुलाने वाला function (20 मिनट).** p3m2 की थाली याद कीजिए। नियम: कोई चीज़ तभी बनेगी जब उसका **सारा सामान** पहले बन चुका हो।\n\n```python\nmade_from = {'thali': ['roti', 'dal'], 'roti': ['atta', 'water'], 'dal': ['lentils', 'water']}\n\norder = []\ndone = set()\ndef prepare(item):\n    if item not in done:\n        done.add(item)\n        for part in made_from.get(item, []):\n            prepare(part)\n        order.append(item)\n\nprepare('thali')\nprint(order)\n```\n\n`prepare` अपने ही अंदर `prepare` को बुलाता है। इसे **recursion** कहते हैं। रुकता इसलिए है कि `atta` का कोई सामान नहीं, तो उसका `for` ख़ाली रहता है। काग़ज़ पर पूरा `order` निकालिए, फिर चलाइए। न मिले तो यही code Python Tutor में एक-एक क़दम चलाइए।\n\nअब दो प्रयोग, हर बार `order = []` और `done = set()` वाली lines समेत: (क) `if item not in done:` की जगह `if True:` लिखिए। `water` का क्या हुआ? (ख) पहली हालत लौटाइए और `for x in reversed(order): print(x)` चलाइए। थाली कहाँ आई, और उसका सामान कहाँ?\n\nहो गया जब: तीनों हिस्सों के अंदाज़े नतीजों से मिला लिए हों, और यह वाक्य पूरा हो: '`order.append(item)` loop के बाद इसलिए है कि ___।'",
+     "res": "python-tutor",
+     "part": "`prepare` वाला code चिपकाकर एक-एक क़दम: कौन-सा `prepare` किसका इंतज़ार कर रहा है",
+     "tip": "`RecursionError` आए तो function खुद को बिना रुके बुला रहा है: देखिए कि अंदर `prepare(part)` है या ग़लती से `prepare(item)`।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "Video 3: हर operation का अपना छोटा backward",
+     "minutes": 15,
+     "detail": "Chapter: **'implementing the backward function for each operation'**, लगभग 9 मिनट। छोटा है, पर पूरे engine का दिल यही है।\n\nअब तक gradients आप भर रहे थे। अब हर operation बनते समय ही एक छोटा function साथ रख लेगा, जिसे पता है कि इस operation से पीछे कैसे जाना है। s9 का `make_reminder` याद रखकर देखिए।\n\nतीन जवाब लिखिए:\n\n1. `_backward` function को कोई input नहीं दिया जाता। फिर उसे `self`, `other` और `out` कहाँ से मिलते हैं?\n2. वे `out._backward = _backward` लिखते हैं, अंत में `()` के बिना। `()` लगा दें तो क्या ग़लत होगा?\n3. सीधे लिखे `Value(2.0)` का `_backward` क्या करता है, और क्यों?\n\nहो गया जब: तीनों जवाब लिखे हों, और पहले जवाब में s9 वाला शब्द आया हो।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'implementing the backward function for each operation' (लगभग 9 मिनट)"
+    },
+    {
+     "id": "s11",
+     "type": "build",
+     "title": "तीन छोटे backward: +, * और tanh",
+     "minutes": 40,
+     "detail": "`p3m3-micrograd` खोलिए और ऊपर से चलाइए।\n\n**1. Class को बढ़ाइए (15 मिनट).** `__init__` में एक line जोड़िए: `self._backward = lambda: None`। फिर `__add__` का नया रूप, जैसा video में था:\n\n```python\n    def __add__(self, other):\n        out = Value(self.data + other.data, (self, other), '+')\n\n        def _backward():\n            self.grad = ____ * out.grad\n            other.grad = ____ * out.grad\n        out._backward = _backward\n\n        return out\n```\n\n`out.grad` upstream है, ख़ाली जगह local। इसी ढाँचे पर `__mul__` और `tanh` **खुद** लिखिए। `tanh` में लिखने वाला एक ही है, `self`; उसका output `t` पहले एक नाम में रख लीजिए, ढलान में काम आएगा।\n\n(ईमानदारी से: यह class अभी एक जगह कच्ची है, और video भी अभी कच्ची ही चल रही है। s13 में आप इसे पकड़ेंगे।)\n\n**2. एक-एक करके चलाइए (15 मिनट).** Class, `draw_dot` और neuron, तीनों cells फिर चलाइए। अब gradients आप नहीं भरेंगे; सिर्फ़ बताएँगे कि **किसकी बारी** है:\n\n```python\no.grad = 1.0\no._backward()\nn._backward()\n```\n\nइसी तरह आगे के नाम खुद लिखिए, जब तक `x1`, `w1`, `x2`, `w2`, `b` पाँचों भर न जाएँ। फिर `draw_dot(o)` से s8 का काग़ज़ मिलाइए।\n\n**अंदाज़ा, फिर प्रयोग:** neuron वाली cell फिर चलाइए (सारे grad 0)। इस बार क्रम जान-बूझकर बिगाड़िए: `o.grad = 1.0` के बाद पहले `n._backward()`, फिर `o._backward()`। `n` के पीछे वालों को क्या मिला? अपने शब्दों में नियम लिखिए: किसी डिब्बे का `_backward` कब चलना चाहिए?\n\n**3. बंद करके फिर (10 मिनट).** नई cell में पूरी class याद से: `__init__`, `__repr__`, `__add__`, `__mul__`, `tanh`। तीन छोटे backward समेत। Neuron पर परखिए, फिर वह cell मिटाइए।\n\nहो गया जब: सही क्रम में पाँचों gradients s8 के काग़ज़ से मिलें, बिगड़े क्रम का नतीजा लिखा हो, और class एक बार याद से चल चुकी हो।",
+     "tip": "`TypeError: 'NoneType' object is not callable` आए तो `out._backward = _backward()` लिखा गया है: function रखने की जगह उसे चलाकर उसका नतीजा (`None`) रख दिया। `AttributeError` में `_backward` का नाम हो तो `__init__` वाली `lambda` line छूटी है, या object पुरानी class का है। `-1.4999999999999993` को −1.5 पढ़िए।"
+    },
+    {
+     "id": "s12",
+     "type": "build",
+     "title": "पूरा backward(): क्रम भी engine खुद निकाले",
+     "minutes": 45,
+     "detail": "अभी 'किसकी बारी' आप बता रहे हैं। नियम आपने खुद लिखा है: पहले सारे आगे वाले, फिर यह। s9 में `prepare` यही क्रम उल्टी तरफ़ से निकालता था।\n\n**1. पहले खुद भरिए, फिर video (20 मिनट).** Class में यह method जोड़िए। `v` एक `Value` है। उसका 'सामान', यानी वह किनसे बना, आपने s6 में किस नाम से रखा था?\n\n```python\n    def backward(self):\n        topo = []\n        visited = set()\n\n        def build_topo(v):\n            if v not in visited:\n                visited.add(v)\n                for child in ____:\n                    build_topo(____)\n                ____\n\n        build_topo(self)\n        self.grad = ____\n        for node in ____:\n            node.____()\n        return topo\n```\n\n(आख़िरी line video में नहीं है; हम `topo` लौटा रहे हैं ताकि आप क्रम देख सकें।)\n\nClass, `draw_dot`, neuron की cells फिर चलाइए और:\n\n```python\ntopo = o.backward()\nprint(len(topo))\nfor v in topo:\n    print(v.label, end='  ')\n```\n\nएक line में दसों नाम छपेंगे। हर नाम के लिए जाँचिए: क्या उसका सारा सामान उससे **पहले** आया है? पूरा क्रम अगली बार चलाने पर अलग भी आ सकता है: `set` का अपना कोई तय क्रम नहीं होता। नियम न टूटे तो हर क्रम सही है।\n\n**2. Lab से मुक़ाबला (5 मिनट).** Lab के दूसरे graph में `x2` को 1.5 और `b` को 4 कीजिए, और backward pass आख़िर तक चलाइए। यही numbers अपने engine में डालिए और पाँचों gradients मिलाइए।\n\n**3. Karpathy ने कैसे किया (10 मिनट).** Chapter **'implementing the backward function for a whole expression graph'**, लगभग 5 मिनट। अपने code से एक फ़र्क़ या एक समानता लिखिए।\n\n**4. बंद करके फिर (5 मिनट).** Class में से पूरा `backward` method मिटाइए और बिना देखे दोबारा लिखिए। Class से neuron तक की cells फिर चलाइए: `len(topo)` फिर 10 और पाँचों gradients वही आने चाहिए।\n\n**5. (5 मिनट) Concepts** में [[Topological sort]] पढ़िए। फिर s1 का अंदाज़ा खोलिए: `Value` के अंदर क्या-क्या रखा होगा? अब पूरी सूची आपकी अपनी class में है।\n\nहो गया जब: `len(topo)` 10 हो, कोई नाम अपने सामान से पहले न आया हो, lab के नए numbers पर पाँचों gradients तीन दशमलव तक मिलें, और `backward` एक बार बिना देखे लिखकर चल चुका हो।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'implementing the backward function for a whole expression graph' (लगभग 5 मिनट), अपना code चलने के बाद",
+     "lab": "lab-backprop",
+     "tip": "Gradient सिर्फ़ `n` तक पहुँचे और उसके पीछे सब 0 रहें, तो nodes शायद उसी क्रम में चल रहे हैं जिसमें बने थे: s9 का प्रयोग (ख) देखिए। Function के अंदर वाली `build_topo` की lines एक क़दम अंदर हैं; `build_topo(self)` बाहर वाले स्तर पर।"
+    },
+    {
+     "id": "s13",
+     "type": "predict",
+     "title": "एक graph जिस पर आपका engine झूठ बोलता है",
+     "minutes": 40,
+     "detail": "Engine neuron पर सही निकला। अब ऐसे graphs जिन पर उसे अब तक परखा नहीं गया। `p3m3-micrograd` ऊपर से चलाइए।\n\n**1. सबसे छोटा graph (5 मिनट).** काग़ज़ पर पहले: `b = a + a`। `a` 1 बढ़े तो `b` कितना बढ़ेगा?\n\n```python\na = Value(3.0, label='a')\nb = a + a; b.label = 'b'\nb.backward()\nprint(a.grad)\n```\n\nकाग़ज़ और engine में से कौन ग़लत है? `a` को 3.01 रखकर `b` निकालिए और फ़ैसला कीजिए।\n\n**2. p3m2 के s7 वाला graph (5 मिनट).** `L = (a * b) * (a + c)`, `a = 2`, `b = 3`, `c = 1`। तीनों gradients पुराने काग़ज़ और `Value`, दोनों से। कौन-सा नहीं मिला? (यह number दोबारा चलाने पर बदल भी सकता है।)\n\n**3. जासूसी (15 मिनट, बिना AI, बिना video).** Engine ने error नहीं दिया, चुपचाप ग़लत number दिया। ये सवाल रास्ता बनाएँगे:\n\n- दोनों graphs में ऐसा क्या है जो neuron वाले graph में नहीं था?\n- `a + a` में `__add__` चलते समय `self` कौन है और `other` कौन?\n- `_backward` की दोनों lines बारी-बारी चलाइए, काग़ज़ पर। हर line के बाद `a.grad` में क्या रखा है?\n- p3m2 में ऐसे number के लिए आपने कौन-सा नियम लिखा था?\n\nसुधार छोटा है और तीनों operations में एक जैसा। Class में कीजिए, सारी cells फिर चलाइए, और दोनों graphs दोबारा जाँचिए।\n\n**4. अब मिलान (5 मिनट).** सुधार मिल गया हो या 15 मिनट हो गए हों, तो chapter **'fixing a backprop bug when one node is used multiple times'** देखिए, लगभग 5 मिनट।\n\n**5. पक्की परीक्षा (10 मिनट).** p3m2 का gradient checking, अब किसी भी हिसाब के लिए। `f` एक function है जो `Value` की सूची लेकर एक `Value` लौटाता है:\n\n```python\ndef check(f, numbers, h=1e-5):\n    vals = [Value(x) for x in numbers]\n    f(vals).backward()\n    for i in range(len(numbers)):\n        up, down = list(numbers), list(numbers)\n        up[i] += h\n        down[i] -= h\n        gap = f([Value(x) for x in up]).data - f([Value(x) for x in down]).data\n        print(i, round(vals[i].grad, 4), round(gap / (2 * h), 4))\n\ndef g1(v):\n    a, b, c = v\n    return (a * b) * (a + c)\n\ndef g2(v):\n    a, b, c = v\n    d = a * b\n    return d * (d + c)\n\ndef g3(v):\n    return v[0].tanh() * v[0]\n\ncheck(g1, [2.0, 3.0, 1.0])\ncheck(g2, [2.0, 3.0, 1.0])\ncheck(g3, [0.5])\n```\n\nहर line में दोनों numbers बराबर होने चाहिए। `list(numbers)` सूची की नई copy बनाता है, ताकि असली सूची न बदले।\n\n**Concepts** में [[Gradient accumulation]] पढ़िए।\n\nहो गया जब: सातों lines में दोनों numbers मिलें, और डायरी के error log में लिखा हो: ग़लती क्या थी, वह neuron पर क्यों नहीं दिखी, और सुधार क्या है।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'fixing a backprop bug when one node is used multiple times' (लगभग 5 मिनट), अपनी 15 मिनट की कोशिश के बाद",
+     "tip": "सिर्फ़ `g3` न मिले तो सुधार `tanh` में छूटा है। सिर्फ़ `g2` में `a` और `b` के gradients बड़े निकलें तो `backward()` में देखिए कि `topo.append(v)`, `if` के अंदर है या बाहर: बाहर होने पर `d` सूची में दो बार आता है। `backward` वाली cell दोबारा चलानी हो तो graph बनाने वाली lines भी साथ चलाइए, वरना पुराने gradients में नए जुड़ते जाएँगे।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "क्रम काग़ज़ पर, फिर Video 4: tanh को तोड़ना",
+     "minutes": 35,
+     "detail": "**1. पहले काग़ज़ (15 मिनट, बिना AI).** s13 का bug और s12 का क्रम एक साथ पक्के कीजिए। **गणित** tab में m2 पढ़िए, फिर उसका पूरा अभ्यास, (क) से (घ), काग़ज़ पर कीजिए; जवाब उसके बाद ही खोलिए। यह checkpoint का एक हिस्सा है। काग़ज़ सँभालकर रखिए: s16 में इसे आपका engine जाँचेगा।\n\n**2. Video (20 मिनट, रुकने समेत).** Chapter: **'breaking up a tanh, exercising with more operations'**, लगभग 13 मिनट। यहाँ `Value` सादे numbers के साथ काम करना, घात, घटाव, भाग और `exp` ($e^x$) सीखता है। ये सब अगले step में आप खुद भरेंगे।\n\nदेखते हुए जवाब लिखिए:\n\n1. `a + 1` क्यों टूटता है, और वे उसे किस एक line से ठीक करते हैं? (`isinstance(x, Value)` पूछता है: क्या `x` एक `Value` है?)\n2. भाग के लिए वे अलग backward नहीं लिखते। `a / b` को किन दो operations से बना देते हैं?\n3. **एक चूक पकड़िए।** `exp` का `_backward` लिखते समय उनकी line में वही ग़लती रह गई है जो आप s13 में सुधार चुके हैं। (Karpathy ने इसे बाद में अपनी notebook में माना और ठीक किया।) वह line उतारिए और बताइए कि किस तरह के graph पर वह ग़लत जवाब देगी।\n4. आख़िर में `tanh` को `exp`, घटाव, जोड़ और भाग से बनाते हैं। `x1` का gradient बदला या वही रहा? इससे क्या पता चलता है: 'एक operation' कितना बड़ा होगा, यह कौन तय करता है?\n\nहो गया जब: m2 के अभ्यास के चारों हिस्से जवाब से मिला लिए हों, चारों सवालों के जवाब लिखे हों, और तीसरे में एक ऐसे graph का उदाहरण हो जिसमें एक number दो जगह जाता है।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'breaking up a tanh, exercising with more operations' (लगभग 13 मिनट)",
+     "tip": "`other = other if isinstance(other, Value) else Value(other)` को ऐसे पढ़िए: '`other` पहले से `Value` है तो वैसा ही रहे, नहीं तो उसे डिब्बे में रख दिया जाए।'"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: घात, exp, घटाव, भाग, और एक operation बिना किसी सहारे",
+     "minutes": 45,
+     "detail": "`p3m3-micrograd` ऊपर से चलाइए; video बंद।\n\n**1. भरिए (15 मिनट).** `__add__` और `__mul__` की पहली line बनेगी `other = other if isinstance(other, Value) else ____`। फिर class में नीचे के methods जोड़ने हैं। इनमें सिर्फ़ `__pow__` और `exp` को नया local gradient चाहिए: एक का नियम p2m4 का power rule है, दूसरे का **गणित** tab के m1 में है। m1 का वह हिस्सा पहले पढ़िए, फिर उसे बंद करके भरिए। बाक़ी पाँचों पुराने operations से बनते हैं, इसलिए उनका backward मुफ़्त मिलता है।\n\n```python\n    def __pow__(self, n):              # n सादा number है, Value नहीं\n        out = Value(self.data ** n, (self,), f'**{n}')\n\n        def _backward():\n            self.grad += ____ * out.grad\n        out._backward = _backward\n        return out\n\n    def exp(self):\n        out = Value(math.exp(self.data), (self,), 'exp')\n\n        def _backward():\n            self.grad += ____ * out.grad\n        out._backward = _backward\n        return out\n\n    def __neg__(self):                 # -a लिखने पर; self यानी a\n        return ____\n\n    def __sub__(self, other):          # self - other\n        return self + (____)\n\n    def __radd__(self, other):         # 3 + a लिखने पर; self यानी a, other यानी 3\n        return ____\n\n    def __rmul__(self, other):         # 3 * a लिखने पर; self यानी a, other यानी 3\n        return ____\n\n    def __truediv__(self, other):      # self / other\n        return self * ____\n```\n\n**2. परीक्षा (12 मिनट).** भाग की ढलान पहले हाथ से: m1 के अभ्यास का सिर्फ़ (घ) कीजिए। फिर class और `check` की cells फिर चलाकर:\n\n```python\ndef t0(v):\n    a, b = v\n    return a / b\n\ndef t1(v):\n    a, b = v\n    return (a / b + 2 * a - 1) ** 2\n\ndef t2(v):\n    a, b = v\n    return 3 + (a * b).exp() - b ** 3\n\ncheck(t0, [10.0, 4.0])\ncheck(t1, [3.0, 2.0])\ncheck(t2, [0.5, -1.0])\nprint(t1([Value(3.0), Value(2.0)]), t2([Value(0.5), Value(-1.0)]))\n```\n\n`t0` की दोनों lines आपके काग़ज़ वाली ढलानें होनी चाहिए।\n\nआख़िरी line ज़रूरी है: `check` सिर्फ़ यह देखता है कि ढलान आपके **अपने** forward से मेल खाती है। भाग की जगह ग़लती से गुणा लिखा हो तो भी वह चुप रहेगा। इसलिए `t1` और `t2` के जवाब calculator से मिलाइए; पहला 42.25 होना चाहिए, दूसरा खुद निकालिए ($e^{-0.5} = 0.6065$)।\n\n**3. एक operation अकेले (10 मिनट).** `relu` video में नहीं है। p3m2 से उसकी ढलान आपको पता है। `relu(self)` खुद लिखिए और परखिए:\n\n```python\ndef t3(v):\n    a, b = v\n    return (a * b + 1).relu() * a\n\ncheck(t3, [2.0, 1.5])\ncheck(t3, [2.0, -1.5])\n```\n\n**4. चक्र पूरा (8 मिनट).** `p3m3-library` से सिर्फ़ Milestone M2 वाली cell यहाँ लाइए, जो `w11, w12 = ...` से शुरू होती है। उससे ऊपर वाली cell की `from micrograd.engine import Value` line **मत** लाइए, वरना library का `Value` आपके `Value` की जगह ले लेगा। चलाइए और नौ gradients काग़ज़ से मिलाइए। Library अब ज़रूरी नहीं रही।\n\nहो गया जब: दसों lines में दोनों numbers मिलें, `t1` और `t2` के जवाब calculator से मिलें, और M2 के नौ gradients आपके अपने engine से आ जाएँ।",
+     "tip": "`unsupported operand type(s) for -: 'int' and 'Value'` जैसा error `1 - a` पर आएगा: उसका नाम `__rsub__` है, और यह class में नहीं है। चाहें तो खुद जोड़िए। `t0` या `t1` में सिर्फ़ `b` वाली line न मिले तो `__truediv__` या `__pow__` देखिए: भाग में साथी उल्टा होकर आता है। `RecursionError` आए तो `__radd__`, `__rmul__` या `__neg__` देखिए: अंदर वही हिसाब उसी रूप में लिखा है जिसके लिए Python ने यह method बुलाया था, इसलिए वह खुद को ही बुलाता जा रहा है। हिसाब ऐसे लिखिए कि आपका पहले से बना `__add__` या `__mul__` चले; s4 के `__rmul__` में आपने यही किया था।"
+    },
+    {
+     "id": "s16",
+     "type": "do",
+     "title": "PyTorch के सामने: वही graph, दो engines",
+     "minutes": 40,
+     "detail": "अब असली कसौटी। PyTorch में भी यही चीज़ बैठी है, नाम है **autograd** (automatic gradient)। `p3m3-micrograd` ऊपर से चलाकर:\n\n```python\nimport torch\n\ndef leaf(x):\n    return torch.tensor(x, dtype=torch.float64, requires_grad=True)\n\ndef compare(f, numbers):\n    mine = [Value(x) for x in numbers]\n    theirs = [leaf(x) for x in numbers]\n    m, t = f(mine), f(theirs)\n    m.backward()\n    t.backward()\n    print('जवाब', m.data, t.item())\n    for i in range(len(numbers)):\n        print(i, mine[i].grad, theirs[i].grad.item())\n```\n\n`torch.tensor(...)` PyTorch का डिब्बा है; tensors p3m4 में विस्तार से। `requires_grad=True` यानी 'इसका gradient चाहिए'। `.item()` उसमें से सादा number निकालता है।\n\n**1. Neuron (10 मिनट).** `neuron(v)` function खुद लिखिए, जो `x1, x2, w1, w2, b` लेकर `tanh` वाला output लौटाए। फिर `compare(neuron, [2.0, 0.0, -3.0, 1.0, 6.8813735870195432])`। दोनों columns के शुरू के 14-15 अंक मिलने चाहिए।\n\nज़रा ठहरिए: `f` एक ही है। एक बार उसे आपके `Value` मिले, दूसरी बार PyTorch के tensors। Function को पता भी नहीं चला। यही operator overloading का असली फल है।\n\n**2. काग़ज़ वाला graph (3 मिनट).** s14 का अभ्यास अब code में: `paper(v)` लिखिए, जो `a` और `b` लेकर `d = a * b`, `e = d + a` बनाए और `d * e` लौटाए। फिर `compare(paper, [2.0, 3.0])`। काग़ज़ का सही क्रम, आपका engine और PyTorch: `a` और `b` के gradients तीनों जगह एक होने चाहिए।\n\n**3. बेढंगा graph (10 मिनट, बिना AI: यह भी checkpoint में है).** खुद एक function `big(v)` बनाइए: तीन inputs, कम से कम 6 operations, `tanh`, `exp` और `relu` में से दो, और कम से कम एक number दो जगह। `compare` से मिलाइए। अलग-अलग numbers पर तीन बार।\n\n**4. अंक कहाँ से बिछड़ते हैं (7 मिनट).** `leaf` में `float64` को `float32` कीजिए, वह cell और neuron वाला `compare` फिर चलाइए। कितने अंक तक मेल रहा? और यह चलाइए:\n\n```python\nprint(torch.tensor(6.8813735870195432).item())\n```\n\n`float32` हर number को लगभग 7 अंकों तक रखता है, `float64` लगभग 16 तक। Python के अपने numbers `float64` हैं; PyTorch बिना बताए `float32` लेता है, क्योंकि आधी memory और ज़्यादा रफ़्तार मिलती है, और training को 16 अंकों की ज़रूरत नहीं होती। `float64` लौटाइए और cell फिर चलाइए।\n\n**5. (10 मिनट)** Chapter **'doing the same thing but in PyTorch: comparison'**, लगभग 5 मिनट। Karpathy वहाँ `.double()` क्यों लगाते हैं? फिर **Concepts** में [[Automatic differentiation]] पढ़िए।\n\nहो गया जब: `neuron`, `paper` और `big` (तीनों बार) पर हर gradient कम से कम 10 अंकों तक मिले, `paper` वाले आपके s14 के काग़ज़ से भी, और `float32` वाला फ़र्क़ एक वाक्य में समझाया हो।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'doing the same thing but in PyTorch: comparison' (लगभग 5 मिनट)",
+     "tip": "आख़िरी एक-दो अंक अलग हों (`-1.4999999999999993` और `-1.4999999999999998`) तो engine ठीक है: दोनों अपने हिसाब का आख़िरी अंक ज़रा अलग गोल कर सकते हैं। Neuron में `tanh` का जवाब ही आख़िरी अंक में अलग है (सबसे ऊपर वाली `जवाब` line देखिए), और वह फ़र्क़ ढलान से होकर पीछे के gradients तक जाता है। पहले तीन-चार अंकों में ही फ़र्क़ हो तो bug है: `check` से उसी function को परखिए, ग़लत operation मिल जाएगा।"
+    },
+    {
+     "id": "s17",
+     "type": "watch",
+     "title": "Video 5: neurons से पूरा MLP, और loss",
+     "minutes": 30,
+     "detail": "**1. तीन छोटी Python चालें (7 मिनट).** Video इन्हें बिना रुके इस्तेमाल करता है। `p3m3-python` में, अंदाज़े के साथ:\n\n```python\nimport random\n\nclass Doubler:\n    def __call__(self, x):\n        return 2 * x\n\nd = Doubler()\nprint(d(5))\nprint(sum([1, 2, 3], 10))\nprint([n for pair in [[1, 2], [3]] for n in pair])\nprint(random.uniform(-1, 1))\n```\n\n- `__call__`: object को function की तरह चलाने पर, यानी `d(5)`, यही चलता है।\n- `sum` का दूसरा number शुरुआत है: 10 से जोड़ना शुरू।\n- दो `for` वाली comprehension: बाईं तरफ़ से पढ़िए, 'हर `pair` के लिए, उसके हर `n` के लिए'।\n- `random.uniform(-1, 1)`: −1 और 1 के बीच का कोई भी दशमलव number, हर बार नया। इसका अंदाज़ा नहीं लगाना है; नए neuron के शुरुआती weights यहीं से आएँगे।\n\n**2. Video (23 मिनट, रुकने समेत).** तीन chapters एक साथ, लगभग 18 मिनट: **'building out a neural net library (multi-layer perceptron) in micrograd'**, **'creating a tiny dataset, writing the loss function'** और **'collecting all of the parameters of the neural net'**। वहाँ से पहले रुक जाइए जहाँ training शुरू होती है।\n\nचार जवाब लिखिए:\n\n1. एक `Neuron` के अंदर कौन-से `Value` रहते हैं, और `Layer` के अंदर क्या?\n2. `MLP(3, [4, 4, 1])` में कितनी `Layer` बनेंगी, और हर एक में input और output कितने?\n3. उनके loss में हर example पर कौन-सा हिसाब है? उसमें वर्ग न हो तो क्या गड़बड़ होगी?\n4. `parameters()` हर class में अलग-अलग क्यों लिखा गया है?\n\nहो गया जब: तीनों चालों के output समझ आ गए हों और चारों जवाब लिखे हों।",
+     "res": "kz2h-micrograd",
+     "part": "Chapters 'building out a neural net library (multi-layer perceptron) in micrograd', 'creating a tiny dataset, writing the loss function', 'collecting all of the parameters of the neural net' (मिलाकर लगभग 18 मिनट)",
+     "tip": "`for _ in range(nin)` में `_` ऐसा नाम है जिसे कोई इस्तेमाल नहीं करेगा: सिर्फ़ गिनती चाहिए, number नहीं।"
+    },
+    {
+     "id": "s18",
+     "type": "build",
+     "title": "भरिए: Neuron, Layer, MLP",
+     "minutes": 45,
+     "detail": "`p3m3-micrograd` ऊपर से चलाइए। नई cell, video बंद:\n\n```python\nimport random\n\nclass Neuron:\n    def __init__(self, nin):\n        self.w = [Value(random.uniform(-1, 1)) for _ in range(____)]\n        self.b = Value(random.uniform(-1, 1))\n\n    def __call__(self, x):\n        act = sum((wi * xi for wi, xi in zip(____, ____)), ____)\n        return act.____()\n\n    def parameters(self):\n        return ____\n\nclass Layer:\n    def __init__(self, nin, nout):\n        self.neurons = [____ for _ in range(nout)]\n\n    def __call__(self, x):\n        outs = [____ for neuron in self.neurons]\n        return outs[0] if len(outs) == 1 else outs\n\n    def parameters(self):\n        return [p for neuron in ____ for p in ____]\n\nclass MLP:\n    def __init__(self, nin, nouts):\n        sz = [nin] + nouts\n        self.layers = [Layer(____, ____) for i in range(len(nouts))]\n\n    def __call__(self, x):\n        for layer in self.layers:\n            x = ____\n        return x\n\n    def parameters(self):\n        return [p for layer in ____ for p in ____]\n```\n\n`sz` की सूची p3m1 के `sizes` जैसी है: पड़ोसी जोड़ियाँ एक-एक layer हैं।\n\n**1. शक्ल (10 मिनट).** पहले काग़ज़ पर: एक `Neuron(2)` का graph कैसा दिखेगा? फिर `draw_dot(Neuron(2)([1.0, -2.0]))`।\n\n**2. गिनती (5 मिनट).** `xs` और `ys` वाली दो lines `p3m3-library` से लाइए। `net = MLP(3, [4, 4, 1])` बनाइए। `len(net.parameters())` s2 वाली गिनती से मिले। फिर `[net(x).data for x in xs]`: चारों −1 और 1 के बीच, अभी बेतुके।\n\n**3. क्या gradient सच में हर parameter तक पहुँचा (10 मिनट)?**\n\n```python\ndef total_loss():\n    return sum((net(x) - y) ** 2 for x, y in zip(xs, ys))\n\nloss = total_loss()\nloss.backward()\nprint(sum(p.grad == 0 for p in net.parameters()))\n```\n\nऔर उसके नीचे अलग cell में:\n\n```python\np = net.parameters()[5]\nold, h = p.data, 1e-5\np.data = old + h; up = total_loss().data\np.data = old - h; down = total_loss().data\np.data = old\nprint(p.grad, (up - down) / (2 * h))\n```\n\nपहली cell में 0 आना चाहिए: कोई parameter छूटा नहीं। दूसरी में दोनों numbers मिलने चाहिए। फिर 5 की जगह दो और नंबर रखकर **सिर्फ़ दूसरी cell** चलाइए।\n\n**Concepts** में [[MLP]] पढ़िए।\n\nहो गया जब: parameters की गिनती मिले, शून्य gradient वाला कोई parameter न हो, और तीन अलग parameters पर हिलाकर निकला number `grad` से मिले।",
+     "tip": "दूसरी cell में `p.grad` ठीक दोगुना या तिगुना निकले तो पहली cell एक से ज़्यादा बार चली है: `net` दोबारा बनाइए, फिर दोनों cells एक-एक बार (कारण s19 में)। पहली `print` में 0 की जगह 9 आए तो सारे biases छूटे हैं: `sum` की शुरुआत देखिए। गिनती 32 आए तो `parameters()` में bias नहीं है। `RecursionError` आए तो `MLP` के `x = ...` में layer की जगह पूरा network खुद को बुला रहा है। `'list' object has no attribute 'data'` का मतलब है कि एक layer का जवाब अगली को नहीं पहुँच रहा: `MLP` का `__call__` और layers के आकार देखिए।"
+    },
+    {
+     "id": "s19",
+     "type": "build",
+     "title": "सीखने का loop, और एक अजीब प्रयोग",
+     "minutes": 45,
+     "detail": "`p3m3-micrograd` ऊपर से चलाइए।\n\n**1. एक क़दम हाथ से (8 मिनट).** ताज़ा `net = MLP(3, [4, 4, 1])` बनाइए, फिर `loss = total_loss()` और `loss.backward()`। अब हर parameter को ज़रा बदलिए:\n\n```python\nfor p in net.parameters():\n    p.data += ____ * p.grad\nprint(loss.data, total_loss().data)\n```\n\nक़दम का आकार 0.01 रखिए। निशान सोचकर लगाइए: s7 में Karpathy ने `L` बढ़ाया था, यहाँ उल्टा चाहिए। दूसरा number छोटा आना चाहिए।\n\n**2. एक अजीब प्रयोग (12 मिनट).** Network को छेड़े बिना वही हिसाब तीन बार:\n\n```python\nrandom.seed(4)\nnet = MLP(3, [4, 4, 1])\np = net.parameters()[0]\nfor k in range(3):\n    loss = total_loss()\n    loss.backward()\n    print(round(loss.data, 4), round(p.grad, 4))\n```\n\n**अंदाज़ा पहले:** network नहीं बदला, data नहीं बदला। तो loss तीनों बार एक जैसा आएगा? और `p.grad`? चलाइए। तीनों gradients में क्या रिश्ता है? अपनी class की किस line की वजह से? और `loss` वाले डिब्बे का अपना grad हर बार ताज़ा क्यों रहता है, जबकि `p` का नहीं?\n\nPyTorch से भी यही पूछिए:\n\n```python\nw = leaf(3.0)\nfor k in range(3):\n    (w * w).backward()\n    print(w.grad.item())\n```\n\n**3. इलाज (5 मिनट).** प्रयोग 2 में `loss.backward()` से ठीक पहले एक छोटा loop जोड़िए जो हर parameter का `grad` वापस `0.0` कर दे। तीनों gradients अब बराबर? s2 की वह line यही काम करती थी। **Concepts** में [[zero_grad]] पढ़िए।\n\n**4. अब पूरा loop (20 मिनट).** ये पाँच काम ग़लत क्रम में लिखे हैं:\n\n- हर parameter को gradient की उल्टी दिशा में ज़रा बदलना\n- `k` और loss छापना\n- `loss.backward()`\n- `loss = total_loss()`\n- हर parameter का `grad` 0.0 करना\n\nपहले काग़ज़ पर सही क्रम लिखिए, फिर नए `net` पर 20 चक्कर का loop खुद लिखिए, क़दम 0.1। आख़िर में चारों जवाब छापिए। फिर loop की cell मिटाकर बिना देखे एक बार और लिखिए।\n\nहो गया जब: 20 चक्कर में loss 0.1 से नीचे पहुँचे, चारों जवाबों के निशान `ys` जैसे हों, और डायरी में लिखा हो कि प्रयोग 2 के तीन gradients ऐसे क्यों निकले।",
+     "tip": "Loss हर चक्कर में बिल्कुल वही रहे तो `grad` को backward के **बाद**, update से पहले 0 किया जा रहा है। Loss पहले चक्कर से ही बढ़ता जाए तो update का निशान देखिए। कभी-कभी loss पहले एक-दो चक्कर ऊपर जाकर फिर उतरता है: क़दम 0.1 उस शुरुआत के लिए ज़रा बड़ा था, code ठीक है। बहुत कम बार सही loop भी 20 चक्कर बाद 0.1 से ऊपर अटका मिलता है: वह शुरुआत ख़राब थी। नया `net` बनाकर फिर चलाइए; दूसरी-तीसरी बार भी न उतरे, तब code देखिए।"
+    },
+    {
+     "id": "s20",
+     "type": "watch",
+     "title": "Video 6: Karpathy की training, और उसमें छिपा एक bug",
+     "minutes": 20,
+     "detail": "Chapter: **'doing gradient descent optimization manually, training the network'**, लगभग 13 मिनट। Loop आप लिख चुके हैं, इसलिए यहाँ परखने वाली नज़र रखिए।\n\nवे पहले क़दम-क़दम हाथ से चलते हैं, फिर loop लिखते हैं, और आख़िर में अपने ही code में एक bug पाते हैं। **अंदाज़ा पहले:** उनका loop दिखते ही video रोकिए और आगे बढ़ने से पहले bug खुद बताइए।\n\nतीन जवाब:\n\n1. Bug क्या था, और उसके रहते हुए भी training 'चलती' क्यों दिखी?\n2. Update के निशान पर वे कैसे सोचते हैं: gradient plus हो और हमें loss घटाना हो, तो `data` किधर जाए?\n3. क़दम (learning rate) बहुत बड़ा या बहुत छोटा रखने पर उनके यहाँ क्या होता है?\n\nफिर **Concepts** में [[Training loop]] पढ़िए।\n\nहो गया जब: bug आपने उनके बताने से पहले पकड़ा हो (या लिखा हो कि क्यों नहीं दिखा), और तीनों जवाब लिखे हों।",
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'doing gradient descent optimization manually, training the network' (लगभग 13 मिनट)"
+    },
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "60 बिंदु जिन्हें कोई सीधी रेखा अलग नहीं कर सकती",
+     "minutes": 45,
+     "detail": "चार examples रट लेना बड़ी बात नहीं। अब थोड़ा असली सवाल: आपकी दुकान नक़्शे के बीच में है, `(0, 0)` पर। लगभग 0.7 km के घेरे के अंदर delivery मुफ़्त (1), बाहर नहीं (−1)। Network को घेरे का नियम नहीं बताया जाएगा; सिर्फ़ 60 घर दिखाए जाएँगे।\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\n\nrng = np.random.default_rng(0)\npoints = rng.uniform(-1, 1, size=(60, 2))\nlabels = np.where((points ** 2).sum(axis=1) < 0.5, 1.0, -1.0)\nxs, ys = points.tolist(), labels.tolist()\n\nplt.scatter(points[:, 0], points[:, 1], c=labels, cmap='coolwarm')\nplt.gca().set_aspect('equal')\nprint((labels == 1).sum(), 'अंदर')\n```\n\n`.tolist()` इसलिए कि engine को सादे Python numbers चाहिए।\n\n**1. Loop को function बनाइए (12 मिनट).** Blanks s19 के loop से भरिए:\n\n```python\ndef fit(sizes, seed=2, zero=True, lr=0.5, steps=150):\n    random.seed(seed)\n    net = MLP(2, sizes)\n    for k in range(steps):\n        loss = sum((net(x) - y) ** 2 for x, y in zip(xs, ys)) * (1 / len(xs))\n        if zero:\n            ____\n        ____\n        for p in net.parameters():\n            ____\n        if k % 50 == 0 or k == steps - 1:\n            print(k, round(loss.data, 3))\n    right = sum((net(x).data > 0) == (y > 0) for x, y in zip(xs, ys))\n    print(len(xs), 'में से सही:', right)\n    return net\n```\n\nयहाँ loss औसत है (`1 / len(xs)` से गुणा), इसलिए क़दम 0.5 चल जाता है।\n\n**2. तीन दौड़ें, हर एक से पहले अंदाज़ा (25 मिनट).** हर दौड़ कुछ seconds से एक मिनट तक ले सकती है।\n\n- `line = fit([1])`: एक अकेला neuron। 60 में से कितने? जो number आए उसे 'सबको बाहर कह दो' वाले जवाब से मिलाइए।\n- `net = fit([8, 1])`: बीच में 8 neurons।\n- `bad = fit([8, 1], zero=False)`: वही शुरुआत, बस gradients कभी साफ़ नहीं होते। फिर `seed` में 0, 1 और 5 रखकर भी। क्या हर बार एक जैसा बिगड़ता है?\n\n**3. Network ने क्या सीखा, देखिए (8 मिनट).**\n\n```python\ndef picture(net):\n    side = np.linspace(-1, 1, 25).tolist()\n    grid = [[net([u, v]).data for u in side] for v in side]\n    plt.contourf(side, side, grid, levels=[-1.1, 0, 1.1], cmap='coolwarm', alpha=0.3)\n    plt.scatter(points[:, 0], points[:, 1], c=labels, cmap='coolwarm')\n    plt.gca().set_aspect('equal')\n    plt.show()\n\npicture(line)\npicture(net)\n```\n\n`contourf` पूरे नक़्शे को network के जवाब के हिसाब से दो रंगों में भरता है: 0 से ऊपर एक रंग, 0 से नीचे दूसरा। जहाँ रंग बदलता है, वही network की खींची सीमा है।\n\nहो गया जब: दोनों चित्र सामने हों, तीनों दौड़ों के 'सही' numbers अंदाज़ों के साथ लिखे हों, और एक वाक्य में लिखा हो कि बिना सफ़ाई वाला loop भरोसे लायक क्यों नहीं, भले कुछ seeds पर वह चल जाए।",
+     "tip": "बिंदु 60 ही रखिए: engine धीमा है, और हज़ार के आसपास examples एक ही `sum` में जोड़ने पर `RecursionError` भी आता है, क्योंकि `build_topo` इतनी गहराई तक खुद को नहीं बुला सकता। `fit([8, 1])` 60 में से 56 से कम पर रुके तो पहले `check` और s19 का loop मिलाइए, फिर `steps=300` आज़माइए।"
+    },
+    {
+     "id": "s22",
+     "type": "do",
+     "title": "Engine की घड़ी: एक-एक number बनाम पूरी table",
+     "minutes": 35,
+     "detail": "Engine सही है। अब उसकी क़ीमत नापिए। `p3m3-micrograd` ऊपर से चलाइए (`fit` की दौड़ें छोड़ सकते हैं), फिर वही 2-8-1 network दोनों तरीकों से।\n\n**1. Network को tables में उतारिए (12 मिनट).**\n\n```python\nimport time\n\nrandom.seed(2)\nnet = MLP(2, [8, 1])\nhidden, last = net.layers\nW1 = np.array([[w.data for w in n.w] for n in hidden.neurons]).T\nb1 = np.array([n.b.data for n in hidden.neurons])\nW2 = np.array([[w.data for w in n.w] for n in last.neurons]).T\nb2 = np.array([n.b.data for n in last.neurons])\nprint(W1.shape, b1.shape, W2.shape, b2.shape)\n\ndef numpy_step(X, y):\n    A1 = np.tanh(X @ W1 + b1)\n    A2 = np.tanh(A1 @ W2 + b2)\n    out = A2[:, 0]\n    loss = ((out - y) ** 2).mean()\n    D2 = (2 * (out - y) / len(y)).reshape(-1, 1) * (____)\n    D1 = (D2 @ W2.T) * (____)\n    return loss, X.T @ D1, D1.sum(axis=0), A1.T @ D2, D2.sum(axis=0)\n```\n\nयह p3m2 वाला `backward` ही है; फ़र्क़ मोड़ में है। दोनों blanks में ReLU की नहीं, `tanh` की ढलान चाहिए, `A2` और `A1` से।\n\n**2. दोनों एक ही बात कहते हैं? (5 मिनट)**\n\n```python\ndef engine_step():\n    loss = sum((net(x) - y) ** 2 for x, y in zip(xs, ys)) * (1 / len(xs))\n    for p in net.parameters():\n        p.grad = 0.0\n    loss.backward()\n    return loss\n\nloss = engine_step()\nresult = numpy_step(points, labels)\nprint(loss.data, result[0])\nprint(hidden.neurons[3].w[0].grad, result[1][0, 3])\n```\n\n**3. घड़ी (8 मिनट).** अंदाज़ा लिखिए: कितने गुना?\n\n```python\nstart = time.time()\nfor k in range(10):\n    loss = engine_step()\nslow = (time.time() - start) / 10\n\nstart = time.time()\nfor k in range(1000):\n    numpy_step(points, labels)\nfast = (time.time() - start) / 1000\n\nnodes, edges = trace(loss)\nprint('engine:', round(slow * 1000, 1), 'ms,', len(nodes), 'डिब्बे')\nprint('NumPy :', round(fast * 1000, 3), 'ms;', round(slow / fast), 'गुना तेज़')\n```\n\n**4. बड़े network पर हिसाब (10 मिनट).** p3m1 का network (784, 64, 10), 100 तस्वीरें: हर तस्वीर पर हर weight का लगभग एक गुणा और एक जोड़। काग़ज़ पर: कुल लगभग कितने डिब्बे बनेंगे? `slow / len(nodes)` एक डिब्बे का समय है। इससे एक क़दम में कितने seconds लगेंगे? p3m2 के s2 में NumPy ने वही क़दम कितने millisecond में किया था?\n\nदोनों का गणित एक है। फ़र्क़ यह है कि engine हर number के लिए एक Python object, एक function और एक थैला बनाता है, जबकि NumPy पूरी table एक ही बार में तेज़, पहले से तैयार machine code को दे देता है। PyTorch का डिब्बा इसीलिए एक number नहीं, पूरी **table** रखता है। उसका नाम **tensor** है, और p3m4 उसी से शुरू होता है।\n\nहो गया जब: दोनों loss और दोनों gradients मिलें, आपका 'कितने गुना' लिखा हो, और बड़े network का अंदाज़न समय हिसाब के साथ लिखा हो।",
+     "tip": "Loss मिले पर gradient नहीं, तो blanks देखिए: s11 में आपने `tanh` का local gradient जिस रूप में लिखा था, वही यहाँ पूरी table पर लगता है। समय हर बार और हर computer पर अलग आएगा; 'सैकड़ों या हज़ारों गुना' वाली बात नहीं बदलेगी। बड़े network का जवाब आम तौर पर आधे मिनट से कुछ मिनट के बीच आता है। कुछ seconds या उससे भी कम आए तो डिब्बों की गिनती फिर देखिए: एक तस्वीर × हर weight के दो डिब्बे × 100 तस्वीरें।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s23",
+     "type": "build",
+     "title": "खाली notebook से engine",
+     "minutes": 50,
+     "detail": "**Timer से पहले (5 मिनट).** नई, बिल्कुल ख़ाली notebook `p3m3-khali` बनाइए और यह step एक बार पूरा पढ़िए, नीचे का Tip भी। `p3m3-micrograd` से सिर्फ़ `check` function copy कीजिए; वह engine नहीं, उसका परीक्षक है। नीचे के तीन काम और चारों graphs, उनके numbers समेत, एक काग़ज़ पर उतार लीजिए। फिर पुरानी notebooks और यह page बंद कीजिए और 45 मिनट का timer लगाइए: 40 मिनट code के, आख़िरी 5 लिखने के।\n\n**याद से लिखिए:**\n\n1. `Value` class: `data`, `grad`, `_prev`, `_op`, `_backward`, और ठीक से छपने वाला रूप।\n2. तीन operations: `+`, `*` और `tanh`, हर एक अपने छोटे backward के साथ।\n3. `backward()`, जो क्रम खुद निकाले।\n\n**परीक्षा:** चार functions खुद लिखकर `check` से गुज़ारिए:\n\n- p3m2 की कड़ी: `(a*b + c) * f`, inputs 2, −3, 10, −2 (क्रम: a, b, c, f); जवाब −8\n- `a + a`, input 3\n- neuron: `tanh(x1*w1 + x2*w2 + b)`, inputs 2, 0, −3, 1, 6.8813735870195432 (क्रम: x1, x2, w1, w2, b); जवाब लगभग 0.7071\n- ऐसा graph जिसमें **बीच का** एक number दो जगह जाता हो; graph और numbers आपके अपने\n\n`check` ढलान देखता है, जवाब नहीं; इसलिए कड़ी और neuron के output (`data`) अलग से छापकर ऊपर लिखे जवाबों से भी मिलाइए।\n\n**मना है:** AI और video, और timer शुरू होने के बाद पुरानी notebooks और यह page। **चलेगा:** Python के official docs।\n\nअटकें तो class छोड़कर काग़ज़ पर `a * b = e` के तीन डिब्बे बनाइए और लिखिए: `e` को पीछे लौटने के लिए क्या-क्या याद रहना चाहिए? बाक़ी code उसी सूची से निकलता है।\n\n40 मिनट पर code रोक दीजिए। बाक़ी 5 मिनट में page फिर खोलिए और ऊपर **खुद बनाओ** में दर्ज कीजिए: पूरा बना या कहाँ अटके। अधूरा रहना ठीक है; site इसे 2 दिन, 7 दिन, 30 दिन और 90 दिन बाद फिर सामने लाएगी, और हर बार क्या जोड़ना है, यह rebuild वाले हिस्से में लिखा है।\n\nहो गया जब: चारों graphs की हर line में दोनों numbers और दोनों outputs मिलें, या साफ़ लिखा हो कि कौन-सा टुकड़ा याद नहीं आया; और rebuild दर्ज हो।",
+     "aiFree": true,
+     "tip": "`check` एक सूची देता है, इसलिए हर function की पहली line `a, b = v` जैसी होगी; `a + a` वाले में `a = v[0]`। सिर्फ़ दूसरा और चौथा graph ग़लत निकले तो आपको पता है कि कहाँ देखना है।"
+    },
+    {
+     "id": "s24",
+     "type": "read",
+     "title": "अब असली micrograd खोलिए और मिलाइए",
+     "minutes": 25,
+     "detail": "अपना engine बन चुका है, इसलिए अब असली code देखना ईमानदारी है। AI नहीं; पढ़ना आपको है।\n\n**1. `engine.py` (11 मिनट).** Repository में `micrograd` folder खोलिए, फिर `engine.py`। लगभग 100 lines हैं। अपनी class बगल में रखिए और हर method पर एक निशान लगाइए: 'वही', 'अलग ढंग', या 'मेरे पास नहीं'। कम से कम तीन फ़र्क़ लिखिए। इन पर ज़रूर रुकिए:\n\n- उनके `ReLU` की ढलान वाली line और आपकी s15 वाली।\n- `__truediv__` और `__rtruediv__`: दूसरा कब चलता है?\n\n**2. `nn.py` (5 मिनट).** लगभग 60 lines। दो सवाल: `Module` नाम की class में कौन-से दो methods हैं, और `Neuron`, `Layer`, `MLP` को वे कैसे मिलते हैं (p1m3 में `class B(A)` याद कीजिए)? आख़िरी layer में `nonlin` क्या बंद करता है?\n\n**3. Video के दो chapters (9 मिनट).** **'walkthrough of the full code of micrograd on github'** और **'real stuff: diving into PyTorch, finding their backward pass for tanh'**, मिलाकर लगभग 8 मिनट, 1.25x पर; पहला chapter वही दो files दिखाता है जो आपने अभी पढ़ीं, इसलिए उससे अपने निशान और जवाब मिलाइए। PyTorch के अंदर `tanh` की वही ढलान ढूँढिए जो आपने s11 में लिखी थी। वह किस रूप में लिखी मिली?\n\nहो गया जब: तीन फ़र्क़, `Module` वाला जवाब, और PyTorch की `tanh` वाली line का मतलब आपके शब्दों में लिखा हो।",
+     "res": "micrograd-repo",
+     "part": "`micrograd/engine.py` और `micrograd/nn.py`; साथ में video के आख़िर के दो chapters (GitHub code, PyTorch का tanh)",
+     "aiFree": true,
+     "tip": "`engine.py` में `relu` की ढलान `(out.data > 0) * out.grad` लिखी है। Python में `True` गुणा में 1 है और `False` 0; p3m2 का `(Z1 > 0)` यही था। PyTorch वाला chapter C++ भाषा का code दिखाता है: भाषा नहीं पढ़नी, सिर्फ़ वह एक सूत्र पहचानना है।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s25",
+     "type": "explain",
+     "title": "तीन लोगों को समझाइए",
+     "minutes": 20,
+     "detail": "डायरी में, बिना कुछ देखे।\n\n**1. उस client को जो पूछे 'AI सीखता कैसे है?' (5-6 वाक्य).** Loop के काम रोज़ की भाषा में, code का कोई शब्द नहीं। एक मिसाल अपने काम से।\n\n**2. उस साथी को जो p3m2 तक पहुँचा है (6-8 वाक्य).** 'NumPy वाला `backward` एक ही network के लिए था। `Value` वाला किसी भी हिसाब पर कैसे चल जाता है?' ये तीन बातें आएँ: हर number क्या-क्या याद रखता है, छोटे backward कब लिखे जाते हैं और कब चलते हैं, क्रम कहाँ से आता है।\n\n**3. उस दोस्त को जिसकी training बिगड़ रही है (4-5 वाक्य).** वह कहता है: 'मैंने `+=` लिखा था, इसलिए हर चक्कर में gradients जुड़ते जा रहे हैं। `=` कर दूँ तो ठीक हो जाएगा?' उसे सही इलाज बताइए, और यह भी कि उसका इलाज क्या तोड़ देगा।\n\nफिर **Concepts** से मिलाइए और 'सुधार:' लिखकर छूटी बातें जोड़िए।\n\nहो गया जब: तीनों जवाब लिखे हों, दूसरे में तीनों बातें हों, और तीसरे में एक ऐसा छोटा graph हो जिसे `=` ग़लत कर देगा।",
+     "aiFree": true
+    },
+    {
+     "id": "s26",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना; काग़ज़ और calculator चलेंगे। Code वाले सवाल का output चलाकर नहीं, हाथ से निकालिए।\n\nGradient वाले हर सवाल में पहले छोटा graph बनाइए। ग़लत जवाब पर उससे जुड़ा concept दोबारा पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s27",
+     "type": "review",
+     "title": "Repo, cards और अगले rebuild की तैयारी",
+     "minutes": 20,
+     "detail": "**1. (8 मिनट)** `p3m3-micrograd` और `p3m3-khali` को सहेजिए (**Save Version**) और `ai-sadhana` repo में चढ़ाइए। README में तीन lines: engine कौन-कौन से operations जानता है, PyTorch से कितने अंक मिले, और NumPy से कितने गुना धीमा निकला।\n\n**2. (7 मिनट)** इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस bug पर जो आपने s13 में खुद ढूँढा, एक उस line पर जो खाली notebook में याद नहीं आई।\n\n**3. (5 मिनट)** एक पर्ची लिखिए और p3m4 के लिए रखिए। बाईं तरफ़ आपके नाम: `Value`, `.data`, `.grad`, `.backward()`, `MLP`, `.parameters()`, और 'grad को 0 करने वाला loop'। दाईं तरफ़ ख़ाली जगह: p3m4 में हर एक का PyTorch वाला साथी लिखेंगे।\n\nहो गया जब: दोनों notebooks repo में browser से खुलें, cards जुड़ गए हों, और पर्ची बन गई हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Automatic differentiation",
+   "hi": "अपने-आप निकली ढलान",
+   "oneLine": "हिसाब को छोटे operations में तोड़कर, हर एक की मालूम ढलान को chain rule से जोड़कर gradient निकालना।",
+   "explain": "अब तक gradient निकालने के तीन तरीके आपके हाथ से गुज़र चुके हैं।\n\n**1. हिलाकर** (p2m4, और यहाँ `check`)। हर input पर अलग से, और जवाब थोड़ा अधूरा। परखने के लिए बढ़िया, training के लिए बहुत धीमा।\n\n**2. सूत्र से** (p3m2)। काग़ज़ पर पूरा derivative निकालिए, फिर code लिखिए। तेज़ और सही, पर हर नए network पर दोबारा।\n\n**3. Automatic differentiation।** Program न हिलाता है, न पूरा सूत्र लिखता है। वह हर **छोटे** operation की ढलान जानता है, और हिसाब चलते समय बने graph पर उन्हें असली numbers के साथ गुणा करता जाता है। आपके engine को सिर्फ़ मुट्ठी भर operations आते हैं, फिर भी वह उनसे बने किसी भी हिसाब पर चलता है।\n\nजवाब computer की गोलाई तक सटीक होता है। इसीलिए s16 में PyTorch और आपके engine के अंक आख़िरी एक-दो छोड़कर मिल गए।\n\nPyTorch में इस हिस्से का नाम **autograd** है। इसका पीछे से चलने वाला रूप (reverse mode) वहाँ सबसे अच्छा बैठता है जहाँ inputs बहुत हों और जवाब एक: लाखों weights, एक loss।",
+   "analogy": "GST वाला billing software: उसे हर दुकान का पूरा हिसाब पहले से नहीं पता। उसे सिर्फ़ छोटे नियम पता हैं, हर तरह की चीज़ पर कितना tax। Bill कोई भी हो, वह एक-एक line पर नियम लगाकर जोड़ देता है। छोटे नियम = operations की ढलानें, नया bill = नया graph।",
+   "misconception": "ग़लतफ़हमी: autograd input को थोड़ा हिलाकर ढलान का अंदाज़ा लगाता है। वह `check` करता है। Autograd कुछ नहीं हिलाता; एक forward और एक backward में सारे gradients निकालता है, बिना `h` के।",
+   "deep": [
+    {
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'doing the same thing but in PyTorch: comparison'"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Value object",
+   "hi": "number, अपने जन्म की याद के साथ",
+   "oneLine": "ऐसा डिब्बा जिसमें एक number, उसका gradient और यह जानकारी रहती है कि वह किनसे और कैसे बना।",
+   "explain": "Python का सादा number भुलक्कड़ है। `-6.0` को याद नहीं कि वह `2.0 * -3.0` से आया। पीछे लौटना हो तो यही याद चाहिए।\n\nआपके `Value` में ये चीज़ें रहती हैं:\n\n- `data`: number खुद।\n- `grad`: यह थोड़ा बढ़े तो आख़िरी जवाब कितना बदलेगा। शुरू में 0.0, क्योंकि अभी किसी ने पूछा नहीं।\n- `_prev`: वे `Value` जिनसे यह बना। सीधे लिखे number में ख़ाली।\n- `_op`: किस operation से बना। यह सिर्फ़ चित्र और आपकी आँख के लिए है, हिसाब में काम नहीं आता।\n\ns11 में इसमें एक चीज़ और जुड़ेगी: पीछे जाने वाला छोटा function।\n\nसबसे काम की बात: **आप graph कभी बनाते नहीं।** आप सादा हिसाब लिखते हैं, `a * b + c`, और हर operation नया `Value` बनाते हुए अपने माँ-बाप लिख लेता है। हिसाब पूरा हुआ, और graph भी तैयार मिला। PyTorch भी यही करता है: जो हिसाब सच में चला, उसी का graph बनता है।\n\n`draw_dot` इन्हीं `_prev` के धागों को पकड़कर चित्र बनाता है।",
+   "analogy": "किराना की दुकान में हर नई चीज़ पर पर्ची: पैकेट का दाम (`data`), और नीचे लिखा कि यह किस-किस सामान को मिलाकर बना (`_prev`) और कैसे (`_op`)। शिकायत आने पर दुकानदार पर्ची देखकर पीछे जाता है, याद के भरोसे नहीं।",
+   "misconception": "ग़लतफ़हमी: graph बनाने के लिए अलग से code लिखना पड़ता है। Graph हिसाब का ही दूसरा नतीजा है: `+` और `*` अपना काम करते हुए उसे बनाते जाते हैं।",
+   "lab": "lab-backprop",
+   "deep": [
+    {
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'starting the core Value object of micrograd and its visualization'"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Operator overloading",
+   "hi": "अपने object के लिए + और * का मतलब तय करना",
+   "oneLine": "`a + b` लिखने पर Python `a.__add__(b)` चलाता है; class में यह method लिखकर आप तय करते हैं कि जोड़ का मतलब क्या है।",
+   "explain": "`+` का कोई एक मतलब नहीं है। `2 + 3` में वह 5 देता है, `'ab' + 'cd'` में दो strings चिपकाता है। Python बाईं तरफ़ वाले object से पूछता है: 'तुम्हारे यहाँ जोड़ का मतलब क्या है?' जवाब `__add__` नाम के method में लिखा होता है।\n\ns4 में `Price` के पास पहले यह जवाब नहीं था, इसलिए error आया। Method जोड़ते ही वही line चल पड़ी।\n\n- `a + b` चलाता है `a.__add__(b)`\n- `a * b` चलाता है `a.__mul__(b)`\n- `3 * a`: 3 को `a` से गुणा करना नहीं आता, तब Python `a.__rmul__(3)` आज़माता है\n- `print(a)` पूछता है कि object को दिखाना कैसे है: `a.__repr__()`\n\nदोनों तरफ़ दो underscore वाले नाम Python के तय किए हुए हैं; अपना नाम गढ़ने से `+` उसे नहीं पहचानेगा।\n\nइस module में इसका फ़ायदा बहुत बड़ा है। हिसाब सादे numbers जैसा ही लिखा जाता है, पर हर `+` और `*` पर **आपका** code चलता है। वहीं हम चुपके से graph बना लेंगे। एक ही सूत्र सादे numbers पर भी चलेगा और आपके objects पर भी।",
+   "analogy": "एक ही शब्द, अलग counter: bank में 'जमा कीजिए' का मतलब पैसे, library में किताब। शब्द वही है (`+`), काम उस counter के नियम से होता है (`__add__`)। नए counter पर नियम न लिखा हो तो कर्मचारी मना कर देता है: वही `TypeError`।",
+   "misconception": "ग़लतफ़हमी: `a + b` में `a` का अपना number बदल जाता है। हमारे `__add__` ने नया object लौटाया; `a` और `b` जैसे थे वैसे रहे। बदलना या न बदलना इस पर है कि method में क्या लिखा है।",
+   "deep": [
+    {
+     "res": "apna-python",
+     "part": "OOP वाला lecture (Hinglish), अगर class और `self` अब भी ढीले लगें"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Topological sort",
+   "hi": "निर्भरता के हिसाब से क्रम",
+   "oneLine": "Graph के डिब्बों का ऐसा क्रम जिसमें हर चीज़ अपने सामान के बाद आए।",
+   "explain": "s11 में आपने क्रम बिगाड़कर देखा: `n` का छोटा backward, `o` वाले से पहले चला, तो उसके हाथ में upstream 0 था और उसने पीछे 0 ही भेजा। नियम निकला: **किसी डिब्बे की बारी तभी, जब उसके आगे वाले सब अपना हिस्सा भेज चुके हों।**\n\n`build_topo` यह क्रम निकालता है, s9 की `prepare` की तरह:\n\n1. यह डिब्बा पहले देखा जा चुका हो तो यहीं से लौटना है।\n2. नहीं, तो इसके सारे 'सामान' (`_prev`) पर पहले यही काम करना है।\n3. वह सब हो जाए, तब इस डिब्बे को सूची के **अंत** में जोड़ना है।\n\nइससे inputs पहले और आख़िरी जवाब सबसे बाद में आता है। Forward का यही क्रम है। Backward को उल्टा चाहिए, इसलिए `reversed`।\n\n`visited` का थैला ज़रूरी है। एक number दो जगह काम आया हो तो उस तक दो रास्तों से पहुँचेंगे; उसे सूची में फिर भी एक ही बार आना चाहिए, वरना उसका backward दो बार चलेगा।\n\nसही क्रम अक्सर एक से ज़्यादा होते हैं। शर्त सिर्फ़ इतनी है कि कोई अपने सामान से पहले न आए।",
+   "analogy": "शादी की तैयारी: card छपने से पहले तारीख़, तारीख़ से पहले hall, खाने का order guest list के बाद। Hall और guest list में से कौन पहले, इससे फ़र्क़ नहीं पड़ता; पर card तारीख़ से पहले नहीं छप सकता। हर काम एक डिब्बा, 'इसके बिना नहीं' एक तीर।",
+   "misconception": "ग़लतफ़हमी: topological sort numbers को छोटे से बड़े क्रम में लगाता है। यहाँ value का कोई काम नहीं; क्रम सिर्फ़ इससे बनता है कि कौन किससे बना।",
+   "lab": "lab-backprop",
+   "deep": [
+    {
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'implementing the backward function for a whole expression graph'"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Gradient accumulation",
+   "hi": "हर रास्ते का हिस्सा जोड़ते जाना",
+   "oneLine": "एक number कई जगह काम आया हो तो हर जगह से लौटा gradient पुराने में जुड़ता है, उसे मिटाता नहीं।",
+   "explain": "`b = a + a` पर `=` वाला engine 1 बोला, जबकि सही जवाब 2 है। हुआ यह: इस जोड़ में `self` और `other` **एक ही object** थे, `a`। पहली line ने `a.grad` में 1 रखा, दूसरी ने उसी जगह फिर 1 रख दिया। पहला हिस्सा मिट गया।\n\n`L = (a * b) * (a + c)` में भी यही: `a` तक एक हिस्सा गुणा से लौटा और दूसरा जोड़ से। जो बाद में आया, उसने पहले वाले को ढक दिया। इसीलिए number चलाने पर बदल भी सकता था: 9 या 6, जबकि सही 15 है।\n\np3m2 का नियम याद कीजिए: रास्तों के बीच जोड़। Code में वह एक निशान है:\n\n```python\nself.grad += local * out.grad\n```\n\nयानी 'जो पहले से रखा है, उसमें जोड़ना'। इसीलिए `grad` 0.0 से शुरू होता है।\n\nNeuron पर bug क्यों नहीं दिखा? वहाँ हर number ठीक एक जगह काम आया था। असली network में हर hidden neuron अगली layer के सारे neurons में जाता है, और हर weight हर example में; वहाँ लगभग हर gradient ग़लत होता।\n\nआगे इसी नाम की एक चाल भी मिलेगी: बड़ा batch memory में न आए तो कई छोटे batches के gradients जोड़कर एक क़दम लेना। बुनियाद यही है।",
+   "analogy": "एक freelancer दो projects पर काम करता है। पहला client ₹9,000 भेजता है, दूसरा ₹6,000। खाते में ₹15,000 होने चाहिए। Bank अगर हर नई रक़म आने पर पुराना balance मिटाकर नई रक़म लिख दे (`=`), तो सिर्फ़ आख़िरी client का पैसा दिखेगा।",
+   "misconception": "ग़लतफ़हमी: ग़लती graph के क्रम में है। क्रम सही होने पर भी `=` पिछला हिस्सा मिटाता है। क्रम और जोड़ दो अलग शर्तें हैं; दोनों चाहिए।",
+   "deep": [
+    {
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'fixing a backprop bug when one node is used multiple times'"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "zero_grad",
+   "hi": "हर चक्कर से पहले gradients साफ़ करना",
+   "oneLine": "नए backward से पहले हर parameter का grad 0 करना, ताकि पिछले चक्कर का हिसाब इसमें न जुड़े।",
+   "explain": "s19 में network वही था, data वही था, फिर भी `p.grad` हर बार बढ़ा: पहली बार जितना, फिर दोगुना, फिर तिगुना। PyTorch में भी 6, 12, 18।\n\nकारण आपकी अपनी line है: `+=`। एक backward के **अंदर** वह ज़रूरी है, क्योंकि कई रास्ते जुड़ते हैं। पर दो backwards के **बीच** भी वह जोड़ता रहता है; उसे पता नहीं कि नया चक्कर शुरू हो गया।\n\nबीच के डिब्बों के साथ यह नहीं होता। हर `total_loss()` नए डिब्बे बनाता है, सबका `grad` 0.0। पुराने सिर्फ़ parameters रहते हैं, और वही गंदे होते हैं। इसलिए सफ़ाई सिर्फ़ उन्हीं की:\n\n```python\nfor p in net.parameters():\n    p.grad = 0.0\n```\n\nभूल जाएँ तो update इस चक्कर के gradient से नहीं, **अब तक के सारे** gradients के जोड़ से होता है। नतीजा धोखा देने वाला है: error कभी नहीं आता, और loss कुछ देर घटता भी दिख सकता है। s2 में एक line हटाने पर आपने यही होते देखा था।\n\nPyTorch में इसी काम का method `zero_grad()` नाम से मिलता है (p3m4)।",
+   "analogy": "Taxi का meter। एक सवारी के अंदर हर kilometer का किराया जुड़ना चाहिए (`+=`)। पर नई सवारी बैठने पर meter 0 न हो, तो उसे पिछली सवारी का किराया भी भरना पड़ेगा। Meter ख़राब नहीं है; उसे नीचे करना भूल गए।",
+   "misconception": "ग़लतफ़हमी: `zero_grad` weights को 0 कर देता है, यानी सीखा हुआ मिट जाता है। सीख `data` में रहती है और उसे कोई नहीं छूता। सिर्फ़ `grad`, यानी पिछली बार का सुझाव, साफ़ होता है।"
+  },
+  {
+   "id": "c7",
+   "term": "MLP",
+   "hi": "neurons की कई layers",
+   "oneLine": "Multi-layer perceptron: layers की कड़ी, जिसमें हर neuron पिछली layer के सारे जवाब लेता है।",
+   "explain": "MLP का पूरा नाम multi-layer perceptron है; perceptron neuron का पुराना नाम है। आप इसे p3m1 में बना चुके हैं; वहाँ हमने उसे 2-layer network कहा था। उसमें दो tables थीं, यहाँ वही चीज़ तीन छोटी classes में है:\n\n- `Neuron(nin)`: `nin` weights और 1 bias। जवाब $\\tanh(w \\cdot x + b)$।\n- `Layer(nin, nout)`: `nout` neurons, सबको वही input मिलता है।\n- `MLP(nin, nouts)`: layers की कड़ी; एक का जवाब अगली का input।\n\n**गिनती** का सूत्र वही: हर layer में `nin × nout + nout`। p3m1 में `W1` का हर column एक neuron था; यहाँ वही column एक `Neuron` की सूची `w` है।\n\nदो फ़र्क़ ध्यान में रखिए। हमारी आख़िरी layer पर भी `tanh` है, इसलिए जवाब हमेशा −1 और 1 के बीच रहता है; यह 1 और −1 वाले सवाल के लिए ठीक है, पर किराया बताने वाले model के लिए नहीं। और p3m1 में softmax था, क्योंकि classes दस थीं।\n\nसबसे अहम बात: इन classes में backward की **एक भी line नहीं** है। वे सिर्फ़ `+`, `*` और `tanh` इस्तेमाल करती हैं, और graph बाक़ी सँभाल लेता है।",
+   "analogy": "Agency में काम की मंज़िलें: पहली मंज़िल के हर इंसान को पूरा brief मिलता है, और हर एक अपना एक number वाला निष्कर्ष ऊपर भेजता है। दूसरी मंज़िल brief नहीं, सिर्फ़ ये निष्कर्ष देखती है। सबसे ऊपर एक इंसान आख़िरी जवाब देता है। हर मंज़िल एक layer, हर इंसान एक neuron।",
+   "misconception": "ग़लतफ़हमी: `MLP(3, [4, 4, 1])` में 3 भी एक layer है जिसके अपने weights हैं। 3 सिर्फ़ input की लंबाई है। Weights वाली layers तीन हैं: 4, 4 और 1।",
+   "deep": [
+    {
+     "res": "kz2h-micrograd",
+     "part": "Chapter 'building out a neural net library (multi-layer perceptron) in micrograd'"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Training loop",
+   "hi": "सीखने का चक्कर",
+   "oneLine": "पाँच काम जो हर network की training में इसी क्रम में दोहराए जाते हैं।",
+   "explain": "s19 में बिखरे हुए काम आपने क्रम में लगाए। पूरा चक्कर यह है:\n\n1. **Forward**: हर example पर network का जवाब।\n2. **Loss**: जवाबों की चूक एक number में।\n3. **grad = 0**: पिछले चक्कर का हिसाब साफ़।\n4. **Backward**: हर parameter का gradient।\n5. **Update**: `data` को gradient की उल्टी दिशा में ज़रा-सा।\n\nऔर फिर से। p2m4 की सीधी रेखा, p3m1 के अंक, और आगे आपका GPT, सब इसी चक्कर पर चलते हैं। बदलता है network, loss और data; चक्कर नहीं।\n\n**क्रम में छूट कहाँ है?** सफ़ाई update के बाद और अगले backward से पहले कहीं भी हो सकती है। पर backward और update के **बीच** नहीं: तब update को 0 मिलेगा और कुछ नहीं सीखा जाएगा।\n\n**क्या कहाँ बदलता है?** `backward()` सिर्फ़ `grad` भरता है। `data` सिर्फ़ पाँचवें काम में बदलता है। दोनों को अलग रखने से ही आप बीच में gradient देख, जाँच या बदल सकते हैं।\n\np3m4 में यही पाँच काम PyTorch की पाँच lines बनेंगे, और उन्हें ख़ाली पन्ने पर लिखना अभ्यास का हिस्सा होगा।",
+   "analogy": "नई चाय का नुस्ख़ा जमाना: चाय बनाना (forward), चखकर कमी नापना (loss), पिछली बार के सुझाव वाली पर्ची फाड़ना (grad = 0), इस बार की पर्ची लिखना कि क्या घटाना-बढ़ाना है (backward), और नुस्ख़े में ज़रा-सा बदलाव (update)। फिर अगला कप।",
+   "misconception": "ग़लतफ़हमी: `loss.backward()` चलते ही network सुधर जाता है। वह सिर्फ़ सुझाव लिखता है। Update वाली line न हो तो loss हज़ार चक्कर बाद भी वही रहेगा।"
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "नए operations की अपनी ढलान: tanh, घात, exp और भाग",
+   "need": "Engine का हर operation सिर्फ़ एक चीज़ माँगता है: अपना local gradient। ये चार जान लिए तो `Value` class की हर line का कारण आपके पास है।",
+   "explain": "जोड़ (1) और गुणा (साथी का value) p3m2 से पता हैं। चार नए:\n\n**tanh.** $o = \\tanh(n)$ हर number को −1 और 1 के बीच ले आता है। ढलान $1 - o^2$। दो जगह परखिए: $n = 0$ पर $o = 0$, ढलान 1, यानी बीच में सबसे खड़ी। $n$ बहुत बड़ा हो तो $o$ लगभग 1, ढलान लगभग 0: सपाट सिरा। sigmoid वाला $p(1-p)$ इसी का भाई है: दोनों में ढलान सीधे **output** से निकल आती है।\n\n**घात.** $a^n$ की ढलान $n \\cdot a^{n-1}$। p2m4 का $2e$ इसी का $n = 2$ वाला रूप था। $a = 3$, $n = 2$: $2 \\times 3 = 6$।\n\n**exp.** $e^a$ की ढलान वही $e^a$, यानी $a = 0$ पर 1 और $a = 1$ पर लगभग 2.718: जितना ऊपर, उतना ही खड़ा।\n\n**भाग.** $\\frac{a}{b} = a \\times b^{-1}$। अलग नियम नहीं चाहिए: घात में $n = -1$ रखिए, फिर गुणा। $a = 6$, $b = 2$ पर:\n\n- `a` की ढलान: साथी, $b^{-1} = 0.5$\n- $b^{-1}$ की ढलान साथी $a = 6$; और $b$ से $b^{-1}$ की ढलान $-1 \\times b^{-2} = -0.25$। गुणा: $-1.5$\n\nसमझ में भी बैठता है: बाँटने वाले बढ़ें तो हिस्सा घटता है, इसलिए minus।",
+   "handTask": "s15 में सिर्फ़ (घ) चाहिए। (क) से (ग) में एक neuron का पूरा training-क़दम है: चाहें तो s19 से पहले कीजिए।\n\nएक neuron: $x = [1, -2]$, $w = [0.5, 0.25]$, $b = 0.5$, सही जवाब $y = 1$। $o = \\tanh(w_1 x_1 + w_2 x_2 + b)$, loss $= (o - y)^2$। ($\\tanh(0.5) = 0.4621$)\n\n(क) $n$, $o$ और loss निकालिए।\n\n(ख) `o`, `n`, `w1`, `w2`, `b` के gradients।\n\n(ग) Learning rate 0.1 से एक क़दम, और नया loss। ($\\tanh(1.0076) = 0.7648$)\n\n(घ) अलग सवाल: $q = \\frac{a}{b}$, $a = 10$, $b = 4$। दोनों gradients।",
+   "answer": "**(क)** $n = 0.5 - 0.5 + 0.5 = 0.5$; $o = 0.4621$; loss $= (0.4621 - 1)^2 = 0.2893$।\n\n**(ख)**\n\n- `o`: $2(0.4621 - 1) = -1.0758$\n- `n`: $-1.0758 \\times (1 - 0.4621^2) = -1.0758 \\times 0.7864 = -0.8460$\n- `w1`: $-0.8460 \\times 1 = -0.8460$\n- `w2`: $-0.8460 \\times (-2) = 1.6921$\n- `b`: $-0.8460$\n\n**(ग)** $w_1 = 0.5846$, $w_2 = 0.0808$, $b = 0.5846$। नया $n = 0.5846 - 0.1616 + 0.5846 = 1.0076$, $o = 0.7648$, loss $= 0.0553$। 0.2893 से 0.0553।\n\n**(घ)** `a`: $\\frac{1}{4} = 0.25$। `b`: $-\\frac{a}{b^2} = -\\frac{10}{16} = -0.625$।\n\n`n` का gradient $-1.0758$ ही रह गया हो तो `tanh` की ढलान छूटी है। आख़िरी अंक में 1 का फ़र्क़ गोलाई से आ सकता है।"
+  },
+  {
+   "id": "m2",
+   "topic": "वापसी का क्रम: एक ही graph, दो क्रम, दो जवाब",
+   "need": "`backward()` का आधा काम गुणा-जोड़ नहीं, क्रम है। इसे एक बार हाथ से बिगाड़कर देख लें तो `build_topo` रटना नहीं पड़ेगा।",
+   "explain": "Graph: $d = a \\times b$, $e = d + c$, $L = d \\times e$; $a = 1$, $b = 4$, $c = 2$। यहाँ $d$ **दो जगह** जाता है: सीधे $L$ में, और $e$ से होकर।\n\n**आगे:** $d = 4$, $e = 6$, $L = 24$।\n\n**सही क्रम: L, e, d।**\n\n- `L` की बारी: `d` में $e = 6$ जुड़ा, `e` में $d = 4$।\n- `e` की बारी: `d` में $4 \\times 1$ और जुड़ा, अब $d$ का grad **10**। `c` में 4।\n- `d` की बारी: `a` में $10 \\times b = 40$, `b` में $10 \\times a = 10$।\n\n**ग़लत क्रम: L, d, e।** `d` की बारी जल्दी आ गई, जब उसके पास सिर्फ़ 6 था। उसने `a` को $6 \\times 4 = 24$ और `b` को $6$ भेज दिए। बाद में `e` ने `d` में 4 जोड़ा, पर `d` अपनी बारी चल चुका: वे 4 उससे आगे कभी नहीं पहुँचे।\n\n**परख:** `a` को 1.01 कीजिए: $d = 4.04$, $e = 6.04$, $L = 24.4016$। बदलाव 0.4016, यानी लगभग 40 गुना। 24 नहीं।",
+   "handTask": "$d = a \\times b$, $e = d + a$, $L = d \\times e$; $a = 2$, $b = 3$। ध्यान दीजिए: इस बार `a` भी दो जगह जाता है।\n\n(क) $d$, $e$, $L$।\n\n(ख) सही क्रम लिखिए और `e`, `d`, `a`, `b` के gradients निकालिए, `+=` के साथ, हर बारी के बाद हर grad में क्या है।\n\n(ग) अब क्रम L, d, e रखिए। `a` और `b` में क्या निकलेगा?\n\n(घ) `a` को 2.01 करके बताइए कि (ख) सही है या (ग)।",
+   "answer": "**(क)** $d = 6$, $e = 8$, $L = 48$।\n\n**(ख)** क्रम L, e, d।\n\n- `L`: `d` में $e = 8$; `e` में $d = 6$।\n- `e`: `d` में $+6$, अब $14$; `a` में $6$।\n- `d`: `a` में $+ 14 \\times 3 = 42$, अब $48$; `b` में $14 \\times 2 = 28$।\n\nयानी `e` 6, `d` 14, `a` 48, `b` 28।\n\n**(ग)** `d` की बारी पर उसके पास सिर्फ़ 8: `a` में $24$, `b` में $16$। फिर `e`: `d` में 6 और (किसी काम का नहीं), `a` में $+6$, अब $30$। नतीजा `a` 30, `b` 16: दोनों ग़लत।\n\n**(घ)** $d = 6.03$, $e = 8.04$, $L = 48.4812$। बदलाव $0.4812$, लगभग $48 \\times 0.01$। (ख) सही। बचा हुआ $0.0012$ मुड़ी हुई रेखा का है।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "एक class में `__add__` और `__mul__` लिखे हैं, और दोनों सादे numbers को भी सँभाल लेते हैं। `__radd__` और `__rmul__` नहीं हैं। `a` और `b` इसी class के objects हैं। कौन-सी line error देगी?",
+   "options": [
+    "`a * 3`",
+    "`3 * a`",
+    "`a * b + 3`",
+    "`a + a`"
+   ],
+   "answer": 1,
+   "why": "`3 * a` में बाईं तरफ़ सादा number है और उसे इस class से गुणा करना नहीं आता; तब Python दाईं तरफ़ `__rmul__` ढूँढता है, जो है नहीं। `a * b + 3` चलता है: पहले `a * b` एक object बनाता है, फिर उसी का `__add__` 3 को सँभालता है। बाईं तरफ़ object हो तो `__add__` और `__mul__` काफ़ी हैं।"
+  },
+  {
+   "id": "q2",
+   "type": "predict",
+   "concept": "c3",
+   "q": "क्या छपेगा?",
+   "code": "class Box:\n    def __init__(self, n):\n        self.n = n\n    def __add__(self, other):\n        return Box(self.n + other.n)\n    def __mul__(self, other):\n        return Box(self.n * other.n)\n\na, b = Box(2), Box(3)\nc = a + b * b\nprint(c.n, type(c).__name__, a.n)",
+   "answer": "11 Box 2",
+   "why": "गुणा पहले: `b * b` एक नया `Box` है जिसमें 9। फिर `a + ...` से 11 वाला नया `Box`। अपने methods लिखने से `*` का `+` से पहले चलना नहीं बदलता। `a` में 2 ही रहा, क्योंकि methods नया object लौटाते हैं। 15 आया हो तो आपने बाईं तरफ़ से जोड़ पहले कर दिया।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c2",
+   "q": "`_backward` जैसे ही, यहाँ भी एक function के अंदर दूसरा function बनता है। क्या छपेगा?",
+   "code": "def make(rate):\n    seen = []\n    def add(x):\n        seen.append(x * rate)\n        return sum(seen)\n    return add\n\na = make(2)\nb = make(10)\na(1)\nb(1)\nprint(a(3), b(2))",
+   "answer": "8 30",
+   "why": "हर `make` अपना अलग `rate` और अपनी अलग `seen` बनाता है, और उसका `add` उन्हीं को याद रखता है। `a`: 2, फिर 6 जुड़ा, 8। `b`: 10, फिर 20 जुड़ा, 30। `Value` में भी हर operation का `_backward` अपने ही `self`, `other` और `out` याद रखता है, किसी दूसरे के नहीं।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "Graph: `d = a * b`, `e = d.tanh()`, `L = d * e`। `L.grad` में 1 रख दिया है। छोटे backwards किस क्रम में चलें कि `a` का gradient सही आए?",
+   "options": [
+    "L, d, e: जो L के ज़्यादा पास बना है, पहले वही",
+    "d, e, L: जिस क्रम में वे बने थे",
+    "L, e, d: `d` को `L` और `e` दोनों से हिस्सा मिल जाए, तब उसकी बारी",
+    "L पहले हो, बस; `d` और `e` का आपसी क्रम मायने नहीं रखता, क्योंकि `+=` सब जोड़ देता है"
+   ],
+   "answer": 2,
+   "why": "`d` दो जगह गया है: सीधे `L` में और `e` से होकर। उसका पूरा gradient तभी बनेगा जब दोनों अपना हिस्सा भेज चुके हों। `d` को `e` से पहले चलाएँ तो `a` तक सिर्फ़ एक रास्ता पहुँचता है; बाद में `d.grad` में कुछ जुड़े भी, तो `d` की बारी निकल चुकी होती है। `+=` जोड़ता है, पर देर से आया हिस्सा आगे नहीं भेजता।"
+  },
+  {
+   "id": "q5",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "`y = x * x + x` है और `x` का value 4। एक engine के छोटे backwards में `+=` की जगह `=` लिखा है; क्रम सही है (पहले जोड़ वाला backward, फिर गुणा वाला)। वह `x.grad` कितना बताएगा?",
+   "answer": 4,
+   "tolerance": 0,
+   "unit": "",
+   "why": "जोड़ वाले ने `x.grad = 1` रखा और `x * x` वाले डिब्बे को 1 दिया। फिर गुणा वाले ने पहले `x.grad = 4 × 1` रखा, और दूसरी line ने (`other` भी वही `x` है) फिर 4 रख दिया। तीन हिस्से आए, बचा सिर्फ़ आख़िरी। सही जवाब 1 + 4 + 4 = 9 है; 9 लिखा हो तो आपने सही engine का जवाब दिया।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "Loop में हर चक्कर नया forward, `loss.backward()` और update होता है, पर `grad` कभी 0 नहीं किए जाते। 10वें चक्कर का update किस gradient से होगा?",
+   "options": [
+    "सिर्फ़ 10वें चक्कर के gradient से, क्योंकि forward नया graph बनाता है",
+    "9वें और 10वें चक्कर के gradients के औसत से",
+    "शून्य से, क्योंकि दो बार backward चलाने पर grad मिट जाते हैं",
+    "पहले से 10वें तक, सभी चक्करों के gradients के जोड़ से"
+   ],
+   "answer": 3,
+   "why": "हर forward नए बीच वाले डिब्बे बनाता है, पर parameters वही पुराने हैं, और backward उनके `grad` में `+=` करता है। इसलिए दसों चक्करों का जोड़ जमा है, जिसमें वे gradients भी हैं जो पुरानी जगहों के थे। औसत कोई नहीं लेता, और अपने-आप कोई मिटाता नहीं।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "concept": "c6",
+   "q": "Loss = `w ** 2`, शुरू में `w = 3`, learning rate 0.1। Loop में `grad` को 0 करना भूल गए हैं। दो चक्कर बाद `w` कितना होगा?",
+   "answer": 1.32,
+   "tolerance": 0.005,
+   "unit": "",
+   "why": "पहला चक्कर: ढलान 2 × 3 = 6, `w` = 3 − 0.6 = 2.4। दूसरा: नई ढलान 2 × 2.4 = 4.8, पर `grad` में पुराने 6 भी हैं: 10.8। `w` = 2.4 − 1.08 = 1.32। सही loop 1.92 देता। भूला हुआ loop यहाँ आगे दिख रहा है, और यही धोखा है: इसी रफ़्तार से वह 0 के पार निकल जाएगा।"
+  },
+  {
+   "id": "q8",
+   "type": "numeric",
+   "concept": "c7",
+   "q": "`MLP(5, [6, 2, 1])` में कुल कितने parameters हैं, biases समेत?",
+   "answer": 53,
+   "tolerance": 0,
+   "unit": "parameters",
+   "why": "5 × 6 + 6 = 36; 6 × 2 + 2 = 14; 2 × 1 + 1 = 3। कुल 53। 44 आया हो तो biases छूट गए। 5 अपने-आप में layer नहीं, सिर्फ़ input की लंबाई है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "Client पूछता है: 'Autograd आख़िर करता क्या है?' सबसे सही जवाब कौन-सा है?",
+   "options": [
+    "हर parameter को ज़रा हिलाकर देखता है कि loss कितना बदला, और यह काम बहुत तेज़ करता है",
+    "चले हुए हिसाब के हर छोटे operation की मालूम ढलान को, असली numbers के साथ, पीछे से गुणा और जोड़ करता जाता है",
+    "पूरे network का एक लंबा सूत्र बनाकर calculus से उसका derivative-सूत्र लिखता है, फिर उसमें numbers रखता है",
+    "पिछले चक्करों को देखकर अंदाज़ा लगाता है कि अगला gradient क्या होना चाहिए"
+   ],
+   "answer": 1,
+   "why": "Autograd को छोटे operations की ढलानें पता हैं और graph से पता है कि कौन किससे बना; बाक़ी chain rule है। हिलाना gradient checking है: उसमें हर parameter पर नया forward चाहिए। पूरा सूत्र लिखने की भी ज़रूरत नहीं; वह सीधे इसी बार के numbers पर चलता है।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "एक साथी का loop: forward, loss, `grad` 0 करना, `loss.backward()`, loss छापना। 200 चक्कर बाद भी loss पहले चक्कर जितना ही है। कोई error नहीं। सबसे पहले क्या देखेंगे?",
+   "options": [
+    "`data` को बदलने वाली update की line: backward सिर्फ़ `grad` भरता है, network को छूता नहीं",
+    "Learning rate को बहुत छोटा करके देखेंगे, क्योंकि loss घट नहीं रहा",
+    "`+=` को `=` करेंगे, ताकि gradients पुराने में न जुड़ें",
+    "`backward()` को दो बार चलाएँगे, ताकि gradient काफ़ी बड़ा हो जाए"
+   ],
+   "answer": 0,
+   "why": "सूची में update है ही नहीं। Backward सुझाव लिखता है, `data` नहीं बदलता, इसलिए network हर चक्कर में वही रहा और loss भी ठीक वही। Learning rate update में ही काम आता है। Gradients को साफ़ किया जा रहा है, तो `+=` से यहाँ कोई दिक़्क़त नहीं; `=` उल्टा उन numbers को बिगाड़ेगा जो दो जगह काम आते हैं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c5",
+   "q": "एक साथी उलझा है: '`_backward` में `+=` लिखना ज़रूरी है ताकि gradients जुड़ें, और loop में उन्हें 0 करना भी ज़रूरी है ताकि न जुड़ें। दोनों बातें एक साथ कैसे सही हैं?' 5-6 वाक्यों में सुलझाइए, हर बात के साथ एक छोटा उदाहरण।",
+   "rubric": [
+    "एक backward के अंदर जोड़ ज़रूरी: एक number कई रास्तों से loss तक जाता है, हर रास्ते का हिस्सा चाहिए",
+    "उदाहरण: `b = a + a` में gradient 2 होना चाहिए, `=` से 1 आता है (या ऐसा ही कोई graph)",
+    "दो अलग backwards के बीच जोड़ नहीं चाहिए: पिछले चक्कर का gradient पुराने weights की जगह का था",
+    "बीच के डिब्बे हर forward में नए बनते हैं; parameters वही रहते हैं, इसलिए सफ़ाई उन्हीं की"
+   ],
+   "model": "दोनों जोड़ अलग-अलग जगह के हैं। एक ही backward के अंदर कोई number कई रास्तों से loss तक पहुँचता है, और उसका पूरा gradient सब रास्तों का जोड़ है। `b = a + a` में `a` के दो रास्ते हैं, जवाब 2 होना चाहिए; `=` लिखें तो दूसरा हिस्सा पहले को मिटा देता है और 1 आता है। पर अगला चक्कर नया सवाल है: weights बदल चुके हैं, इसलिए पिछला gradient अब पुरानी जगह की ढलान है। Parameters वही पुराने objects हैं, उनके `grad` में पिछला जोड़ पड़ा रहता है, इसलिए नए backward से पहले उन्हें 0 करते हैं। बीच के डिब्बे हर forward में नए बनते हैं और 0 से ही शुरू होते हैं। यानी चक्कर के अंदर जोड़ना है, चक्करों के बीच साफ़ करना है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c2",
+   "q": "किसी ने अपने `Value` पर यह लिखा: अगर `x.data > 0` हो तो `y = x * 2`, नहीं तो `y = x * x`; फिर `y.backward()`। Engine को `if` के बारे में कुछ नहीं सिखाया गया। `x = 3` और `x = -3` पर `x.grad` क्या आएगा, और engine सही जवाब तक कैसे पहुँचेगा? 5-6 वाक्य।",
+   "rubric": [
+    "x = 3 पर 2 और x = −3 पर −6",
+    "Graph हिसाब चलते समय बनता है: जो operation सच में चला, उसी का डिब्बा बना",
+    "`if` की जो शाखा नहीं चली, उसका कोई डिब्बा नहीं है, इसलिए backward को उसका पता ही नहीं",
+    "हर forward नया graph बनाता है, इसलिए अगली बार दूसरी शाखा चले तो दूसरा graph मिलेगा"
+   ],
+   "model": "`x = 3` पर पहली शाखा चलेगी, `y = x * 2`, और gradient साथी का value है: 2। `x = -3` पर दूसरी शाखा चलेगी, `y = x * x`; `x` दो बार आया है, इसलिए −3 और −3 जुड़कर −6। Engine code नहीं पढ़ता, इसलिए `if` उसे दिखता ही नहीं। Graph तब बनता है जब `*` सच में चलता है, और हर नया `Value` अपने माँ-बाप याद रख लेता है। जो शाखा नहीं चली, उसका कोई डिब्बा नहीं बना। Backward सिर्फ़ बने हुए डिब्बों पर पीछे चलता है। अगली बार दूसरा input आए तो नया forward नया graph बना देगा।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "एक `Value` के अंदर number के अलावा क्या-क्या रहता है?",
+   "back": "`grad`, `_prev` (किनसे बना) और `_backward` (पीछे कैसे जाना है)।",
+   "concept": "c2"
+  },
+  {
+   "id": "k2",
+   "front": "`a + b` लिखने पर Python कौन-सा method चलाता है, और उसमें `self` कौन है?",
+   "back": "`a.__add__(b)`; `self` बाईं तरफ़ वाला `a` है।",
+   "concept": "c3"
+  },
+  {
+   "id": "k3",
+   "front": "`a * 2` चलता है, पर `2 * a` पर `TypeError`। क्या जोड़ेंगे?",
+   "back": "`__rmul__`: बाईं तरफ़ वाला सादा number गुणा न कर पाए तो Python दाईं तरफ़ वाले से यही माँगता है।",
+   "concept": "c3"
+  },
+  {
+   "id": "k4",
+   "front": "`_backward` को कोई input नहीं मिलता। उसे `out.grad` कहाँ से पता?",
+   "back": "वह closure है: अपने आसपास के `self`, `other`, `out` याद रखता है और चलते समय ताज़ा value पढ़ता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "`tanh` का local gradient?",
+   "back": "$1 - o^2$, जहाँ $o$ उसका output है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k6",
+   "front": "Backward में किसी डिब्बे की बारी कब आती है?",
+   "back": "जब उसके आगे वाले सारे डिब्बे अपना हिस्सा भेज चुके हों।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "`build_topo` में डिब्बा सूची में अपने `_prev` के बाद क्यों जुड़ता है?",
+   "back": "ताकि हर चीज़ अपने सामान के बाद आए; backward फिर उसी सूची को उल्टा चलाता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "`_backward` में `=` की जगह `+=` क्यों?",
+   "back": "एक number कई रास्तों से loss तक जाए तो हर रास्ते का gradient जुड़ना चाहिए; `=` पिछला मिटा देता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "`b = a + a` पर engine `a.grad = 1` बताए। Bug कहाँ?",
+   "back": "जोड़ वाले `_backward` में `=` है: दूसरी line ने पहली का हिस्सा मिटा दिया। सही जवाब 2।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "हर चक्कर में `grad` 0 क्यों करते हैं?",
+   "back": "वरना पिछले चक्करों के gradients, जो पुराने weights के थे, नए में जुड़ जाते हैं।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "सफ़ाई सिर्फ़ parameters की क्यों, बीच के डिब्बों की क्यों नहीं?",
+   "back": "बीच के डिब्बे हर forward में नए बनते हैं; पुराने सिर्फ़ parameters रहते हैं।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "Training loop के काम, forward और loss के बाद?",
+   "back": "`grad` 0, फिर backward, फिर update।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "Loss हर चक्कर में ठीक वही number है। दो सबसे संभावित कारण?",
+   "back": "Update की line नहीं है, या `grad` को backward के बाद और update से पहले 0 किया जा रहा है।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "अपना engine NumPy से सैकड़ों गुना धीमा क्यों है, जबकि गणित एक है?",
+   "back": "वह हर एक number के लिए अलग Python object और function बनाता है; NumPy पूरी table एक साथ चलाता है।",
+   "concept": "c1"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook में, याद से: `Value` class (`+`, `*`, `tanh`, हर एक का छोटा backward, और `backward()`)। फिर copy किए हुए `check` से चार graphs परखिए:\n\n- `(a*b + c) * f`, inputs 2, −3, 10, −2; जवाब −8\n- `a + a`, input 3\n- neuron `tanh(x1*w1 + x2*w2 + b)`, inputs 2, 0, −3, 1, 6.8813735870195432; जवाब लगभग 0.7071\n- एक अपना graph, जिसमें बीच का number दो जगह जाए\n\n**हर बार थोड़ा आगे:**\n\n- **2 दिन बाद:** यही फिर।\n- **7 दिन बाद:** ऊपर से `Neuron`, `Layer`, `MLP` और parameters की गिनती। Network के inputs सादे numbers हैं, इसलिए अब `+` और `*` में वह पहली line भी चाहिए जो सादे number को `Value` में रख दे। गुणा में weight बाईं तरफ़ रखिए, तब `__rmul__` की ज़रूरत नहीं पड़ेगी। Backward की परख किसी एक input पर: `net([2.0, 3.0, -1.0]).backward()`।\n- **30 और 90 दिन बाद:** training loop भी, `xs` और `ys` के 4 examples पर, क़दम 0.1। Loss के लिए घटाव या घात लिखने की ज़रूरत नहीं: `loss = Value(0.0)` से शुरू कीजिए, हर example पर `d = net(x) + (-y)`, फिर `loss = loss + d * d`।\n\nEngine हर बार इसी छोटे रूप में लिखिए, सारे operations नहीं, ताकि 45 मिनट काफ़ी रहें।",
+  "criteria": [
+   "Timer से पहले `check` copy किया (30 दिन बाद से `xs` और `ys` वाली दो lines भी) और काम, चारों graphs और उनके numbers काग़ज़ पर उतारे; उसके बाद AI, video, पुरानी notebooks और यह page बंद। Python के official docs चलेंगे",
+   "45 मिनट के अंदर",
+   "`check` की हर line में दोनों numbers तीन दशमलव तक बराबर, चारों graphs पर; पहले graph और neuron के output ऊपर लिखे जवाबों जैसे",
+   "`a + a` और वह graph जिसमें बीच का number दो जगह जाता है, दोनों परखे गए",
+   "7 दिन बाद से: `MLP(3, [4, 4, 1])` के parameters काग़ज़ की गिनती से मिलें और एक backward के बाद किसी का `grad` 0 न हो",
+   "30 दिन बाद से: 20-30 चक्कर में loss 0.1 से नीचे (कभी अटक जाए तो नया `net` बनाकर एक बार फिर), और आप हर line का काम एक वाक्य में बोल सकें"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "आपका अपना autograd engine",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s23), नियमों के साथ।",
+   "PyTorch से मिलान (step s16): आपका अपना `big`, कम से कम 6 operations, तीन बार अलग-अलग numbers पर, `compare` से; AI के बिना।",
+   "काग़ज़ पर गणित tab के m2 का अभ्यास, (क) से (घ), सही और बिगड़े दोनों क्रम के साथ (step s14); फिर सही क्रम वाले `a` और `b` के gradients अपने engine से मिलाइए (step s16)।",
+   "Module quiz बिना notes और बिना AI के।"
+  ],
+  "pass": "`p3m3-khali` में `check` की हर line मिलती है (या लिखा है कि कौन-सा एक टुकड़ा छूटा, और दो दिन बाद वह बन गया); `big` के gradients तीनों बार PyTorch से कम से कम 10 अंकों तक मिलते हैं; सही क्रम वाला काग़ज़ आपके engine के numbers से मेल खाता है, और आप बता सकते हैं कि बिगड़े क्रम में किस डिब्बे का हिस्सा छूटा; quiz में 12 में से कम से कम 10 सही। एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा दोहराइए, पूरा module नहीं।"
+ },
+ "tutorPrompts": [
+  "मैं `Value` नाम की class लिख रहा/रही हूँ जो हर number का gradient खुद निकालती है। मेरा engine इस graph पर ग़लत gradient देता है: [graph]। मेरा code यह है: [class]। ग़लत line मत बताइए। मुझसे पूछिए कि हर `_backward` चलने के बाद किस डिब्बे के `grad` में क्या है, जब तक मैं खुद ग़लती न पकड़ लूँ।",
+  "मुझे Python के closure और recursion पर तीन छोटे 'क्या छपेगा?' सवाल दीजिए, 10 lines से छोटे, एक-एक करके। मेरा जवाब सुनने के बाद ही अगला सवाल दीजिए। ग़लत हो तो पहले पूछिए कि मैंने किस line पर क्या सोचा था।",
+  "आप एक सख़्त examiner हैं। मैं समझाऊँगा/समझाऊँगी कि `backward()` को topological order क्यों चाहिए: [मेरी explanation]। एक ऐसा graph दीजिए जिस पर मेरी बात की परीक्षा हो, और मुझसे ग़लत क्रम का नतीजा हाथ से निकलवाइए।",
+  "मैं इस operation का local gradient निकालना चाहता/चाहती हूँ: [operation, जैसे log या sigmoid]। सूत्र मत बताइए। मुझसे पूछिए कि input थोड़ा बढ़े तो output का क्या होगा, और वहाँ से एक-एक क़दम में सूत्र तक पहुँचाइए। फिर बताइए कि मैं उसे code में कैसे परखूँ।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`out._backward = _backward()` लिखना, `()` के साथ।",
+   "fix": "`()` हटाइए। यहाँ function को **रखना** है, चलाना नहीं; वह बाद में `backward()` के अंदर चलेगा।"
+  },
+  {
+   "trap": "Class की cell बदली, पर पुराने `a`, `b`, `net` से ही काम चलाया। नया method नहीं मिलता, या अजीब error आते हैं।",
+   "fix": "पुराने objects पुरानी class के हैं। Class बदलने के बाद उसके नीचे की सारी cells फिर चलाइए।"
+  },
+  {
+   "trap": "वही `L.backward()` वाली cell दो-तीन बार चला दी, और gradients बढ़े हुए दिखे।",
+   "fix": "Graph बनाने वाली lines और `backward()` एक ही cell में रखिए, ताकि हर बार नए डिब्बे बनें।"
+  },
+  {
+   "trap": "Loss घट रहा है, इसलिए engine सही मान लिया।",
+   "fix": "बिना सफ़ाई वाला loop भी कई बार loss घटा देता है। Engine की गवाही `check` और `compare` देते हैं, loss नहीं।"
+  },
+  {
+   "trap": "Video ढाई घंटे एक साथ चला दिया, या code उसके साथ-साथ उतारते गए।",
+   "fix": "5 से 20 मिनट का टुकड़ा, फिर रोककर खुद लिखना, फिर बंद करके दोबारा। उतारा हुआ code अगले दिन अपना नहीं रहता।"
+  },
+  {
+   "trap": "अपने engine पर हज़ारों examples या बड़े network चलाने की कोशिश।",
+   "fix": "यह समझने का औज़ार है। बड़े काम p3m4 से PyTorch पर; विचार वही, डिब्बे में एक number की जगह पूरी table।"
+  }
+ ],
+ "refresh": "Engine का गणित और Python के ये नियम पुराने नहीं पड़ते। Video 2022 का है; उसका code आज के Python पर भी चलता है। बदल सकते हैं (दिसंबर 2026 तक): Kaggle के buttons, video के chapters के नाम, और Kaggle या Colab में पहले से मिलने वाले Python और PyTorch के versions। अपने versions देखने हों तो `import sys, torch; print(sys.version, torch.__version__)` चलाइए। समय के numbers (s22) हर computer पर अलग आएँगे।"
+}
