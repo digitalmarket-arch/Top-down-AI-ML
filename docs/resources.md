@@ -285,7 +285,7 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m1। Link जाँचा: हाँ।
 - Link: पक्का link नहीं मिला; ऐसे खोजिए: Samson Zhang Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)
 - क्या है: एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।
-- कैसे इस्तेमाल करें: NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: video के साथ-साथ चलिए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।
+- कैसे इस्तेमाल करें: NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।
 - ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
 
 **[Hands-On Machine Learning with Scikit-Learn and PyTorch](https://www.oreilly.com/library/view/hands-on-machine-learning/9798341607972/)**, Aurelien Geron (O'Reilly)
@@ -296,7 +296,7 @@
 
 **[Kaggle Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales) and Playground Series](https://www.kaggle.com/competitions/titanic)**, Kaggle
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m9। Link जाँचा: हाँ।
-- क्या है: Kaggle की Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales), जो कम ML अनुभव वालों के लिए बनी हैं और जिनका leaderboard rolling है, यानी लगातार चलता रहता है। साथ में Playground Series है, जो synthetic (बनावटी) tabular data पर चलती है; इसका Season 6 2026 में चला।
+- क्या है: Kaggle की Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales), जो कम ML अनुभव वालों के लिए बनी हैं और जिनका leaderboard rolling है, यानी लगातार चलता रहता है। साथ में Playground Series है, जो synthetic (बनावटी) tabular data पर चलती है; इसका Season 6 साल 2026 में चला।
 - कैसे इस्तेमाल करें: पहली submission Titanic पर कीजिए, फिर एक live Playground episode में उतरिए (कुल लगभग 8-12 घंटे, अनुमान); मक़सद rank नहीं, पूरा workflow सीखना है। Digit Recognizer की CSV आगे NumPy में neural network बनाने वाले project में काम आती है, और Store Sales forecasting का stretch है।
 - ध्यान रखें: Titanic और House Prices के test answers public हैं, इसलिए leaderboard के ऊपर के scores का कोई मतलब नहीं; अपना model अपने cross-validation से परखिए। Playground का मौजूदा schedule किसी official page से confirm नहीं है।
 
@@ -371,14 +371,14 @@
 **[Understanding Deep Learning](https://github.com/udlbook/udlbook)**, Simon J.D. Prince (MIT Press)
 - भाषा: English। खर्च: Free (PDF और Python notebooks free हैं। छपी हुई किताब paid है; India में उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p3m5, p4m3, p6m1, p6m4, p6m5, p7m7। Link जाँचा: हाँ।
 - क्या है: Modern deep learning की theory समझाने वाली textbook, जिसके चित्र इसकी बड़ी ताक़त हैं। इसमें loss functions, optimisation, CNNs, transformers और diffusion जैसे विषय हैं, और साथ में Python notebooks मिलती हैं। किताब MIT Press की है और इसका PDF खुले licence के साथ मिलता है।
-- कैसे इस्तेमाल करें: Advanced चरण में theory की reference। जब भी आप कोई चीज़ scratch से बना लें, उसके बाद उसी विषय का chapter पढ़िए, ताकि maths पक्का हो जाए। पूरी किताब 80 घंटे से ज़्यादा की है, इसलिए चुन-चुनकर पढ़िए।
+- कैसे इस्तेमाल करें: Advanced चरण में इसे theory की reference की तरह रखिए। जब भी आप कोई चीज़ scratch से बना लें, उसके बाद उसी विषय का chapter पढ़िए, ताकि maths पक्का हो जाए। पूरी किताब 80 घंटे से ज़्यादा की है, इसलिए चुनकर पढ़िए।
 - ध्यान रखें: Maths भारी है। जब तक आप खुद models न बना लें और calculus व linear algebra न दोहरा लें, यह किताब ठीक नहीं बैठेगी। किताब दिसंबर 2023 में छपी; PDF उसके बाद update हुआ है, पर ताज़ा तारीख़ unconfirmed है।
 
 **[Deep Learning with Python, Third Edition](https://www.manning.com/books/deep-learning-with-python-third-edition)**, Francois Chollet, Matthew Watson (Manning)
 - भाषा: English। खर्च: Paid (Paid है; India में क़ीमत unconfirmed है। Free online edition का कोई प्रमाण नहीं मिला (दिसंबर 2026 तक)।)। दर्जा: B। Modules: वैकल्पिक। Link जाँचा: हाँ।
 - क्या है: Keras के creator की लिखी किताब, जो Keras के साथ deep learning को first principles से समझाती है। Third edition में ठीक-ठीक क्या है, यह confirm नहीं हुआ।
 - कैसे इस्तेमाल करें: वैकल्पिक पढ़ाई: जब आपको साफ़ गद्य में लिखी व्याख्या चाहिए। अगर आपकी पढ़ाई सिर्फ़ PyTorch पर चल रही है तो इसकी ज़रूरत नहीं। पूरी किताब 60 घंटे से ज़्यादा की है।
-- ध्यान रखें: किताब Keras पर टिकी है, इसलिए PyTorch वाले रास्ते से ध्यान बँटता है। विषय-सूची याद से लिखी गई है, verify नहीं हुई। प्रकाशन सितंबर से नवंबर 2025 के बीच बताया गया है; अलग-अलग listings में तारीख़ अलग है।
+- ध्यान रखें: किताब Keras पर टिकी है, इसलिए PyTorch वाले रास्ते से ध्यान बँटता है। इसमें क्या-क्या है, यह यहाँ याद से लिखा गया है; verify नहीं हुआ। प्रकाशन सितंबर से नवंबर 2025 के बीच बताया गया है; अलग-अलग listings में तारीख़ अलग है।
 
 **[Kaggle Learn: Feature Engineering](https://www.kaggle.com/learn/feature-engineering)**, Kaggle
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p2m6, p2m8। Link जाँचा: नहीं।
@@ -395,7 +395,7 @@
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: वैकल्पिक। Link जाँचा: हाँ।
 - क्या है: MIT का हर साल होने वाला छोटा और तेज़ course, जो deep learning के पूरे field पर एक नज़र डालता है: बुनियाद, sequence models, CNNs, generative models, reinforcement learning और LLMs। इसमें लगभग 9 घंटे के lectures और 3 Colab labs हैं।
 - कैसे इस्तेमाल करें: वैकल्पिक है: fast.ai Part 1 के बाद एक हफ़्ते में देखिए कि यह field कितना फैला है। इसे अपनी पढ़ाई की रीढ़ मत बनाइए।
-- ध्यान रखें: रफ़्तार bootcamp जैसी कसी हुई है और calculus व linear algebra आना मानकर चलता है। Labs का framework और 2026 की तारीख़ें confirm नहीं हुईं। अगला edition 4-8 जनवरी 2027 के लिए listed है।
+- ध्यान रखें: रफ़्तार bootcamp जैसी कसी हुई है, और यह calculus व linear algebra आना मानकर चलता है। Labs का framework और 2026 की तारीख़ें confirm नहीं हुईं। अगला edition 4-8 जनवरी 2027 के लिए listed है।
 
 **[MLU-Explain](https://mlu-explain.github.io)**, Amazon Machine Learning University (Jared Wilber and others)
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p2m2, p2m3, p2m7। Link जाँचा: हाँ।
@@ -413,7 +413,7 @@
 **[Essence of Calculus](https://www.3blue1brown.com/topics/calculus)**, 3Blue1Brown (Grant Sanderson)
 - भाषा: English, Hindi audio के साथ। खर्च: Free। दर्जा: S। Modules: p2m4। Link जाँचा: हाँ।
 - क्या है: 3Blue1Brown की 2017 की series, जो calculus की बुनियाद तस्वीरों के सहारे समझाती है: derivative क्या होता है और उसके rules, chain rule और product rule, exponentials, limits, integrals और Taylor series। Video लगभग 3 घंटे का है (यह आँकड़ा याद से लिखा है)।
-- कैसे इस्तेमाल करें: Training loop में पहली बार 'loss घट रहा है' देखते ही, और micrograd से पहले, derivative और chain rule वाले chapters देखिए। Integrals और Taylor series बाद के advanced चरण तक छोड़ दीजिए। ध्यान लगाकर देखने में 8-10 घंटे मानिए।
+- कैसे इस्तेमाल करें: Training loop में पहली बार 'loss घट रहा है' देखते ही, और micrograd से पहले, derivative और chain rule वाले chapters देखिए। Integrals और Taylor series बाद के advanced चरण तक छोड़ दीजिए। रुक-रुककर, साथ में खुद काम करते हुए 8-10 घंटे मानिए।
 - ध्यान रखें: इसमें अभ्यास के सवाल नहीं हैं; साथ में Khan Academy के derivative exercises कीजिए। Hindi audio की बात एक third-party index से ली गई है: उसके अनुसार यह series channel की Hindi Audio Translations playlist में है। कितने chapters Hindi में मिलते हैं, यह unconfirmed है।
 
 **[Essence of Linear Algebra](https://www.3blue1brown.com/topics/linear-algebra)**, 3Blue1Brown (Grant Sanderson)
@@ -426,7 +426,7 @@
 - भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3, p2m4, p2m5, p3m2। Link जाँचा: हाँ।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में (week 0) Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
-- ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए।
+- ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
 
 **[Khan Academy Hindi (गणित)](https://hi.khanacademy.org/math/math-by-grade)**, Khan Academy India
 - भाषा: Hindi। खर्च: Free। दर्जा: A। Modules: p0m3, p2m4। Link जाँचा: हाँ।
@@ -435,10 +435,10 @@
 - ध्यान रखें: Hindi में Class 11 का course confirm नहीं हुआ। हर lesson का video Hindi में मिलता है या नहीं, यह verify नहीं हुआ। कुछ courses पर 'Old' का label लगा है। आख़िरी update की तारीख़ unconfirmed है।
 
 **[Math Academy (Mathematical Foundations I-III, then Mathematics for Machine Learning)](https://mathacademy.com/courses/mathematics-for-machine-learning)**, Math Academy
-- भाषा: English। खर्च: Paid (Beta क़ीमत USD 49 प्रति माह है, यानी लगभग ₹4,500 प्रति माह (क़रीब ₹92 प्रति USD के भाव पर)। पूरा course path कई महीने ले सकता है। Regular क़ीमत USD 79-99 रखने की योजना है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p7m1। Link जाँचा: हाँ।
+- भाषा: English। खर्च: Paid (Beta क़ीमत USD 49 प्रति माह है, यानी लगभग ₹4,500 प्रति माह (क़रीब ₹92 प्रति USD के भाव पर), और पूरा course path कई महीने ले सकता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p7m1। Link जाँचा: हाँ।
 - क्या है: ऐसा रास्ता जो आपके स्तर के हिसाब से ढलता है (adaptive): arithmetic और algebra से calculus तक, और फिर ML के लिए linear algebra, multivariable calculus और probability। पढ़ाई English में है, पर text पर आधारित है, इसलिए सुनना कम पड़ता है।
 - कैसे इस्तेमाल करें: वैकल्पिक और paid: Khan Academy की जगह practice engine के तौर पर, projects के साथ रोज़ 30-45 मिनट। जितने tools देखे गए, उनमें इसका adaptive diagnostic यह बताने में सबसे सटीक है कि आप किस स्तर से शुरू करें। ML maths course लगभग 70 घंटे का है, बशर्ते single-variable calculus आता हो; स्कूल स्तर से शुरू करने पर कहीं ज़्यादा।
-- ध्यान रखें: बनावट से ही bottom-up है; इसे projects से पहले की शर्त बनाएँगे तो project-first तरीके से टकराएगा। व्यस्त वयस्कों के लिए धीमा है, भारत के हिसाब से महँगा है, और Hindi में नहीं है।
+- ध्यान रखें: बनावट से ही bottom-up है; इसे projects से पहले की शर्त बनाएँगे तो project-first तरीके से टकराएगा। व्यस्त वयस्कों के लिए धीमा है, भारत के हिसाब से महँगा है, और Hindi में नहीं है। Regular क़ीमत USD 79-99 रखने की योजना है (दिसंबर 2026 तक)।
 
 **[Mathematics for Machine Learning and Data Science (specialization)](https://www.deeplearning.ai/specializations/mathematics-for-machine-learning-and-data-science)**, DeepLearning.AI (Luis Serrano)
 - भाषा: English। खर्च: कुछ हिस्सा paid (Videos DeepLearning.AI पर free बताए गए हैं। Graded work और certificate के लिए Pro (लगभग ₹2,300-2,800 प्रति माह, यानी USD 25-30) या Coursera subscription चाहिए (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p7m1। Link जाँचा: हाँ।
@@ -466,13 +466,13 @@
 
 **[The Matrix Calculus You Need For Deep Learning](https://explained.ai/matrix-calculus/)**, Terence Parr and Jeremy Howard
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m2, p7m1। Link जाँचा: हाँ।
-- क्या है: Terence Parr और Jeremy Howard का 2018 का लेख, जो deep learning में लगने वाला matrix calculus सिखाता है: scalar derivative के rules से शुरू करके gradients, Jacobians और vector chain rule तक, और आख़िर में यह कि एक neuron की activation और loss का gradient कैसे निकलता है। पढ़ने के लिए सिर्फ़ Calculus 1 आना काफ़ी माना गया है।
+- क्या है: Terence Parr और Jeremy Howard का 2018 का लेख, जो deep learning में लगने वाला matrix calculus सिखाता है। इसमें scalar derivative के rules, gradients, Jacobians, element-wise operations और vector chain rule आते हैं, और यह भी कि एक neuron की activation का और loss का gradient कैसे निकलता है। यह सिर्फ़ Calculus 1 आना मानकर चलता है।
 - कैसे इस्तेमाल करें: micrograd (scalar backprop) के बाद और MLP का vectorised backprop लिखने से पहले पढ़िए: यह scalar chain rule से matrix रूप तक का पुल है। बाद के advanced चरण में इस पर लौटिए। 6-10 घंटे मानिए।
 - ध्यान रखें: जो mathematician नहीं है, उसके लिए यह घना पाठ है; कई बैठकों में, काग़ज़-क़लम लेकर हल करते हुए पढ़ना होगा। लेखक खुद कहते हैं कि practical deep learning शुरू करने से पहले इसकी ज़रूरत नहीं।
 
 **[Visual Information Theory](https://colah.github.io/posts/2015-09-Visual-Information/)**, Christopher Olah
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m5, p6m4। Link जाँचा: नहीं।
-- क्या है: Christopher Olah का 2015 का लेख, जो information theory को तस्वीरों से समझाता है: probability को चित्र की तरह देखना, codes, entropy यानी सबसे अच्छे code की लंबाई, फिर cross-entropy, KL divergence और mutual information।
+- क्या है: Christopher Olah का 2015 का लेख, जो information theory को तस्वीरों से समझाता है: probability को चित्र की तरह देखना, codes, entropy यानी सबसे अच्छे code की लंबाई, cross-entropy, KL divergence और mutual information।
 - कैसे इस्तेमाल करें: जब किसी classifier या language model में cross-entropy loss पहली बार दिखे, तब पढ़िए, ताकि समझ आए कि यही loss क्यों चुना जाता है। KL divergence के लिए बाद के advanced चरण में लौटिए। 2-3 घंटे मानिए।
 - ध्यान रखें: इसे पढ़ने के लिए logs और probabilities के साथ सहज होना ज़रूरी है।
 
@@ -486,11 +486,11 @@
 - भाषा: English। खर्च: Free (PDF free है। छपे हुए edition की INR क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: B। Modules: p7m1। Link जाँचा: हाँ।
 - क्या है: Cambridge University Press की textbook, जो ML के पीछे का maths पढ़ाती है: पहले linear algebra, vector calculus, probability और optimisation जैसे विषय, और उसके बाद regression, PCA, GMMs और SVMs। 2020 में छपी थी; इसके PDF की देखरेख लेखक खुद करते हैं।
 - कैसे इस्तेमाल करें: Advanced चरण की reference। किसी topic का chapter तभी पढ़िए जब उसकी intuition और code आपके पास पहले से हो। इस किताब से शुरुआत मत कीजिए। पूरी पढ़ाई 100 घंटे से ज़्यादा की है।
-- ध्यान रखें: लगभग 400 पन्नों की किताब definition-theorem शैली में लिखी है। 'Minimum prerequisites' के दावे के बावजूद, हमारे आकलन में यह कमज़ोर पड़ चुके स्कूल maths के लिए बहुत घनी है। Skycak की चेतावनी है कि ऐसी किताबें researchers के लिए लिखी जाती हैं।
+- ध्यान रखें: लगभग 400 पन्नों की यह किताब definition-theorem शैली में लिखी गई है। 'Minimum prerequisites' के दावे के बावजूद, हमारे आकलन में यह उस पाठक के लिए बहुत घनी है जिसका स्कूल का maths धुँधला पड़ चुका है। Skycak की चेतावनी है कि ऐसी किताबें researchers के लिए लिखी जाती हैं।
 
 **[MIT 18.06SC Linear Algebra](https://www.ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011)**, Gilbert Strang, MIT OpenCourseWare
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p7m1। Link जाँचा: हाँ।
-- क्या है: Gilbert Strang का linear algebra का पूरा university course, जो MIT OpenCourseWare पर रखा है। इसमें elimination और vector spaces से लेकर eigenvalues, SVD और positive-definite matrices तक पढ़ाया जाता है। Lectures 2005 के हैं और course का SC रूप 2011 का है; यह OCW के सबसे ज़्यादा देखे जाने वाले courses में गिना जाता है।
+- क्या है: Gilbert Strang का linear algebra का पूरा university course, जो MIT OpenCourseWare पर रखा है। इसमें ये विषय पढ़ाए जाते हैं: elimination, vector spaces, orthogonality, determinants, eigenvalues, SVD और positive-definite matrices। Lectures 2005 के हैं और course का SC रूप 2011 का है; यह OCW के सबसे ज़्यादा देखे जाने वाले courses में गिना जाता है।
 - कैसे इस्तेमाल करें: सिर्फ़ बाद के advanced चरण में: research की पढ़ाई से पहले eigenvalues, SVD और projections के चुने हुए lectures देखिए (10-15 घंटे)। पहले साल के लिए यह नहीं है।
 - ध्यान रखें: रफ़्तार university वाली है और पढ़ाई blackboard पर होती है। पूरा course एक semester का है (80-100 घंटे)। Advanced चरण से पहले यह ज़रूरत से कहीं ज़्यादा है।
 
@@ -502,7 +502,7 @@
 
 **[Statistics 110: Probability](https://stat110.hsites.harvard.edu/)**, Joe Blitzstein, Harvard
 - भाषा: English। खर्च: Free (Lectures free हैं। किताब का second edition भी probabilitybook.net पर online free बताया गया है।)। दर्जा: B। Modules: p7m1। Link जाँचा: हाँ।
-- क्या है: Harvard का probability course, जिसे Joe Blitzstein पढ़ाते हैं। इसमें गिनती (counting) से शुरू करके conditional probability, random variables, expectation, distributions और Markov chains तक पढ़ाया जाता है। इसके lectures सबके लिए खुले हैं, और इसकी किताब बहुत इस्तेमाल होती है।
+- क्या है: Harvard का probability course, जिसे Joe Blitzstein पढ़ाते हैं। इसमें ये विषय आते हैं: counting (गिनती), conditional probability, random variables, expectation, distributions, joint distributions और Markov chains। इसके lectures सबके लिए खुले हैं, और इसकी किताब बहुत इस्तेमाल होती है।
 - कैसे इस्तेमाल करें: बाद के advanced चरण में: generative models के papers पढ़ने से पहले probability का कसा हुआ course। Conditioning वाले शुरुआती lectures पहले भी देखे जा सकते हैं, अतिरिक्त समझ के लिए। पूरा course 100 घंटे से ज़्यादा का है।
 - ध्यान रखें: सवाल बहुत हैं और मेहनत माँगता है; पूरा करना एक semester का काम है। Lectures 2011 में record हुए (यह याद से लिखा है)। Free किताब अब भी online hosted है या नहीं, यह verify नहीं हुआ।
 
@@ -546,7 +546,7 @@
 
 **[Regional-TinyStories (Hindi, Marathi, Bengali datasets, models and paper)](https://huggingface.co/TinyStories-Regional)**, Vizuara AI Labs and collaborators
 - भाषा: कई भाषाएँ। खर्च: Free। दर्जा: A। Modules: p4m4, p4m7, p7m2, p7m8। Link जाँचा: हाँ।
-- क्या है: Hindi, Marathi और Bengali की छोटी कहानियों के datasets, उन पर train किए गए छोटे models और उनका paper। हर भाषा में लगभग 2M कहानियाँ हैं, जो synthetic (GPT-4o-mini से बनी) और machine-translated हैं। 5-157M parameters के 20 से ज़्यादा models हैं और tokenizers की तुलना भी की गई है।
+- क्या है: Hindi, Marathi और Bengali की छोटी कहानियों के datasets, साथ में छोटे models और एक paper (paper English में है)। हर भाषा में लगभग 2M कहानियाँ हैं, जो synthetic (GPT-4o-mini से बनी) और machine-translated हैं। 5-157M parameters के 20 से ज़्यादा models हैं और tokenizers की तुलना भी की गई है।
 - कैसे इस्तेमाल करें: Hindi वाले from-scratch capstone के लिए training data और recipe। इसका paper आपका पहला पूरा पढ़ा हुआ paper भी बनेगा, क्योंकि वह आपके अपने project जैसा ही काम दिखाता है। T4 पर एक training run में 1-3 घंटे लगते हैं।
 - ध्यान रखें: Dataset page पर licence सिर्फ़ 'Community' लिखा है; अपना model publish करने से पहले इसे जाँच लीजिए। Organisation दो नामों से दिखती है। Hindi synthetic और अनुवादित है, स्वाभाविक रूप से लिखा हुआ text नहीं।
 
@@ -560,7 +560,7 @@
 - भाषा: कई भाषाएँ। खर्च: Free (MIT licence पर है।)। दर्जा: B। Modules: p7m6। Link जाँचा: हाँ।
 - क्या है: AI4Bharat (IIT Madras) के खुले translation models और BPCC नाम का parallel corpus, भारत की सभी 22 scheduled (अनुसूचित) भाषाओं के लिए, Sanskrit समेत; models और datasets Hugging Face के साथ सीधे चलते हैं। इसका documentation English में है।
 - कैसे इस्तेमाल करें: यह प्रेरणा का स्रोत और एक advanced project है: Sanskrit-English data पर किसी छोटे model को evaluate या fine-tune कीजिए (एक project में लगभग 20-40 घंटे)। आगे चलकर यह आपका पहला open-source contribution भी बन सकता है।
-- ध्यान रखें: Volunteers या नए contributors के लिए कोई तय रास्ता नहीं मिला। 391,548 जोड़ों वाले Sanskrit-English dataset का दावा सिर्फ़ एक secondary source से है। Repo में आख़िरी update जनवरी 2025 का दिखा। यह advanced है; पहले साल के beginners के लिए नहीं।
+- ध्यान रखें: Volunteers या नए contributors के लिए कोई तय रास्ता नहीं मिला। 391,548 जोड़ों वाले Sanskrit-English dataset का दावा सिर्फ़ एक secondary source से है। Repo में जनवरी 2025 का update दिखा था। यह advanced है; पहले साल के beginners के लिए नहीं।
 
 **[AI4Bharat Sangraha corpus and IndicTrans2](https://huggingface.co/datasets/ai4bharat/sangraha)**, AI4Bharat (IIT Madras)
 - भाषा: कई भाषाएँ। खर्च: Free। दर्जा: B। Modules: p7m6। Link जाँचा: हाँ।
@@ -576,16 +576,16 @@
 - ध्यान रखें: Repository के licence tags से आधुनिक translators के अधिकार साफ़ नहीं हो जाते। Sanskrit verses के साथ वही translation लीजिए जो साफ़ तौर पर public domain हो या आपका अपना लिखा हो, और demo publish करने से पहले हर translator की जाँच कीजिए। इसके स्रोत का कोई formal audit नहीं मिला।
 
 **[Indian food images (rajistics/indian_food_images; Kaggle 'Indian Food Images Dataset')](https://huggingface.co/datasets/rajistics/indian_food_images)**, Community uploads (Hugging Face: rajistics; Kaggle source)
-- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: B। Modules: p1m6, p3m7। Link जाँचा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: B। Modules: p1m6, p3m7। Link जाँचा: हाँ।
 - क्या है: भारतीय व्यंजनों की तस्वीरों के community datasets। Hugging Face वाले version में 20 व्यंजनों की classes हैं, जो Kaggle से ली गई हैं। Kaggle के एक अलग set के बारे में बताया गया है कि उसमें 80 classes में 4,000 तस्वीरें हैं।
-- कैसे इस्तेमाल करें: शुरुआती image classifier project का stretch: एक जाना-पहचाना multi-class classifier, जिसमें मिलते-जुलते दिखने वाले व्यंजनों के बीच model की उलझन साफ़ दिखती है। इसी पर error analysis कीजिए।
+- कैसे इस्तेमाल करें: शुरुआती image classifier project का stretch: अपने जाने-पहचाने व्यंजनों पर multi-class classifier बनाइए। मिलते-जुलते दिखने वाले व्यंजनों में model की उलझन साफ़ दिखती है; उसी पर error analysis कीजिए।
 - ध्यान रखें: Kaggle के मूल datasets का licence confirm नहीं हुआ; तस्वीरें web से जुटाई गई हैं। इसे सिर्फ़ सीखने के लिए इस्तेमाल कीजिए; आगे मत बाँटिए और इस पर commercial product मत बनाइए। कोई formal paper या maintainer नहीं है। आख़िरी update की तारीख़ unconfirmed है।
 
 **[X Education Lead Scoring dataset](https://huggingface.co/datasets/shawhin/lead-scoring-x)**, Origin: an Indian ed-tech course case study; community mirrors (e.g. shawhin on Hugging Face)
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: s2, p5m8। Link जाँचा: हाँ।
 - क्या है: X Education का lead scoring dataset: 9,240 leads, 37 attributes (जैसे lead source, site पर बिताया समय, visits, last activity) और 'Converted' नाम का target। इसकी जड़ एक भारतीय ed-tech course का case study है, और यहाँ link एक community mirror का है। भारत में data science की पढ़ाई में यह बहुत इस्तेमाल होता है।
 - कैसे इस्तेमाल करें: Campaign response वाले project का दूसरा दौर, इस बार agency के रंग में: इस data पर lead-scoring model बनाइए और हर column के लिए लिखिए कि उसमें leakage है या नहीं (leakage audit)।
-- ध्यान रखें: किसी भी mirror पर licence confirm नहीं हुआ; commercial दोबारा इस्तेमाल के लायक़ नहीं। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है।
+- ध्यान रखें: किसी भी mirror पर licence confirm नहीं हुआ। यह commercial काम में दोबारा इस्तेमाल के लायक़ नहीं है। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है।
 
 ## Language models और LLM applications (41)
 
@@ -593,7 +593,7 @@
 - भाषा: English। खर्च: Paid (Shroff/O'Reilly का full-colour Indian edition: छपी हुई क़ीमत ₹2,500; listings में ₹2,250-2,500 (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p5m1, p5m2, p5m3, p5m4, p5m5, p5m6, p5m7, p5m8, p7m6। Link जाँचा: हाँ।
 - Link: पक्का link नहीं मिला; ऐसे खोजिए: AI Engineering Building Applications with Foundation Models Chip Huyen O'Reilly
 - क्या है: Chip Huyen की दिसंबर 2024 की किताब, जो बताती है कि foundation models के ऊपर applications कैसे बनते हैं, और यह किसी एक framework से बँधी नहीं है। इसमें evaluation, prompting, RAG, agents, fine-tuning और deployment के समझौते (trade-offs) आते हैं।
-- कैसे इस्तेमाल करें: Agency track की वैचारिक रीढ़। हर applied project के साथ एक chapter पढ़िए, ताकि सिद्धांत किसी भी library से ज़्यादा टिकें। कुल 30-40 घंटे मानिए।
+- कैसे इस्तेमाल करें: यह agency track की वैचारिक रीढ़ है। हर applied project के साथ एक chapter पढ़िए, ताकि library बदल जाने पर भी सिद्धांत आपके साथ रहें। कुल 30-40 घंटे मानिए।
 - ध्यान रखें: दिसंबर 2024 के आसपास छपी है, इसलिए इसमें आए models और tools के नाम पुराने पड़ चुके हैं। 2026 के स्वतंत्र reviews नहीं मिल पाए; इसका tier याद में बनी इसकी साख पर टिका है।
 
 **[Attention in transformers, step-by-step (chapter 6)](https://www.youtube.com/watch?v=eMlx5fFNoYc)**, 3Blue1Brown
@@ -650,7 +650,7 @@
 
 **[Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)**, Anthropic
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p5m6, p5m8। Link जाँचा: हाँ।
-- क्या है: Anthropic का दिसंबर 2024 का लेख। यह बताता है कि workflows और agents में क्या फ़र्क़ है, augmented LLM नाम का बुनियादी हिस्सा क्या है (retrieval, tools, memory), कौन-से patterns आम हैं, और कब agent बनाना ही नहीं चाहिए।
+- क्या है: Anthropic का दिसंबर 2024 का लेख। यह बताता है कि workflows और agents में क्या फ़र्क़ है, augmented LLM नाम का बुनियादी हिस्सा क्या है (retrieval, tools, memory), कौन-से patterns आम हैं, और कब agent बनाना ही नहीं चाहिए। साथ में इससे लंबा एक PDF और एक cookbook भी है।
 - कैसे इस्तेमाल करें: Agents module की पहली पढ़ाई, किसी भी framework से पहले। पढ़ने के बाद इसके दो patterns सीधे API calls से खुद implement कीजिए। पढ़ने में 1-2 घंटे लगेंगे।
 - ध्यान रखें: दिसंबर 2024 में एक model vendor ने लिखा है। 2026 के MCP वाले बदलाव इसमें नहीं हैं; उन पर खोज भी नहीं की गई।
 
@@ -701,7 +701,7 @@
 
 **[Hugging Face LLM Course (formerly NLP Course)](https://huggingface.co/learn/llm-course/chapter1/1)**, Hugging Face
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p4m9, p5m2, p5m5। Link जाँचा: हाँ।
-- क्या है: Hugging Face का official course, जिसे पहले NLP Course कहा जाता था; 2025 में इसका नाम बदला और इसे बढ़ाया गया। इसमें आप Transformers library, tokenizers और datasets के साथ काम करना, और models को fine-tune करना सीखते हैं। बाद में जोड़े गए chapters (11-12) LLMs की fine-tuning (chat templates, LoRA, evaluation) और reasoning models पर हैं।
+- क्या है: Hugging Face का official course, जिसे पहले NLP Course कहा जाता था; 2025 में इसका नाम बदला और इसे बढ़ाया गया (chapters 11-12)। इसमें आप Transformers library, tokenizers और datasets के साथ काम करना, और models को fine-tune करना सीखते हैं। नए chapters LLMs की fine-tuning (chat templates, LoRA, evaluation) और reasoning models पर हैं।
 - कैसे इस्तेमाल करें: अपना GPT scratch से बना लेने के बाद, applied-LLM वाले चरण में लीजिए। Colab या Kaggle पर एक open model को अपने data पर fine-tune कीजिए और उसे publish कीजिए। अनुमान से 30-50 घंटे लगेंगे।
 - ध्यान रखें: Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है।
 
@@ -714,7 +714,7 @@
 - भाषा: English। खर्च: कुछ हिस्सा paid (Email series और 2 e-books free हैं। O'Reilly की किताब और Maven cohort paid हैं; उनकी INR क़ीमतें unconfirmed हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p5m3, p5m4, p5m8, p7m6। Link जाँचा: हाँ।
 - क्या है: Hamel Husain और Shreya Shankar की सामग्री, जो LLM applications को परखना (evals) सिखाती है: free email course और FAQ, और 'Evals for AI Engineers' किताब, जो अक्टूबर 2026 में आई। इसमें error analysis, evaluations बनाना, और RAG को सुधारना व परखना आता है।
 - कैसे इस्तेमाल करें: Evals module में काम आएगा। कोई भी automated metric जोड़ने से पहले अपने RAG project के outputs पर error analysis कीजिए। Free सामग्री 5-10 घंटे की है।
-- ध्यान रखें: Paid cohort की ज़रूरत नहीं है। किताब की क़ीमत और उसकी विषय-सूची नहीं जाँची गई। यह application evals के लिए है, model benchmarking के लिए नहीं।
+- ध्यान रखें: Paid cohort की ज़रूरत नहीं है। किताब की क़ीमत और उसमें क्या है, यह नहीं जाँचा गया। यह application evals के लिए है, model benchmarking के लिए नहीं।
 
 **[LLM Visualization](https://bbycroft.net/llm)**, Brendan Bycroft
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6, p7m5। Link जाँचा: हाँ।
@@ -805,7 +805,7 @@
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p5m1, p5m4, p5m6। Link जाँचा: हाँ।
 - क्या है: Google और Kaggle के 5-दिन वाले intensives, जिनकी सामग्री अब ऐसी Learn Guides में बदल दी गई है जिन्हें आप अपनी रफ़्तार से पढ़ सकते हैं। इनमें foundation models, prompting, embeddings और vector search, agents, domain-specific LLMs और MLOps आते हैं। 2026 का edition agents और 'vibe coding' पर केंद्रित था।
 - कैसे इस्तेमाल करें: यह वैकल्पिक है और applied काम का एक अलग रास्ता है। Agency के उस काम में मदद करेगा जहाँ LLM APIs और agents लगते हैं। इसे fundamentals की रीढ़ से बाहर रखिए। हर intensive पर अनुमान से 10-15 घंटे लगेंगे।
-- ध्यान रखें: Whitepapers ज़्यादा हैं और ज़ोर Google के tools पर है। यह models को इस्तेमाल करना सिखाता है, बनाना नहीं। आगे की कोई live तारीख़ नहीं मिली (दिसंबर 2026 तक)। यहाँ दिया link Gen AI Intensive वाली guide का है।
+- ध्यान रखें: Whitepapers ज़्यादा हैं और ज़ोर Google के tools पर है। यह models को इस्तेमाल करना सिखाता है, बनाना नहीं। आगे की कोई live तारीख़ नहीं मिली (दिसंबर 2026 तक)। यहाँ दिया link Gen AI Intensive वाली guide का है; Agents वाली guide Kaggle पर नाम से खोजिए।
 
 **LangGraph documentation**, LangChain
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p5m6। Link जाँचा: नहीं।
@@ -841,7 +841,7 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m4, p6m5, p6m6। Link जाँचा: हाँ।
 - क्या है: fast.ai के course का दूसरा हिस्सा। इसमें deep learning framework को नींव से दोबारा बनाया जाता है और Stable Diffusion को scratch से implement किया जाता है। Video 30 घंटे से ज़्यादा का है।
 - कैसे इस्तेमाल करें: Image generation के advanced रास्ते के लिए। यह Part 1 का bottom-up जोड़ीदार है; इसे Zero to Hero के बाद लीजिए। Video के साथ पूरे काम के लिए 120 घंटे से ज़्यादा मानिए (यह अनुमान है)।
-- ध्यान रखें: Course की शर्त है कि आप 'reasonably confident deep learning practitioner' हों। Recording 2022-23 की है (अप्रैल 2023 में जारी हुई) और diffusion के tools तब से आगे बढ़ चुके हैं। Notebooks को चलाकर नहीं जाँचा गया है।
+- ध्यान रखें: Course की शर्त है कि आप 'reasonably confident deep learning practitioner' हों। Recording 2022-23 की है (अप्रैल 2023 में जारी हुई) और diffusion के tools तब से आगे बढ़ चुके हैं। Notebooks आज भी चलती हैं या नहीं, यह जाँचा नहीं गया।
 
 **[Hugging Face Diffusion Models Course](https://huggingface.co/learn/diffusion-course/unit0/1)**, Hugging Face
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m5, p6m6। Link जाँचा: नहीं।
@@ -853,7 +853,7 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m5, p6m6। Link जाँचा: हाँ।
 - क्या है: MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। बताया गया है कि 2026 के edition में discrete diffusion और consistency models भी जोड़े गए हैं।
 - कैसे इस्तेमाल करें: जब आप diffusion का एक hands-on project पूरा कर चुके हों और मौजूदा तरीके समझना चाहें, तब theory के follow-up के तौर पर लीजिए।
-- ध्यान रखें: Maths भारी है (differential equations); कमज़ोर पड़ चुके स्कूल स्तर के maths के साथ यह बहुत खिंचाव माँगेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।
+- ध्यान रखें: Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।
 
 **[PyTorch Image Models (timm)](https://github.com/huggingface/pytorch-image-models)**, Ross Wightman / Hugging Face
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m7, p6m1, p6m7। Link जाँचा: नहीं।
@@ -878,9 +878,9 @@
 
 **[Stanford CS231n: Deep Learning for Computer Vision (Spring 2025)](https://cs231n.stanford.edu/2025/index.html)**, Fei-Fei Li, Ehsan Adeli and others / Stanford
 - भाषा: English। खर्च: Free। दर्जा: B। Modules: p3m6, p6m1, p6m2, p6m3, p6m4। Link जाँचा: हाँ।
-- क्या है: Stanford का computer vision course (Spring 2025), जिसमें कुल 18 lectures हैं। पढ़ाई image classification और CNNs से शुरू होती है और training, detection, transformers और diffusion से होते हुए vision-language models तक जाती है। Video लगभग 25 घंटे का है; assignments भी करें तो समय इससे कहीं ज़्यादा लगता है।
-- कैसे इस्तेमाल करें: Advanced vision track के लिए। या सिर्फ़ चुने हुए lectures देखिए, ताकि CNNs और diffusion पर दूसरी बार, ज़्यादा कसकर, समझ बने।
-- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। Lectures की public YouTube playlist की बात blogs से पता चली है; Stanford के किसी official page से इसकी पुष्टि नहीं हो सकी।
+- क्या है: Stanford का computer vision course (Spring 2025), जिसमें कुल 18 lectures हैं। इनमें ये विषय आते हैं: image classification, CNNs, training, detection, transformers, diffusion और vision-language models। Video लगभग 25 घंटे का है; assignments भी करें तो समय इससे कहीं ज़्यादा लगता है।
+- कैसे इस्तेमाल करें: Advanced vision track में लीजिए। या सिर्फ़ चुने हुए lectures देखिए, ताकि CNNs और diffusion दूसरी बार, ज़्यादा कड़ाई से समझ में आएँ।
+- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। Lectures के 2025 के आख़िर में public होने की ख़बर है, और public YouTube playlist की बात blogs से पता चली है; Stanford के किसी official page से इसकी पुष्टि नहीं हो सकी।
 
 ## Research की गहराई (15)
 
@@ -944,7 +944,7 @@
 
 **[Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu)**, Percy Liang, Tatsunori Hashimoto / Stanford
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p7m2, p7m3, p7m4, p7m8। Link जाँचा: हाँ।
-- क्या है: Stanford का graduate स्तर का course, जिसमें आप एक पूरा language model शुरू से आख़िर तक खुद बनाते हैं। रास्ते में tokenization, transformer, training systems, data, alignment और reinforcement learning आते हैं, और code लिखने वाले assignments बहुत भारी हैं। Lectures और assignments सबके लिए खुले हैं; Spring 2026 की recordings YouTube पर रखी गई हैं।
+- क्या है: Stanford का graduate स्तर का course, जिसमें आप एक पूरा language model शुरू से आख़िर तक खुद बनाते हैं। रास्ते में tokenization, transformer, training systems, data, alignment और reinforcement learning आते हैं, और code लिखने वाले assignments भारी हैं। Lectures और assignments सबके लिए खुले हैं; Spring 2026 की recordings YouTube पर रखी गई हैं।
 - कैसे इस्तेमाल करें: आख़िरी चरण का stretch goal: Karpathy और Raschka के बाद, अगर आपको research-स्तर की गहराई चाहिए। Assignments के साथ 150 घंटे से ज़्यादा मानिए (यह अनुमान है)।
 - ध्यान रखें: बहुत कठिन है। मज़बूत Python, PyTorch और systems skills चाहिए, और compute भी। जिसने पहले coding नहीं की, उसके पहले साल के लिए यह नहीं है।
 
@@ -1159,7 +1159,7 @@
 **[Does Discovery-Based Instruction Enhance Learning?](https://www.fisme.science.uu.nl/publicaties/literatuur/2011_alfieri_discovery_learning.pdf)**, Alfieri, Brooks, Aldrich, Tenenbaum (2011), Journal of Educational Psychology 103(1)
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: वैकल्पिक। Link जाँचा: हाँ।
 - क्या है: 164 studies का meta-analysis: बिना मदद की discovery, explicit instruction से पीछे रही (d = -0.38), जबकि enhanced यानी guided discovery बाक़ी तरीक़ों से आगे रही (d = +0.30)।
-- कैसे इस्तेमाल करें: 'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। Course के design की दलील में इसी का हवाला है, इसलिए हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।
+- कैसे इस्तेमाल करें: 'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। इसीलिए top-down course में guidance रखी जाती है; हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।
 - ध्यान रखें: इसमें ज़्यादातर छोटे lab studies हैं, लंबे curricula नहीं।
 
 **[Effective learning: Twenty rules of formulating knowledge](https://www.supermemo.com/en/archives1990-2015/articles/20rules)**, Piotr Wozniak (SuperMemo, 1999, later updated)

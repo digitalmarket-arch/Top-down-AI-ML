@@ -175,7 +175,7 @@
   "tier": "S",
   "level": "beginner",
   "what": "3Blue1Brown की 2017 की series, जो calculus की बुनियाद तस्वीरों के सहारे समझाती है: derivative क्या होता है और उसके rules, chain rule और product rule, exponentials, limits, integrals और Taylor series। Video लगभग 3 घंटे का है (यह आँकड़ा याद से लिखा है)।",
-  "use": "Training loop में पहली बार 'loss घट रहा है' देखते ही, और micrograd से पहले, derivative और chain rule वाले chapters देखिए। Integrals और Taylor series बाद के advanced चरण तक छोड़ दीजिए। रुक-रुककर, साथ में खुद हल करते हुए 8-10 घंटे मानिए।",
+  "use": "Training loop में पहली बार 'loss घट रहा है' देखते ही, और micrograd से पहले, derivative और chain rule वाले chapters देखिए। Integrals और Taylor series बाद के advanced चरण तक छोड़ दीजिए। रुक-रुककर, साथ में खुद काम करते हुए 8-10 घंटे मानिए।",
   "caveat": "इसमें अभ्यास के सवाल नहीं हैं; साथ में Khan Academy के derivative exercises कीजिए। Hindi audio की बात एक third-party index से ली गई है: उसके अनुसार यह series channel की Hindi Audio Translations playlist में है। कितने chapters Hindi में मिलते हैं, यह unconfirmed है।",
   "urlConcern": ""
  },
@@ -284,7 +284,7 @@
   "level": "advanced",
   "what": "Cambridge University Press की textbook, जो ML के पीछे का maths पढ़ाती है: पहले linear algebra, vector calculus, probability और optimisation जैसे विषय, और उसके बाद regression, PCA, GMMs और SVMs। 2020 में छपी थी; इसके PDF की देखरेख लेखक खुद करते हैं।",
   "use": "Advanced चरण की reference। किसी topic का chapter तभी पढ़िए जब उसकी intuition और code आपके पास पहले से हो। इस किताब से शुरुआत मत कीजिए। पूरी पढ़ाई 100 घंटे से ज़्यादा की है।",
-  "caveat": "लगभग 400 पन्नों की किताब definition-theorem शैली में लिखी है। 'Minimum prerequisites' के दावे के बावजूद, हमारे आकलन में यह उस पाठक के लिए बहुत घनी है जिसका स्कूल का maths धुँधला पड़ चुका है। Skycak की चेतावनी है कि ऐसी किताबें researchers के लिए लिखी जाती हैं।",
+  "caveat": "लगभग 400 पन्नों की यह किताब definition-theorem शैली में लिखी गई है। 'Minimum prerequisites' के दावे के बावजूद, हमारे आकलन में यह उस पाठक के लिए बहुत घनी है जिसका स्कूल का maths धुँधला पड़ चुका है। Skycak की चेतावनी है कि ऐसी किताबें researchers के लिए लिखी जाती हैं।",
   "urlConcern": ""
  },
  {
@@ -296,7 +296,7 @@
   "kind": "interactive",
   "lang": "english",
   "cost": "paid",
-  "costNote": "Beta क़ीमत USD 49 प्रति माह है, यानी लगभग ₹4,500 प्रति माह (क़रीब ₹92 प्रति USD के भाव पर)। पूरा course path कई महीने ले सकता है। Regular क़ीमत USD 79-99 रखने की योजना है (दिसंबर 2026 तक)।",
+  "costNote": "Beta क़ीमत USD 49 प्रति माह है, यानी लगभग ₹4,500 प्रति माह (क़रीब ₹92 प्रति USD के भाव पर), और पूरा course path कई महीने ले सकता है (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "A",
   "level": "beginner",
@@ -642,7 +642,7 @@
   "hours": null,
   "tier": "A",
   "level": "intermediate",
-  "what": "Anthropic का दिसंबर 2024 का लेख। यह बताता है कि workflows और agents में क्या फ़र्क़ है, augmented LLM नाम का बुनियादी हिस्सा क्या है (retrieval, tools, memory), कौन-से patterns आम हैं, और कब agent बनाना ही नहीं चाहिए। साथ में एक लंबा PDF और एक cookbook भी है।",
+  "what": "Anthropic का दिसंबर 2024 का लेख। यह बताता है कि workflows और agents में क्या फ़र्क़ है, augmented LLM नाम का बुनियादी हिस्सा क्या है (retrieval, tools, memory), कौन-से patterns आम हैं, और कब agent बनाना ही नहीं चाहिए। साथ में इससे लंबा एक PDF और एक cookbook भी है।",
   "use": "Agents module की पहली पढ़ाई, किसी भी framework से पहले। पढ़ने के बाद इसके दो patterns सीधे API calls से खुद implement कीजिए। पढ़ने में 1-2 घंटे लगेंगे।",
   "caveat": "दिसंबर 2024 में एक model vendor ने लिखा है। 2026 के MCP वाले बदलाव इसमें नहीं हैं; उन पर खोज भी नहीं की गई।",
   "urlConcern": ""
@@ -698,7 +698,7 @@
   "level": "advanced",
   "what": "MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। बताया गया है कि 2026 के edition में discrete diffusion और consistency models भी जोड़े गए हैं।",
   "use": "जब आप diffusion का एक hands-on project पूरा कर चुके हों और मौजूदा तरीके समझना चाहें, तब theory के follow-up के तौर पर लीजिए।",
-  "caveat": "Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह बहुत कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।",
+  "caveat": "Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।",
   "urlConcern": ""
  },
  {
@@ -770,7 +770,7 @@
   "level": "beginner",
   "what": "X Education का lead scoring dataset: 9,240 leads, 37 attributes (जैसे lead source, site पर बिताया समय, visits, last activity) और 'Converted' नाम का target। इसकी जड़ एक भारतीय ed-tech course का case study है, और यहाँ link एक community mirror का है। भारत में data science की पढ़ाई में यह बहुत इस्तेमाल होता है।",
   "use": "Campaign response वाले project का दूसरा दौर, इस बार agency के रंग में: इस data पर lead-scoring model बनाइए और हर column के लिए लिखिए कि उसमें leakage है या नहीं (leakage audit)।",
-  "caveat": "किसी भी mirror पर licence confirm नहीं हुआ; यह commercial काम में दोबारा इस्तेमाल के लायक़ नहीं। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है।",
+  "caveat": "किसी भी mirror पर licence confirm नहीं हुआ। यह commercial काम में दोबारा इस्तेमाल के लायक़ नहीं है। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है।",
   "urlConcern": ""
  },
  {
