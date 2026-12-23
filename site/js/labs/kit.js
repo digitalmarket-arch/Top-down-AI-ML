@@ -63,6 +63,30 @@ function makeCtx(root, opts) {
       requestAnimationFrame(fit);
       return { el, canvas, redraw, size: () => [W, H], toLocal: (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; } };
     },
+    /**
+     * A round handle, 44 pixels wide, over one place of a canvas: dragged with a mouse or a finger, moved with the arrow
+     * keys. The canvas around it gets free for scrolling the page. The canvas itself shows what can be held there.
+     * `onstart()` when it is taken hold of, by finger, mouse or key, `onmove(x, y)` with canvas pixels, `onkey(dx, dy)` with one step, up is dy = 1.
+     * Returns { el, place(x, y, onTop), say(text, now) }: `text` is its value for a screen reader, `now` one number of
+     * it between `min` and `max`.
+     */
+    handle(chart, { id, label, min, max, onstart, onmove, onkey }) {
+      const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+      let at = [0, 0], grip = null; // grip: from the finger to the middle of the handle, so that nothing jumps
+      const el = h('div', { class: 'lab-handle', id, tabindex: '0', role: 'slider', 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max,
+        onpointerdown: (e) => { if (e.button) return; const [x, y] = chart.toLocal(e); grip = [at[0] - x, at[1] - y]; el.setPointerCapture(e.pointerId); if (onstart) onstart(); },
+        onpointermove: (e) => { if (!grip) return; const [x, y] = chart.toLocal(e); onmove(x + grip[0], y + grip[1]); },
+        onpointerup: () => { grip = null; },
+        onpointercancel: () => { grip = null; },
+        onkeydown: (e) => { const by = KEYS[e.key]; if (!by || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (onstart) onstart(); onkey(...by); } });
+      chart.canvas.style.touchAction = 'auto';
+      chart.el.append(el);
+      return {
+        el,
+        place(x, y, onTop = false) { at = [x, y]; el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.zIndex = onTop ? 2 : 1; },
+        say(text, now) { el.setAttribute('aria-valuetext', text); el.setAttribute('aria-valuenow', now); },
+      };
+    },
     /** A labelled slider. Returns { el, input, get value(), set(v) }. */
     slider({ id, label, min, max, step = 1, value, fmt = (v) => String(v), oninput }) {
       const out = h('output', { for: id, text: fmt(value) });
@@ -86,6 +110,17 @@ function makeCtx(root, opts) {
     readout(label, value = '') {
       const b = h('b', { class: 'num', text: value });
       return { el: h('div', { class: 'lab-readout' }, h('span', { text: label }), b), set(t) { b.textContent = t; } };
+    },
+    /**
+     * A line for screen readers only. `say(text)` reads it out once nothing new has come for half a second, so a drag is
+     * one message and not a hundred. For what changes with a slider; a button's answer can be a visible role="status".
+     * say('') empties the line at once and drops what was waiting: for a change that makes its text untrue.
+     */
+    live() {
+      let wait = 0;
+      const el = h('p', { class: 'sr', role: 'status' });
+      stops.push(() => clearTimeout(wait));
+      return { el, say(text) { clearTimeout(wait); if (text) wait = setTimeout(() => { el.textContent = text; }, 500); else el.textContent = ''; } };
     },
     controls(...kids) { return h('div', { class: 'lab-controls' }, kids); },
     readouts(...kids) { return h('div', { class: 'lab-readouts' }, kids); },

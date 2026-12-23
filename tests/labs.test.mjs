@@ -483,6 +483,216 @@ const CHECKS = {
     // Without an activation no rate helps.
     for (const lr of [0.01, 1, 10]) assert.match(train('circle', 8, 'linear', lr, 1).why, /एक सीधी रेखा/);
   },
+
+  'lab-softmax'(m, f, { WORDS, tellScores, tellNext, tellDraws, pct }) {
+    near(m.softmax(f.logits), f.T1);
+    near(m.softmax(f.logits, 0.5), f.T0_5);
+    near(m.softmax(f.logits, 2), f.T2);
+    near(m.topK(f.T1, f.topK.k), f.topK.probs);
+    const cut = m.topP(f.T1, f.topP.p);
+    assert.deepEqual(cut.kept, f.topP.kept);
+    near(cut.probs, f.topP.probs);
+
+    // Large scores do not overflow. Temperature 0 is what it comes to near 0: the highest score takes all, equal ones share.
+    near(m.softmax([1000, 1000, 0]), [0.5, 0.5, 0]);
+    near(m.softmax([-1000, -1001]), m.softmax([1, 0]));
+    assert.deepEqual(m.softmax([1, 3, 2], 0), [0, 1, 0]);
+    assert.deepEqual(m.softmax([3, 3, 2], 0), [0.5, 0.5, 0]);
+
+    // The cuts: ties go to the first; p = 1 drops nothing, however small; 0.7 + 0.2 reaches 0.9; one word always stays.
+    assert.deepEqual(m.topK([0.25, 0.25, 0.25, 0.25], 1), [1, 0, 0, 0]);
+    assert.deepEqual(m.topP([1, 1e-30], 1).kept, [0, 1]);
+    assert.deepEqual(m.topP([0.7, 0.2, 0.1], 0.9).kept, [0, 1]);
+    assert.deepEqual(m.topP([0.6, 0.4], 0.1).kept, [0]);
+    assert.deepEqual(m.topP([0, 1, 0], 1).kept, [1], 'what top-k took away does not come back');
+
+    // Draws follow the probabilities, and never give a word that was taken away.
+    assert.deepEqual([0, 0.49, 0.5, 0.999999].map((u) => m.pick([0.5, 0, 0.5], u)), [0, 0, 2, 2]);
+    assert.equal(m.pick([0.3, 0.7 - 1e-12, 0], 1 - 1e-16), 1, 'a total a hair below 1');
+    const many = m.draw([0.6, 0.3, 0.1, 0], 100000, rng(1));
+    near(many.map((n) => n / 100000), [0.6, 0.3, 0.1, 0], 0.01);
+
+    // Percent as the page writes them: never 0 for a word that can come, never 100 for one that need not.
+    assert.deepEqual([0, 1e-9, 0.0005, 0.1234, 0.99949, 0.9999, 1].map(pct), ['0%', '<0.1%', '0.1%', '12.3%', '99.9%', '>99.9%', '100%']);
+
+    const start = WORDS.map(([, score]) => score);
+    assert.ok(WORDS.length >= 6 && WORDS.length <= 8);
+    const names = WORDS.map(([w]) => w);
+    // The first part, over many scores.
+    for (const [scores, title] of [[start, /^सबसे आगे “पानी”: 5\d\.\d%$/], [start.map((z, i) => (i === 1 ? 4 : z)), /^सबसे आगे “पानी” और “लस्सी”: हर एक 40\.6%$/], [start.map(() => 2), /^सातों शब्द बराबर: हर एक 14\.3%$/]]) {
+      const said = tellScores(scores, 1);
+      assert.match(said.title, title);
+      assert.ok(said.line.includes(`score ${scores[1].toFixed(1)}`), said.line);
+      assert.ok(said.line.includes(pct(m.softmax(scores)[1])), said.line);
+    }
+    // The second part: every sentence against the numbers it stands on.
+    const all = [start, start.map(() => 0), start.map((z, i) => (i === 1 ? 4 : z)), start.map((z, i) => (i === 6 ? 8 : -4))];
+    for (const scores of all) for (const T of [0.1, 0.5, 1, 1.5, 3]) for (const k of [1, 2, 5, 7]) for (const p of [0.1, 0.5, 0.9, 1]) {
+      const r = m.next(scores, { T, k, p }), text = tellNext(r, { T, k, p }), msg = `${scores} T ${T} k ${k} p ${p}: ${text}`;
+      near(r.probs.reduce((a, b) => a + b), 1, 1e-9, msg);
+      const left = r.probs.filter((v) => v > 0).length;
+      assert.equal(left + r.byK.length + r.byP.length, 7, msg);
+      assert.equal(/जैसा model ने सीखा/.test(text), T === 1, msg);
+      const top = scores.indexOf(Math.max(...scores)), before = pct(r.learned[top]), after = pct(r.heated[top]);
+      assert.equal(/बढ़कर/.test(text), T < 1 && before !== after, msg);
+      assert.equal(/घटकर/.test(text), T > 1 && before !== after, msg);
+      assert.equal(/Top-k ने/.test(text), r.byK.length > 0, msg);
+      assert.equal(/Top-p ने/.test(text), r.byP.length > 0, msg);
+      assert.equal(/कोई शब्द नहीं हटा/.test(text), left === 7, msg);
+      assert.equal(/अब सिर्फ़/.test(text), left === 1, msg);
+      assert.doesNotMatch(text, /undefined|NaN/, msg);
+    }
+    // What the lab promises about its own words.
+    const at = (o) => m.next(start, { T: 1, k: 7, p: 1, ...o }).probs;
+    assert.ok(at({ T: 0.1 })[0] > 0.999, 'near 0 the favourite nearly always');
+    assert.ok(at({ T: 3 })[6] > 0.03, 'a high temperature lets the stone in');
+    assert.deepEqual(m.next(start, { T: 3, k: 7, p: 0.8 }).byP, [5, 6], 'top-p takes it away, and the tea with it');
+    assert.equal(at({ T: 3, k: 3 }).filter((v) => v > 0).length, 3);
+    near(m.softmax(start.map((z, i) => (i === 1 ? 4 : z)), 0.1).slice(0, 2), [0.5, 0.5], 1e-3);
+
+    // After the draws: the counts are the ones that were drawn.
+    const counts = [52, 24, 14, 6, 4, 0, 0];
+    const text = tellDraws(counts, m.next(start, { T: 1, k: 7, p: 1 }).probs, [47, 55]);
+    assert.match(text, /“पानी” की गिनती 52/);
+    assert.match(text, /“चाय” और “पत्थर” की गिनती 0/);
+    assert.match(text, /47, 55/);
+    const sure = tellDraws([100, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0], []);
+    assert.match(sure, /सौ बार/);
+    assert.doesNotMatch(sure, /गिनती 0/, 'words that were taken away are not missed');
+    const nearly = tellDraws([100, 0, 0, 0, 0, 0, 0], at({ T: 0.1 }), []);
+    assert.match(nearly, /बाकी 6 शब्दों की गिनती 0/);
+    assert.doesNotMatch(nearly, /थोड़ी अलग/, 'no promise of a scatter that will not show');
+    assert.equal(new Set(names).size, names.length);
+  },
+
+  'lab-vectors'(m, f, { START, EDGE, TURN, tell, tellScale, cosText }) {
+    for (const c of f.cases) near({ dot: m.dot(c.a, c.b), norm_a: m.norm(c.a), norm_b: m.norm(c.b), cosine: m.cosine(c.a, c.b) }, { dot: c.dot, norm_a: c.norm_a, norm_b: c.norm_b, cosine: c.cosine }, 1e-6, `${c.a} · ${c.b}`);
+    for (const c of f.cases) near(m.angleDeg(c.a, c.b), c.angle_deg, 2e-6, `angle ${c.a}, ${c.b}`); // written with 6 decimals
+    // An arrow without a length has no direction: cosine is taken as 0, and there is no angle.
+    assert.equal(m.cosine([0, 0], [3, 1]), 0);
+    assert.equal(m.cosine([0, 0], [0, 0]), 0);
+    assert.equal(m.angleDeg([0, 0], [3, 1]), null);
+    for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) if (x || y) assert.ok(m.angleDeg([x, y], [x * 7, y * 7]) < 1e-4, 'rounding never makes a NaN');
+
+    // Never a rounded 1 or 0 for something that is only near it.
+    assert.deepEqual([1, 0.9999999999999998, 0.999998, 0.997, 0.654, 0.002, 0, -0.002, -0.99999, -1].map(cosText), ['1', '1', '0.9999', '0.997', '0.65', '0.002', '0', '−0.002', '−0.9999', '−1']);
+
+    // Every sentence, for every place of both arrows on a coarser grid.
+    const words = { same: /एक ही दिशा/, opposite: /उल्टी दिशाओं/, right: /समकोण/, zero: /लंबाई 0/ };
+    const seen = new Set();
+    const grid = [];
+    for (let x = -EDGE; x <= EDGE; x += 2) for (let y = -EDGE; y <= EDGE; y += 2) grid.push([x, y]);
+    for (const a of grid) for (const b of grid) {
+      const { kind, title, line } = tell(a, b), msg = `${a} · ${b}: ${title} ${line}`, d = m.dot(a, b), cross = a[0] * b[1] - a[1] * b[0];
+      seen.add(kind);
+      const is = !m.norm(a) || !m.norm(b) ? 'zero' : d === 0 ? 'right' : cross === 0 ? (d > 0 ? 'same' : 'opposite') : d > 0 ? 'near' : 'far';
+      assert.equal(kind, is, msg);
+      for (const [k, re] of Object.entries(words)) assert.equal(re.test(title), k === is, msg);
+      assert.doesNotMatch(title + line, /NaN|undefined|null|Infinity/, msg);
+      if (is === 'right') assert.equal(/दोनों का गुणा 0/.test(line), a[0] * b[0] === 0, msg);
+      if (is === 'near') assert.match(line, /90° से कम.*0 से बड़ा/, msg);
+      if (is === 'far') assert.match(line, /90° से ज़्यादा.*0 से छोटा/, msg);
+      if (is === 'near' && m.cosine(a, b) < 0.9) assert.doesNotMatch(line, /काफ़ी पास/, msg);
+    }
+    assert.equal(seen.size, 6, [...seen].join());
+
+    // Doubling: the dot product doubles, the cosine stays. At the start both arrows have room for it.
+    const { a, b } = START;
+    assert.ok(Math.max(...a, ...b) * 2 <= EDGE);
+    const said = tellScale(a, b, 'b', 2);
+    assert.ok(said.includes(`${m.dot(a, b)} से ${2 * m.dot(a, b)}`), said);
+    assert.ok(said.includes(`Cosine ${cosText(m.cosine(a, b))} ही रहा`), said);
+    assert.match(tellScale([1, 0], [0, 1], 'b', 2), /Dot product 0 ही रहा/);
+    assert.match(tellScale(a, [0, 0], 'b', 2), /लंबाई 0 है/);
+    assert.doesNotMatch(tellScale(a, [0, 0], 'a', 2), /Cosine/, 'nothing about a cosine that is not there');
+    assert.match(tellScale(a, b, 'a', 0.5), /आधा/);
+    // “एक ही दिशा में”: from there the dot product grows only when an arrow gets longer, and the line says that.
+    for (const a of grid) for (const b of grid) {
+      if (tell(a, b).kind !== 'same') continue;
+      assert.match(tell(a, b).line, /तभी बढ़ेगा, जब कोई तीर और लंबा हो/);
+      for (let x = -EDGE; x <= EDGE; x++) for (let y = -EDGE; y <= EDGE; y++) if (m.dot(a, [x, y]) > m.dot(a, b)) assert.ok(m.norm([x, y]) > m.norm(b), `${a} · ${b}, then ${x},${y}`);
+    }
+    // “इसे आज़माइए”, one turn: every arrow equally long, so the products follow the angles alone.
+    assert.deepEqual(TURN.dishes.map((d) => m.dot(TURN.customer, d)), [20, 25, 15, 0, -25]);
+    assert.deepEqual(TURN.dishes.map((d) => tell(TURN.customer, d).kind), ['near', 'same', 'near', 'right', 'opposite']);
+    for (const v of [TURN.customer, ...TURN.dishes]) assert.equal(m.norm(v), 5);
+    // The longer dish wins by the dot product, the other one by the cosine.
+    assert.ok(m.dot(a, [8, 8]) > m.dot(a, [3, 1]) && m.cosine(a, [8, 8]) < m.cosine(a, [3, 1]));
+  },
+
+  'lab-kmeans'(m, f, { CUSTOMERS, GOOD, BAD, tell, tellElbow }) {
+    let C = f.start;
+    f.iterations.forEach((it, i) => {
+      const labels = m.assign(f.points, C);
+      same(labels, it.labels, `labels ${i}`);
+      const next = m.update(f.points, labels, C);
+      near(next, it.centroids, 1e-6, `centroids ${i}`);
+      near(m.inertia(f.points, labels, next), it.inertia, 1e-6, `inertia ${i}`);
+      C = next;
+    });
+    assert.deepEqual(f.start, [[1, 1], [1.5, 2]], 'update() leaves the centroids it was given alone');
+    // Ties go to the lower index; an empty cluster keeps its centroid.
+    same(m.assign([[1, 0], [2, 0]], [[0, 0], [2, 0], [2, 0]]), [0, 1]);
+    assert.deepEqual(m.update([[1, 1], [3, 1]], [0, 0], [[0, 0], [9, 9]]), [[2, 1], [9, 9]]);
+
+    assert.ok(CUSTOMERS.length >= 40 && CUSTOMERS.length <= 60);
+    assert.equal(new Set(CUSTOMERS.map(String)).size, CUSTOMERS.length, 'no customer hides another');
+    const best = {}, stuck = {};
+    const rand = rng(3);
+    for (let k = 2; k <= 6; k++) {
+      assert.deepEqual([GOOD[k].length, BAD[k].length], [k, k]);
+      const good = m.finish(CUSTOMERS, GOOD[k]), bad = m.finish(CUSTOMERS, BAD[k]);
+      best[k] = good.inertia;
+      stuck[k] = bad.inertia;
+      assert.ok(good.rounds >= 3 && bad.rounds >= 2, `k ${k}: there is something to watch`);
+      assert.ok(bad.inertia > 1.3 * good.inertia, `k ${k}: the bad start ends worse, ${bad.inertia} against ${good.inertia}`);
+      assert.deepEqual(m.assign(CUSTOMERS, bad.centroids), bad.labels, `k ${k}: and really stops there`);
+      for (const end of [good, bad]) assert.equal(new Set(end.labels).size, k, `k ${k}: no centre ends without customers`);
+      // “हमें इससे छोटा inertia नहीं मिला”
+      for (let i = 0; i < 300; i++) {
+        const own = m.finish(CUSTOMERS, Array.from({ length: k }, () => [20 * rand(), 20 * rand()]));
+        assert.ok(own.inertia >= good.inertia - 1e-6, `k ${k}: a random start found ${own.inertia}`);
+      }
+      if (k > 2) assert.ok(best[k] < best[k - 1], `k ${k}: a larger k looks better`);
+    }
+
+    // The sentences, along every half step of many runs.
+    const phases = new Set();
+    for (let k = 2; k <= 6; k++) for (const start of [GOOD[k], BAD[k], ...Array.from({ length: 30 }, () => Array.from({ length: k }, () => [20 * rand(), 20 * rand()]))]) {
+      let s = m.begin(start);
+      assert.match(tell(s, best[k]).title, new RegExp(`${k} केंद्र`));
+      for (let i = 0; s.phase !== 'done'; i++) {
+        assert.ok(i < 100, 'it ends');
+        const before = s;
+        s = m.half(CUSTOMERS, s);
+        phases.add(s.phase);
+        const { title, line } = tell(s, best[k]), msg = `k ${k}, ${s.phase}: ${title} ${line}`;
+        assert.doesNotMatch(title + line, /NaN|undefined|Infinity/, msg);
+        assert.ok(before.inertia === null || s.inertia <= before.inertia + 1e-9, `${msg}: inertia never rises`);
+        const empty = start.flatMap((_, j) => (s.labels.includes(j) ? [] : [j + 1]));
+        assert.equal(/एक भी ग्राहक नहीं/.test(line), empty.length > 0, msg);
+        for (const j of empty) assert.ok(line.includes(String(j)), msg);
+        if (s.phase === 'assigned' && before.labels) assert.ok(title.startsWith(`${s.changed} ग्राहक`) && s.changed > 0, msg);
+        if (s.phase === 'done') {
+          const near = s.inertia <= 1.05 * best[k];
+          assert.equal(/पूरा/.test(title), near, msg);
+          assert.equal(/दूसरी शुरुआत से/.test(line), !near, msg);
+          assert.ok(line.includes(Math.round(s.inertia).toLocaleString('en-IN')), msg);
+          assert.equal(/इससे छोटा inertia नहीं मिला/.test(line), Math.round(s.inertia) <= Math.round(best[k]), msg);
+        }
+      }
+    }
+    assert.deepEqual([...phases].sort(), ['assigned', 'done', 'updated']);
+
+    // The bend, only from runs that were made, and not from a bad one.
+    assert.match(tellElbow({}, best), /अभी कोई/);
+    assert.match(tellElbow({ 2: best[2], 4: best[4] }, best), /k = 2, 4/);
+    assert.doesNotMatch(tellElbow({ 2: best[2], 4: best[4] }, best), /elbow/);
+    assert.match(tellElbow(best, best), /k = 4 के बाद/);
+    const mixed = tellElbow({ ...best, 5: stuck[5] }, best);
+    assert.match(mixed, /k = 5 .*ख़राब शुरुआत/);
+    assert.doesNotMatch(mixed, /के बाद/);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
