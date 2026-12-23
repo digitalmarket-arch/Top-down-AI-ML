@@ -4254,5 +4254,24 @@
   "caveats_en": "Small experiments with college students; the figures were not confirmed in the paper itself.",
   "reputation_en": "",
   "verified_by_search": true
+ },
+ {
+  "id": "fastai-docs",
+  "cat": "core",
+  "title": "fastai documentation",
+  "by": "fast.ai",
+  "url": "https://docs.fast.ai/",
+  "kind": "docs",
+  "lang_en": "English",
+  "cost_en": "Free",
+  "level": "beginner",
+  "hours_en": "",
+  "tier": "A",
+  "last_updated": "",
+  "covers_en": "Reference for the fastai library: every class and function with short runnable examples, plus a quick start and tutorials.",
+  "use_en": "Phase 1 checkpoint (official documentation is the only help allowed) and every later fastai project: search for the name of the function and read the example first, not the whole page.",
+  "caveats_en": "In English; written for people who already code.",
+  "reputation_en": "",
+  "verified_by_search": true
  }
 ]
