@@ -520,6 +520,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 75; background: var(--surface); border-top: 2px solid var(--ink); padding: 12px 8px max(18px, env(safe-area-inset-bottom)); max-height: 80%; overflow-y: auto; }
 .sheet .nav a { padding: 11px 18px; font-size: 18px; }
 
+/* ---------- the offer of a comment (ui/comment.js): seen only while the viewer has taken `hidden` off its tag ---------- */
+.remark { display: none; }
+.remark:has(> claude-comment:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.remark p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--ink-2); }
+.page > .remark { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); }
+
 /* ---------- tutor ---------- */
 .tutor { max-width: 780px; }
 .prompts { margin: 0 0 18px; padding: 0; list-style: none; }

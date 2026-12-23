@@ -202,6 +202,7 @@ The site must also run from any static file server with no `window.claude`: loca
 | `site/js/quizlogic.js` | new | pure grading helpers (B6.1) |
 | `site/js/ui/seg.js` | new | `tidy(group)`: a row of choices that does not fit becomes full rows of equal cells |
 | `site/js/ui/dialog.js` | new | `confirmDialog({ title, body, okLabel, danger, word }) → Promise<boolean>`: the in-page replacement for `confirm()` |
+| `site/js/ui/comment.js` | new | `commentLine()`: the line that offers a comment on the page (B6.9) |
 | `site/js/caps.js` | new | the only file that calls `claude.use` |
 | `site/js/sync.js` | new | sync with the artifact's database (B4) |
 | `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js` | new | B6 |
@@ -592,8 +593,8 @@ problem line (B4); `#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset n
 in-page dialog, then `wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a
 last block with the build date, the counts, a plain statement that the course text was written with AI and
 checked, the sentence "ग़लती दिखे तो Claude की chat में module का नाम और ग़लती लिखकर बताइए।" (no `mailto:` link),
-and the platform's Share control as an empty `<claude-share>` tag: it draws itself where sharing is offered and
-nothing anywhere else (B12).
+the comment line (B6.9), and the platform's Share control as an empty `<claude-share>` tag: it draws itself where
+sharing is offered and nothing anywhere else (B12).
 
 **B6.8 Search: `search(el)` in `views/search.js`.** `#sr-q`, debounced 150 ms, query kept in the `ui` key `q`.
 Searches the index and resources only: module ids, titles, taglines and project lines; step titles of written
@@ -653,6 +654,10 @@ its concept (B6.9). The matching is one pure function,
   on the two rebuild buttons within 400 ms is ignored.
 - Module page, unwritten module: also says the module will be written with its phase and shows when the learner
   would reach it (`forecast`). Checkpoint modules: the tutor tab is replaced by the notice in B8.
+- Every tab of a written module ends with one line (`commentLine()`, `.remark`): "कुछ ग़लत दिखा, या कोई बात उलझी हुई
+  लगी? उस जगह पर comment छोड़ दीजिए, ताकि उसे ठीक किया जा सके।" and the button "Comment छोड़िए" inside
+  `<claude-comment hidden>`. The viewer takes `hidden` off its tag where comments are offered; until then nothing of
+  the line shows. No script of ours takes part.
 - The defects in B14.
 
 ### B7. Labs
@@ -830,7 +835,8 @@ publishes a new version by itself, with the page's content carried over; `read_d
 the five capabilities.
 
 `ui: { claims: "all" }` removes the platform's row of Share, Comment and who-is-here, as the platform asks of
-an app. The site draws one of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7).
+an app. The site draws two of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7), and Comment, as
+a `<claude-comment>` tag around a button, at the foot of every tab of a module and in Settings (B6.9).
 
 **Every later release.** Take the slug from `published.json` (or from `list_artifacts` with
 `query: "AI साधना"`); a publish without `slug` creates a second artifact with an empty database, so it is never
