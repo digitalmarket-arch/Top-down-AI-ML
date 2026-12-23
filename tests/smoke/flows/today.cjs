@@ -4,6 +4,9 @@ const index = require('../../../site/data/index.json');
 
 const DOC = 'aisadhana:v1:doc:';
 const M = index.modules.p1m1;
+const M2 = index.modules.p1m2;
+const LONG = M2.steps.findIndex((s) => s[2] >= 40); // its first step that is longer than a day of 30 minutes
+const DAY = Date.parse('2026-12-23T00:00:00Z') / 86400000;
 const ticked = (id, day, only) => ({ u: 1, steps: Object.fromEntries(index.modules[id].steps.filter((s) => !only || only.includes(s[0])).map((s) => [s[0], { u: 1, d: 1, t: 1, day }])) });
 const minutes = (page) => page.locator('.plan .t').evaluateAll((all) => all.map((x) => Number((/^(\d+) मिनट$/.exec(x.textContent) || [0, 0])[1])));
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -20,6 +23,17 @@ const step = (id, sid) => index.modules[id].steps.find((s) => s[0] === sid)[4];
 const focused = (page) => page.evaluate(() => document.activeElement.id);
 /** A click with the pause of someone who reads: a click right after another one counts as the second half of a double click. */
 const press = async (page, sel) => { await page.waitForTimeout(450); await page.locator(sel).click(); };
+/** Two clicks on one spot, wherever the page has moved to in between. The browser calls the second one click number `nth`. */
+async function pressTwice(page, box, gap, nth) {
+  await page.waitForTimeout(450);
+  await box.scrollIntoViewIfNeeded();
+  const b = await box.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(gap);
+  await page.mouse.down({ clickCount: nth });
+  await page.mouse.up({ clickCount: nth });
+}
+const cardsDue = (id, day) => ({ u: 1, on: { u: 1, v: 1 }, cards: Object.fromEntries(index.modules[id].cardIds.map((k) => [k, { u: 1, s: 5, d: 5, last: day - 6, due: day - 1, ivl: 5, reps: 1, lapses: 0, first: day - 6 }])) });
 
 module.exports = [
   {
@@ -213,6 +227,123 @@ module.exports = [
       t.eq(await asked(page), 5, 'and only the diary is left');
     },
   },
+  {
+    // Nothing else takes time, and the step is longer than the whole day: it is still only begun.
+    name: 'today-long-step',
+    viewport: { width: 390, height: 844 },
+    state: {
+      [DOC + 'meta']: { u: 1, settings: { minutes: { u: 1, v: 30 }, onboarded: { u: 1, v: 1 } } },
+      ...Object.fromEntries(['p0m1', 'p0m2', 'p0m3', 's1', 'p1m1'].map((id) => [`${DOC}prog-${id}`, ticked(id, '2026-12-28')])),
+      [DOC + 'prog-p1m2']: ticked('p1m2', '2026-12-28', M2.steps.slice(0, LONG).map((s) => s[0])),
+    },
+    async run(page, t) {
+      await at(page, '2026-12-29'); // a Tuesday; the first repeats are due on the 30th
+      await t.go('#today');
+      const [, , full, , name] = M2.steps[LONG];
+      t.eq(await plan(page), [['25 मिनट', name, ''], ['5 मिनट', 'डायरी: आज की तीन lines', '']], `a step of ${full} minutes takes what the 30 minutes leave`);
+      t.ok((await page.locator('.plan li', { hasText: name }).innerText()).includes(`पूरा step ${full} मिनट का है; आज जितना हो पाए उतना काफ़ी है, बाक़ी कल वहीं से।`), 'and the row says that this is enough');
+      await t.shot('today-long-step');
+    },
+  },
+  {
+    // A step ticked ahead of its turn: taking the tick back removes its row, and the focus with it.
+    name: 'today-untick-ahead',
+    state: { [DOC + 'prog-p0m1']: ticked('p0m1', '2026-12-23', [index.modules.p0m1.steps.at(-1)[0]]) },
+    viewport: { width: 390, height: 844 },
+    async run(page, t) {
+      await at(page, '2026-12-23');
+      await t.go('#today');
+      const box = `#td-p0m1-${index.modules.p0m1.steps.at(-1)[0]}`;
+      await page.locator(box).focus();
+      const y = await page.evaluate(() => window.scrollY);
+      await page.keyboard.press('Space');
+      t.eq(await page.locator(box).count(), 0, 'the row is gone');
+      t.eq(await focused(page), 'td-plan', 'the focus is on the list it stood in');
+      t.eq(await page.evaluate(() => window.scrollY), y, 'and the page has not moved');
+      await page.keyboard.press('Tab');
+      t.ok(await page.evaluate(() => document.activeElement.matches('.plan a, .plan button, .plan input')), 'the next Tab leads to a control of the list');
+    },
+  },
+  {
+    // The pace dialog, opened from Today: its button is gone after the first save.
+    name: 'today-pace',
+    async run(page, t) {
+      await at(page, '2026-12-23');
+      await t.go('#today');
+      await page.locator('#td-pace').focus();
+      await page.evaluate(() => import('./js/course.js').then((c) => c.logActivity('2026-12-22', { cards: 3 })));
+      t.eq(await focused(page), 'td-pace', 'a change from elsewhere leaves the focus on the button');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'आज का काम देखिए' }).focus();
+      await page.keyboard.press('Enter');
+      t.eq([await page.locator('.dialog').count(), await page.locator('#td-pace').count()], [0, 0], 'the pace is saved');
+      await page.waitForTimeout(100);
+      t.eq(await focused(page), 'td-short', 'and the focus is on the button that stays');
+    },
+  },
+  {
+    // A short day ends after its ten cards, however many are waiting.
+    name: 'today-short-end',
+    viewport: { width: 390, height: 844 },
+    state: { [DOC + 'srs-p1m1']: cardsDue('p1m1', DAY), [DOC + 'srs-p1m2']: cardsDue('p1m2', DAY), 'aisadhana:v1:ui': { 'minday:2026-12-23': 1 } },
+    async run(page, t) {
+      await at(page, '2026-12-23');
+      await t.go('#today');
+      const waiting = M.cardIds.length + M2.cardIds.length;
+      const first = page.locator('.plan > li').first();
+      t.eq([(await plan(page))[0], await first.locator('.btn.primary').count()], [['10 मिनट', 'Revision: 10 cards', ''], 1], 'ten cards are asked for');
+      await first.locator('a').click();
+      const rate = async (n) => { await page.locator('#rv-show').waitFor(); for (let i = 0; i < n; i++) { await page.keyboard.press('Space'); await page.keyboard.press('3'); } };
+      await rate(9);
+      await t.go('#today');
+      t.eq((await plan(page))[0][2], '', 'nine are not enough');
+      await t.go('#review');
+      await rate(1);
+      await t.go('#today');
+      t.eq((await plan(page))[0], ['10 मिनट', 'Revision: 10 cards', 'done'], 'after ten the row is struck out');
+      t.eq(await asked(page), 5, 'and only the diary is left');
+      const said = await first.innerText();
+      t.ok(said.includes(`${waiting - 10} cards अभी बाक़ी हैं`) && said.includes('मन हो तभी आज कीजिए'), `the row says how many wait and that they are optional: ${said}`);
+      t.eq(await page.locator('.plan .btn.primary').count(), 0, 'Revision is no longer the main button');
+      t.ok((await page.locator('.lede').innerText()).includes('अब डायरी काफ़ी है'), 'the line at the top says what is left');
+      await t.shot('today-short-end');
+      await press(page, '#td-short');
+      t.ok((await plan(page))[0][1].startsWith(`Revision: ${waiting - 10} cards`), 'on a full day the others are asked for');
+    },
+  },
+  ...[{ width: 1280, height: 800 }, { width: 390, height: 844 }].map((viewport) => ({
+    // After a tick another box can stand under the pointer. The second click of a double click must not tick it.
+    name: `today-double-click-${viewport.width}`,
+    viewport,
+    state: { [DOC + 'prog-p0m1']: ticked('p0m1', '2026-12-22', ['s1']) },
+    async run(page, t) {
+      await page.clock.setFixedTime(new Date(2026, 11, 23, 10, 0));
+      await t.go('#today');
+      const done = async () => Object.entries((await t.store('prog-p0m1')).steps).filter(([, s]) => s.d).map(([id]) => id).sort();
+      const open = page.locator('.plan li:not([data-done]) .check');
+      const want = ['s1'];
+      // A slow double click is known by its number only, two taps that a phone counts one by one by their time only.
+      for (const [gap, nth, how] of [[430, 2, 'double click'], [120, 1, 'double tap'], [30, 2, 'quick double click']]) {
+        const box = page.locator('#' + await open.last().getAttribute('id')); // the last one moves up most
+        want.push((await box.getAttribute('id')).split('-').pop());
+        await pressTwice(page, box, gap, nth);
+        t.eq(await done(), [...want].sort(), `a ${how} on a box ticks this step only`);
+      }
+      const word = open.first().locator('xpath=..');
+      want.push((await open.first().getAttribute('id')).split('-').pop());
+      await pressTwice(page, word, 60, 2);
+      t.eq(await done(), [...want].sort(), 'the same on the words beside the box');
+      await press(page, `#td-p0m1-${want.at(-1)}`);
+      want.pop();
+      t.eq(await done(), [...want].sort(), 'a later click takes the tick back');
+      const box = open.first();
+      await box.focus();
+      const id = await box.getAttribute('id');
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Space');
+      t.eq([await done(), await focused(page)], [[...want].sort(), id], 'two quick presses with the keyboard are two presses');
+    },
+  })),
   {
     // In the lessons a session is the running computer of a notebook. For the learner's own sitting the pages use Hindi.
     name: 'today-words',

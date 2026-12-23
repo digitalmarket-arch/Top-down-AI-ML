@@ -289,6 +289,94 @@ const opened = [{ width: 390, height: 844 }, { width: 1280, height: 800 }].map((
   },
 }));
 
+// The way in from the first tab: the first step that is not done, not the one that was opened last.
+const wayIn = {
+  name: 'module-way-in',
+  viewport: { width: 390, height: 844 },
+  async run(page, t) {
+    const steps = index.modules.p1m1.steps.map((s) => s[0]);
+    const open = () => page.locator('.step[data-open="1"]').evaluateAll((all) => all.map((x) => x.id));
+    const enter = async (name) => {
+      await t.go('#m-p1m1-about');
+      await page.getByRole('link', { name }).click();
+      await page.locator('.steps').first().waitFor();
+    };
+    const tick = (ids) => page.evaluate(([id, list]) => import('./js/course.js').then((c) => list.forEach((s) => c.setStep(id, s, true))), ['p1m1', ids]);
+    await t.go('#m-p1m1-steps');
+    await page.locator('#st-s6 .step-t').click();
+    await enter('पहला कदम खोलिए');
+    t.eq(await open(), ['st-s1'], 'nothing is done: the first step, though another one was opened last');
+    await tick(['s1', 's2', 's4']);
+    await page.locator('#st-s6 .step-t').click();
+    await enter('कदमों पर वापस चलिए');
+    t.eq(await open(), ['st-s3'], 'later the first one that is not done');
+    await page.waitForTimeout(300);
+    const top = await page.locator('#st-s3').evaluate((el) => el.getBoundingClientRect().top);
+    t.ok(top > 50 && top < 700, `which is on the screen (${top})`);
+    await tick(steps);
+    await enter('कदमों पर वापस चलिए');
+    t.eq(await open(), [], 'when all are done none is opened');
+  },
+};
+
+// After "हो गया" the list moves and another step stands under the pointer. The second click must not touch that one.
+const doubled = [['p0m3', { width: 1280, height: 800 }], ['p0m2', { width: 390, height: 844 }]].map(([id, viewport]) => ({
+  name: `module-double-click-${viewport.width}`,
+  viewport,
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go(`#m-${id}-steps`);
+    const ticked = () => page.locator('.step .check').evaluateAll((all) => all.filter((x) => x.checked).map((x) => x.id.split('-').pop()));
+    const all = index.modules[id].steps.map((s) => s[0]);
+    const twice = async (box, gap, nth) => {
+      await page.waitForTimeout(450);
+      await box.scrollIntoViewIfNeeded();
+      const b = await box.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(gap);
+      await page.mouse.down({ clickCount: nth });
+      await page.mouse.up({ clickCount: nth });
+    };
+    for (const [i, sid] of all.entries()) {
+      const row = page.locator('#st-' + sid);
+      if (await row.getAttribute('data-open') !== '1') await row.locator('.step-t').click();
+      await twice(i % 3 === 2 ? row.locator('.check') : row.locator('.finish'), i % 2 ? 120 : 30, i % 2 ? 1 : 2);
+      t.eq(await ticked(), all.slice(0, i + 1), `a double click on the ${i % 3 === 2 ? 'box' : 'button'} of ${sid} ticks this step only`);
+      if (i + 1 < all.length) t.eq(await page.locator('#st-' + all[i + 1]).getAttribute('data-open'), '1', `and leaves ${all[i + 1]} open`);
+    }
+    // Everything else in a step takes quick clicks, and so does the keyboard.
+    const last = page.locator('#st-' + all.at(-1));
+    await page.waitForTimeout(450);
+    for (const want of ['1', '0', '1']) { await last.locator('.step-t').click(); t.eq(await last.getAttribute('data-open'), want, 'each quick click on a title counts'); }
+    await last.locator('.check').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    t.eq(await ticked(), all, 'two quick presses with the keyboard are two presses');
+  },
+}));
+
+// "काम के बाद मिलाइए" is opened to compare the work with, and then the button below it is pressed.
+const compare = {
+  name: 'module-compare',
+  async run(page, t) {
+    await t.go('#m-p1m4-rebuild');
+    const box = page.locator('details.pass');
+    const isOpen = () => box.evaluate((d) => d.open);
+    t.eq(await isOpen(), false, 'closed at first');
+    await page.locator('#cp-how').click();
+    await page.waitForTimeout(100);
+    await page.locator('#cp-pass').click();
+    t.eq([await isOpen(), await page.locator('#cp-pass').getAttribute('class')], [true, 'btn'], 'it stays open when the button is pressed');
+    await page.locator('#cp-how').focus();
+    await page.evaluate(() => import('./js/course.js').then((c) => c.addRebuild('p1m4', false, 'दूसरे tab से')));
+    t.eq([await isOpen(), await focused(page)], [true, 'cp-how'], 'and when a change comes from elsewhere, which leaves the focus on its line');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    await page.locator('#cp-pass').click();
+    t.eq(await isOpen(), false, 'closed by the learner it stays closed');
+  },
+};
+
 // Rebuilding is work on paper as often as in a notebook, and concepts are read when a step asks for them.
 const wording = {
   name: 'module-wording',
@@ -348,4 +436,4 @@ const formulas = ['light', 'dark'].flatMap((colorScheme) => [320, 390].map((widt
   },
 })));
 
-module.exports = [address, phone, labs, work, twice, ...opened, wording, ...formulas];
+module.exports = [address, phone, labs, work, twice, ...opened, wayIn, ...doubled, compare, wording, ...formulas];

@@ -139,6 +139,7 @@ const onboarding = {
     t.eq(Object.keys(saved).sort(), ['days', 'minutes', 'onboarded', 'start', 'weekend'], 'V8: only its own settings are saved, not the theme or the cards');
     t.eq([saved.minutes.v, saved.days.v, saved.weekend.v, saved.onboarded.v], [45, 5, 2, 1], 'as they were chosen');
     await t.go('#home');
+    t.eq([await pressed(page, 'pace-min'), await pressed(page, 'pace-days'), await pressed(page, 'pace-wk')].flat(), ['pace-min-45', 'pace-days-5', 'pace-wk-2'], 'the calculator shows the saved pace, not the old guess');
     await page.click('#pace-min-120'); await page.click('#pace-days-7');
     await page.evaluate(() => import('./js/core.js').then((m) => m.bus.emit('onboard')));
     t.eq(await chosen(), ['ob-min-45', 'ob-days-5', 'ob-wk-2'], 'after that it starts from the saved settings');

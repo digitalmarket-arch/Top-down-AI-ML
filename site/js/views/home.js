@@ -43,8 +43,11 @@ export function paceLines(s) {
   };
 }
 
+/** What was chosen in the calculator of the start page: a first guess. Once settings are saved they alone count. */
+const guess = () => (settings().onboarded ? {} : uiGet('pace', {}));
+
 function paceBlock() {
-  const s = { ...settings(), ...uiGet('pace', {}) };
+  const s = { ...settings(), ...guess() };
   const out = h('ul', { class: 'pace-out' });
   const note = h('p', { class: 'small muted' });
   const draw = () => {
@@ -66,13 +69,15 @@ function paceBlock() {
 
 export function openOnboarding() {
   const cur = settings();
-  // The calculator of the start page is a first guess. Once settings are saved they alone count.
-  const s = { minutes: cur.minutes, days: cur.days, weekend: cur.weekend, start: cur.start || dayKey(), ...(cur.onboarded ? {} : uiGet('pace', {})) };
+  const s = { minutes: cur.minutes, days: cur.days, weekend: cur.weekend, start: cur.start || dayKey(), ...guess() };
   const save = () => {
     // Only what this dialog asks: every setting handed over is stamped as changed now, and wins on every device.
     setSettings({ minutes: s.minutes, days: s.days, weekend: s.weekend, start: s.start, onboarded: 1 });
     close();
-    if (location.hash === '#today') bus.emit('data', 'meta'); else location.hash = '#today';
+    if (location.hash !== '#today') { location.hash = '#today'; return; }
+    bus.emit('data', 'meta');
+    const stays = document.getElementById('td-short'); // the button that opened the dialog is gone from Today now
+    if (stays) stays.focus({ preventScroll: true });
   };
   const date = h('input', { type: 'date', id: 'ob-start', value: s.start, oninput: (e) => { s.start = e.target.value || dayKey(); } });
   const dialog = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ob-h' },

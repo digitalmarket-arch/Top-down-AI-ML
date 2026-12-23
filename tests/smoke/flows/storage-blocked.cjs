@@ -34,6 +34,7 @@ module.exports = [{
     await page.evaluate(refuse);
     await page.locator('#cb-p1m1-s1').check();
     await page.waitForSelector('.toast', { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(450); // a click right after another one counts as its second half
     await page.locator('#cb-p1m1-s2').check();
     await page.waitForTimeout(500);
     t.eq((await toasts(page)).filter((x) => x === LOST).length, 1, 'a browser that is full from now on is announced, once');

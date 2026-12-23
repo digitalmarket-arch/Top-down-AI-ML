@@ -4,12 +4,11 @@ import { settings, order, mod, loadModule, progress, activity, cardsOn, cardStat
 import { uiGet } from '../store.js';
 import { preview } from '../srs.js';
 import { inline } from '../md.js';
-import { keepFocus } from '../ui/redraw.js';
+import { keepFocus, onePress } from '../ui/redraw.js';
 
 const RATE = [[1, 'फिर से'], [2, 'मुश्किल'], [3, 'ठीक'], [4, 'आसान']];
-const SHORT_DAY = 10; // cards in one session on a short day, as Today promises
+export const SHORT_DAY = 10; // cards in one session on a short day: what Today asks for
 const AHEAD = 7;      // days of coming rebuilds and quizzes that are listed
-const TWICE = 400;    // ms: a second press this soon belongs to a double click
 
 const onDay = (key) => `${relDay(key)}, ${fmtDate(key)} को`;
 const readyOn = () => order().filter((id) => mod(id).ready && cardsOn(id));
@@ -86,15 +85,8 @@ export function review(el) {
 
   // ---------- the card session ----------
   // The next control is drawn where the pressed one was. Without this the second click of a double click on "जवाब
-  // दिखाइए" would rate the card "फिर से", unread and for good. Phones may report every tap as a first click, so the
-  // time counts as well. A click made with the keyboard has detail 0.
-  let pressed = -Infinity;
-  flash.addEventListener('click', (e) => {
-    if (!e.detail || !e.target.closest('a, button')) return;
-    const again = e.detail > 1 || e.timeStamp - pressed < TWICE;
-    pressed = e.timeStamp;
-    if (again) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
+  // दिखाइए" would rate the card "फिर से", unread and for good.
+  onePress(flash);
   /** Draw the session area. After an action of the learner, `focus` goes to that part and the card is kept in view. */
   const show = (kids, focus) => {
     clear(flash).append(...kids.filter(Boolean));
@@ -222,9 +214,7 @@ export function review(el) {
     if (mode === 'load' || mode === 'empty') restart();
     else if (mode === 'end') {
       if (drawn === JSON.stringify(endNumbers())) return;
-      const held = flash.contains(document.activeElement);
-      keepFocus(flash, drawEnd);
-      if (held && !flash.contains(document.activeElement)) flash.querySelector('#rv-end').focus({ preventScroll: true });
+      keepFocus(flash, drawEnd, '#rv-end');
     } else if (mode === 'again' ? stateNow(card) === undefined : (mode === 'front' || mode === 'back') && !waiting(card)) nextCard(flash.contains(document.activeElement));
     else if ((mode === 'front' || mode === 'back') && drawn !== JSON.stringify(stateNow(card))) keepFocus(flash, drawCard); // the intervals follow the newer state
   };

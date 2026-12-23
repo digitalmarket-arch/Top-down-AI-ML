@@ -6,13 +6,12 @@ import { uiGet, uiSet } from '../store.js';
 import { md, inline } from '../md.js';
 import { labOpener } from '../labs/kit.js';
 import { confirmDialog } from '../ui/dialog.js';
-import { keepFocus, redrawer } from '../ui/redraw.js';
+import { TWICE, keepFocus, onePress, redrawer } from '../ui/redraw.js';
 import { CARD_CAP, cardSide, cut } from './journal.js';
 import { renderQuiz } from './quiz.js';
 import { renderTutor } from './tutor.js';
 
 const NOTE_CAP = 1000; // characters of a rebuild note
-const TWICE = 400;     // ms: a second press this soon belongs to a double click
 
 export const LANG = { hinglish: 'Hinglish', hindi: 'Hindi', english: 'English', 'hindi-dub': 'English, Hindi audio के साथ', multi: 'कई भाषाएँ' };
 
@@ -81,6 +80,7 @@ export async function moduleView(el, route) {
   // On a phone the row is wider than the screen, and a browser leaves a half visible tab where it is.
   const tabs = h('nav', { class: 'mtabs', 'aria-label': 'Module के हिस्से', onfocusin: (e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, TABS.map(([k, label, count]) => h('a', { id: 'mt-' + k, href: `#m-${id}-${k}`, 'aria-current': String(k === tab) }, label, count ? h('span', { class: 'c', 'data-c': k, text: String(count()) }) : null)));
   const body = h('div', { class: 'mbody' });
+  onePress(body, '.step .check, .step .finish'); // after these the list moves, and another step stands under the pointer
   const page = h('div', { class: 'page' }, head, tabs, body);
   const stops = [];
 
@@ -94,6 +94,12 @@ export async function moduleView(el, route) {
   refreshHead();
 
   // ---------- about ----------
+  const all = m.stages.flatMap((x) => x.steps);
+  /** Let the steps tab open the first step that is not done, not the one opened last. With none stored it starts at its top. */
+  const toNext = () => {
+    const next = all.find((s) => !stepDone(id, s.id));
+    uiSet('open:' + id, next && next !== all[0] ? next.id : '');
+  };
   const about = () => {
     const i = order().indexOf(id);
     const next = order()[i + 1];
@@ -111,7 +117,7 @@ export async function moduleView(el, route) {
             h('dt', { text: 'Data' }), inline(m.project.dataset, h('dd')),
             h('dt', { text: 'Computer' }), inline(m.project.compute, h('dd')),
             h('dt', { text: 'आगे बढ़ना हो तो' }), inline(m.project.stretch, h('dd'))))),
-      h('div', { class: 'row', style: { margin: '22px 0 0' } }, h('a', { class: 'btn primary', href: `#m-${id}-steps`, text: pr0.done ? 'कदमों पर वापस चलिए' : 'पहला कदम खोलिए' })),
+      h('div', { class: 'row', style: { margin: '22px 0 0' } }, h('a', { class: 'btn primary', href: `#m-${id}-steps`, text: pr0.done ? 'कदमों पर वापस चलिए' : 'पहला कदम खोलिए', onclick: toNext })),
       h('section', { class: 'sec' }, h('h2', { text: 'आम ग़लतियाँ और उनका हल' }),
         h('ul', { class: 'pit' }, m.pitfalls.map((p) => h('li', null, inline(p.trap, h('b')), inline(p.fix, h('span')))))),
       m.refresh ? h('div', { class: 'note', style: { 'margin-top': '26px', 'max-width': '70ch' } }, h('b', { text: 'जो जल्दी बदलता है: ' }), inline(m.refresh)) : null,
@@ -121,7 +127,6 @@ export async function moduleView(el, route) {
   // ---------- steps ----------
   const steps = () => {
     const openId = uiGet('open:' + id, '');
-    const all = m.stages.flatMap((x) => x.steps);
     const toOpen = all.some((s) => s.id === openId) ? openId : (all.find((s) => !stepDone(id, s.id)) || {}).id;
     const last = all[all.length - 1];
     const counters = [];
@@ -265,6 +270,7 @@ export async function moduleView(el, route) {
 
   // ---------- rebuild + checkpoint ----------
   let pressed = -Infinity; // time of the last press on one of the two rebuild buttons, also one that was ignored
+  let comparing = false; // "काम के बाद मिलाइए" is open: a redraw must not close it while the learner compares
   const rebuild = () => {
     const log = rebuilds(id);
     const due = rebuildDue(id);
@@ -296,7 +302,7 @@ export async function moduleView(el, route) {
           log.length ? h('ul', { class: 'attempts' }, log.slice().reverse().map((r) => h('li', { text: `${fmtDate(r.day)}: ${r.ok ? 'पूरा बना' : 'अटके'}${r.note ? ` (${r.note})` : ''}` }))) : null)),
       h('section', { class: 'sec' }, h('h2', { text: `Checkpoint: ${m.checkpoint.title}` }),
         h('ol', { class: 'md' }, m.checkpoint.tasks.map((t) => inline(t, h('li')))),
-        h('details', { class: 'pass' }, h('summary', { text: 'काम के बाद मिलाइए: पास कब माना जाए' }), inline(m.checkpoint.pass, h('p', { class: 'note' }))),
+        h('details', { class: 'pass', open: comparing, ontoggle: (e) => { comparing = e.target.open; } }, h('summary', { id: 'cp-how', text: 'काम के बाद मिलाइए: पास कब माना जाए' }), inline(m.checkpoint.pass, h('p', { class: 'note' }))),
         h('div', { class: 'row', style: { 'margin-top': '14px' } },
           h('button', { class: 'btn' + (cp && cp.pass ? '' : ' primary'), type: 'button', id: 'cp-pass', text: cp && cp.pass ? `पास, ${fmtDate(cp.day)} को (बदलने के लिए दबाइए)` : 'मैंने यह checkpoint पास किया', onclick: () => setCheckpoint(id, !(cp && cp.pass)) }),
           h('span', { class: 'small muted', text: 'ईमानदारी से: यह सिर्फ़ आपके अपने लिए है।' }))));

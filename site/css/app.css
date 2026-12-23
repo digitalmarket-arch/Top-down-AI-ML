@@ -236,6 +236,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .today { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px 48px; align-items: start; }
 @media (max-width: 1080px) { .today { grid-template-columns: 1fr; } }
 .plan { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.plan:focus { outline: none; } /* focus rests here when its control has gone; it is no control */
 .plan > li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 18px; padding: 16px 0 18px; border-top: 1px solid var(--line); }
 .plan > li:first-child { border-top: 4px solid var(--ink); }
 .plan .t { font: 600 15px/1.5 var(--font-mono); color: var(--ink-2); padding-top: 3px; font-variant-numeric: tabular-nums; }

@@ -3,10 +3,11 @@ import { h, clear, bus, dayKey, dayNum, addDays, fmtDate, fmtWeekday, fmtMin, fm
 import { STAGES, STEP_TYPE, settings, nextSteps, stepsDoneOn, repeatsDoneOn, cardCounts, dueWork, activity, mod, setStep, streak, week, overall, forecast, phaseOf, currentModule, weeklyMinutes, saveEntry, journalEntries, progress, rebuildMinutes, REBUILD_GAPS } from '../course.js';
 import { QUIZ_REPEAT, WEEKLY_REVIEW } from '../plan.js';
 import { uiGet, uiSet } from '../store.js';
-import { keepFocus, redrawer } from '../ui/redraw.js';
+import { keepFocus, onePress, redrawer } from '../ui/redraw.js';
+import { SHORT_DAY } from './review.js';
 
 const DIARY = 5;        // minutes for the three lines of the diary
-const SHORT_CARDS = 10; // minutes of cards on a short day; with the diary that is the promised quarter of an hour
+const SHORT_CARDS = 10; // minutes for the cards of a short day (SHORT_DAY); with the diary that is the promised quarter of an hour
 const WORTH = 10;       // minutes left that are enough to begin something longer
 const MAX_STEPS = 4;    // open steps on the page at one time
 const OPTIONAL = 'चाहें तो';
@@ -90,6 +91,7 @@ export function today(el) {
     const curReady = mod(cur).ready;
 
     const done = stepsDoneOn(day);
+    const enough = short && cc.now > 0 && todayAct.cards >= SHORT_DAY; // the cards of a short day are done, though more wait
     const plan = planDay(day, s, cardMinutes(todayAct.cards + cc.now), done);
     if (short) { plan.offer = nextSteps(1)[0] || null; plan.steps = []; }
     const next = plan.steps[0] || plan.offer; // null when every written module is finished
@@ -98,9 +100,14 @@ export function today(el) {
     const row = (time, ...kids) => items.push(h('li', null, h('div', { class: 't', text: time }), h('div', null, kids)));
 
     // 1. what comes back: cards, the weekly review, a rebuild and a quiz
-    if (cc.now) {
+    if (enough) {
+      const wait = cc.now === 1 ? '1 card अभी बाक़ी है; मन हो तभी आज कीजिए, न हो तो यह कल यहीं मिलेगा।' : `${cc.now} cards अभी बाक़ी हैं; मन हो तभी आज कीजिए, न हो तो ये कल यहीं मिलेंगे।`;
+      row(fmtMin(SHORT_CARDS), h('h3', { text: `Revision: ${todayAct.cards} cards` }),
+        h('p', { text: `आज के लिए Revision हो गया। ${wait}` }), h('a', { class: 'small', href: '#review', text: 'बाक़ी cards खोलिए' }));
+      items[0].dataset.done = '1';
+    } else if (cc.now) {
       const parts = [cc.due ? `${cc.due} दोहराने ${cc.due === 1 ? 'का' : 'के'}` : '', cc.freshToday ? `${cc.freshToday} ${cc.freshToday === 1 ? 'नया' : 'नए'}` : ''].filter(Boolean).join(', ');
-      const n = short ? Math.min(cc.now, 10) : cc.now;
+      const n = short ? Math.min(cc.now, SHORT_DAY) : cc.now;
       row(fmtMin(short ? SHORT_CARDS : cardMinutes(cc.now)),
         h('h3', { text: `Revision: ${n} ${n === 1 ? 'card' : 'cards'}` }),
         h('p', { text: cc.freshToday ? `${short ? '' : `${parts}। `}नया काम शुरू करने से पहले यह कीजिए; याददाश्त सबसे ज़्यादा यहीं बनती है।` : 'ये cards आज लौटे हैं क्योंकि आप इन्हें भूलने के क़रीब हैं। नया काम शुरू करने से पहले यह कीजिए।' }),
@@ -196,7 +203,7 @@ export function today(el) {
         h('p', { class: 'small muted', style: { margin: 0 }, text: `Phase ${curPhase.n}: ${curPhase.title}। ${curReady ? `इस module के ${pr.done}/${pr.total} steps हो चुके हैं।` : 'यह module अभी लिखा नहीं गया है।'}` })));
 
     const lede = short
-      ? (cc.now ? 'छोटा दिन, 15 मिनट: पहले cards, फिर डायरी। नया step ज़रूरी नहीं।' : 'छोटा दिन: आज कोई card बाक़ी नहीं, इसलिए डायरी काफ़ी है। नया step ज़रूरी नहीं।')
+      ? (enough ? 'छोटा दिन: आज के cards हो चुके हैं, अब डायरी काफ़ी है। नया step ज़रूरी नहीं।' : cc.now ? 'छोटा दिन, 15 मिनट: पहले cards, फिर डायरी। नया step ज़रूरी नहीं।' : 'छोटा दिन: आज कोई card बाक़ी नहीं, इसलिए डायरी काफ़ी है। नया step ज़रूरी नहीं।')
       : `आपका रोज़ का समय ${fmtMin(s.minutes)} है: पहले Revision, फिर नया काम, आख़िर में डायरी।`;
     const page = h('div', { class: 'page' },
       h('div', { class: 'head', style: { '--p': String(Math.min(1, todayAct.min / Math.max(10, target - 15))) } }, h('div', { class: 'fill' }),
@@ -209,7 +216,8 @@ export function today(el) {
     clear(el).append(page);
   };
   draw();
-  const page = redrawer(el, draw);
+  const page = redrawer(el, draw, '#td-plan'); // a control can go with its row
+  const free = onePress(el); // after a tick the rows move, and another box stands under the pointer
   const off = bus.on('data', page.ask);
   // On a phone the page can stay open overnight: when the learner comes back it must show the new day.
   const wake = () => { if (drawnOn !== dayKey()) page.ask(); };
@@ -217,6 +225,7 @@ export function today(el) {
   window.addEventListener('focus', wake);
   return () => {
     off();
+    free();
     page.stop();
     document.removeEventListener('visibilitychange', wake);
     window.removeEventListener('focus', wake);
