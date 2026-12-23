@@ -512,7 +512,7 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 - End of session: how many cards, how many "फिर से", when the next card is due, a link to `#today`.
 - `.duelist`: rebuild and quiz repeats due now and in the next 7 days, linking to `#m-<id>-rebuild` and
   `#m-<id>-quiz`.
-- Nothing due: "आज के लिए कुछ बाकी नहीं है।" and the next due day. No cards switched on yet: how to switch
+- Nothing due: "आज के लिए कुछ बाक़ी नहीं है।" and the next due day. No cards switched on yet: how to switch
   them on in a module's Cards tab.
 
 **B6.4 Library: `resources`, `glossary`, `labs`, `labView` in `views/library.js`.**

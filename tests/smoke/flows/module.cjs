@@ -1,0 +1,238 @@
+// The module page: its address, the tab strip on a phone, steps, labs, own cards, rebuild and checkpoint
+// (spec B6.9; defects V15, V27, V29, V32, V33 and what the learner must not see before doing the work).
+const fs = require('fs');
+const path = require('path');
+
+const index = require('../../../site/data/index.json');
+const DOC = 'aisadhana:v1:doc:';
+const course = (id) => JSON.parse(fs.readFileSync(path.join(__dirname, `../../../site/data/modules/${id}.json`), 'utf8'));
+const focused = (page) => page.evaluate(() => document.activeElement.id);
+const press = (scope, name) => scope.getByRole('button', { name, exact: true }).click();
+const plain = (text) => text.replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim();
+const visible = async (page) => (await page.locator('#main').innerText()).replace(/\s+/g, ' ');
+
+const address = {
+  name: 'module',
+  async run(page, t) {
+    // An unknown tab name (V29).
+    await t.go('#today');
+    const before = await page.evaluate(() => history.length);
+    await t.go('#m-p1m1-nonsense');
+    await page.waitForFunction(() => location.hash !== '#m-p1m1-nonsense').catch(() => {});
+    t.eq(await page.evaluate(() => location.hash), '#m-p1m1-about', 'the address ends with the name of the tab shown');
+    t.eq(await page.locator('.mtabs a[aria-current="true"]').getAttribute('href'), '#m-p1m1-about', 'and that tab is the marked one');
+    t.eq(await page.evaluate(() => history.length), before + 1, 'the correction adds no history entry');
+    await page.goBack();
+    t.eq(await page.evaluate(() => location.hash), '#today', 'one step back leads to the page before');
+
+    // The tabs by keyboard.
+    await t.go('#m-p1m1-about');
+    await page.locator('.mtabs a', { hasText: 'कदम' }).focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.steps').first().waitFor();
+    t.eq(await page.evaluate(() => document.activeElement.getAttribute('href')), '#m-p1m1-steps', 'after a tab change the focus is on the same tab');
+
+    // Steps: the number that other texts refer to, the focus after a tick, and finishing at the end of a long step.
+    const st = (id) => page.locator('#st-' + id);
+    t.eq(await page.locator('.step .m .sid').evaluateAll((all) => all.map((x) => x.textContent)), index.modules.p1m1.steps.map((s) => s[0]), 'every step shows the number by which the texts call it');
+    await page.locator('#cb-p1m1-s1').focus();
+    await page.keyboard.press('Space');
+    t.eq(await focused(page), 'cb-p1m1-s1', 'after a tick the focus is on the same box (V27)');
+    t.eq(await st('s2').getAttribute('data-open'), '1', 'and the next step is open');
+    t.ok(/^हो गया जब:/.test(await st('s2').locator('.when').innerText()), 'the check "हो गया जब" stands out');
+    await press(st('s2'), 'हो गया, अगला step');
+    t.ok(await page.locator('#cb-p1m1-s2').isChecked(), 'the button at the end of a step ticks it');
+    t.eq(await st('s3').getAttribute('data-open'), '1', 'and opens the next one');
+    const box = await st('s3').boundingBox();
+    t.ok(box.y >= 0 && box.y < 400, `which is on the screen (${box.y})`);
+    t.ok(await st('s3').locator('.step-t').evaluate((el) => el === document.activeElement), 'with the focus on its title');
+    await page.locator('#cb-p1m1-s2').click();
+    t.eq(await page.locator('#cb-p1m1-s2').isChecked(), false, 'a tick can be taken back');
+
+    // The hours of the head agree with each other.
+    await t.go('#m-p1m2-steps');
+    t.ok((await page.locator('.head .meta').innerText()).includes('14 घंटे बाक़ी'), `an untouched module has its own hours left: ${await page.locator('.head .meta').innerText()}`);
+
+    // The quiz step leads to the quiz.
+    const quiz = index.modules.p1m2.steps.find((s) => s[3] === 'quiz')[0];
+    await st(quiz).locator('.step-t').click();
+    await st(quiz).getByRole('link', { name: 'Quiz खोलिए' }).click();
+    await page.locator('.quiz-intro').waitFor();
+    t.ok(/#m-p1m2-quiz$/.test(page.url()), 'the quiz step has a way to the quiz');
+
+    // What counts as right is seen after the work (X6).
+    const m = course('p1m4');
+    await t.go('#m-p1m4-rebuild');
+    const pass = plain(m.checkpoint.pass).slice(0, 60);
+    t.ok(!(await visible(page)).includes(pass), 'the text on passing is not in sight before the work');
+    await page.locator('summary', { hasText: 'काम के बाद मिलाइए: पास कब माना जाए' }).click();
+    t.ok((await visible(page)).includes(pass), 'a click shows it');
+    await t.go('#m-p1m4-math');
+    t.eq(await page.evaluate(() => getComputedStyle(document.querySelector('.concept')).borderTopWidth), '4px', 'the first part carries the thick bar (V10)');
+    t.eq(await page.evaluate(() => ['.codewrap pre', '.md :not(pre) > code'].map((x) => getComputedStyle(document.querySelector(x)).fontVariantLigatures)), ['none', 'none'], 'code is drawn as it is typed, >= as two signs (X13)');
+    const answer = page.locator('.concept').first().locator('.note.info');
+    t.eq(await answer.isVisible(), false, 'nor is the answer of a hand task');
+    const show = page.locator('.concept').first().locator('button[aria-expanded]');
+    await show.focus();
+    await page.keyboard.press('Enter');
+    t.ok(await answer.isVisible(), 'a press shows it');
+    t.eq(await show.getAttribute('aria-expanded'), 'true', 'and the button says so');
+  },
+};
+
+const phone = {
+  name: 'module-phone',
+  viewport: { width: 400, height: 800 },
+  async run(page, t) {
+    // One row of tabs that scrolls sideways (V33).
+    const strip = () => page.evaluate(() => {
+      const nav = document.querySelector('.mtabs');
+      const on = nav.querySelector('[aria-current="true"]').getBoundingClientRect();
+      const box = nav.getBoundingClientRect();
+      return { height: box.height, inside: on.left >= box.left - 1 && on.right <= Math.min(box.right, innerWidth) + 1, page: document.documentElement.scrollWidth - innerWidth };
+    });
+    for (const tab of ['about', 'steps', 'concepts', 'math', 'quiz', 'cards', 'rebuild', 'tutor']) {
+      await t.go('#m-p1m4-' + tab);
+      const s = await strip();
+      t.ok(s.height < 60, `${tab}: the tabs are one row (${s.height}px)`);
+      t.ok(s.inside, `${tab}: the current tab is in sight`);
+      t.eq(s.page, 0, `${tab}: the page does not scroll sideways`);
+    }
+    await t.shot('module-phone');
+  },
+};
+
+const labs = {
+  name: 'module-lab',
+  async run(page, t) {
+    // The `ready` flag of the index reaches the opener, and closing stops the lab (X28).
+    const frames = () => page.evaluate(() => new Promise((done) => { const n = window.__frames; setTimeout(() => done(window.__frames - n), 300); }));
+    const work = async (where, scope) => {
+      const button = scope.locator('.lab-open > button');
+      await button.click();
+      await scope.locator('.lab').locator('canvas, table, input').first().waitFor();
+      t.eq(await scope.locator('.lab').count(), 1, `${where}: the lab mounts`);
+      t.ok(!(await scope.innerText()).includes('अभी तैयार नहीं'), `${where}: a lab that is built is not called unfinished`);
+      t.eq(await button.innerText(), 'Lab बंद कीजिए', `${where}: the button closes it`);
+      const play = scope.locator('.lab button').first();
+      await play.click();
+      t.ok(await frames() > 0, `${where}: the lab is at work`);
+      await button.click();
+      t.eq(await scope.locator('.lab').count(), 0, `${where}: closing removes the lab`);
+      t.eq(await frames(), 0, `${where}: and stops it`);
+    };
+    await page.addInitScript(() => {
+      window.__frames = 0;
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn) => { window.__frames++; return raf(fn); };
+    });
+    await t.go('#m-p0m1-steps');
+    await page.waitForTimeout(400);
+    await work('step', page.locator('#st-s1'));
+    await t.go('#m-p0m1-concepts');
+    await work('concept', page.locator('#c-c1'));
+
+    // Leaving the tab stops a lab that is still open.
+    await page.locator('#c-c1 .lab-open > button').click();
+    await page.locator('#c-c1 .lab canvas, #c-c1 .lab table, #c-c1 .lab input').first().waitFor();
+    await page.locator('#c-c1 .lab button').first().click();
+    await t.go('#m-p0m1-about');
+    t.eq(await frames(), 0, 'leaving the tab stops an open lab');
+  },
+};
+
+const work = {
+  name: 'module-work',
+  state: {
+    // A card that was due three days ago, and a first rebuild done ten days ago.
+    [DOC + 'srs-p0m1']: { u: 1, on: { u: 1, v: 1 }, cards: { [index.modules.p0m1.cardIds[0]]: { u: 1, s: 5, d: 5, last: 20802, due: 20807, ivl: 5, reps: 1, lapses: 0 } } },
+    [DOC + 'prog-p0m1']: { u: 1, steps: Object.fromEntries(index.modules.p0m1.steps.filter((s) => s[1] === 3).map((s) => [s[0], { u: 1, d: 1, t: 1, day: '2026-12-13' }])) },
+  },
+  viewport: { width: 390, height: 844 },
+  async run(page, t) {
+    await page.clock.setFixedTime(new Date(2026, 11, 23, 10, 0));
+    const toast = () => page.locator('#toasts .toast').last().innerText();
+
+    // Cards: the focus stays on the button (V27).
+    await t.go('#m-p1m1-cards');
+    await page.locator('#mc-on').focus();
+    await page.keyboard.press('Enter');
+    t.eq([await focused(page), await page.locator('#mc-on').getAttribute('aria-pressed')], ['mc-on', 'true'], 'after the cards are switched on the focus is on the same button');
+
+    // Own cards: 600 characters a side; a delete is asked for.
+    await page.fill('#oc-front', 'क'.repeat(700));
+    await page.fill('#oc-back', 'ख'.repeat(700));
+    await page.locator('#oc-save').click();
+    let mine = Object.values((await t.store('own-cards-2026-12')).cards);
+    t.eq(mine.map((c) => [c.front.length, c.back.length]), [[600, 600]], 'each side of an own card is cut at 600');
+    t.eq(await page.locator('#oc-front').getAttribute('maxlength'), '600', 'and the box takes no more');
+    t.eq([await page.inputValue('#oc-front'), await focused(page)], ['', 'oc-save'], 'the boxes are empty and the focus is on the button');
+    await press(page.locator('.cardlist li').last(), 'हटाइए');
+    await page.click('#cd-no');
+    t.eq(await page.locator('.cardlist').count(), 2, 'a no keeps the card');
+    await press(page.locator('.cardlist li').last(), 'हटाइए');
+    await page.click('#cd-ok');
+    await page.waitForFunction(() => document.querySelectorAll('.cardlist').length === 1);
+    t.eq(await focused(page), 'oc-h', 'after a delete the focus is on the heading of the list');
+    mine = Object.values((await t.store('own-cards-2026-12')).cards);
+    t.eq(mine.map((c) => c.del), [1], 'and the card is gone');
+
+    // A rebuild before the schedule has started (V15, V1), with a note that is too long.
+    await t.go('#m-p1m1-rebuild');
+    await page.fill('#rb-note', 'न'.repeat(1200));
+    await page.locator('#rb-ok').click();
+    t.eq(await toast(), 'Rebuild दर्ज हुआ।', 'without a schedule the message promises no date');
+    t.eq([await page.inputValue('#rb-note'), await focused(page)], ['', 'rb-ok'], 'the note is empty and the focus is on the button');
+    t.eq(Object.values((await t.store('prog-p1m1')).rebuild).map((r) => r.note.length), [1000], 'the note is cut at 1,000');
+    await page.locator('#rb-no').click();
+    t.eq(await toast(), 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।', 'after a failed rebuild it says what to aim at');
+
+    // Eight days late (V32).
+    await t.go('#m-p0m1-cards');
+    const late = await page.locator('.cardlist li').first().innerText();
+    t.ok(late.endsWith('3 दिन से बाक़ी') && !late.includes('अगली बार'), `an overdue card says since when: ${late}`);
+    await t.go('#m-p0m1-rebuild');
+    t.ok((await visible(page)).includes('8 दिन से बाक़ी'), 'an overdue rebuild says since when');
+    await page.locator('#rb-ok').click();
+    t.eq(await toast(), 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।', 'with a schedule the message names the next one');
+    await page.locator('#cp-pass').focus();
+    await page.keyboard.press('Enter');
+    t.eq([await focused(page), (await t.store('prog-p0m1')).checkpoint.pass], ['cp-pass', 1], 'the checkpoint button keeps the focus');
+
+    // A change from elsewhere while the note is being typed is drawn when the box is left.
+    await page.locator('#rb-note').pressSequentially('अटके');
+    await page.evaluate(() => import('./js/course.js').then((c) => c.addRebuild('p0m1', false, 'दूसरे tab से')));
+    t.eq(await page.locator('.attempts').getByText('दूसरे tab से').count(), 0, 'the page is not redrawn under the fingers');
+    await page.locator('#rb-note').blur();
+    await page.locator('.attempts').getByText('दूसरे tab से').waitFor();
+    t.eq(await page.inputValue('#rb-note'), 'अटके', 'and the unsent note is still there');
+  },
+};
+
+// A step opened from Today starts with its title, not in the middle of its text (X31).
+const opened = [{ width: 390, height: 844 }, { width: 1280, height: 800 }].map((viewport) => ({
+  name: `module-open-step-${viewport.width}`,
+  viewport,
+  async run(page, t) {
+    const at = () => page.evaluate(() => {
+      const row = document.querySelector('.step[data-open="1"] .step-h').getBoundingClientRect();
+      const bar = getComputedStyle(document.querySelector('.topbar')).display === 'none' ? 0 : document.querySelector('.topbar').getBoundingClientRect().bottom;
+      return { step: document.querySelector('.step[data-open="1"]').id, inside: row.top >= bar && row.top < innerHeight - 200, top: row.top };
+    });
+    await t.go('#today');
+    const box = page.locator('.plan li', { has: page.locator('#td-p0m1-s1') });
+    await box.getByRole('link', { name: 'यह step खोलिए' }).click();
+    await page.locator('.step[data-open="1"]').waitFor();
+    await page.waitForTimeout(300);
+    const first = await at();
+    t.ok(first.step === 'st-s1' && first.inside, `the title of the step is on the screen (${JSON.stringify(first)})`);
+    await page.locator('#st-s5 .step-t').click();
+    await t.go('#today');
+    await t.go('#m-p0m1-steps');
+    await page.waitForTimeout(300);
+    const back = await at();
+    t.ok(back.inside, `and so is that of the step that was open when the learner comes back (${JSON.stringify(back)})`);
+  },
+}));
+
+module.exports = [address, phone, labs, work, ...opened];

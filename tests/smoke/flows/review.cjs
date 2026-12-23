@@ -27,8 +27,8 @@ async function pressTwice(page, sel, gap, nth) {
 }
 /** The stored state of a card that was last seen `ago` days ago and is due on day `due`. */
 const card = (day, ago, due) => ({ u: 1, s: 5, d: 5, last: dayNum(day) - ago, due: dayNum(due), ivl: 5, reps: 1, lapses: 0, first: dayNum(day) - ago });
-/** The rebuild steps of p1m1, all ticked on one day: that starts the four rebuild repeats. */
-const rebuilt = (day) => Object.fromEntries(M.steps.filter((s) => s[1] === 3).map((s) => [s[0], { u: 1, d: 1, t: 1, day }]));
+/** The rebuild steps of a module, all ticked on one day: that starts the four rebuild repeats. */
+const rebuilt = (day, id = 'p1m1') => Object.fromEntries(index.modules[id].steps.filter((s) => s[1] === 3).map((s) => [s[0], { u: 1, d: 1, t: 1, day }]));
 
 module.exports = [
   {
@@ -71,7 +71,7 @@ module.exports = [
       t.eq(act.map((a) => a.cards), [6], 'the repeated card is not counted twice');
 
       await page.reload();
-      await page.locator('.flash').getByText('आज के लिए कुछ बाकी नहीं है।').waitFor();
+      await page.locator('.flash').getByText('आज के लिए कुछ बाक़ी नहीं है।').waitFor();
       t.ok((await text(page, '.flash')).includes('कल'), 'with nothing due the page names the next day');
       await t.shot('review-nothing-due');
     },
@@ -89,8 +89,11 @@ module.exports = [
       t.eq(await page.evaluate(() => window.scrollY), 0, 'Space does not scroll the page as well');
       await page.keyboard.press('Control+3');
       t.eq(await count(page), '6', 'a browser shortcut is not a rating');
+      const want = await page.evaluate(() => import('./js/srs.js').then((m) => m.preview(null)));
       await page.keyboard.press('3');
       t.eq(await count(page), '5', '3 rates the card');
+      t.eq(Object.values((await t.store('srs-p1m1')).cards).map((c) => c.ivl), [want[3].ivl], 'with the rating of that key');
+      t.eq(new Set([1, 2, 3, 4].map((g) => want[g].ivl)).size, 4, 'which no other key would give');
       await page.keyboard.press('Enter');
       t.eq(await page.locator('.flash .back').count(), 1, 'Enter shows the answer');
       await page.keyboard.press('Tab');
@@ -98,8 +101,7 @@ module.exports = [
       await page.keyboard.press('Enter');
       t.eq(await count(page), '4', 'Enter on a rating rates once');
       t.eq(await page.locator('.flash .back').count(), 0, 'and does not open the next card as well');
-      const grades = Object.values((await t.store('srs-p1m1')).cards).map((c) => c.ivl);
-      t.eq(grades.length, 2, 'two cards are stored');
+      t.eq(Object.values((await t.store('srs-p1m1')).cards).map((c) => c.ivl), [want[3].ivl, want[1].ivl], 'two cards are stored, each with its own rating');
 
       // Space also leads through the second look.
       await page.keyboard.press('Space');
@@ -153,6 +155,9 @@ module.exports = [
     name: 'review-due',
     state: {
       [DOC + 'prog-p1m1']: { u: 1, steps: rebuilt('2026-12-19'), quiz: { 1: { u: 1, score: 7, total: 10, day: '2026-12-20', wrong: [] } } },
+      // Repeats at the edge of the list: a quiz in exactly 7 days, a rebuild in 8.
+      [DOC + 'prog-p0m2']: { u: 1, quiz: { 1: { u: 1, score: 7, total: 10, day: '2026-12-23', wrong: [] } } },
+      [DOC + 'prog-p0m1']: { u: 1, steps: rebuilt('2026-11-20', 'p0m1'), rebuild: { 1: { u: 1, ok: 1, note: '', day: '2026-11-22' }, 2: { u: 1, ok: 1, note: '', day: '2026-12-01' } } },
       [DOC + 'srs-p1m1']: { ...ON, cards: Object.fromEntries(M.cardIds.map((id, i) => [id, card('2026-12-23', 5, i ? '2026-12-26' : '2026-12-22')])) },
       [DOC + 'own-cards-2026-12']: { u: 1, cards: { a: { u: 1, front: 'Batch size क्या है?', back: 'एक बार में कितने नमूने।\nबड़ा हो तो memory ज़्यादा।', mod: '', del: 0 } } },
     },
@@ -162,10 +167,11 @@ module.exports = [
       await page.locator('#rv-show').waitFor();
       t.eq(await page.locator('.queues .big').allInnerTexts(), ['2', '1', '0'], 'cards, rebuilds and quizzes due today');
       const rows = await page.locator('.duelist li').allInnerTexts();
-      t.eq(rows.length, 2, 'one rebuild and one quiz are listed');
+      t.eq(rows.length, 3, 'what comes in the next 7 days is listed, a rebuild in 8 days is not');
+      t.ok(rows[2] && rows[2].includes('7 दिन बाद'), `the last one is a week away: ${rows[2]}`);
       t.ok(rows[0] && rows[0].includes('2 दिन से बाक़ी'), `an overdue rebuild says since when: ${rows[0]}`);
       t.ok(rows[1] && rows[1].includes('4 दिन बाद'), `a quiz of the coming week says when: ${rows[1]}`);
-      t.eq(await page.locator('.duelist a').evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['#m-p1m1-rebuild', '#m-p1m1-quiz'], 'each leads to its tab');
+      t.eq(await page.locator('.duelist a').evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['#m-p1m1-rebuild', '#m-p1m1-quiz', '#m-p0m2-quiz'], 'each leads to its tab');
       t.ok((await front(page)) !== 'Batch size क्या है?', 'a card to repeat comes before a new one');
       await t.shot('review-due');
 
@@ -173,7 +179,10 @@ module.exports = [
       await page.evaluate(() => import('./js/course.js').then((c) => c.rateCard({ mid: 'p1m1', kid: 'k1', st: c.cardState('p1m1', 'k1') }, 3)));
       t.eq(await front(page), 'Batch size क्या है?', 'a card that is no longer due is passed over');
       await press(page, '#rv-show');
+      const promised = await text(page, '.rate button[data-g="3"] small');
       await press(page, '.rate button[data-g="3"]');
+      const { ivl } = (await t.store('own-cards-2026-12')).cards.a;
+      t.eq(await page.evaluate((n) => import('./js/core.js').then((c) => c.fmtIvl(n)), ivl), promised, 'the interval on the pressed button is the one that is stored');
       const end = await text(page, '#rv-end');
       t.ok(end.includes('1 card '), `one card: ${end}`);
       t.ok(!end.includes('1 पर'), `no "फिर से": ${end}`);
@@ -182,7 +191,7 @@ module.exports = [
 
       await page.reload();
       await page.locator('.flash').getByText('आज कोई card बाक़ी नहीं है।').waitFor(); // first the page says that cards are opening
-      t.ok(!(await text(page, '.flash')).includes('आज के लिए कुछ बाकी नहीं है'), 'a rebuild is due, so the page does not say that nothing is left');
+      t.ok(!(await text(page, '.flash')).includes('आज के लिए कुछ बाक़ी नहीं है'), 'a rebuild is due, so the page does not say that nothing is left');
     },
   },
   {
@@ -296,7 +305,7 @@ module.exports = [
       // From "nothing due", and without an event: a screen that only went dark sends none.
       for (let i = 0; i < 5; i++) { await page.keyboard.press('Space'); await page.keyboard.press('3'); }
       await page.reload();
-      await page.locator('.flash').getByText('आज के लिए कुछ बाकी नहीं है।').waitFor();
+      await page.locator('.flash').getByText('आज के लिए कुछ बाक़ी नहीं है।').waitFor();
       await page.clock.setFixedTime(new Date(2027, 0, 20, 8, 0));
       await page.clock.runFor(61000);
       await page.locator('#rv-show').waitFor();
@@ -313,7 +322,7 @@ module.exports = [
       await page.locator('#rv-retry').waitFor();
       const said = await text(page, '#main');
       t.ok(said.includes(M.title), `the page says which cards are missing: ${said}`);
-      t.ok(!said.includes('आज के लिए कुछ बाकी नहीं है'), 'and does not say that nothing is due');
+      t.ok(!said.includes('आज के लिए कुछ बाक़ी नहीं है'), 'and does not say that nothing is due');
       await t.shot('review-load-failed');
       await page.locator('#rv-retry').click();
       await page.waitForFunction(() => document.activeElement.id === 'rv-retry').catch(() => {});
@@ -322,6 +331,98 @@ module.exports = [
       await page.locator('#rv-retry').click();
       await page.locator('#rv-show').waitFor();
       t.eq(await page.locator('#rv-retry').count(), 0, 'the message is gone after a retry that worked');
+    },
+  },
+  ...[{ width: 390, height: 664 }, { width: 360, height: 640 }].map((viewport) => ({
+    // The height a phone browser leaves with its own bars on the screen: the first card can be answered at once.
+    name: `review-first-screen-${viewport.width}`,
+    state: { [DOC + 'srs-p1m1']: ON, [DOC + 'srs-p1m2']: ON },
+    viewport,
+    async run(page, t) {
+      const fits = () => page.evaluate(() => {
+        const b = document.querySelector('#rv-show, .rate').getBoundingClientRect();
+        return { room: Math.round(document.querySelector('.tabs-bottom').getBoundingClientRect().top - b.bottom), top: b.top > 0, scroll: scrollY };
+      });
+      await t.go('#review');
+      await page.locator('#rv-show').waitFor();
+      const f = await fits();
+      t.ok(f.room >= 0 && f.scroll === 0, `the button is above the bar without scrolling (${f.room}px to spare)`);
+      t.ok(await page.evaluate(() => document.querySelector('.flash .front').getBoundingClientRect().bottom <= document.querySelector('.flash .act').getBoundingClientRect().top), 'and the whole question is above the button');
+      await t.shot(`review-first-screen-${viewport.width}`);
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press('Space');
+        const r = await fits();
+        t.ok(r.room >= 0 && r.top, `card ${i + 1}: so are the ratings (${r.room}px)`);
+        await page.keyboard.press('3');
+      }
+    },
+  })),
+  {
+    name: 'review-own-link',
+    state: { [DOC + 'own-cards-2026-12']: { u: 1, cards: { a: { u: 1, front: 'https://example.com/' + 'lambaa'.repeat(30), back: 'https://example.com/' + 'jawaab'.repeat(30), mod: '', del: 0 } } } },
+    viewport: { width: 320, height: 640 },
+    async run(page, t) {
+      const over = () => page.evaluate(() => [document.documentElement, document.querySelector('.flash .card')].map((x) => x.scrollWidth - x.clientWidth));
+      await t.go('#review');
+      await page.locator('#rv-show').waitFor();
+      t.eq(await over(), [0, 0], 'a pasted link on the front stays inside the card (R1)');
+      await page.keyboard.press('Space');
+      t.eq(await over(), [0, 0], 'and so does one on the back');
+      await t.shot('review-own-link');
+    },
+  },
+  {
+    // What a screen reader and a keyboard get while data changes elsewhere (R4, R5, R7, R8).
+    name: 'review-elsewhere',
+    state: {
+      [DOC + 'srs-p1m1']: { ...ON, cards: Object.fromEntries(M.cardIds.map((id, i) => [id, card('2026-12-23', 6, i ? '2027-01-20' : '2026-12-22')])) },
+      [DOC + 'own-cards-2026-12']: { u: 1, cards: Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, { u: 1, front: `सवाल ${id}`, back: `जवाब ${id}`, mod: '', del: 0 }])) },
+      [DOC + 'meta']: { u: 1, settings: { newCards: { u: 1, v: 3 } } },
+    },
+    async run(page, t) {
+      const course = (fn, arg) => page.evaluate(`import('./js/course.js').then((c) => (${fn})(c, ${JSON.stringify(arg)}))`);
+      const intervals = () => page.locator('.rate button small').allInnerTexts();
+      const active = () => page.evaluate(() => document.activeElement.dataset.g || document.activeElement.id || document.activeElement.className);
+      await page.clock.setFixedTime(new Date(2026, 11, 23, 10, 0));
+      await t.go('#review');
+      await page.locator('#rv-show').waitFor();
+
+      // R5: the button names the question.
+      const said = () => page.evaluate(() => document.getElementById(document.querySelector('#rv-show').getAttribute('aria-describedby')).innerText);
+      t.eq(await said(), await front(page), 'the button is described by the question');
+
+      // R8: a newer state of the card arrives while its answer is open.
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      const old = await intervals();
+      await page.evaluate(() => import('./js/store.js').then((s) => { s.change('srs-p1m1', (d) => { d.cards.k1 = { ...d.cards.k1, s: 60, last: d.cards.k1.last - 50 }; }); }));
+      const now = await intervals();
+      t.ok(String(now) !== String(old), `the intervals follow the newer state: ${old} to ${now}`);
+      t.eq(await page.locator('.flash .back').count(), 1, 'the answer is still open');
+      t.eq(await active(), '2', 'and the focus is on the same rating');
+      await page.keyboard.press('3');
+      const { ivl } = (await t.store('srs-p1m1')).cards.k1;
+      t.eq(await page.evaluate((n) => import('./js/core.js').then((c) => c.fmtIvl(n)), ivl), now[2], 'the rating gives the interval that was shown');
+      t.eq(await said(), await front(page), 'the next question is named too');
+
+      // R7: cards that go away before their second look.
+      for (let i = 0; i < 3; i++) { await page.keyboard.press('Space'); await page.keyboard.press('1'); }
+      t.eq(await front(page), 'सवाल a', 'the second look starts');
+      await course('(c, id) => c.deleteOwnCard(id)', 'b');
+      await page.keyboard.press('Space');
+      t.eq(await front(page), 'सवाल c', 'a card deleted in another tab is not shown again');
+      await course('(c, id) => c.deleteOwnCard(id)', 'c');
+      t.eq(await page.locator('#rv-end').count(), 1, 'nor does one stay that is deleted while it is shown');
+
+      // R4: the summary is drawn again only when a number on it changes.
+      await page.evaluate(() => { document.querySelector('#rv-back').focus(); document.querySelector('#rv-end').dataset.old = '1'; });
+      await course('(c) => c.setStep("p0m1", "s1", true)');
+      t.eq([await active(), await page.locator('#rv-end').getAttribute('data-old')], ['rv-back', '1'], 'a change that is not about it leaves the summary alone');
+      t.eq(await page.locator('#rv-more').count(), 1, 'one new card is left');
+      await course('(c) => c.setSettings({ newCards: 0 })');
+      t.eq(await page.locator('#rv-more').count(), 0, 'a number that changes is drawn');
+      t.eq([await active(), await page.locator('#rv-end').getAttribute('data-old')], ['rv-back', null], 'and the focus is on the same link of the new summary');
     },
   },
 ];

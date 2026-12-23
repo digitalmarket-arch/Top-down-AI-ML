@@ -1,9 +1,10 @@
 // Revision: today's cards one at a time, then the rebuilds and quizzes that come back this week.
-import { h, clear, bus, debounce, dayKey, dayNum, numDay, addDays, fmtDate, fmtIvl, relDay } from '../core.js';
+import { h, clear, bus, debounce, dayKey, dayNum, numDay, addDays, fmtDate, fmtIvl, relDay, dueLabel } from '../core.js';
 import { settings, order, mod, loadModule, progress, activity, cardsOn, cardState, ownCards, cardCounts, buildQueue, rateCard, dueDay, dueWork } from '../course.js';
 import { uiGet } from '../store.js';
 import { preview } from '../srs.js';
 import { inline } from '../md.js';
+import { keepFocus } from '../ui/redraw.js';
 
 const RATE = [[1, 'फिर से'], [2, 'मुश्किल'], [3, 'ठीक'], [4, 'आसान']];
 const SHORT_DAY = 10; // cards in one session on a short day, as Today promises
@@ -11,7 +12,6 @@ const AHEAD = 7;      // days of coming rebuilds and quizzes that are listed
 const TWICE = 400;    // ms: a second press this soon belongs to a double click
 
 const onDay = (key) => `${relDay(key)}, ${fmtDate(key)} को`;
-const dueText = (key, today) => (key < today ? `${dayNum(today) - dayNum(key)} दिन से बाक़ी` : relDay(key, today));
 const readyOn = () => order().filter((id) => mod(id).ready && cardsOn(id));
 
 /** The stored state of a queue item now, or undefined when the card was deleted or switched off meanwhile. */
@@ -51,6 +51,7 @@ export function review(el) {
   let mode = 'load';
   let queue = [], again = [], card = null;
   let total = 0, done = 0, missed = 0;
+  let drawn = ''; // what the open card or the summary was drawn from: a change that is not about it draws nothing
   let run = 0; // number of the latest start(): an older one that is still loading must not draw
 
   // ---------- head counts and repeats ----------
@@ -74,7 +75,7 @@ export function review(el) {
       ...w.quizzes.map((q) => ({ ...q, what: 'एक हफ़्ते बाद का quiz', tab: 'quiz', open: 'Quiz खोलिए' }))]
       .filter((x) => x.due <= addDays(today, AHEAD)).sort((a, b) => a.due.localeCompare(b.due));
     clear(dues).append(...(rows.length ? rows.map((x) => h('li', null,
-      h('div', null, h('b', { text: mod(x.mid).title }), h('div', { class: 'small muted', text: `${x.what}: ${dueText(x.due, today)}` })),
+      h('div', null, h('b', { text: mod(x.mid).title }), h('div', { class: 'small muted', text: `${x.what}: ${dueLabel(x.due, today)}` })),
       h('a', { class: 'btn small', href: `#m-${x.mid}-${x.tab}`, text: x.open })))
       : [h('li', { class: 'muted', text: `अगले ${AHEAD} दिन में कोई rebuild या quiz नहीं है।` })]));
   };
@@ -107,12 +108,16 @@ export function review(el) {
     const today = dayNum(dayKey());
     const next = mode === 'back' ? preview(st, isNew ? 0 : Math.max(0, today - st.last)) : null;
     // Course text has code and maths in it; what the learner typed is shown as typed.
-    const side = (cls, text) => (card.own ? h('div', { class: cls, tabindex: '-1', style: { 'white-space': 'pre-line' }, text }) : inline(text, h('div', { class: cls, tabindex: '-1' })));
+    const side = (cls, id, text) => (card.own ? h('div', { class: cls, id, tabindex: '-1', style: { 'white-space': 'pre-line' }, text }) : inline(text, h('div', { class: cls, id, tabindex: '-1' })));
+    drawn = JSON.stringify(st);
+    // After a rating the focus is on this button: a screen reader then says the new question with it.
+    const showBtn = button('rv-show', 'जवाब दिखाइए', reveal);
+    showBtn.setAttribute('aria-describedby', 'rv-q');
     show([
       h('div', { class: 'prog' }, h('span', { text: look ? `एक बार और: ${missed - again.length} / ${missed}` : `Card ${total - queue.length} / ${total}` }), h('span', { text: look ? '' : isNew ? 'नया card' : 'दोहराव' })),
-      h('div', { class: 'card' }, h('div', { class: 'from', text: card.from }), side('front', card.front), open ? side('back', card.back) : null),
-      next ? h('div', { class: 'rate', role: 'group', 'aria-label': 'कितना याद था' }, RATE.map(([g, name]) => h('button', { type: 'button', 'data-g': g, onclick: () => rate(g) }, name, h('small', { text: fmtIvl(next[g].ivl) }))))
-        : h('div', { class: 'row act' }, look ? button('rv-seen', 'देख लिया', seen) : button('rv-show', 'जवाब दिखाइए', reveal)),
+      h('div', { class: 'card' }, h('div', { class: 'from', text: card.from }), side('front', 'rv-q', card.front), open ? side('back', 'rv-a', card.back) : null),
+      next ? h('div', { class: 'rate', role: 'group', 'aria-label': 'कितना याद था' }, RATE.map(([g, name]) => h('button', { type: 'button', id: 'rv-g' + g, 'data-g': g, onclick: () => rate(g) }, name, h('small', { text: fmtIvl(next[g].ivl) }))))
+        : h('div', { class: 'row act' }, look ? button('rv-seen', 'देख लिया', seen) : showBtn),
       next ? h('p', { class: 'small muted hint', text: 'जितना याद था, ईमानदारी से वही चुनिए। Button पर लिखा समय बताता है कि यह card कब लौटेगा।' })
         : look ? null : h('p', { class: 'small muted hint keys', text: 'Keyboard से: Space जवाब दिखाता है, 1 से 4 तक के अंक rating देते हैं।' }),
     ], moved ? (open ? '.back' : '#rv-show') : '');
@@ -133,20 +138,27 @@ export function review(el) {
       card = queue.shift();
       if (waiting(card)) { mode = 'front'; drawCard(moved); return; }
     }
-    if (again.length) { card = again.shift(); mode = 'again'; drawCard(moved); return; }
+    while (again.length) {
+      card = again.shift();
+      if (stateNow(card) !== undefined) { mode = 'again'; drawCard(moved); return; } // else deleted or switched off meanwhile
+    }
     card = null;
     if (done) { mode = 'end'; drawEnd(moved); } else start(moved);
   }
 
-  const drawEnd = (moved) => {
+  const endNumbers = () => {
     const left = cardCounts().now;
-    const day = left ? '' : nextCardDay(); // a later day would tell the learner to stay away from the cards that are left
+    return { left, day: left ? '' : nextCardDay() }; // a later day would tell the learner to stay away from the cards that are left
+  };
+  const drawEnd = (moved) => {
+    const { left, day } = endNumbers();
+    drawn = JSON.stringify({ left, day });
     show([h('div', { class: 'card', id: 'rv-end', tabindex: '-1' },
       h('h2', { text: left ? 'यह session पूरा हुआ' : 'आज के cards पूरे हुए' }),
       h('p', { text: `आपने ${done} ${done === 1 ? 'card देखा' : 'cards देखे'}। ${missed ? `${missed} पर "फिर से" चुना।` : 'किसी पर "फिर से" नहीं चुना।'}` }),
       left ? h('p', { text: left === 1 ? '1 card अभी बाक़ी है। आज न हो पाए तो कल यहीं मिलेगा।' : `${left} cards अभी बाक़ी हैं। आज न हो पाएँ तो कल यहीं मिलेंगे।` }) : null,
       day ? h('p', { text: `अगले cards ${onDay(day)} आएँगे।` }) : null,
-      h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#today', text: 'आज के session पर लौटिए' }),
+      h('div', { class: 'row' }, h('a', { class: 'btn primary', id: 'rv-back', href: '#today', text: 'आज के session पर लौटिए' }),
         left ? button('rv-more', left === 1 ? 'बचा हुआ 1 card भी कीजिए' : `बचे हुए ${left} cards भी कीजिए`, () => start(true), 'btn') : null))],
     moved ? '#rv-end' : '');
   };
@@ -167,7 +179,7 @@ export function review(el) {
     if (w.rebuildsNow.length || w.quizzesNow.length) return [h('p', null, h('b', { text: 'आज कोई card बाक़ी नहीं है।' }), ' जो rebuild या quiz आज लौटा है, वह नीचे है।'), cardDay ? h('p', { text: `अगले cards ${onDay(cardDay)} आएँगे।` }) : null, off];
     const coming = [[cardDay, 'cards'], [w.rebuilds[0] && w.rebuilds[0].due, 'rebuild'], [w.quizzes[0] && w.quizzes[0].due, 'quiz']].filter(([d]) => d);
     const day = coming.map(([d]) => d).sort()[0];
-    return [h('p', null, h('b', { text: 'आज के लिए कुछ बाकी नहीं है।' })),
+    return [h('p', null, h('b', { text: 'आज के लिए कुछ बाक़ी नहीं है।' })),
       day ? h('p', { text: `अगली बारी ${onDay(day)}: ${coming.filter(([d]) => d === day).map(([, what]) => what).join(' और ')}।` }) : null, off];
   };
 
@@ -204,8 +216,13 @@ export function review(el) {
     if (id === '*') { start(); return; } // a backup was read in, or everything was erased
     if (!/^(srs-|own-cards-|meta$|prog-)/.test(id)) return;
     if (mode === 'load' || mode === 'empty') restart();
-    else if (mode === 'end') drawEnd();
-    else if ((mode === 'front' || mode === 'back') && !waiting(card)) nextCard(false);
+    else if (mode === 'end') {
+      if (drawn === JSON.stringify(endNumbers())) return;
+      const held = flash.contains(document.activeElement);
+      keepFocus(flash, drawEnd);
+      if (held && !flash.contains(document.activeElement)) flash.querySelector('#rv-end').focus({ preventScroll: true });
+    } else if (mode === 'again' ? stateNow(card) === undefined : (mode === 'front' || mode === 'back') && !waiting(card)) nextCard(flash.contains(document.activeElement));
+    else if ((mode === 'front' || mode === 'back') && drawn !== JSON.stringify(stateNow(card))) keepFocus(flash, drawCard); // the intervals follow the newer state
   };
   // The page can stay open for days, on a phone above all. A session that is under way goes on.
   let drawnOn = dayKey();

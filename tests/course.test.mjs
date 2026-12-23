@@ -376,6 +376,70 @@ await scenario('forecast: the learner\'s own repeats, and modules finished out o
   check.same(other.forecast().phases.p1, { weeks: 0, day: '2026-12-23' }, 'a phase with nothing left ends today');
 });
 
+await scenario('forecast: which repeat is waiting, when the quiz comes back, and the end of the course', async () => {
+  go('2026-12-23');
+  const { course: c } = await mini();
+  const daysTo = (x, minutes, from) => { const f = x.forecast({ ...x.settings(), minutes }); return x.order().map((id) => (real.Date.parse(f.mods[id].day) - real.Date.parse(from)) / DAY); };
+  // The last repeat brings no other one. Taken for the first, it would bring three more, and later dates.
+  go('2026-12-01'); doAll(c, 'a1');
+  for (const day of ['2026-12-03', '2026-12-10', '2027-01-09']) { go(day); c.addRebuild('a1', true); }
+  go('2027-04-09');
+  check.equal(c.rebuildDue('a1').round, 4, 'a1 waits for its fourth and last repeat');
+  check.same(daysTo(c, 45, '2027-04-09'), [0, 4, 9, 17, 25], 'the round of a waiting rebuild counts: a first repeat would give 0, 4, 10, 17 and 26');
+
+  // A quiz that is due on day 3 takes its minutes before a1 ends; one that is due on day 4 does not.
+  const waits = async (day) => { go(day); const w = (await mini()).course; w.addQuizAttempt('b1', { score: 1, total: 2 }); go('2026-12-23'); return daysTo(w, 30, '2026-12-23'); };
+  check.same([await waits('2026-12-19'), await waits('2026-12-20')], [[4, 17, 30, 45, 65], [3, 17, 30, 45, 65]], 'the due day of a waiting quiz counts');
+
+  // The last module of the course done, an earlier one open: the course ends with the open one.
+  go('2026-12-23');
+  const index = MINI();
+  index.order = ['a2', 'a1', 'b1', 'b2']; // b2 is last, and written
+  index.phases.pop();
+  const last = (await mini({ index })).course;
+  doAll(last, 'b2');
+  const f = last.forecast();
+  check.ok(f.mods.b2.day === '2026-12-23' && f.mods.b1.day > '2026-12-23', 'the last module is finished, the one before it is not');
+  check.same(f.end, f.mods.b1, 'the end of the course is the latest end of all modules');
+});
+
+await scenario('activity: a repeat rebuild and the delayed quiz count towards the minutes of the week', async () => {
+  go('2026-12-01');
+  const { course: c } = await mini();
+  const min = (day) => c.activity(day).min;
+  c.addRebuild('a1', true, ''); tick();
+  check.equal(min('2026-12-01'), 0, 'a rebuild logged before the schedule has started is the step itself, which counts when it is ticked');
+  doAll(c, 'a1');
+  check.equal(min('2026-12-01'), 60, 'the first pass: the minutes of its steps');
+  tick(); c.addRebuild('a1', true, ''); tick(); c.addQuizAttempt('a1', { score: 1, total: 2 });
+  check.equal(min('2026-12-01'), 60, 'on the day of the first pass the rebuild and the first quiz are not counted twice');
+  go('2026-12-03');
+  c.addRebuild('a1', false, 'stuck'); tick(); c.addRebuild('a1', true, '');
+  check.same(act(c.activity('2026-12-03')), { min: 15, steps: 0, cards: 0 }, 'a repeat counts its minutes, once a day, also when it did not work out');
+  check.equal(c.streak('2026-12-03'), 1, 'and makes the day a study day');
+  go('2026-12-05'); c.addQuizAttempt('a1', { score: 2, total: 2 });
+  check.equal(min('2026-12-05'), 0, 'a quiz taken again before its day is practice, not the repeat');
+  go('2026-12-08'); c.addQuizAttempt('a1', { score: 2, total: 2 }); tick(); c.addQuizAttempt('a1', { score: 2, total: 2 });
+  check.equal(min('2026-12-08'), 15, 'the delayed quiz counts 15 minutes, once');
+});
+
+await scenario('stepsDoneOn: what was ticked on a day, in learning order', async () => {
+  go('2026-12-01');
+  const { course: c } = await mini();
+  c.setStep('b1', 's1', true); tick(); c.setStep('a1', 's2', true);
+  go('2026-12-02'); c.setStep('a1', 's1', true);
+  check.same(c.stepsDoneOn('2026-12-01').map((s) => `${s.mid}:${s.sid}`), ['a1:s2', 'b1:s1'], 'only the steps of that day');
+  check.same(c.stepsDoneOn('2026-12-02'), [{ mid: 'a1', sid: 's1', stage: 0, minutes: 10, type: 'setup', title: 's1 title' }], 'in the shape of nextSteps');
+  c.setStep('a1', 's1', false);
+  check.same(c.stepsDoneOn('2026-12-02'), [], 'a tick taken back is not listed');
+});
+
+await scenario('words for a due day and for a span of time', async () => {
+  const { core } = await mini();
+  check.same(['2026-12-20', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'].map((d) => core.dueLabel(d, '2026-12-23')), ['3 दिन से बाक़ी', '1 दिन से बाक़ी', 'आज', 'कल', '5 दिन बाद'], '[V32] dueLabel: overdue, today, coming');
+  check.same([0.2, 1, 1.6, 6, 7, 40, 77, 79, 104, 208].map(core.fmtSpan), ['लगभग 1 हफ़्ता', 'लगभग 1 हफ़्ता', 'लगभग 2 हफ़्ते', 'लगभग 6 हफ़्ते', 'लगभग 2 महीने', 'लगभग 9 महीने', 'लगभग 18 महीने', 'लगभग 1.5 साल', 'लगभग 2 साल', 'लगभग 4 साल'], 'fmtSpan: one week is a हफ़्ता, two are हफ़्ते; months start at two, years at one and a half');
+});
+
 await scenario('forecast: whole days, exactly', async () => {
   go('2026-12-23');
   files.clear();

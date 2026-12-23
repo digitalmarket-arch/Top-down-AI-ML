@@ -1,12 +1,17 @@
 // One module: about, steps (the five stages), concepts, maths, quiz, cards, rebuild and checkpoint, tutor.
-import { h, clear, bus, icon, fmtMin, fmtHours, fmtDate, relDay, dayKey, toast, uid } from '../core.js';
-import { course, STAGES, KIND, STEP_TYPE, REBUILD_GAPS, mod, phaseOf, loadModule, loadResources, progress, stageProgress, stepDone, setStep, order,
+import { h, clear, bus, icon, fmtMin, fmtHours, fmtDate, dueLabel, dayKey, toast, uid } from '../core.js';
+import { course, STAGES, KIND, STEP_TYPE, REBUILD_GAPS, mod, phaseOf, loadModule, loadResources, progress, remaining, forecast, stageProgress, stepDone, setStep, order,
   cardsOn, setCardsOn, cardState, dueDay, ownCards, saveOwnCard, deleteOwnCard, rebuilds, addRebuild, rebuildDue, checkpoint, setCheckpoint } from '../course.js';
 import { uiGet, uiSet } from '../store.js';
 import { md, inline } from '../md.js';
 import { labOpener } from '../labs/kit.js';
+import { confirmDialog } from '../ui/dialog.js';
+import { keepFocus, redrawer } from '../ui/redraw.js';
+import { CARD_CAP, cardSide, cut } from './journal.js';
 import { renderQuiz } from './quiz.js';
 import { renderTutor } from './tutor.js';
+
+const NOTE_CAP = 1000; // characters of a rebuild note
 
 export const LANG = { hinglish: 'Hinglish', hindi: 'Hindi', english: 'English', 'hindi-dub': 'English, Hindi audio के साथ', multi: 'कई भाषाएँ' };
 
@@ -17,7 +22,18 @@ export function resRow(resId, part, label = 'Resource') {
   return h('div', { class: 'resrow' }, h('b', { text: label + ':' }), link, h('span', { class: 'chip', text: LANG[r.lang] || r.lang }), r.cost && r.cost !== 'free' ? h('span', { class: 'chip warn', text: r.cost === 'paid' ? 'Paid' : 'कुछ हिस्सा paid' }) : null,
     part ? h('span', { style: { 'flex-basis': '100%' } }, h('b', { text: 'कौन-सा हिस्सा: ' }), inline(part)) : null);
 }
+/** Put a step in view, its title first: a long step starts under the bars at the top, a short one stands in the middle. */
+const bringUp = (li) => li.scrollIntoView({ block: li.offsetHeight < window.innerHeight - 200 ? 'center' : 'start', behavior: 'instant' });
 const openerOf = (id) => { const l = course.index.labs.find((x) => x.id === id); return labOpener(id, l ? l.title : id, !!l && l.ready); };
+
+/** When the learner would reach a module at this pace, and when it would be finished. */
+function whenReached(id) {
+  const { mods } = forecast();
+  const today = dayKey();
+  const from = order().slice(0, order().indexOf(id)).map((x) => mods[x].day).reduce((a, d) => (d > a ? d : a), today);
+  return from === today ? 'आप यहाँ तक पहुँच चुके हैं। यह लिखा जाते ही आप इसे शुरू कर सकेंगे।'
+    : `आपकी अभी की रफ़्तार से आप यहाँ लगभग ${fmtDate(from)} को पहुँचेंगे और इसे लगभग ${fmtDate(mods[id].day)} तक पूरा करेंगे।`;
+}
 
 function pendingView(el, meta) {
   const terms = course.index.glossary.filter((g) => g.m === meta.id);
@@ -29,7 +45,8 @@ function pendingView(el, meta) {
       h('h1', { text: meta.title }),
       h('ul', { class: 'meta' }, h('li', null, h('b', { text: fmtHours(meta.hours) })), h('li', { text: KIND[meta.kind] }))),
     h('div', { class: 'pending-mod' },
-      h('p', null, h('b', { text: 'इस module का पूरा content अभी जुड़ रहा है।' }), ' नीचे इसका project और विषय दिए हैं; कदम, quiz और cards जल्द यहाँ होंगे।'),
+      h('p', null, h('b', { text: 'यह module अभी लिखा नहीं गया है।' }), ` इसके कदम, quiz और cards Phase ${ph.n} के साथ लिखे जाएँगे। तब तक नीचे देखिए कि इसमें क्या बनेगा और क्या सीखेंगे।`),
+      h('p', { text: whenReached(meta.id) }),
       h('h3', { class: 'sub', text: 'Project' }), h('p', { text: meta.project }),
       h('h3', { class: 'sub', text: 'इसमें ये concepts आएँगे' }),
       h('ul', { class: 'termlist' }, terms.map((t) => h('li', { class: 'chip', text: t.t }))),
@@ -52,13 +69,15 @@ export async function moduleView(el, route) {
   let tab = route.tab && TABS.some((t) => t[0] === route.tab) ? route.tab : uiGet('tab:' + id, pr0.done ? 'steps' : 'about');
   if (!TABS.some((t) => t[0] === tab)) tab = 'about';
   uiSet('tab:' + id, tab);
+  // A tab name the module does not have: the address is corrected (V29). It changes the hash, so the router draws again.
+  if (route.tab && route.tab !== tab) { location.replace(`#m-${id}-${tab}`); return null; }
 
   const head = h('div', { class: 'head', style: { '--p': String(pr0.p) } }, h('div', { class: 'fill' }),
     h('p', { class: 'crumb' }, h('a', { href: '#roadmap', text: `Phase ${ph.n}: ${ph.title}` }), h('span', { class: 'mono', text: id })),
     h('h1', { text: m.title }),
     h('p', { class: 'lede', text: m.tagline }),
     h('ul', { class: 'meta' }, h('li', null, h('b', { text: fmtHours(m.hours) })), h('li', { text: KIND[m.kind] }), h('li', { 'data-r': 'count' })));
-  const tabs = h('nav', { class: 'mtabs', 'aria-label': 'Module के हिस्से' }, TABS.map(([k, label, count]) => h('a', { href: `#m-${id}-${k}`, 'aria-current': String(k === tab) }, label, count ? h('span', { class: 'c', 'data-c': k, text: String(count()) }) : null)));
+  const tabs = h('nav', { class: 'mtabs', 'aria-label': 'Module के हिस्से' }, TABS.map(([k, label, count]) => h('a', { id: 'mt-' + k, href: `#m-${id}-${k}`, 'aria-current': String(k === tab) }, label, count ? h('span', { class: 'c', 'data-c': k, text: String(count()) }) : null)));
   const body = h('div', { class: 'mbody' });
   const page = h('div', { class: 'page' }, head, tabs, body);
   const stops = [];
@@ -66,7 +85,7 @@ export async function moduleView(el, route) {
   const refreshHead = () => {
     const pr = progress(id);
     head.style.setProperty('--p', String(pr.p));
-    head.querySelector('[data-r="count"]').textContent = pr.status === 'done' ? 'सारे steps पूरे' : `${pr.done}/${pr.total} steps, ${fmtMin(pr.minTotal - pr.minDone)} बाक़ी`;
+    head.querySelector('[data-r="count"]').textContent = pr.status === 'done' ? 'सारे steps पूरे' : `${pr.done}/${pr.total} steps, ${fmtMin(Math.round(remaining(id)))} बाक़ी`;
     const c = tabs.querySelector('[data-c="steps"]');
     if (c) c.textContent = `${pr.done}/${pr.total}`;
   };
@@ -100,9 +119,9 @@ export async function moduleView(el, route) {
   // ---------- steps ----------
   const steps = () => {
     const openId = uiGet('open:' + id, '');
-    let firstUndone = '';
-    for (const st of m.stages) for (const s of st.steps) if (!firstUndone && !stepDone(id, s.id)) firstUndone = s.id;
-    const toOpen = openId && m.stages.some((st) => st.steps.some((s) => s.id === openId)) ? openId : firstUndone;
+    const all = m.stages.flatMap((x) => x.steps);
+    const toOpen = all.some((s) => s.id === openId) ? openId : (all.find((s) => !stepDone(id, s.id)) || {}).id;
+    const last = all[all.length - 1];
     const counters = [];
     m.stages.forEach((st, si) => {
       const info = STAGES[si];
@@ -117,9 +136,16 @@ export async function moduleView(el, route) {
           if (filled) return;
           filled = true;
           if (s.res) bodyEl.append(resRow(s.res, s.part));
-          bodyEl.append(md(s.detail));
+          const detail = md(s.detail);
+          const when = [...detail.children].reverse().find((p) => /^हो गया जब/.test(p.textContent));
+          if (when) when.classList.add('when');
+          bodyEl.append(detail);
           if (s.lab) { const lo = openerOf(s.lab); stops.push(lo.stop); bodyEl.append(lo); }
           if (s.tip) bodyEl.append(h('div', { class: 'note tip' }, h('b', { text: 'Tip: ' }), inline(s.tip)));
+          const goes = s.type === 'quiz' ? ['quiz', 'Quiz खोलिए'] : s.type === 'review' && si === 4 ? ['cards', 'Cards खोलिए'] : null;
+          bodyEl.append(h('div', { class: 'row step-end' },
+            goes ? h('a', { class: 'btn small', href: `#m-${id}-${goes[0]}`, text: goes[1] }) : null,
+            h('button', { class: 'btn small finish', type: 'button', text: s === last ? 'हो गया' : 'हो गया, अगला step', onclick: finish })));
         };
         const toggle = (force) => {
           const open = force === undefined ? li.dataset.open !== '1' : force;
@@ -128,19 +154,26 @@ export async function moduleView(el, route) {
           btn.setAttribute('aria-expanded', String(open));
           if (open) { fill(); uiSet('open:' + id, s.id); }
         };
-        const cb = h('input', { type: 'checkbox', class: 'check', id: `cb-${id}-${s.id}`, checked: stepDone(id, s.id), 'aria-label': `${s.title}: हो गया`, onchange: (e) => {
-          setStep(id, s.id, e.target.checked);
-          if (e.target.checked) {
-            const all = m.stages.flatMap((x) => x.steps);
-            const nxt = all.slice(all.indexOf(s) + 1).find((x) => !stepDone(id, x.id));
-            toggle(false);
-            if (nxt) { const nli = body.querySelector(`#st-${nxt.id}`); if (nli && nli.dataset.open !== '1') nli.querySelector('.step-t').click(); }
-            else if (progress(id).status === 'done') toast('यह module पूरा हुआ।');
-          }
-        } });
+        /** Tick the step, close it and open the next one that is not done; returns that one's row. */
+        const complete = () => {
+          setStep(id, s.id, true);
+          const nxt = all.slice(all.indexOf(s) + 1).find((x) => !stepDone(id, x.id));
+          toggle(false);
+          const nli = nxt && body.querySelector(`#st-${nxt.id}`);
+          if (nli && nli.dataset.open !== '1') nli.querySelector('.step-t').click();
+          else if (!nxt && progress(id).status === 'done') toast('यह module पूरा हुआ।');
+          return nli;
+        };
+        // From the end of a long step: the next title is far from here, so the view and the focus go there.
+        const finish = () => {
+          const row = complete() || li;
+          row.querySelector('.step-t').focus({ preventScroll: true });
+          bringUp(row);
+        };
+        const cb = h('input', { type: 'checkbox', class: 'check', id: `cb-${id}-${s.id}`, checked: stepDone(id, s.id), 'aria-label': `${s.title}: हो गया`, onchange: (e) => { if (e.target.checked) complete(); else setStep(id, s.id, false); } });
         const btn = h('button', { class: 'step-t', type: 'button', 'aria-expanded': 'false', 'aria-controls': `sb-${s.id}`, onclick: () => toggle() },
           h('b', { text: s.title }),
-          h('span', { class: 'm' }, h('span', { class: 'num', text: fmtMin(s.minutes) }), h('span', { text: STEP_TYPE[s.type] || s.type }), s.aiFree ? h('span', { class: 'aifree', text: 'बिना AI के' }) : null, s.lab ? h('span', { text: 'Lab' }) : null));
+          h('span', { class: 'm' }, h('span', { class: 'sid', text: s.id }), h('span', { class: 'num', text: fmtMin(s.minutes) }), h('span', { text: STEP_TYPE[s.type] || s.type }), s.aiFree ? h('span', { class: 'aifree', text: 'बिना AI के' }) : null, s.lab ? h('span', { text: 'Lab' }) : null));
         bodyEl.id = `sb-${s.id}`;
         li.append(h('div', { class: 'step-h' }, cb, btn, h('button', { class: 'step-x', type: 'button', 'aria-label': 'खोलिए या बंद कीजिए', tabindex: '-1', onclick: () => toggle() }, icon('down', 20))), bodyEl);
         list.append(li);
@@ -150,7 +183,7 @@ export async function moduleView(el, route) {
     });
     const refresh = () => { counters.forEach((f) => f()); for (const st of m.stages) for (const s of st.steps) { const li = body.querySelector(`#st-${s.id}`); if (li) { const d = stepDone(id, s.id); li.dataset.done = d ? '1' : '0'; const c = li.querySelector('.check'); if (c.checked !== d) c.checked = d; } } };
     refresh();
-    if (toOpen && uiGet('open:' + id, '') === toOpen && openId) requestAnimationFrame(() => { const li = body.querySelector(`#st-${toOpen}`); if (li) li.scrollIntoView({ block: 'center' }); });
+    if (toOpen && uiGet('open:' + id, '') === toOpen && openId) requestAnimationFrame(() => { const li = body.querySelector(`#st-${toOpen}`); if (li) bringUp(li); });
     return refresh;
   };
 
@@ -182,7 +215,7 @@ export async function moduleView(el, route) {
         md(x.explain),
         x.res ? resRow(x.res, x.part) : null,
         h('div', { class: 'note', style: { 'margin-top': '14px', 'max-width': '70ch' } }, h('b', { text: 'हाथ से कीजिए: ' }), md(x.handTask, 'md inl')),
-        h('p', { style: { margin: '12px 0' } }, h('button', { class: 'btn small', type: 'button', text: 'अपना हल लिख लिया, अब हल दिखाइए', onclick: (e) => { ans.hidden = !ans.hidden; e.currentTarget.textContent = ans.hidden ? 'हल दिखाइए' : 'हल छिपाइए'; } })),
+        h('p', { style: { margin: '12px 0' } }, h('button', { class: 'btn small', type: 'button', 'aria-expanded': 'false', text: 'अपना हल लिख लिया, अब हल दिखाइए', onclick: (e) => { ans.hidden = !ans.hidden; e.currentTarget.setAttribute('aria-expanded', String(!ans.hidden)); e.currentTarget.textContent = ans.hidden ? 'हल दिखाइए' : 'हल छिपाइए'; } })),
         ans));
     }
   };
@@ -192,30 +225,40 @@ export async function moduleView(el, route) {
     const on = cardsOn(id);
     const mine = ownCards().filter((c) => c.mod === id);
     const tdy = dayKey();
-    const front = h('textarea', { id: 'oc-front', rows: '2', placeholder: 'सवाल (एक ही बात पूछिए)', value: uiGet('draft:ocf:' + id, ''), oninput: (e) => uiSet('draft:ocf:' + id, e.target.value) });
-    const back = h('textarea', { id: 'oc-back', rows: '2', placeholder: 'जवाब (छोटा)', value: uiGet('draft:ocb:' + id, ''), oninput: (e) => uiSet('draft:ocb:' + id, e.target.value) });
+    const front = cardSide('front', 'oc-front', uiGet('draft:ocf:' + id, ''), (v) => uiSet('draft:ocf:' + id, v));
+    const back = cardSide('back', 'oc-back', uiGet('draft:ocb:' + id, ''), (v) => uiSet('draft:ocb:' + id, v));
+    const make = () => {
+      const [f, b] = [front, back].map((x) => cut(x.area.value.trim(), CARD_CAP));
+      if (!f || !b) { toast('सवाल और जवाब दोनों लिखिए।'); (f ? back : front).area.focus(); return; }
+      uiSet('draft:ocf:' + id, ''); uiSet('draft:ocb:' + id, '');
+      front.area.value = back.area.value = '';
+      saveOwnCard(uid(), f, b, id);
+      toast('Card बन गया; यह Revision में आएगा।');
+    };
+    const remove = async (c) => {
+      const yes = await confirmDialog({ title: 'यह card हटाएँ?', body: 'यह card Revision से भी हट जाएगा और वापस नहीं आएगा।', okLabel: 'हटा दीजिए', danger: true });
+      if (!yes) return;
+      deleteOwnCard(c.id);
+      const title = body.querySelector('#oc-h');
+      if (title) title.focus({ preventScroll: true });
+      toast('Card हटा दिया।');
+    };
     body.append(
       h('div', { class: 'row', style: { 'margin-bottom': '8px' } },
-        h('button', { class: 'btn' + (on ? '' : ' primary'), type: 'button', 'aria-pressed': String(on), text: on ? 'ये cards Revision में हैं (हटाने के लिए दबाइए)' : 'इन cards को Revision में जोड़िए', onclick: () => { setCardsOn(id, !on); toast(on ? 'इस module के cards Revision से हटा दिए।' : 'Cards जुड़ गए। रोज़ कुछ नए cards Revision में आएँगे।'); } }),
+        h('button', { class: 'btn' + (on ? '' : ' primary'), type: 'button', id: 'mc-on', 'aria-pressed': String(on), text: on ? 'ये cards Revision में हैं (हटाने के लिए दबाइए)' : 'इन cards को Revision में जोड़िए', onclick: () => { setCardsOn(id, !on); toast(on ? 'इस module के cards Revision से हटा दिए।' : 'Cards जुड़ गए। रोज़ कुछ नए cards Revision में आएँगे।'); } }),
         on ? h('a', { href: '#review', text: 'Revision खोलिए' }) : null),
       h('p', { class: 'small muted', style: { 'max-width': '68ch' }, text: 'Cards तभी जोड़िए जब आप यह module पढ़-समझ चुके हों: card याद दिलाने के लिए है, सिखाने के लिए नहीं। जोड़ने के बाद ये अपने-आप सही दिन पर लौटते रहेंगे।' }),
       h('ul', { class: 'cardlist' }, m.cards.map((k) => {
         const st = cardState(id, k.id);
-        return h('li', null, inline(k.front, h('span')), inline(k.back, h('span', { class: 'b' })), h('span', { class: 'small muted num', text: st && st.s ? `अगली बार: ${relDay(dueDay(st), tdy)}` : on ? 'नया' : '' }));
+        const day = st && st.s ? dueDay(st) : '';
+        return h('li', null, inline(k.front, h('span')), inline(k.back, h('span', { class: 'b' })), h('span', { class: 'small muted num', text: day ? `${day < tdy ? '' : 'अगली बार: '}${dueLabel(day, tdy)}` : on ? 'नया' : '' }));
       })),
-      h('section', { class: 'sec' }, h('h2', { text: 'अपने cards' }),
+      h('section', { class: 'sec' }, h('h2', { id: 'oc-h', tabindex: '-1', text: 'अपने cards' }),
         h('p', { class: 'muted', style: { 'max-width': '68ch' }, text: 'सबसे अच्छे cards वे होते हैं जो आप खुद बनाते हैं: जिस बात ने चौंकाया, या जहाँ ग़लती हुई। एक card में एक ही बात।' }),
-        mine.length ? h('ul', { class: 'cardlist' }, mine.map((c) => h('li', null, h('span', { text: c.front }), h('span', { class: 'b', text: c.back }), h('button', { class: 'btn small quiet', type: 'button', text: 'हटाइए', onclick: () => deleteOwnCard(c.id) })))) : null,
+        mine.length ? h('ul', { class: 'cardlist' }, mine.map((c) => h('li', null, h('span', { text: c.front }), h('span', { class: 'b', text: c.back }), h('button', { class: 'btn small quiet', type: 'button', id: 'oc-del-' + c.id, text: 'हटाइए', onclick: () => remove(c) })))) : null,
         h('div', { class: 'form', style: { 'margin-top': '14px' } },
-          h('label', { class: 'field', for: 'oc-front' }, h('span', { text: 'सामने' }), front),
-          h('label', { class: 'field', for: 'oc-back' }, h('span', { text: 'पीछे' }), back),
-          h('div', null, h('button', { class: 'btn', type: 'button', text: 'Card बनाइए', onclick: () => {
-            const f = front.value.trim(), b = back.value.trim();
-            if (!f || !b) { toast('सवाल और जवाब दोनों लिखिए।'); return; }
-            uiSet('draft:ocf:' + id, ''); uiSet('draft:ocb:' + id, '');
-            saveOwnCard(uid(), f, b, id);
-            toast('Card बन गया; यह Revision में आएगा।');
-          } })))));
+          front.els, back.els,
+          h('div', null, h('button', { class: 'btn', type: 'button', id: 'oc-save', text: 'Card बनाइए', onclick: make })))));
   };
 
   // ---------- rebuild + checkpoint ----------
@@ -224,26 +267,26 @@ export async function moduleView(el, route) {
     const due = rebuildDue(id);
     const cp = checkpoint(id);
     const tdy = dayKey();
-    const note = h('input', { type: 'text', id: 'rb-note', placeholder: 'कहाँ अटके, क्या देखना पड़ा (एक line)', value: uiGet('draft:rb:' + id, ''), oninput: (e) => uiSet('draft:rb:' + id, e.target.value) });
-    const add = (ok) => { const text = note.value.trim(); note.value = ''; uiSet('draft:rb:' + id, ''); addRebuild(id, ok, text); toast(!ok ? 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।' : rebuildDue(id) ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'Rebuild दर्ज हुआ।'); };
+    const note = h('input', { type: 'text', id: 'rb-note', maxlength: String(NOTE_CAP), placeholder: 'कहाँ अटके, क्या देखना पड़ा (एक line)', value: uiGet('draft:rb:' + id, ''), oninput: (e) => uiSet('draft:rb:' + id, e.target.value) });
+    const add = (ok) => { const text = cut(note.value.trim(), NOTE_CAP); note.value = ''; uiSet('draft:rb:' + id, ''); addRebuild(id, ok, text); toast(!ok ? 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।' : rebuildDue(id) ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'Rebuild दर्ज हुआ।'); };
     body.append(
       h('div', { class: 'overview' },
         h('div', null,
-          h('h3', { text: 'खाली notebook से' }), md(m.rebuild.task),
+          h('h3', { text: 'शून्य से दोबारा बनाइए' }), md(m.rebuild.task),
           h('h3', { style: { 'margin-top': '14px' }, text: 'शर्तें' }), h('ul', { class: 'outcomes' }, m.rebuild.criteria.map((c) => inline(c, h('li')))),
           h('p', { class: 'small muted', text: `समय: ${fmtMin(m.rebuild.minutes)}। AI की मदद नहीं।` })),
         h('div', { class: 'proj' },
           h('h3', { text: 'दोहराने का क्रम' }),
           h('p', { class: 'small', text: `पहली बार के बाद यही rebuild ${REBUILD_GAPS.join(', ')} दिन के फ़ासले पर चार बार और। हर बार कम देखना पड़े, यही लक्ष्य है।` }),
-          h('p', null, due ? h('b', { text: `अगला rebuild (${due.round}/4): ${relDay(due.due, tdy)}, ${fmtDate(due.due)}` }) : log.filter((r) => r.ok).length >= 4 ? h('b', { text: 'चारों repeats हो चुके हैं।' }) : h('span', { class: 'muted', text: 'क्रम तब शुरू होगा जब आप "खुद बनाओ" वाले steps पूरे कर लेंगे।' })),
+          h('p', null, due ? h('b', { text: `अगला rebuild (${due.round}/4): ${dueLabel(due.due, tdy)}, ${fmtDate(due.due)}` }) : log.filter((r) => r.ok).length >= 4 ? h('b', { text: 'चारों repeats हो चुके हैं।' }) : h('span', { class: 'muted', text: 'क्रम तब शुरू होगा जब आप "खुद बनाओ" वाले steps पूरे कर लेंगे।' })),
           h('div', { class: 'form' }, h('label', { class: 'field', for: 'rb-note' }, h('span', { text: 'आज का rebuild' }), note),
-            h('div', { class: 'row' }, h('button', { class: 'btn small primary', type: 'button', text: 'पूरा बन गया', onclick: () => add(true) }), h('button', { class: 'btn small', type: 'button', text: 'अटक गए', onclick: () => add(false) }))),
+            h('div', { class: 'row' }, h('button', { class: 'btn small primary', type: 'button', id: 'rb-ok', text: 'पूरा बन गया', onclick: () => add(true) }), h('button', { class: 'btn small', type: 'button', id: 'rb-no', text: 'अटक गए', onclick: () => add(false) }))),
           log.length ? h('ul', { class: 'attempts' }, log.slice().reverse().map((r) => h('li', { text: `${fmtDate(r.day)}: ${r.ok ? 'पूरा बना' : 'अटके'}${r.note ? ` (${r.note})` : ''}` }))) : null)),
       h('section', { class: 'sec' }, h('h2', { text: `Checkpoint: ${m.checkpoint.title}` }),
         h('ol', { class: 'md' }, m.checkpoint.tasks.map((t) => inline(t, h('li')))),
-        h('div', { class: 'note', style: { 'max-width': '70ch' } }, h('b', { text: 'पास कब: ' }), inline(m.checkpoint.pass)),
+        h('details', { class: 'pass' }, h('summary', { text: 'काम के बाद मिलाइए: पास कब माना जाए' }), inline(m.checkpoint.pass, h('p', { class: 'note' }))),
         h('div', { class: 'row', style: { 'margin-top': '14px' } },
-          h('button', { class: 'btn' + (cp && cp.pass ? '' : ' primary'), type: 'button', text: cp && cp.pass ? `पास, ${fmtDate(cp.day)} को (बदलने के लिए दबाइए)` : 'मैंने यह checkpoint पास किया', onclick: () => setCheckpoint(id, !(cp && cp.pass)) }),
+          h('button', { class: 'btn' + (cp && cp.pass ? '' : ' primary'), type: 'button', id: 'cp-pass', text: cp && cp.pass ? `पास, ${fmtDate(cp.day)} को (बदलने के लिए दबाइए)` : 'मैंने यह checkpoint पास किया', onclick: () => setCheckpoint(id, !(cp && cp.pass)) }),
           h('span', { class: 'small muted', text: 'ईमानदारी से: यह सिर्फ़ आपके अपने लिए है।' }))));
   };
 
@@ -262,7 +305,10 @@ export async function moduleView(el, route) {
     else if (tab === 'tutor') stops.push(renderTutor(body, m) || (() => {}));
   };
   drawTab();
-  clear(el).append(page);
+  keepFocus(el, () => clear(el).append(page));
+  // On a narrow screen the strip scrolls sideways: the current tab stands in its middle, so that both neighbours show.
+  const on = tabs.querySelector('[aria-current="true"]').getBoundingClientRect(), strip = tabs.getBoundingClientRect();
+  tabs.scrollLeft += on.left + on.width / 2 - strip.left - strip.width / 2;
   const named = tab === 'concepts' && route.at && body.querySelector(`#c-${route.at}`);
   if (named) {
     const title = named.querySelector('h3');
@@ -271,11 +317,12 @@ export async function moduleView(el, route) {
     named.scrollIntoView({ behavior: 'instant', block: 'start' });
   }
 
+  const redraw = redrawer(body, drawTab);
   const off = bus.on('data', (docId) => {
     if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && !docId.startsWith('own-cards-')) return;
     refreshHead();
     if (tab === 'steps' && refreshSteps) refreshSteps();
-    else if (tab === 'cards' || tab === 'rebuild') { const a = document.activeElement; if (a && body.contains(a) && /TEXTAREA|INPUT/.test(a.tagName) && a.type !== 'checkbox') return; drawTab(); }
+    else if (tab === 'cards' || tab === 'rebuild') redraw.ask();
   });
-  return () => { off(); while (stops.length) { try { stops.pop()(); } catch { /* ignore */ } } };
+  return () => { off(); redraw.stop(); while (stops.length) { try { stops.pop()(); } catch { /* ignore */ } } };
 }

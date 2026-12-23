@@ -191,6 +191,18 @@ export function nextSteps(budget, max = 4) {
   }
   return out;
 }
+/** The steps that were ticked on `day`, in learning order and in the shape of nextSteps. */
+export function stepsDoneOn(day) {
+  const out = [];
+  for (const mid of order()) {
+    const ticks = (peek('prog-' + mid) || {}).steps || {};
+    for (const s of mod(mid).steps || []) {
+      const r = ticks[s[0]];
+      if (r && r.d && r.day === day) out.push({ mid, sid: s[0], stage: s[1], minutes: s[2], type: s[3], title: s[4] });
+    }
+  }
+  return out;
+}
 export function currentModule() {
   const ids = order();
   let last = -1;
@@ -219,7 +231,10 @@ export function quizAttempts(mid) {
 }
 export function addQuizAttempt(mid, a) {
   const t = Date.now(); // the time of the attempt; `now` is only the stamp that orders changes
-  change('prog-' + mid, (d, now) => { (d.quiz ||= {})[t] = { u: now, day: dayKey(t), ...a }; });
+  const day = dayKey(t);
+  const waiting = quizDue(mid);
+  change('prog-' + mid, (d, now) => { (d.quiz ||= {})[t] = { u: now, day, ...a }; });
+  if (waiting && day >= waiting.due) logActivity(day, { min: QUIZ_REPEAT }); // the first attempt is a step of the module and counts there
 }
 export function explainDraft(mid, qid) { const p = peek('prog-' + mid); return (p && p.explain && p.explain[qid] && p.explain[qid].text) || ''; }
 export function setExplain(mid, qid, text) { change('prog-' + mid, (d, now) => { (d.explain ||= {})[qid] = { u: now, text }; }); }
@@ -229,7 +244,11 @@ export function rebuilds(mid) {
 }
 export function addRebuild(mid, ok, note) {
   const t = Date.now();
-  change('prog-' + mid, (d, now) => { (d.rebuild ||= {})[t] = { u: now, ok: ok ? 1 : 0, note: note || '', day: dayKey(t) }; });
+  const day = dayKey(t);
+  const first = firstRebuildDay(mid); // the first rebuild is a step of the module and counts there; a repeat counts once a day
+  const repeat = first && day > first && !rebuilds(mid).some((r) => r.day === day);
+  change('prog-' + mid, (d, now) => { (d.rebuild ||= {})[t] = { u: now, ok: ok ? 1 : 0, note: note || '', day }; });
+  if (repeat) logActivity(day, { min: rebuildMinutes(mid) });
 }
 export function checkpoint(mid) { const p = peek('prog-' + mid); return (p && p.checkpoint) || null; }
 export function setCheckpoint(mid, pass) { change('prog-' + mid, (d, now) => { d.checkpoint = { u: now, pass: pass ? 1 : 0, day: dayKey() }; }); }
