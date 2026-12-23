@@ -1,0 +1,723 @@
+{
+ "id": "p4m4",
+ "phase": "p4",
+ "title": "Tokenizer: Devanagari के लिए अपना BPE",
+ "tagline": "हर code point के 3 bytes से अपने tokens तक: Devanagari का अपना tokenizer।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p4m3"
+ ],
+ "outcomes": [
+  "किसी भी Devanagari text पर SentencePiece का BPE tokenizer (8,000 pieces) सही settings के साथ train कर सकेंगे, हर setting का कारण बता सकेंगे, और जाँच से दिखा सकेंगे कि वह text ज्यों का त्यों लौटाता है।",
+  "खाली notebook में byte-level BPE (get_stats, merge, training loop, decode, encode) लिख सकेंगे।",
+  "किसी शब्द के code points, UTF-8 bytes और अक्षर (grapheme clusters) गिनकर समझा सकेंगे कि तीनों गिनतियाँ अलग क्यों हैं, और text पर NFC कब और क्यों लगाना है।",
+  "अनदेखे text पर tokenizers की तुलना (vocabulary size, tokens प्रति 1,000 code points, round trip) करके अपने GPT के लिए tokenizer चुन सकेंगे, और बता सकेंगे कि GPT-2 का tokenizer Devanagari के लिए क्यों नहीं।"
+ ],
+ "why": "p4m1 से p4m3 तक आपके models नामों को code point दर code point पढ़ते थे: Devanagari नामों में हर मात्रा और हर हलन्त भी अलग token था। p4m6 और p4m7 का आपका GPT लाखों code points का Sanskrit या Hindi पढ़ेगा, और हर token उसकी सीमित खिड़की (context window) में जगह लेता है। Tokenizer तय करता है कि text कितने और कैसे टुकड़ों में बँटे; बुरा tokenizer चुनें तो वही model कम text देख पाता है और अपनी ताक़त अक्षर जोड़ने में लगाता है। p1m3 में आपने देखा था कि Python 'श्री' को 4 टुकड़े गिनता है, और वहाँ वादा था कि वही program यहाँ tokenizer की नींव बनेगा। आज आप Devanagari के लिए अपना tokenizer बनाएँगे, जो आपके GPT का tokenizer बनेगा।",
+ "project": {
+  "name": "Devanagari tokenizer: तीन तरीके, एक ईमानदार तुलना",
+  "brief": "आप Itihasa के Sanskrit श्लोकों को तीन तरह से tokens में बाँटेंगे: हर code point एक token (character-level), अपने हाथ से लिखा byte-level BPE (1,000 tokens की vocabulary), और SentencePiece का BPE (8,000 pieces)। फिर तीनों को उन श्लोकों पर परखेंगे जो किसी tokenizer ने training में नहीं देखे, और उसी कसौटी पर दो और को रखेंगे: p1m3 वाले `split_aksharas` से बना अक्षर-स्तर का tokenizer, और GPT-2 का tokenizer। SentencePiece वाला tokenizer p4m7 में आपके अपने GPT का tokenizer बनेगा।",
+  "deliverable": "Kaggle notebook `p4m4-tokenizer`, जो ऊपर से नीचे बिना error चलती है, और उसमें: (1) हाथ से लिखा byte-level BPE; (2) `sn8k.model` और `sn8k.vocab`, जो आपने अपने computer पर download करके रख ली हों; (3) dev के श्लोकों पर tokenizers की तालिका (code points, अक्षर, आपका BPE, SentencePiece, GPT-2): vocabulary size, tokens प्रति 1,000 code points, code points प्रति token, और कितनी lines ज्यों की त्यों नहीं लौटीं; (4) एक Markdown cell में आपके पाँच वाक्य कि तालिका क्या कहती है।",
+  "dataset": "[Itihasa](res:itihasa) (Apache-2.0): `train.sn.csv` से tokenizers सीखते हैं, `dev.sn.csv` सिर्फ़ परखने के लिए। दूसरे text के रूप में [Regional-TinyStories](res:regional-tinystories) की Hindi कहानियों का एक हिस्सा (licence पक्का नहीं; कुछ भी publish करने से पहले page पर खुद देखिए)। sanskritdocuments.org का text कभी नहीं: वह site AI/ML के लिए अपने text के इस्तेमाल की अनुमति नहीं देती।",
+  "compute": "Kaggle notebook, सिर्फ़ CPU (Accelerator `None`), Internet `On`। SentencePiece कुछ सेकंड में train होता है। हाथ वाला BPE 100,000 code points पर 744 merges में Kaggle के CPU पर एक से चार मिनट तक ले सकता है; अपनी notebook में समय नापिए।",
+  "stretch": "अक्षर-स्तर का BPE: bytes की जगह `split_aksharas` से निकले अक्षरों से शुरू कीजिए (हर अलग अक्षर को एक शुरुआती id दीजिए), ताकि कोई merge अक्षर जोड़ने में न जाए और कोई token अक्षर को बीच से न काटे। उतनी ही vocabulary पर इसे अपने byte-level BPE और SentencePiece से तुलना कीजिए, और dev के उन अक्षरों का क्या होगा जो training में नहीं थे, यह भी सोचिए। साथ में [Amit Shukla की किताब](res:amit-shukla-llm) का Devanagari tokenizer वाला हिस्सा पढ़िए; वह एक लेखक का draft है, इसलिए सहायक की तरह पढ़िए, मुख्य रास्ते की तरह नहीं।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "Kaggle notebook, Internet और Itihasa के पहले श्लोक",
+     "minutes": 15,
+     "detail": "Kaggle में **Create → New Notebook** से नई notebook बनाइए और ऊपर बाईं तरफ़ उसका नाम `p4m4-tokenizer` रखिए। दाईं तरफ़ **Session options** में **Accelerator** को `None` रहने दीजिए: इस पूरे module में GPU नहीं चाहिए, इसलिए हफ़्ते का GPU कोटा बचा रहेगा। **Internet** को `On` कीजिए; libraries और data internet से आएँगे।\n\nपहली cell में यह लिखकर चलाइए:\n\n```python\n# A: औज़ार\n!pip install -q -U sentencepiece tiktoken\nimport sys, sentencepiece, tiktoken, huggingface_hub\nprint('Python', sys.version.split()[0])\nprint('sentencepiece', sentencepiece.__version__, '| tiktoken', tiktoken.__version__,\n      '| huggingface_hub', huggingface_hub.__version__)\n```\n\n`!pip` वाली line दो libraries लाती है: `sentencepiece` (Google की tokenizer library) और `tiktoken` (OpenAI की library, जिसमें GPT-2 का tokenizer है)। चारों versions डायरी में लिख लीजिए।\n\nदूसरी cell data लाती है। इसे copy कर सकते हैं; हर line का मतलब नीचे है:\n\n```python\n# B: Itihasa के Sanskrit श्लोक\nfrom huggingface_hub import hf_hub_download\nimport pandas as pd\n\ntrain_path = hf_hub_download(repo_id='rahular/itihasa', filename='train.sn.csv', repo_type='dataset')\ndev_path = hf_hub_download(repo_id='rahular/itihasa', filename='dev.sn.csv', repo_type='dataset')\ndf = pd.read_csv(train_path, header=None, dtype=str, keep_default_na=False)\ndev_df = pd.read_csv(dev_path, header=None, dtype=str, keep_default_na=False)\nprint(df.shape, dev_df.shape)\nfor row in df.values[:3]:\n    print(list(row))\n```\n\n`hf_hub_download` Hugging Face से एक file उतारता है और बताता है कि वह कहाँ रखी गई (उसका path)। Itihasa में Ramayana और Mahabharata के लगभग 93,000 श्लोक हैं, Sanskrit और English अलग-अलग files में; `.sn.csv` वाली files Sanskrit की हैं। `train` से tokenizer सीखेगा। `dev` आप अलग रखेंगे, ताकि आख़िर में tokenizers को उन श्लोकों पर परखा जा सके जो उन्होंने कभी नहीं देखे। `header=None` कहता है कि पहली row को column का नाम मत मानो; हमें पक्का नहीं पता कि इस file की बनावट कैसी है, इसलिए पहले देखेंगे।\n\n**अब पढ़िए कि क्या छपा:**\n\n1. `shape` के दो numbers: rows और columns।\n2. पहली तीन rows, हर एक list के रूप में। क्या पहली row में श्लोक है, या कोई एक शब्द, जैसे किसी column का नाम? और श्लोक किस column में हैं (गिनती 0 से)?\n\nहो गया जब: versions, दोनों `shape` और तीन rows छप जाएँ, और डायरी में लिखा हो कि कितने columns हैं, श्लोक किस column में हैं, और पहली row श्लोक है या कोई नाम।",
+     "res": "itihasa",
+     "part": "Dataset का page, Files वाला हिस्सा: `train.sn.csv` और `dev.sn.csv`",
+     "tip": "`hf_hub_download` पर connection का error: **Internet** `On` है या नहीं देखिए (यह विकल्प phone verify होने के बाद ही दिखता है; p0m2)। File न मिलने का error (`EntryNotFoundError`) आए तो उसका नाम बदल गया है: नई cell में `from huggingface_hub import list_repo_files` और `print(list_repo_files('rahular/itihasa', repo_type='dataset'))` चलाकर असली नाम देखिए (दिसंबर 2026 तक files के नाम `train.sn.csv`, `dev.sn.csv` और `test.sn.csv` थे)। Dataset के page पर लिखा एक line वाला `load_dataset` शायद न चले: उसमें पुराने ढंग की loading script है, जिसे `datasets` library ने version 4.0 से चलाना बंद कर दिया। इसीलिए हम file सीधे उतार रहे हैं।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "पहला tokenizer, एक श्लोक, और GPT-2 से मुक़ाबला",
+     "minutes": 30,
+     "detail": "तीसरी cell श्लोकों की सूची और एक text file बनाती है:\n\n```python\n# C: श्लोकों की सूची और text file\nimport unicodedata\n\ndef is_deva(s):\n    return any('\\u0900' <= ch <= '\\u097f' for ch in s)\n\nCOL = 0      # श्लोक जिस column में हैं, उसका number (गिनती 0 से)\nlines = [unicodedata.normalize('NFC', s) for s in df[COL] if is_deva(s)]\ndev_lines = [unicodedata.normalize('NFC', s) for s in dev_df[COL] if is_deva(s)]\nwith open('sn_train.txt', 'w', encoding='utf-8') as f:\n    f.write('\\n'.join(lines))\nprint(len(lines), len(dev_lines), sum(len(s) for s in lines))\n```\n\n`COL` में वह number लिखिए जो आपने पिछले step में डायरी में लिखा था (एक ही column हो तो 0)। `is_deva` पूछता है कि string में कम से कम एक Devanagari चिह्न है या नहीं: Unicode में Devanagari का हिस्सा `'\\u0900'` से `'\\u097f'` तक है (p1m3 का chart)। इससे column का नाम, अगर वह पहली row में हो, और ख़ाली rows अपने-आप छूट जाती हैं। `unicodedata.normalize('NFC', s)` को आप NFC वाले step में खोलेंगे; अभी इतना कि यह एक ही दिखने वाले text की अलग-अलग लिखावटों को एक रूप में लाता है। आख़िरी line तीन numbers छापती है: training के श्लोक, dev के श्लोक, और training text के कुल code points।\n\nचौथी cell tokenizer बनाती है:\n\n```python\n# D: अपना SentencePiece tokenizer\nimport sentencepiece as spm\n\nspm.SentencePieceTrainer.train(\n    input='sn_train.txt', model_prefix='sn8k', vocab_size=8000, model_type='bpe',\n    character_coverage=1.0, normalization_rule_name='identity',\n    remove_extra_whitespaces=False, byte_fallback=True,\n    user_defined_symbols=['<|end|>', '<|user|>', '<|assistant|>', '\\n'])\nsp = spm.SentencePieceProcessor(model_file='sn8k.model')\n\nshlok = \"उद्यमेन हि सिध्यन्ति कार्याणि न मनोरथैः ।\\nन हि सुप्तस्य सिंहस्य प्रविशन्ति मुखे मृगाः ॥\"\nids = sp.encode(shlok)\nprint(len(shlok), 'code points ->', len(ids), 'tokens')\nprint(sp.encode(shlok, out_type=str))\n```\n\n`SentencePieceTrainer.train` इस text से 8,000 टुकड़ों (pieces) की सूची सीखता है। हर टुकड़ा एक [[Token]] है और पूरी सूची उसकी [[Vocabulary]]। बाक़ी settings अभी जैसी हैं वैसी लिखिए; हर एक का कारण आप 'SentencePiece के defaults का जाल' वाले step में देखेंगे। Training कुछ सेकंड लेती है। कुछ notebooks में नीचे लंबा log छपता है, कुछ में कुछ नहीं; `sn8k.vocab` के बारे में एक चेतावनी भी आ सकती है (वह `'\\n'` वाले piece की वजह से है), उसे छोड़ दीजिए। फिर दो files बनती हैं: `sn8k.model` (tokenizer) और `sn8k.vocab` (pieces की सूची, पढ़ने के लिए)।\n\nश्लोक वही है जिसके शब्द आपने p1m3 में गिने थे। **चलाने से पहले** डायरी में अंदाज़ा लिखिए: 87 code points के इस श्लोक के कितने tokens बनेंगे? फिर चलाइए। दूसरी छपी line हर token को text के रूप में दिखाती है; `▁` का मतलब है 'यहाँ एक space है'। SentencePiece text की शुरुआत में भी अपनी तरफ़ से एक space मानकर `▁` लगाता है और decode में उसे हटा देता है; इसलिए अकेले शब्द के आगे भी `▁` दिखेगा।\n\nपाँचवीं cell में वही श्लोक GPT-2 के tokenizer से। GPT-2 OpenAI का 2019 का model है, और उसका tokenizer ज़्यादातर English text पर सीखा गया था।\n\n```python\n# E: वही श्लोक GPT-2 के tokenizer से\nimport tiktoken\nenc = tiktoken.get_encoding('gpt2')\ngpt2_ids = enc.encode(shlok)\nprint(len(shlok), 'code points ->', len(gpt2_ids), 'GPT-2 tokens')\n```\n\n**चलाने से पहले** अंदाज़ा लिखिए: आपके tokenizer से ज़्यादा tokens या कम, और कितने गुना?\n\nहो गया जब: डायरी में श्लोक के code points, आपके tokenizer के tokens और GPT-2 के tokens, तीनों numbers हों, और उनके आगे आपके दोनों अंदाज़े।",
+     "res": "sentencepiece",
+     "part": "repo के `python` folder का README: `SentencePieceTrainer.train` और `SentencePieceProcessor`। आज खोलना ज़रूरी नहीं",
+     "tip": "File न मिलने का error: cell C चली है या नहीं, और `sn_train.txt` का नाम दोनों cells में एक जैसा है या नहीं, देखिए। `tiktoken` पर download का error आए तो Internet देखिए; फिर भी न चले तो `from transformers import AutoTokenizer`, `tok = AutoTokenizer.from_pretrained('gpt2')` और `print(len(tok(shlok)['input_ids']))` से गिनिए; यह वही tokenizer है। **ध्यान:** Kaggle में session की files (`sn8k.model` भी) session बंद होते ही मिट जाती हैं। घबराइए मत: cells A से D दोबारा चलाने पर tokenizer एक-दो मिनट में फिर बन जाता है। उसे हमेशा के लिए रखने का तरीका 'Licence, files और सबूत' वाले step में है।"
+    },
+    {
+     "id": "s3",
+     "type": "predict",
+     "title": "आपके tokenizer के अंदर: ids, pieces और round trip",
+     "minutes": 30,
+     "detail": "नया session है तो पहले cells A से D ऊपर से चलाइए (एक-दो मिनट)। Kaggle में notebook दोबारा खोलने के लिए बाईं तरफ़ **Code → Your Work** देखिए।\n\nTokenizer असल में दो चीज़ें है: pieces की एक सूची, जिसमें हर piece का एक number (id) है, और यह नियम कि नए text को इन pieces में कैसे काटा जाए। Model कभी text नहीं देखता; उसे सिर्फ़ ids मिलते हैं। p4m2 की [[Embedding table]] में हर id की एक row थी; आपके GPT में भी यही होगा, बस rows 8,000 होंगी।\n\nनई cell:\n\n```python\n# F: tokenizer के अंदर\nfor i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 262, 263, 264, 265]:\n    print(i, repr(sp.id_to_piece(i)))\nprint(sp.get_piece_size(), sp.piece_to_id('<|end|>'))\n```\n\nपढ़िए: 0 से 2 SentencePiece के अपने निशान हैं (`<unk>` यानी अनजाना चिह्न, `<s>` शुरुआत, `</s>` अंत)। 3 से 6 वे चार चिह्न हैं जो आपने `user_defined_symbols` में दिए थे। फिर `<0x00>` से `<0xFF>` तक 256 pieces: हर byte का अपना piece (byte क्या है, यह UTF-8 वाले step में खुलेगा)। सीखे हुए pieces इनके बाद शुरू होते हैं। आख़िरी line में पहला number vocabulary का आकार है, दूसरा `<|end|>` का id।\n\n**अंदाज़ा, फिर जाँच.** इन पाँच शब्दों में से हर एक के लिए डायरी में लिखिए कि वह एक token बनेगा या कई: `राम`, `धर्म`, `कुरुक्षेत्रे`, `युधिष्ठिर`, `चाय`। **लिख लेने के बाद** चलाइए:\n\n```python\nfor w in ['राम', 'धर्म', 'कुरुक्षेत्रे', 'युधिष्ठिर', 'चाय']:\n    print(w, sp.encode(w, out_type=str))\nprint(sp.decode(sp.encode(shlok)) == shlok)\nprint(sp.encode('Hello', out_type=str))\n```\n\nजो शब्द Ramayana और Mahabharata में बार-बार आते हैं, उनके पूरे या बड़े pieces बनते हैं; जो शब्द उनमें कम या कभी नहीं आते, वे छोटे टुकड़ों में बँटते हैं। `decode(encode(x)) == x` को **round trip** कहते हैं: text को ids में बदलकर वापस लाने पर ज्यों का त्यों मिलना। यह हर tokenizer की पहली जाँच है, और इस module में आप इसे बार-बार करेंगे। आख़िरी line में `Hello` देखिए: आपके Sanskrit text में Latin अक्षर नहीं थे या बहुत कम थे, इसलिए वह `<0x48>` जैसे byte pieces में बँट सकता है। Tokenizer अनजाने चिह्न को भी खोता नहीं, बस उसे महँगे में लिखता है।\n\nहो गया जब: पाँचों शब्दों के आगे 'अंदाज़ा' और 'असल' लिखे हों, round trip `True` छपे, और आप एक वाक्य में लिख सकें कि 263 से पहले के ids किस काम के हैं।",
+     "tip": "`NameError: name 'sp' is not defined` आए तो cell D इस session में नहीं चली है; ऊपर से चलाइए। अगर `Hello` के pieces में `<0x..>` न दिखें तो आपके text में Latin अक्षर भी हैं; यह भी ठीक है, बस डायरी में लिख लीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "watch",
+     "title": "Karpathy: LLMs की अजीब आदतों की जड़ tokenization में",
+     "minutes": 25,
+     "detail": "अब वह video जिस पर यह module टिका है: Andrej Karpathy का [Let's build the GPT Tokenizer](res:kz2h-tokenizer)। उनकी makemore series आप p4m1 से देख रहे हैं; यह video उसी series (Neural Networks: Zero to Hero) का हिस्सा है। आज सिर्फ़ शुरू के दो chapters: 'intro: Tokenization, GPT-2 paper, tokenization-related issues' और 'tokenization by example in a Web UI (tiktokenizer)'। Chapters के नाम video के description में हैं। 'strings in Python, Unicode code points' शुरू होते ही रुक जाइए; यह लगभग 15 मिनट है।\n\nVideo अंग्रेज़ी में है। Captions चालू रखिए, और web UI वाले हिस्से में बीच-बीच में रोककर screen पर रंगीन टुकड़े देखिए: हर रंग एक token है।\n\nदो सवालों के जवाब ढूँढिए:\n\n1. शुरुआत में वे LLMs की कौन-सी अजीब आदतें गिनाते हैं जिनकी जड़ tokenization में है? कोई तीन लिखिए।\n2. Web UI में English के अलावा एक और भाषा का उदाहरण आता है। उसके बारे में वे क्या कहते हैं, और क्यों?\n\nहो गया जब: दोनों सवालों के जवाब डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "शुरू से 'tokenization by example in a Web UI (tiktokenizer)' chapter के अंत तक",
+     "tip": "0.75x पर देखना हो तो देखिए; तब यह step 25 की जगह 30 मिनट लेगा। इस video का code English text पर है; Devanagari पर क्या बदलता है, वह आप हर video के बाद वाले step में अपनी notebook में देखेंगे।"
+    },
+    {
+     "id": "s5",
+     "type": "do",
+     "title": "GPT-2 की नज़र से Hindi: वही बात, कई गुना tokens",
+     "minutes": 25,
+     "detail": "**Video के सवालों का मिलान:** (1) जैसे: शब्दों की spelling बताने या उन्हें उल्टा लिखने में चूकना, English के अलावा भाषाओं में कमज़ोर होना, आसान गणित में भी ग़लती। (2) Korean: English पर सीखा tokenizer उसे छोटे-छोटे टुकड़ों में तोड़ता है, क्योंकि tokenizer के training text में वह भाषा कम थी; इसलिए वही बात ज़्यादा tokens लेती है।\n\nअब यही अपनी भाषा पर। `p4m4-tokenizer` खोलिए (नया session हो तो A से E तक चलाइए) और नई cell में:\n\n```python\n# G: GPT-2 की नज़र से Hindi और English\nsentences = ['Work is done by effort, not by wishes.',\n             'काम मेहनत से होते हैं, केवल चाहने से नहीं।',\n             'kaam mehnat se hote hain, keval chahne se nahin.']\nfor s in sentences:\n    print(len(s), len(enc.encode(s)), s)\n```\n\n**चलाने से पहले** हर वाक्य के आगे अपना अंदाज़ा लिखिए। छपी हर line में पहला number code points है, दूसरा GPT-2 के tokens। तीसरा वाक्य वही Hindi बात Roman लिपि में है।\n\nफिर एक अक्षर को खोलिए:\n\n```python\nprint(enc.encode('हि'))\nprint([enc.decode_single_token_bytes(t) for t in enc.encode('हि')])\n```\n\n'हि' में दो code points हैं। पहली line उसके tokens के ids दिखाती है, दूसरी हर token के पीछे के bytes (`b'...'` यानी bytes, और `\\xe0` जैसा हर निशान एक byte)। इसका पूरा मतलब UTF-8 वाले step में खुलेगा; अभी इतना देखिए कि GPT-2 के लिए 'ह' भी एक पूरी इकाई नहीं: वह Devanagari के लगभग हर code point को दो tokens में काटता है।\n\nआख़िर में OpenAI का बाद वाला एक tokenizer, जिसकी vocabulary लगभग 200,000 की है (नाम में यही 200k है):\n\n```python\no200k = tiktoken.get_encoding('o200k_base')\nprint(len(o200k.encode(shlok)), 'o200k_base tokens')\n```\n\nइसे GPT-2 के 146 और अपने tokenizer की गिनती के साथ लिखिए।\n\n**Agency के लिए मतलब:** जो AI सेवाएँ tokens के हिसाब से पैसे लेती हैं, और जिनकी सीमा भी tokens में होती है, वहाँ Hindi या Sanskrit का वही message English से कई गुना ज़्यादा tokens ले सकता है। कितना, यह हर model के अपने tokenizer पर निर्भर है। किसी client को ख़र्च का अनुमान देना हो तो उसी model के tokenizer से अपने असली text पर गिनिए।\n\nहो गया जब: तीनों वाक्यों के अंदाज़े और असल गिनती, 'हि' के चारों tokens के bytes, और श्लोक की तीन गिनतियाँ (GPT-2, `o200k_base`, आपका tokenizer) डायरी में हों।",
+     "tip": "Hindi वाक्य अपने हाथ से type करें तो गिनती कुछ अलग आ सकती है, जैसे जब नुक़्ते वाला कोई अक्षर दूसरे तरीके से लिखा गया हो। यह फ़र्क़ अपने-आप में सबक़ है; NFC वाले step में यही खुलेगा।"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "Video: Unicode, code points और UTF-8",
+     "minutes": 20,
+     "detail": "उसी video में अगले तीन chapters: 'strings in Python, Unicode code points', 'Unicode byte encodings, ASCII, UTF-8, UTF-16, UTF-32' और 'daydreaming: deleting tokenization'। 'Byte Pair Encoding (BPE) algorithm walkthrough' शुरू होते ही रुकिए। यह लगभग 9 मिनट है; रोककर लिखने के साथ 20।\n\nइनमें से पहली बात आप p1m3 में देख चुके हैं; ध्यान इस पर दीजिए कि Karpathy code points और bytes से आगे क्यों बढ़ते हैं।\n\nढूँढिए:\n\n1. Python की string असल में किसका क्रम है, और `ord` क्या लौटाता है?\n2. UTF-8, UTF-16 और UTF-32 में से वे UTF-8 क्यों चुनते हैं?\n3. Code points को सीधे vocabulary बना देने में उन्हें कौन-सी दिक़्क़तें दिखती हैं, और raw bytes को सीधे tokens बना देने में कौन-सी?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "'strings in Python, Unicode code points' से 'daydreaming: deleting tokenization' के अंत तक"
+    },
+    {
+     "id": "s7",
+     "type": "predict",
+     "title": "तीन गिनतियाँ: code points, bytes और अक्षर",
+     "minutes": 35,
+     "lab": "lab-tokenizer",
+     "detail": "**Video का मिलान:** (1) Unicode code points का; `ord` किसी चिह्न का code point, यानी उसका number, लौटाता है। (2) UTF-8 सबसे ज़्यादा इस्तेमाल होता है और English के हर अक्षर को 1 byte में रखता है, जबकि UTF-16 और UTF-32 English text में ढेर सारे ख़ाली (0 वाले) bytes भरते हैं। (3) Code points: vocabulary लगभग 150,000 की हो जाती, और Unicode में नए चिह्न जुड़ते रहते हैं। Raw bytes: vocabulary सिर्फ़ 256, पर sequences बहुत लंबी, जबकि model एक बार में सीमित tokens ही देख पाता है।\n\n**Lab (10 मिनट).** नीचे की lab खोलिए; p1m3 में आपने इसका ऊपर वाला हिस्सा देखा था। अब इसमें बारी-बारी से `कुरुक्षेत्रे`, `श्रीमद्भगवद्गीता` और `ॐ` लिखिए, और आख़िर में अपना नाम Devanagari में। हर बार तीनों गिनतियों (अक्षर, code points, bytes) का अंदाज़ा **पहले** लिखिए। देखिए कि कौन-सी गिनती हर बार सबसे बड़ी है, और किस शब्द का कौन-सा अक्षर सबसे ज़्यादा code points से बना है।\n\n**Notebook (20 मिनट).** नया session है तो पहले notebook में A से D चलाइए (श्लोक `shlok` cell D में है)। p1m3 में आपने `split_aksharas` लिखा था: वह function जो आँख की तरह अक्षर गिनता है। वहाँ वादा था कि वही program यहाँ tokenizer की नींव बनेगा; आज वह वादा पूरा होना शुरू होता है। अपनी GitHub repo की `p1m3-text-counter` से उसे copy कीजिए (यह आपका अपना code है), या यह भरा हुआ रूप लीजिए:\n\n```python\n# H: अक्षर, p1m3 वाला तरीका\nimport unicodedata\n\ndef split_aksharas(text):\n    aksharas = []\n    for ch in text:\n        is_mark = unicodedata.category(ch).startswith(\"M\")\n        after_halant = len(aksharas) > 0 and aksharas[-1].endswith(\"्\")\n        if len(aksharas) > 0 and (is_mark or (after_halant and ch.isalpha())):\n            aksharas[-1] = aksharas[-1] + ch\n        else:\n            aksharas.append(ch)\n    return aksharas\n```\n\n`regex` एक library है जो Python के अपने `re` से आगे जाती है; वह `tiktoken` के साथ आ चुकी है। उसका `\\X` Unicode के नियमों से एक grapheme cluster पकड़ता है, यानी वह जो आँख को एक अक्षर दिखता है।\n\n**चलाने से पहले** लिखिए: नीचे के छह शब्दों में से किस शब्द पर आपका function और `\\X` अलग जवाब देंगे, और क्यों?\n\n```python\nimport regex\nfor w in ['कि', 'श्री', 'क्षत्रिय', 'हिन्दी', 'वाक्', 'क्\\u200dष']:\n    print(w, len(w), split_aksharas(w), regex.findall(r'\\X', w))\n```\n\nयही function 'बड़ी तुलना' वाले step में एक अक्षर-स्तर के tokenizer की नींव बनेगा। आख़िरी शब्द में `\\u200d` भी है: एक चिह्न जो दिखता नहीं (p4m1 के नामों में भी था); उस पर NFC वाले step में लौटेंगे।\n\nफिर पूरे श्लोक पर:\n\n```python\nprint(len(shlok), len(split_aksharas(shlok)), len(regex.findall(r'\\X', shlok)))\n```\n\nहो गया जब: lab की गिनतियाँ अंदाज़ों के साथ लिखी हों, छहों शब्दों पर दोनों तरीकों के नतीजे आपके अंदाज़े से मिला लिए हों, और श्लोक के code points और अक्षर डायरी में हों। जो शब्द अलग निकला, उसकी वजह अपने शब्दों में लिखिए (संकेत: `unicodedata.category` से उस अदृश्य चिह्न की किस्म देखिए)।",
+     "tip": "`\\X` अगर `क्ष` को दो टुकड़ों में तोड़े तो आपकी `regex` पुरानी है: Unicode ने संयुक्ताक्षर वाला यह नियम 2023 में (version 15.1) बदला, और हर औज़ार एक साथ नहीं बदलता। Lab के ऊपर भी आपके browser के बारे में ऐसी ही सूचना दिख सकती है। श्लोक में spaces, newline और दंड भी 'अक्षर' गिने जाते हैं; इसलिए गिनती छंद वाली 32 नहीं आएगी।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "UTF-8 के अंदर: हर Devanagari code point के 3 bytes",
+     "minutes": 40,
+     "detail": "p1m3 में वादा था कि `utf-8` के अंदर क्या होता है, यह p4m4 में खुलेगा। आज वही।\n\nComputer की memory और files में सिर्फ़ bytes हैं: 0 से 255 तक के numbers। UTF-8 वह नियम है जो हर code point को 1 से 4 bytes में लिखता है:\n\n- U+0000 से U+007F (English के अक्षर, अंक, space, newline): 1 byte\n- U+0080 से U+07FF: 2 bytes\n- U+0800 से U+FFFF (Devanagari यहीं है): 3 bytes\n- इससे ऊपर (जैसे emoji): 4 bytes\n\nनया session है तो A से D चलाइए। फिर नई cell:\n\n```python\n# I: UTF-8 के अंदर\nfor ch in ['A', 'क', 'ि', '।', '\\u200d', '\\U0001F642']:\n    b = ch.encode('utf-8')\n    print(repr(ch), hex(ord(ch)), len(b), b.hex(' '), list(b))\n```\n\n**चलाने से पहले** हर चिह्न के आगे लिखिए कि उसके कितने bytes होंगे। `'\\U0001F642'` एक मुस्कुराता emoji है। `b.hex(' ')` हर byte को 16 के हिसाब से दो अंकों में लिखता है (p1m3 में `hex` देखा था), और `list(b)` वही bytes आम numbers में।\n\n**काग़ज़ पर: 'क' के तीन bytes कहाँ से आए.** तीन byte का साँचा है `1110xxxx 10xxxxxx 10xxxxxx`। Code point को binary (2 के हिसाब) में 16 अंकों तक लिखते हैं, उसे 4, 6 और 6 अंकों के तीन हिस्सों में बाँटते हैं, और हिस्सों को क्रम से `x` की जगहों में भरते हैं। हर hex अंक ठीक 4 binary अंकों के बराबर है (0 = 0000, 1 = 0001, 4 = 0100, 5 = 0101, 9 = 1001)।\n\n`क` = U+0915 = `0000 1001 0001 0101`:\n\n- पहले 4 अंक `0000` → `1110 0000` = E0\n- अगले 6 `100100` → `10 100100` = A4\n- आख़िरी 6 `010101` → `10 010101` = 95\n\nअब यही काग़ज़ पर `ी` (U+0940) और `ॐ` (U+0950) के लिए कीजिए। फिर नई cell में `print('ी'.encode('utf-8').hex(' '), 'ॐ'.encode('utf-8').hex(' '))` चलाकर मिलाइए।\n\nइस हिसाब से एक बात दिखती है। U+0900 से U+097F तक हर code point के पहले 4 binary अंक `0000` हैं, इसलिए पहला byte हमेशा E0 है; और अगले 6 अंक U+093F तक एक जैसे रहते हैं और U+0940 से दूसरे। यानी हर Devanagari code point के पहले दो bytes दो में से एक जोड़ी हैं; सिर्फ़ तीसरा byte बताता है कि चिह्न कौन-सा है। अपने पूरे text पर नापिए:\n\n```python\nfrom collections import Counter\ntext = '\\n'.join(lines)\nb = text.encode('utf-8')\nprint(len(text), 'code points', len(b), 'bytes', round(len(b) / len(text), 2), 'bytes per code point')\nprint(Counter(len(ch.encode('utf-8')) for ch in text))\nprint(Counter(ch.encode('utf-8')[:2].hex(' ') for ch in text if '\\u0900' <= ch <= '\\u097f'))\n```\n\nपहली line बताती है कि आपका text औसतन हर code point पर कितने bytes लेता है। दूसरी: कितने code points 1 byte के हैं और कितने 3 के (`Counter` एक dictionary है जो चीज़ें गिनती है, p1m3 के `count_items` जैसी)। तीसरी: Devanagari code points के पहले दो bytes कौन-से हैं और कितनी बार।\n\nआख़िर में [Unicode का Devanagari chart](res:unicode-devanagari) खोलिए (वही अंग्रेज़ी PDF जो p1m3 में खोली थी) और ढूँढिए कि U+093F और U+0940 पर कौन-से दो चिह्न हैं।\n\nहो गया जब: `ी` और `ॐ` के bytes काग़ज़ पर निकले हों और cell से मिल गए हों; आपके text के bytes प्रति code point और Devanagari के पहले दो bytes की गिनती डायरी में हो; और आप एक वाक्य में लिख सकें कि जो tokenizer bytes से शुरू करेगा, उसे सबसे पहले कौन-सी जोड़ी सबसे ज़्यादा दिखेगी।",
+     "res": "unicode-devanagari",
+     "part": "पहले पन्ने की तालिका: U+0930 से U+094F वाले columns",
+     "tip": "काग़ज़ वाला जवाब न मिले तो पहले देखिए कि code point को पूरे 16 अंकों में लिखा या नहीं: `0940` का binary `0000 1001 0100 0000` है, आगे के चार शून्य समेत। bytes per code point 3 से कम इसलिए आता है कि spaces और newlines 1-1 byte के हैं।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "NFC: एक शब्द, दो लिखावटें; और दो अदृश्य चिह्न",
+     "minutes": 30,
+     "detail": "p1m3 के [[Unicode]] वाले concept में लिखा था कि नुक़्ते वाला 'क़' एक code point में भी लिखा जाता है और दो में भी, `==` उन्हें अलग मानता है, और इलाज p4m4 में है। वह इलाज **normalization** है: text को एक तय रूप में लाना। Python में `unicodedata.normalize(रूप, text)`; हमारा रूप NFC है।\n\nनया session है तो A से D चलाइए। फिर नई cell:\n\n```python\n# J: एक शब्द, दो लिखावटें\nimport unicodedata\na = 'क\\u093cानून'     # क + नुक़्ता + ा + न + ू + न\nb = '\\u0958ानून'      # क़ एक ही code point में, फिर ा + न + ू + न\nprint(a, b, a == b, len(a), len(b))\nna = unicodedata.normalize('NFC', a)\nnb = unicodedata.normalize('NFC', b)\nprint(na == nb, len(na), len(nb), [hex(ord(c)) for c in nb[:2]])\n```\n\n**चलाने से पहले** लिखिए: `a` और `b` screen पर एक जैसे दिखेंगे या नहीं; `a == b` क्या देगा; और NFC के बाद दोनों की लंबाई 5 होगी या 6।\n\n**अंदाज़े लिख लेने के बाद ही** आगे पढ़िए। NFC का आम काम है टुकड़ों को जोड़कर एक code point बनाना (Latin में `e` + `´` = `é`)। पर U+0958 से U+095F वाले आठ नुक़्ते वाले अक्षर (क़ ख़ ग़ ज़ ड़ ढ़ फ़ य़) Unicode की उस सूची में हैं जिन्हें कभी जोड़ा नहीं जाता। इसलिए NFC इन्हें उल्टा दो code points में खोल देता है: अक्षर और नुक़्ता। (Devanagari के तीन और नुक़्ते वाले अक्षर, ऩ ऱ और ऴ, इस सूची में नहीं हैं: उन्हें NFC जोड़कर एक code point बनाता है।) नतीजा वही है जो हमें चाहिए: दोनों लिखावटें एक हो जाती हैं।\n\nअब अपने data पर:\n\n```python\nraw = list(df[COL])\nchanged = sum(unicodedata.normalize('NFC', s) != s for s in raw)\nprint(changed, 'of', len(raw), 'rows change under NFC')\ntext = '\\n'.join(lines)\nprint(text.count('\\u200d'), 'ZWJ |', text.count('\\u200c'), 'ZWNJ')\n```\n\nItihasa में शायद बहुत कम rows बदलें, या एक भी नहीं; जितनी भी हों, लिखिए। Web से आए Hindi text में, और अलग-अलग phones और keyboards से भरे client data में, ऐसे फ़र्क़ कहीं ज़्यादा मिलते हैं।\n\n**दो अदृश्य चिह्न.** ZWJ (U+200D, zero width joiner) और ZWNJ (U+200C, zero width non-joiner) दिखते नहीं, पर तय करते हैं कि संयुक्ताक्षर कैसे दिखे: `'क्\\u200dष'` आधे क के साथ लिखा दिखता है, जबकि `'क्ष'` पूरा संयुक्ताक्षर। p4m1 में नामों वाले `clean` ने इन्हें हटा दिया था, क्योंकि वहाँ हर नाम के चिह्न गिनने थे और ये अदृश्य चिह्न अलग token बनकर गिनती बिगाड़ते। Tokenizer के लिए हम इन्हें **जानबूझकर नहीं हटाते**: tokenizer का काम text को ज्यों का त्यों लौटाना है, और NFC भी इन्हें नहीं छूता।\n\nआख़िर में Concepts में **Unicode code point** और **Normalization (NFC)** पढ़िए।\n\nहो गया जब: `a == b` और NFC के बाद वाली तुलना के नतीजे आपके अंदाज़ों के आगे लिखे हों, और आपके data में NFC से बदली rows और ZWJ/ZWNJ की गिनती डायरी में हो।",
+     "tip": "Cell में `a` और `b` अलग दिखें तो यह आपके font का फ़र्क़ है, Python का नहीं। NFC के बाद भी तुलना `False` आए तो देखिए कि आपने `normalize` का नतीजा नए नाम (`na`, `nb`) में रखा है; `unicodedata.normalize` string को अपनी जगह नहीं बदलता, नई string लौटाता है।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "Video: BPE की चाल, पहली जोड़ी तक",
+     "minutes": 25,
+     "detail": "Video में आगे के चार chapters: 'Byte Pair Encoding (BPE) algorithm walkthrough', 'starting the implementation', 'counting consecutive pairs, finding most common pair' और 'merging the most common pair'। 'training the tokenizer: adding the while loop, compression ratio' शुरू होते ही रुकिए। यह लगभग 11 मिनट है।\n\nWalkthrough में Karpathy एक छोटी string पर हाथ से merges करते हैं। वहाँ हर बार video रोकिए और अगली merge का अंदाज़ा पहले काग़ज़ पर लगाइए। Code वाले हिस्से में `get_stats` और `merge` की हर line ध्यान से देखिए; अगले step में आप इन्हें Devanagari पर चलाएँगे। Karpathy का text English है; हमारे text पर क्या अलग होगा, यह पिछला UTF-8 वाला step बता चुका है।\n\nढूँढिए:\n\n1. BPE एक क़दम में क्या करता है? अपने शब्दों में एक वाक्य।\n2. नए token का number 256 से क्यों शुरू होता है?\n3. `merge` में जोड़ी मिलने पर index 2 आगे क्यों बढ़ता है, 1 नहीं?\n\nहो गया जब: तीनों जवाब डायरी में हों, और walkthrough के कम से कम एक अंदाज़े का नतीजा भी।",
+     "res": "kz2h-tokenizer",
+     "part": "'Byte Pair Encoding (BPE) algorithm walkthrough' से 'merging the most common pair' के अंत तक"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "जोड़ियाँ गिनना: पहले code points की, फिर bytes की",
+     "minutes": 40,
+     "lab": "lab-tokenizer",
+     "detail": "**Video का मिलान:** (1) सबसे ज़्यादा बार साथ आने वाली जोड़ी ढूँढकर उसे हर जगह एक नए token से बदल देता है। (2) 0 से 255 तक के numbers bytes के लिए पहले से भरे हैं। (3) जोड़ी के दोनों हिस्से एक नए token में चले गए; 1 बढ़ाते तो जोड़ी का दूसरा हिस्सा दोबारा अलग से जुड़ जाता।\n\nनया session है तो A से D चलाइए।\n\n**p1m3 का एक और वादा.** वहाँ [[Tuple]] वाले concept में लिखा था कि इस module में `(\"क\", \"ि\")` जैसी जोड़ी dictionary की key बनेगी। पहले code points पर, अपने श्लोक में:\n\n```python\n# K1: श्लोक में code points की जोड़ियाँ\npairs = {}\nfor a, b in zip(shlok, shlok[1:]):\n    pairs[(a, b)] = pairs.get((a, b), 0) + 1\nbest = max(pairs, key=pairs.get)\nprint(best, pairs[best])\n```\n\n`zip(shlok, shlok[1:])` हर code point को उसके अगले के साथ जोड़ता है: (पहला, दूसरा), (दूसरा, तीसरा), और आगे। `max(pairs, key=pairs.get)` वह key देता है जिसकी गिनती सबसे बड़ी है; बराबरी हो तो वह, जो dictionary में पहले आई। **चलाने से पहले** श्लोक पढ़कर अंदाज़ा लिखिए कि कौन-सी जोड़ी जीतेगी।\n\n**अब bytes पर, Karpathy की तरह.** Training text के पहले 100,000 code points लेते हैं: हमारा हाथ वाला BPE धीमा है, और पूरे text पर उसे घंटों लगेंगे। (`100_000` वही 100000 है; `_` सिर्फ़ पढ़ने में आसानी के लिए है।) यह cell आप खुद type कीजिए:\n\n```python\n# K2: bytes पर जोड़ियाँ\ndef get_stats(ids):\n    counts = {}\n    for pair in zip(ids, ids[1:]):\n        counts[pair] = counts.get(pair, 0) + 1\n    return counts\n\ndef merge(ids, pair, idx):\n    newids = []\n    i = 0\n    while i < len(ids):\n        if i < len(ids) - 1 and ids[i] == pair[0] and ids[i + 1] == pair[1]:\n            newids.append(idx)\n            i += 2\n        else:\n            newids.append(ids[i])\n            i += 1\n    return newids\n\ntext = '\\n'.join(lines)\nsample = text[:100_000]\ntokens = list(sample.encode('utf-8'))\nstats = get_stats(tokens)\ntop = max(stats, key=stats.get)\nprint(len(sample), 'code points ->', len(tokens), 'bytes')\nprint(top, stats[top])\n```\n\n**चलाने से पहले** UTF-8 वाले step के हिसाब से लिखिए कि कौन-सी byte-जोड़ी सबसे ऊपर होगी (आम numbers में, जैसे cell `list(b)` से छापती है), और 100,000 code points में मोटे तौर पर कितनी बार।\n\nफिर `merge` को एक छोटी list पर परखिए। जवाब पहले काग़ज़ पर लिखिए:\n\n```python\nprint(merge([5, 6, 6, 7, 9, 1], (6, 7), 99))\n```\n\n**Lab (5 मिनट).** Lab के निचले, BPE वाले हिस्से में `धर्मक्षेत्रे कुरुक्षेत्रे` चुनिए और जोड़ियाँ एक-एक करके मिलाइए। पहली जोड़ी वही है जो आपकी notebook में सबसे ऊपर आई? और कितनी जोड़ियों के बाद 'क्षेत्रे' एक token बनता है?\n\nआख़िर में Concepts में **UTF-8** पढ़िए।\n\nहो गया जब: श्लोक की सबसे बड़ी जोड़ी और bytes की सबसे बड़ी जोड़ी अपनी-अपनी गिनती के साथ डायरी में हों, दोनों के आगे आपका अंदाज़ा हो, और `merge` का नतीजा काग़ज़ वाले से मिले।",
+     "tip": "`get_stats` में `ids[1:]` छूट जाए तो `zip` को एक ही list मिलती है और Python `TypeError` नहीं देता; जोड़ियों की जगह `(224,)` जैसे अकेले numbers वाले tuples बनते हैं। अपना output देखकर जाँचिए कि हर key में दो numbers हैं।"
+    },
+    {
+     "id": "s12",
+     "type": "watch",
+     "title": "Video: training loop और compression ratio",
+     "minutes": 20,
+     "detail": "Video के अगले दो chapters: 'training the tokenizer: adding the while loop, compression ratio' और 'tokenizer/LLM diagram: it is a completely separate stage'। 'decoding tokens to strings' शुरू होते ही रुकिए। यह लगभग 8 मिनट है; 0.75x पर और रोक-रोककर लिखने के साथ 20 मिनट।\n\nTraining loop वाले हिस्से में देखिए कि पिछले step के `get_stats` और `merge` एक loop में कैसे जुड़ते हैं; अगले step में आप यही loop अपने Devanagari sample पर चलाएँगे।\n\nढूँढिए:\n\n1. Karpathy 'compression ratio' किस गिनती को किस गिनती से भाग देकर निकालते हैं?\n2. Tokenizer और LLM अलग-अलग stages क्यों हैं? Tokenizer किस data पर train होता है?\n\nहो गया जब: दोनों जवाब डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "'training the tokenizer: adding the while loop, compression ratio' से 'tokenizer/LLM diagram: it is a completely separate stage' के अंत तक"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "अपना byte-level BPE: 744 merges की training",
+     "minutes": 30,
+     "detail": "**Video का मिलान:** (1) Training से पहले के tokens (bytes) की गिनती को training के बाद के tokens की गिनती से। (2) Tokenizer अपने अलग text पर, अपने अलग algorithm (BPE) से, पहले train होता है; LLM बाद में सिर्फ़ उसके ids देखता है, इसलिए दोनों का training text अलग हो सकता है।\n\nनया session है तो A से D, फिर K2 चलाइए।\n\n**Training.** Vocabulary 1,000 रखेंगे: 256 bytes और 744 merges। **चलाने से पहले** अंदाज़ा लिखिए: 744 merges के बाद tokens लगभग कितने गुना कम होंगे? फिर नई cell, खुद type कीजिए:\n\n```python\n# L: अपने BPE की training\nimport time\nvocab_size = 1000\nnum_merges = vocab_size - 256\nids = list(tokens)\nmerges = {}\nt0 = time.time()\nfor i in range(num_merges):\n    stats = get_stats(ids)\n    pair = max(stats, key=stats.get)\n    idx = 256 + i\n    ids = merge(ids, pair, idx)\n    merges[pair] = idx\nprint(f'{time.time() - t0:.0f} s', len(tokens), '->', len(ids), 'tokens',\n      f'ratio {len(tokens) / len(ids):.2f}X')\n```\n\nहर चक्कर पूरे sample की जोड़ियाँ दोबारा गिनता है, इसलिए यह cell एक से चार मिनट तक ले सकती है (Kaggle का CPU तेज़ नहीं); पहला छपा number सेकंड है। `merges` एक dictionary है: key जोड़ी, value उसका नया id। इस tokenizer की पूरी सीख यही dictionary है।\n\nहो गया जब: training का समय, tokens की गिनती और ratio छपें, और training से पहले और बाद के tokens की गिनती आपके अंदाज़े के साथ डायरी में लिखी हो।",
+     "res": "minbpe",
+     "part": "`minbpe/basic.py`: `BasicTokenizer` का `train`",
+     "tip": "अपना code Karpathy की [minbpe](res:minbpe) repo की `minbpe/basic.py` के `train` से मिलाइए (अंग्रेज़ी code, छोटा)। Cell L बहुत धीमी हो (पाँच मिनट से ज़्यादा) तो देखिए कि `sample` सच में `text[:100_000]` है, पूरा `text` नहीं। `NameError: name 'tokens' is not defined` आए तो cell K2 इस session में नहीं चली।"
+    },
+    {
+     "id": "s29",
+     "type": "watch",
+     "title": "Video: decode और encode",
+     "minutes": 25,
+     "detail": "Video के अगले दो chapters: 'decoding tokens to strings' और 'encoding strings to tokens'। 'regex patterns to force splits across categories' शुरू होते ही रुकिए। यह लगभग 15 मिनट है; 0.75x पर और रोक-रोककर लिखने के साथ 25 मिनट।\n\nदोनों हिस्सों में code ध्यान से देखिए; अगले step में आप यही `decode` और `encode` अपने BPE के `merges` पर लिखेंगे।\n\nढूँढिए:\n\n1. `decode` में `errors='replace'` क्यों जोड़ना पड़ा? किस तरह की ids उसे तोड़ देती थीं?\n2. `encode` में अगली merge कैसे चुनी जाती है, और loop कब रुकता है?\n\nहो गया जब: दोनों जवाब डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "'decoding tokens to strings' से 'encoding strings to tokens' के अंत तक"
+    },
+    {
+     "id": "s30",
+     "type": "do",
+     "title": "अपने BPE का decode और encode, और पहली 60 merges",
+     "minutes": 35,
+     "detail": "**Video का मिलान:** (1) कुछ ids के bytes अकेले में valid UTF-8 नहीं होते (जैसे 128 या उससे ऊपर का कोई अकेला byte); `errors='replace'` उनकी जगह `�` रख देता है, वरना error आता। (2) अभी मौजूद जोड़ियों में से वह, जो training में सबसे पहले merge बनी थी (सबसे छोटे id वाली); जब मौजूद कोई जोड़ी merges में न हो, loop रुकता है।\n\nनया session है तो A से D, फिर K2 और L चलाइए (L की वजह से एक से चार मिनट)।\n\n**Vocab, decode और encode:**\n\n```python\n# M: vocab, decode और encode\nvocab = {idx: bytes([idx]) for idx in range(256)}\nfor (p0, p1), idx in merges.items():\n    vocab[idx] = vocab[p0] + vocab[p1]\n\ndef decode(ids):\n    return b''.join(vocab[idx] for idx in ids).decode('utf-8', errors='replace')\n\ndef encode(text):\n    ids = list(text.encode('utf-8'))\n    while len(ids) >= 2:\n        stats = get_stats(ids)\n        pair = min(stats, key=lambda p: merges.get(p, float('inf')))\n        if pair not in merges:\n            break\n        ids = merge(ids, pair, merges[pair])\n    return ids\n\nmy_ids = encode(shlok)\nprint(len(shlok), 'code points ->', len(my_ids), 'tokens')\nprint(decode(my_ids) == shlok)\n```\n\n`vocab` हर id के पीछे के bytes रखता है। Merges उसी क्रम में जोड़ी जाती हैं जिसमें वे बनी थीं (Python की dictionary क्रम याद रखती है), इसलिए हर नई जोड़ी के दोनों हिस्से `vocab` में पहले से होते हैं। `lambda p: merges.get(p, float('inf'))` एक छोटा, बिना नाम का function है: जोड़ी `merges` में हो तो उसका id लौटाता है, न हो तो अनंत (`inf`), ताकि ऐसी जोड़ी कभी 'सबसे छोटी' न बने।\n\n**पहली 60 merges ने क्या जोड़ा?** अंदाज़ा पहले लिखिए: 60 में से कितनी merges ऐसी होंगी जिनका नतीजा अभी एक पूरा code point भी नहीं, या (space छोड़कर) सिर्फ़ एक code point है?\n\n```python\nfirst = [vocab[idx].decode('utf-8', errors='replace') for idx in range(256, 316)]\nprint(first)\nshort = sum('\\ufffd' in p or len(p.strip()) <= 1 for p in first)\nprint(short, 'of 60 merges made at most one code point')\n```\n\n`'\\ufffd'` वही `�` है: किसी अधूरे character की जगह। ऐसी merges अक्षर नहीं, अक्षर के bytes जोड़ रही हैं। यही इस module के brief की बात है: Devanagari पर byte-level BPE अपनी शुरुआती merges सिर्फ़ characters को वापस जोड़ने में ख़र्च करता है।\n\nआख़िर में Concepts में **Byte-pair encoding** और **Merge rule** पढ़िए।\n\nहो गया जब: श्लोक का round trip `True` हो; श्लोक के tokens की गिनती डायरी में आपके SentencePiece और GPT-2 वाली गिनतियों के साथ हो; और पहली 60 में से अधूरी merges की गिनती आपके अंदाज़े के साथ लिखी हो।",
+     "res": "minbpe",
+     "part": "`minbpe/basic.py`: `BasicTokenizer` के `encode` और `decode`",
+     "tip": "अपना code `minbpe/basic.py` के `encode` और `decode` से मिलाइए। Round trip `False` आए तो पहले cell K2 के `merge` में `i += 2` देखिए, फिर `vocab` वाली loop। `NameError: name 'merges' is not defined` आए तो cell L इस session में नहीं चली।"
+    },
+    {
+     "id": "s14",
+     "type": "watch",
+     "title": "Video: regex से पहले का बँटवारा",
+     "minutes": 25,
+     "detail": "Video का अगला chapter: 'regex patterns to force splits across categories' (लगभग 14 मिनट; 0.75x पर और रोक-रोककर लिखने के साथ 25)। 'tiktoken library intro, differences between GPT-2/GPT-4 regex' शुरू होते ही रुकिए।\n\nयहाँ Karpathy दिखाते हैं कि GPT-2 BPE से पहले text को एक regex pattern से टुकड़ों में बाँटता है, और merges सिर्फ़ इन टुकड़ों के अंदर होती हैं। Pattern के हिस्से `\\p{L}` (कोई भी letter) और `\\p{N}` (कोई भी अंक) पर ध्यान दीजिए।\n\nढूँढिए:\n\n1. GPT-2 यह पहले वाला बँटवारा क्यों करता है? उनका 'dog' वाला उदाहरण किस दिक़्क़त को दिखाता है?\n2. Pattern का कौन-सा हिस्सा letters और अंकों के अलावा बाक़ी चिह्नों को पकड़ता है?\n\nहो गया जब: दोनों जवाब डायरी में हों, और यह अंदाज़ा भी: Unicode में मात्रा letter (`L`) है या mark (`M`)? (p1m3 का `unicodedata.category` याद कीजिए।)",
+     "res": "kz2h-tokenizer",
+     "part": "'regex patterns to force splits across categories' वाला chapter"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "GPT-2 का regex Devanagari पर, और अक्षर काटने वाले tokens",
+     "minutes": 30,
+     "detail": "**Video का मिलान:** (1) ताकि merges letters, अंक और विराम-चिह्न को एक token में न मिलाएँ; वरना 'dog', 'dog.' और 'dog?' जैसे कई रूप अलग-अलग tokens बनकर vocabulary भरते। (2) `[^\\s\\p{L}\\p{N}]+` वाला हिस्सा: जो न space है, न letter, न अंक। मात्रा Unicode में mark है (`Mn` या `Mc`), letter नहीं।\n\nनया session है तो A से D चलाइए।\n\n**अंदाज़ा पहले:** GPT-2 का pattern 'उद्यमेन हि सिध्यन्ति' को कितने टुकड़ों में काटेगा, और क्या 'उद्यमेन' एक टुकड़ा रहेगा? लिखिए, फिर:\n\n```python\n# N: GPT-2 का regex Devanagari पर\nimport regex\ngpt2_pattern = r\"'(?:[sdmt]|ll|ve|re)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+\"\nprint(regex.findall(gpt2_pattern, 'उद्यमेन हि सिध्यन्ति'))\n```\n\n**अंदाज़ा लिख लेने के बाद ही** आगे पढ़िए। Pattern सिर्फ़ letters (`\\p{L}`) को साथ रखता है, और मात्राएँ व हलन्त marks हैं; इसलिए वह हर मात्रा और हलन्त पर शब्द काट देता है। GPT-2 के BPE में 'हि' कभी एक token बन ही नहीं सकता, चाहे data कितना भी हो, क्योंकि merges इन टुकड़ों के आर-पार नहीं जातीं। GPT-2 का tokenizer Devanagari के लिए न लेने का यह दूसरा कारण है। (OpenAI के बाद वाले `o200k_base` के pattern में marks को letters के साथ गिना गया है; यह tiktoken के code में दिखता है।) हमारा byte-level BPE, Karpathy की minbpe के `BasicTokenizer` की तरह, कोई pattern नहीं लगाता।\n\n**अक्षर काटने वाले tokens.** p1m3 का नियम याद कीजिए: mark अपने से पहले वाले में जुड़ता है। तो जो token mark से शुरू होता है, वह किसी अक्षर को बीच से काटता है। आपका SentencePiece कितने ऐसे pieces रखता है?\n\n```python\ndef starts_with_mark(piece):\n    piece = piece.lstrip('\\u2581')      # '▁' हटाकर\n    return len(piece) > 0 and unicodedata.category(piece[0]).startswith('M')\n\npieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]\norphans = [p for p in pieces if starts_with_mark(p)]\nprint(len(orphans), orphans[:15])\n\nn, m = 0, 0\nfor s in dev_lines[:2000]:\n    ps = sp.encode(s, out_type=str)\n    n += len(ps)\n    m += sum(starts_with_mark(p) for p in ps)\nprint(m, 'of', n, 'tokens start with a mark')\n```\n\n`'\\u2581'` वही `▁` है जो SentencePiece space के लिए लगाता है। पहली छपी line ऐसे pieces की गिनती और कुछ उदाहरण देती है; दूसरी बताती है कि dev के श्लोकों में कितने tokens mark से शुरू हुए। SentencePiece व्याकरण नहीं जानता; वह सिर्फ़ गिनती से जोड़ियाँ चुनता है, इसलिए ऐसे pieces बनते हैं। Model के लिए यह कितना नुक़सानदेह है, इसका कोई पक्का जवाब नहीं; अक्षर से शुरू होने वाला BPE इस module का stretch है। आख़िर में Concepts में **Grapheme cluster (अक्षर)** पढ़िए।\n\nहो गया जब: regex के टुकड़े आपके अंदाज़े के साथ लिखे हों, mark से शुरू होने वाले pieces की गिनती और dev में ऐसे tokens का हिस्सा डायरी में हो, और दो pieces के उदाहरण हों जो किसी अक्षर को बीच से काटते हैं।",
+     "tip": "`ModuleNotFoundError: regex` आए तो `!pip install -q regex` चलाइए। Python के अपने `re` में `\\p{L}` नहीं चलता; इसीलिए `regex` चाहिए।"
+    },
+    {
+     "id": "s16",
+     "type": "watch",
+     "title": "Video: SentencePiece और Llama 2 की settings",
+     "minutes": 30,
+     "detail": "आज video का chapter 'sentencepiece library intro, used to train Llama 2 vocabulary' (लगभग 15 मिनट)। 'how to set vocabulary set?' शुरू होते ही रुकिए। पिछली बार देखे regex वाले chapter और इसके बीच के chapters (tiktoken library, GPT-2 का `encoder.py`, special tokens और minbpe का exercise) आज छोड़ रहे हैं; special tokens की बात आप अगले step में अपनी notebook में देखेंगे। 0.75x पर और रोक-रोककर लिखने के साथ यह 30 मिनट है।\n\nइस chapter में Karpathy Llama 2 के tokenizer की settings एक-एक करके पढ़ते हैं। आपने cell D में इन्हीं में से कई लिखी थीं; हर setting पर अपनी cell D देखिए।\n\nढूँढिए:\n\n1. SentencePiece का BPE किस चीज़ पर चलता है, bytes पर या code points पर? `byte_fallback` क्या करता है?\n2. SentencePiece की किन बातों से Karpathy ख़ुश नहीं हैं? कोई दो।\n\nहो गया जब: दोनों जवाब डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "'sentencepiece library intro, used to train Llama 2 vocabulary' वाला chapter"
+    },
+    {
+     "id": "s17",
+     "type": "do",
+     "title": "SentencePiece के defaults का जाल, और हर setting का कारण",
+     "minutes": 40,
+     "detail": "**Video का मिलान:** (1) Code points पर; जो code points बहुत दुर्लभ हैं, वे `byte_fallback` होने पर UTF-8 bytes के pieces में लिखे जाते हैं, वरना `<unk>` बनते हैं। (2) जैसे: settings बहुत ज़्यादा हैं और उनमें पुराना बोझ है; text को बदलने वाला normalization; documentation कमज़ोर।\n\nनया session है तो A से D चलाइए।\n\nअब वही tokenizer SentencePiece की default settings से, सिर्फ़ चार ज़रूरी चीज़ें देकर:\n\n```python\n# O: SentencePiece के defaults\nspm.SentencePieceTrainer.train(input='sn_train.txt', model_prefix='sn_default', vocab_size=8000, model_type='bpe')\nsp_default = spm.SentencePieceProcessor(model_file='sn_default.model')\n\nodd = ['ॐ नमः शिवाय', 'राम।\\nसीता॥', 'दो  रास्ते', 'क्\\u200dष', 'जय \\U0001F642', '\\u0958ानून']\nfor s in odd:\n    back = sp_default.decode(sp_default.encode(s))\n    print(repr(s), '->', repr(back), back == s, sp.decode(sp.encode(s)) == s)\n```\n\nहर line में: असली text, default tokenizer से लौटा text, क्या दोनों बराबर हैं, और आख़िर में यही जाँच आपके `sp` पर। **चलाने से पहले** लिखिए: छह में से कितनी lines default वाले tokenizer में बदलेंगी?\n\n`⁇` SentencePiece का `<unk>` है: वह चिह्न जिसे tokenizer पहचानता ही नहीं। कौन-से चिह्न `⁇` बनते हैं, यह आपके text पर निर्भर है; newline और दो spaces default में हर हाल में बदलते हैं। और कोई error नहीं आता: tokenizer चुपचाप text बदल देता है।\n\n**अब हर setting का कारण:**\n\n- `normalization_rule_name='identity'`: text जैसा है वैसा रहे। Default (`nmt_nfkc`) NFKC नाम का एक कड़ा normalization करता है, जो कुछ चिह्न बदल देता है (ऊपर `\\u0958` वाली line)। NFC हम खुद, पहले, करते हैं; tokenizer बीच में कुछ न बदले।\n- `remove_extra_whitespaces=False`: default दो spaces को एक कर देता है और line के शुरू और अंत की spaces हटाता है। श्लोकों और कविता में spacing भी text है।\n- `byte_fallback=True`: जो चिह्न vocabulary में नहीं, वह `<unk>` की जगह अपने UTF-8 bytes के pieces में लिखा जाए। इसीलिए ids 7 से 262 तक 256 byte pieces थे। Emoji, ZWJ, कोई दुर्लभ चिह्न: कुछ नहीं खोता।\n- `character_coverage=1.0`: training text का हर code point vocabulary में रहे। Default 0.9995 सबसे दुर्लभ code points छोड़ देता है; यह हज़ारों चिह्नों वाली लिपियों (जैसे Chinese) के लिए बना है।\n- `user_defined_symbols`: ये चार हमेशा एक-एक token रहेंगे। `'\\n'` इसलिए कि SentencePiece training file को line-दर-line पढ़ता है और newline कभी देखता ही नहीं; `byte_fallback` से वह `<0x0A>` वाले byte piece के रूप में बच तो जाता, पर अपना पक्का id देने से श्लोक की line-सीमा एक साफ़, पहचानने लायक़ token बनती है। बाक़ी तीन नीचे।\n- `model_type='bpe'`: SentencePiece का default दूसरा algorithm (unigram) है; हमें वही BPE चाहिए जो आपने हाथ से लिखा।\n\n**Special tokens.** ये ऐसे tokens हैं जो text नहीं, कोई संकेत हैं। GPT-2 में ऐसा एक token है, `<|endoftext|>` (id 50256, उसकी vocabulary का आख़िरी), जो documents के बीच की सीमा बताता है; Karpathy का 'special tokens' वाला chapter इसे खोलता है, जिसे आप Concepts में **Special tokens** के साथ दिए link से बाद में देख सकते हैं। आपके `<|end|>`, `<|user|>` और `<|assistant|>` अभी किसी text में नहीं हैं। p4m7 में आप हर document के अंत में `<|end|>` लगाएँगे, ताकि model सीखे कि एक कहानी या एक हिस्सा कहाँ ख़त्म होता है; p4m9 में `<|user|>` और `<|assistant|>` से chat का ढाँचा बनेगा। अभी जोड़ने का फ़ायदा: उनके ids (3, 4, 5) पक्के हो गए, और बाद में tokenizer दोबारा train नहीं करना पड़ेगा। एक ख़तरा भी देखिए:\n\n```python\nprint(sp.encode('राम<|end|>सीता', out_type=str))\n```\n\nअगर किसी text में यही सात चिह्न लिखे हों, तो tokenizer उन्हें special token बना देता है, और model को लगेगा कि document वहीं ख़त्म हो गया। इसलिए p4m7 में data जोड़ने से पहले जाँचना होगा कि text में `<|end|>` पहले से तो कहीं नहीं।\n\nआख़िर में [SentencePiece](res:sentencepiece) की training settings की सूची खोलिए (अंग्रेज़ी) और `remove_extra_whitespaces` व `byte_fallback` का वर्णन पढ़िए। फिर Concepts में **Special tokens** पढ़िए।\n\nहो गया जब: छहों lines के नतीजे आपके अंदाज़े के साथ लिखे हों, अपनी हर setting के आगे आप एक वाक्य में उसका कारण लिख सकें, और `<|end|>` वाला ख़तरा डायरी में हो।",
+     "res": "sentencepiece",
+     "part": "repo के `doc` folder में `options.md`: training की सारी settings और उनके defaults",
+     "tip": "Default वाली training में 'Vocabulary size too high' जैसा error आए तो text छोटा है; यहाँ ऐसा नहीं होना चाहिए, पर हो तो `vocab_size=4000` से चलाइए। आपकी अपनी `sp` वाली आख़िरी column में कहीं `False` दिखे तो cell D की settings अक्षर-अक्षर मिलाइए।"
+    },
+    {
+     "id": "s18",
+     "type": "do",
+     "title": "बड़ी तुलना: पाँच tokenizers, अनदेखे श्लोक",
+     "minutes": 45,
+     "detail": "यह इस module का project है। नया session है तो A से E, फिर H (`split_aksharas`), K2, L और M चलाइए (L की वजह से कुछ मिनट)।\n\nपाँच tokenizers को उन्हीं 2,000 dev श्लोकों पर परखेंगे, जो उनमें से किसी ने training में नहीं देखे। Cell P लंबी है; इसे copy कर सकते हैं, क्योंकि इसमें नया सिर्फ़ ढाँचा है। पर `report` की हर line पढ़कर समझिए कि वह क्या गिनती है।\n\n```python\n# P: पाँच tokenizers, अनदेखे श्लोक\nimport time\ntest = dev_lines[:2000]\nn_chars = sum(len(s) for s in test)\n\nchars = sorted(set(''.join(lines)))\nstoi = {ch: i for i, ch in enumerate(chars)}\nitos = {i: ch for i, ch in enumerate(chars)}\n\ndef char_encode(s):\n    return [stoi.get(ch, -1) for ch in s]\n\ndef char_decode(ids):\n    return ''.join(itos.get(i, '⁇') for i in ids)\n\nakshs = sorted(set(a for s in lines for a in split_aksharas(s)))\nastoi = {a: i for i, a in enumerate(akshs)}\naitos = {i: a for i, a in enumerate(akshs)}\n\ndef akshara_encode(s):\n    return [astoi.get(a, -1) for a in split_aksharas(s)]\n\ndef akshara_decode(ids):\n    return ''.join(aitos.get(i, '⁇') for i in ids)\n\ndef report(name, vocab_size, enc_fn, dec_fn):\n    t0 = time.time()\n    n_tokens, wrong = 0, 0\n    for s in test:\n        ids = enc_fn(s)\n        n_tokens += len(ids)\n        if dec_fn(ids) != s:\n            wrong += 1\n    print(f'{name:10} vocab {vocab_size:6}  tokens/1000 {1000 * n_tokens / n_chars:6.0f}'\n          f'  chars/token {n_chars / n_tokens:5.2f}  wrong lines {wrong}  {time.time() - t0:4.1f}s')\n\nprint(len(test), 'lines,', n_chars, 'code points')\nreport('chars', len(chars), char_encode, char_decode)\nreport('aksharas', len(akshs), akshara_encode, akshara_decode)\nreport('my-bpe', len(vocab), encode, decode)\nreport('sp-8k', sp.get_piece_size(), sp.encode, sp.decode)\nreport('gpt2', enc.n_vocab, enc.encode, enc.decode)\n```\n\nनई चीज़ें: `chars`, `stoi` और `itos` वही हैं जो p4m1 में थे: character-level tokenizer, जिसमें हर code point एक token है। Dev में कोई ऐसा code point आए जो training में नहीं था, तो `char_encode` उसे -1 देता है और `char_decode` उसकी जगह `⁇` रखता है। `akshs` उसी तरह का अक्षर-स्तर का tokenizer है, आपके p1m3 वाले `split_aksharas` पर: हर अलग अक्षर एक token। p4m1 में नामों के model ने कभी '.' के बाद मात्रा रख दी थी; यहाँ मात्रा अपने अक्षर के साथ ही आती है, अकेले token के रूप में लगभग कभी नहीं, इसलिए ऐसी ग़लती बन ही नहीं सकती। उसकी कीमत क्या है, यह तालिका बताएगी। `report` हर tokenizer के लिए एक line छापता है; `{...:6.0f}` जैसे निशान सिर्फ़ number को तय चौड़ाई में, दशमलव के बिना, छापते हैं। तालिका के columns: vocabulary का आकार, tokens प्रति 1,000 code points, code points प्रति token (compression ratio), और कितनी lines ज्यों की त्यों नहीं लौटीं।\n\n**चलाने से पहले** पाँचों के लिए tokens प्रति 1,000 का अंदाज़ा लिखिए। GPT-2 का 1,000 से ऊपर होगा या नीचे? अक्षर वाले tokenizer की vocabulary कितनी बड़ी होगी?\n\n**बराबरी का मुक़ाबला.** आपके BPE ने सिर्फ़ 100,000 code points से सीखा, SentencePiece ने पूरे text से; यह मुक़ाबला बराबर नहीं। अब SentencePiece को भी वही sample और वही 1,000 की vocabulary देते हैं:\n\n```python\nwith open('sample.txt', 'w', encoding='utf-8') as f:\n    f.write(sample)\nspm.SentencePieceTrainer.train(\n    input='sample.txt', model_prefix='sample1k', vocab_size=1000, model_type='bpe',\n    character_coverage=1.0, normalization_rule_name='identity',\n    remove_extra_whitespaces=False, byte_fallback=True,\n    user_defined_symbols=['<|end|>', '<|user|>', '<|assistant|>', '\\n'])\nsp1k = spm.SentencePieceProcessor(model_file='sample1k.model')\nreport('sp-1k-same', sp1k.get_piece_size(), sp1k.encode, sp1k.decode)\n```\n\nइस cell की training वाली lines cell D जैसी ही हैं: उन्हें copy करके `input`, `model_prefix` और `vocab_size` बदल सकते हैं।\n\nध्यान दीजिए: दोनों की vocabulary में 256 byte pieces भी गिने हैं (SentencePiece में ऊपर से 7 special pieces भी), इसलिए सीखे हुए pieces दोनों में लगभग बराबर हैं।\n\nहो गया जब: छहों lines छपें, पाँचों के अंदाज़े असल नतीजों के साथ डायरी में हों, और छहों lines आपने डायरी में उतार ली हों (अगले step में यही तालिका चाहिए)।",
+     "tip": "`NameError: name 'encode' is not defined`, `'vocab'` या `'split_aksharas'` आए तो cells H, K2, L और M इस session में नहीं चलीं। अपने BPE वाली line को 10 सेकंड से ज़्यादा लगे तो चिंता नहीं: `encode` हर line पर कई बार जोड़ियाँ गिनता है। Character-level की ग़लत lines 0 आएँ तो भी ठीक है: तब dev में कोई नया code point नहीं था।"
+    },
+    {
+     "id": "s28",
+     "type": "explain",
+     "title": "तालिका क्या कहती है: पाँच वाक्य",
+     "minutes": 25,
+     "detail": "`p4m4-tokenizer` खोलिए (इस step में कुछ चलाना नहीं है)। Notebook के आख़िर में एक **Markdown cell** जोड़िए (cell के ऊपर के `+ Markdown` वाले विकल्प से) और उसमें डायरी से पिछले step की छहों lines की तालिका उतारिए। फिर उसके नीचे पाँच वाक्य लिखिए, हर एक तालिका के numbers के सहारे:\n\n1. सबसे कम tokens किसके, और किस कीमत पर (vocabulary का आकार)?\n2. GPT-2 का नतीजा क्या कहता है?\n3. Code points और अक्षर वाली lines में कितनी lines ग़लत लौटीं, और क्यों? अक्षर वाले की vocabulary इतनी बड़ी क्यों है?\n4. बराबरी के मुक़ाबले में आपका BPE और SentencePiece: कौन आगे, और आपके हिसाब से क्यों? (संकेत: शुरुआत bytes से, या code points से?)\n5. p4m7 में आपके GPT की खिड़की 256 tokens की होगी। हर tokenizer से उसमें औसतन लगभग कितने code points आएँगे?\n\nआख़िर में Concepts में **Compression ratio** पढ़िए, और देखिए कि आपका पाँचवाँ वाक्य उसके हिसाब से ठीक है या नहीं।\n\nहो गया जब: Markdown cell में तालिका और पाँचों वाक्य हों, और Concepts में **Compression ratio** पढ़ लिया हो।",
+     "tip": "किसी वाक्य का जवाब तालिका से न निकले तो अंदाज़ा मत लिखिए; लिखिए कि कौन-सी गिनती चाहिए और वह कहाँ से आएगी। पाँचवें वाक्य में code points प्रति token को 256 से गुणा कीजिए।"
+    },
+    {
+     "id": "s19",
+     "type": "do",
+     "title": "दूसरा text: Hindi कहानियाँ, और tokenizer किसका है",
+     "minutes": 40,
+     "detail": "p4m7 में आप तय करेंगे कि आपका GPT Sanskrit पर सीखे या Hindi पर। Tokenizer उसी text पर train होना चाहिए जिस पर model सीखेगा। आज देखेंगे कि यह बात कितनी सच है।\n\nनया session है तो A से D चलाइए। फिर नई cell, जो [Regional-TinyStories](res:regional-tinystories) की Hindi कहानियाँ धारा (stream) की तरह पढ़ती है, यानी पूरा dataset उतारे बिना, एक-एक कहानी:\n\n```python\n# Q: Hindi कहानियाँ (Regional-TinyStories)\nfrom datasets import load_dataset\nds = load_dataset('Regional-TinyStories/hindi-generated_4o-mini_2M', split='train', streaming=True)\nfirst = next(iter(ds))\nfor k, v in first.items():\n    print(k, '->', str(v)[:150])\n```\n\nहमें पक्का नहीं पता कि इस dataset के fields के नाम क्या हैं; यह cell पहली कहानी के हर field का नाम और उसके शुरू के 150 चिह्न छापती है। जिस नाम के आगे कहानी दिखे, वही अगली cell की पहली line में `FIELD` में लिखिए।\n\n```python\n# R: Hindi का tokenizer, और अदला-बदली\nFIELD = 'story'      # यह नाम अंदाज़ा है: Q के output में जिस नाम के आगे कहानी छपी, वही लिखिए\nN_STORIES = 20_000\nhi_train, hi_test = [], []\nfor i, ex in enumerate(ds):\n    if i == N_STORIES:\n        break\n    for line in (ex[FIELD] or '').split('\\n'):\n        line = unicodedata.normalize('NFC', line.strip())\n        if line:\n            if i < 0.9 * N_STORIES:\n                hi_train.append(line)\n            else:\n                hi_test.append(line)\nprint(len(hi_train), len(hi_test))\n\nwith open('hi_train.txt', 'w', encoding='utf-8') as f:\n    f.write('\\n'.join(hi_train))\nspm.SentencePieceTrainer.train(\n    input='hi_train.txt', model_prefix='hi8k', vocab_size=8000, model_type='bpe',\n    character_coverage=1.0, normalization_rule_name='identity',\n    remove_extra_whitespaces=False, byte_fallback=True,\n    user_defined_symbols=['<|end|>', '<|user|>', '<|assistant|>', '\\n'])\nsp_hi = spm.SentencePieceProcessor(model_file='hi8k.model')\n\ndef per1000(tok, texts):\n    n_tokens = sum(len(tok.encode(s)) for s in texts)\n    return round(1000 * n_tokens / sum(len(s) for s in texts))\n\nprint('Hindi test:    hi8k', per1000(sp_hi, hi_test), '| sn8k', per1000(sp, hi_test))\nprint('Sanskrit dev:  hi8k', per1000(sp_hi, dev_lines), '| sn8k', per1000(sp, dev_lines))\n```\n\nयह cell पहली 20,000 कहानियाँ लेती है: पहली 90% से training, बाक़ी 10% परखने के लिए। हर कहानी को lines में तोड़ा गया है, क्योंकि SentencePiece 4,192 bytes से लंबी line को training में छोड़ देता है (log में 'too long' जैसी चेतावनी आती है)। `(ex[FIELD] or '')` किसी ख़ाली field को ख़ाली string बना देता है। कहानियाँ पढ़ने में कुछ मिनट लग सकते हैं।\n\n**चलाने से पहले** आख़िरी दो lines के चारों numbers का अंदाज़ा लिखिए: Hindi tokenizer Hindi पर, Sanskrit वाला Hindi पर, और उल्टा।\n\nData के बारे में दो सच: ये कहानियाँ एक AI model (GPT-4o-mini) की लिखी हुई हैं, इंसानों की नहीं, इसलिए इनकी Hindi आसान और एक जैसी है। और इस dataset का licence पक्का नहीं हो सका (search में MIT दिखा, पर पुष्टि नहीं हुई, दिसंबर 2026 तक); इससे बना कुछ भी publish करने से पहले page पर खुद देखिए।\n\nहो गया जब: चारों numbers आपके अंदाज़ों के साथ डायरी में हों, और एक वाक्य कि अपने GPT के लिए tokenizer किस text पर train करना चाहिए और क्यों।",
+     "res": "regional-tinystories",
+     "part": "Organisation के page से 'hindi-generated_4o-mini_2M' नाम वाला dataset",
+     "tip": "`KeyError` आए तो `FIELD` का नाम Q के output से अक्षर-अक्षर मिलाइए। Streaming पर error आए या 20,000 कहानियाँ बहुत धीमी आएँ, तो `N_STORIES = 5_000` करके चलाइए; नतीजे की दिशा वही रहेगी। Dataset ही न खुले तो dataset के page पर Files में उसकी files के नाम देखिए, और यह step छोड़कर आगे बढ़िए; p4m7 में Sanskrit वाला रास्ता पूरा है।"
+    },
+    {
+     "id": "s20",
+     "type": "do",
+     "title": "Vocabulary कितनी बड़ी? 1,000 से 16,000 तक",
+     "minutes": 40,
+     "detail": "पहले video का छोटा chapter 'how to set vocabulary set? revisiting gpt.py transformer' देखिए (लगभग 5 मिनट)। वहाँ Karpathy अपने GPT के code में वे दो जगहें दिखाते हैं जहाँ vocabulary का आकार आता है। एक सवाल: वे दो जगहें कौन-सी हैं, और vocabulary बहुत बड़ी हो तो उन्हें कौन-सी दिक़्क़तें दिखती हैं?\n\nअब नापिए। नया session है तो A से D चलाइए। फिर:\n\n```python\n# S: vocabulary का आकार\nfrom collections import Counter\n\ndef per1000(tok, texts):\n    n_tokens = sum(len(tok.encode(s)) for s in texts)\n    return round(1000 * n_tokens / sum(len(s) for s in texts))\n\nfor V in [1000, 4000, 8000, 16000]:\n    spm.SentencePieceTrainer.train(\n        input='sn_train.txt', model_prefix=f'sn{V}', vocab_size=V, model_type='bpe',\n        character_coverage=1.0, normalization_rule_name='identity',\n        remove_extra_whitespaces=False, byte_fallback=True,\n        user_defined_symbols=['<|end|>', '<|user|>', '<|assistant|>', '\\n'])\n    tok = spm.SentencePieceProcessor(model_file=f'sn{V}.model')\n    used = Counter(i for s in lines for i in tok.encode(s))\n    rare = sum(1 for i in range(263, V) if used[i] < 10)\n    print(V, '| tokens/1000:', per1000(tok, dev_lines[:2000]), '| embedding numbers:', V * 384,\n          '| pieces seen < 10 times:', rare)\n```\n\nहर vocabulary के लिए एक line: dev पर tokens प्रति 1,000 code points; embedding table के numbers, अगर हर token की embedding 384 numbers की हो (p4m6 वाले GPT की embedding इतनी ही होगी: [[Embedding table]] की rows × 384); और कितने सीखे हुए pieces पूरे training text में 10 से कम बार आए। `Counter(i for s in lines for i in tok.encode(s))` हर श्लोक के हर id को गिनता है। चारों trainings और गिनतियों में एक-दो मिनट लगते हैं।\n\n**चलाने से पहले** लिखिए: 8,000 से 16,000 पर जाने से tokens प्रति 1,000 आधे हो जाएँगे?\n\nपढ़िए कि क्या हुआ:\n\n- Vocabulary दोगुनी करने पर tokens कम होते हैं, पर हर बार पहले से कम फ़ायदा।\n- Embedding table vocabulary के साथ सीधे बढ़ती है; GPT के आख़िर की output layer भी इतनी ही बड़ी होती है (यह p4m6 और p4m7 में आएगा)।\n- दुर्लभ pieces बढ़ते हैं। जो piece कम बार आता है, उसकी embedding row को training में कम सुधार मिलता है। (कुछ pieces इसलिए भी दुर्लभ हैं कि बाद की merges ने उन्हें बड़े pieces में समा लिया।)\n\nइसीलिए हम 8,000 पर रुकते हैं: इतना data और इतना छोटा model हो तो यह बीच का रास्ता है। Sanskrit पर शुरू से models बनाने वाले [Sansar project](res:sansar-sanskrit) ने भी 8,000 pieces चुने, पर उनका tokenizer अलग तरह का है: वह Devanagari को पहले SLP1 में बदलता है (Roman अक्षरों वाली एक लिखावट, जिसमें हर स्वर और व्यंजन एक ही Roman चिह्न है, यानी 1 byte), और फिर SentencePiece का unigram algorithm चलाता है, BPE नहीं (दिसंबर 2026 तक)। इसलिए उनकी गिनतियाँ सीधे हमारी तालिका से नहीं मिलतीं। आख़िर में Concepts में **Vocabulary size** पढ़िए।\n\nहो गया जब: video वाले सवाल का जवाब, चारों lines, आपका अंदाज़ा और एक वाक्य कि आप 8,000 क्यों रखेंगे, डायरी में हों।",
+     "res": "kz2h-tokenizer",
+     "part": "'how to set vocabulary set? revisiting gpt.py transformer' वाला chapter",
+     "tip": "16,000 पर 'Vocabulary size too high' error आए तो आपका training text छोटा है (जैसे पूरी file न पढ़ी गई हो); `print(len(lines))` से जाँचिए। Itihasa के पूरे train text पर यह नहीं आना चाहिए।"
+    },
+    {
+     "id": "s21",
+     "type": "do",
+     "title": "Licence, files और सबूत",
+     "minutes": 25,
+     "detail": "**Data के licence, एक-एक line में डायरी में लिखिए:**\n\n- [Itihasa](res:itihasa): Apache-2.0। सीखने, बदलने और कारोबार में इस्तेमाल की इजाज़त है, बशर्ते आप स्रोत और licence का ज़िक्र करें।\n- [Regional-TinyStories](res:regional-tinystories): licence पक्का नहीं (दिसंबर 2026 तक); publish से पहले page पर देखिए।\n- [Sansar](res:sansar-sanskrit): इसका Sanskrit corpus खुले licences पर है (हर हिस्से का अलग), पर इसकी tokenizer files और कम से कम तीन models CC BY-NC 4.0 पर हैं, यानी कारोबार में नहीं। इसलिए agency के काम के लिए उनका tokenizer नहीं, अपना। और इसमें Itihasa के श्लोक भी हैं: Sansar पर train करके Itihasa पर परखेंगे तो model परीक्षा के सवाल पहले देख चुका होगा, जैसे p2m2 का data leakage।\n- sanskritdocuments.org: इसकी शर्तें AI/ML के लिए text के इस्तेमाल की मनाही करती हैं; उसे कभी data के रूप में मत लीजिए।\n\n**Tokenizer को बचाइए.** Session बंद होते ही `/kaggle/working` की files मिट जाती हैं। दो रास्ते, दोनों कीजिए (दिसंबर 2026 तक; Kaggle के नाम बदल सकते हैं):\n\n1. दाईं तरफ़ के panel में **Output** के अंदर `/kaggle/working` खोलिए; वहाँ `sn8k.model` और `sn8k.vocab` दिखेंगी। हर file के आगे के menu से उन्हें अपने computer पर download कीजिए (दोनों मिलाकर कुछ सौ KB)। Hindi वाला `hi8k.model` भी बना हो तो उसे भी।\n2. ऊपर दाईं तरफ़ **Save Version** से **Save & Run All (Commit)** चुनिए। Kaggle पूरी notebook पीछे (background में) ऊपर से नीचे चलाता है, और `/kaggle/working` की files उस version के Output में हमेशा के लिए रहती हैं। p4m7 में आप यही Output अपनी नई notebook में **Add Input** से जोड़ सकेंगे। यह run कुछ मिनट लेगा (BPE की training और Hindi कहानियाँ भी चलेंगी); version के page पर देखिए कि वह बिना error पूरा हुआ।\n\nआख़िर में notebook के सबसे ऊपर एक Markdown cell लिखिए: इस notebook में क्या है, कौन-सी cells हर नए session में चलानी हैं (A से D), data और licence, और नतीजों की तालिका कहाँ है।\n\nहो गया जब: चारों licence की lines डायरी में हों, दोनों files आपके computer पर हों, saved version का run बिना error पूरा हुआ हो, और ऊपर वाली Markdown cell लिखी हो।",
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor: Save Version और Output वाला panel",
+     "tip": "Commit वाला run Hindi की cell पर अटके (internet या dataset की दिक़्क़त), तो उस cell को Markdown में बदलकर या हटाकर दोबारा commit कीजिए; Sanskrit tokenizer उसके बिना भी पूरा है।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s22",
+     "type": "practice",
+     "title": "भरिए: byte-level BPE का ढाँचा",
+     "minutes": 35,
+     "detail": "एक **नई** Kaggle notebook बनाइए, नाम `p4m4-fill`, Internet `On`। `p4m4-tokenizer` से सिर्फ़ cells A, B और C copy करके चलाइए (data लाना यहाँ अभ्यास का हिस्सा नहीं)।\n\nअब नीचे का ढाँचा अगली cell में **खुद type कीजिए** और `____` वाली नौ जगहें **ऊपर या पुरानी notebook देखे बिना** भरिए:\n\n```python\ndef get_stats(ids):\n    counts = {}\n    for pair in zip(ids, ____):\n        counts[pair] = counts.get(pair, ____) + 1\n    return counts\n\ndef merge(ids, pair, idx):\n    newids = []\n    i = 0\n    while i < len(ids):\n        if i < len(ids) - 1 and ids[i] == pair[0] and ____ == pair[1]:\n            newids.append(____)\n            i += ____\n        else:\n            newids.append(ids[i])\n            i += 1\n    return newids\n\nsample = '\\n'.join(lines)[:100_000]\ntokens = list(sample.____('utf-8'))\nnum_merges = 1000 - ____\nids = list(tokens)\nmerges = {}\nfor i in range(num_merges):\n    stats = get_stats(ids)\n    pair = max(stats, key=____)\n    idx = ____ + i\n    ids = merge(ids, pair, idx)\n    merges[pair] = idx\nprint(list(merges)[0], len(tokens), '->', len(ids))\n```\n\nअटकें तो पहले 5 मिनट खुद सोचिए: हर blank के लिए पूछिए कि उस line को किस चीज़ की ज़रूरत है (एक list? एक number? एक function?)। फिर भी न बने तो `गुरु से पूछो` से उसी एक blank का hint माँगिए, और डायरी में लिखिए कि कौन-सा blank देखना पड़ा।\n\nआख़िरी line तीन चीज़ें छापती है: पहली merge की जोड़ी, training से पहले के bytes, और बाद के tokens।\n\nहो गया जब: cell बिना error चले, और छपी तीनों चीज़ें वही हों जो आपने `p4m4-tokenizer` के BPE वाले steps में डायरी में लिखी थीं (सबसे बड़ी byte-जोड़ी, और training से पहले और बाद की गिनतियाँ)।",
+     "tip": "गिनतियाँ न मिलें तो दो जगह देखिए। पहली merge की जोड़ी अलग है तो `max` अपनी गिनती से नहीं, जोड़ी के numbers से चुन रहा है। बाद के tokens ज़्यादा हैं तो `merge` के अंदर जोड़ी मिलने पर index सही बढ़ रहा है या नहीं। यह cell एक से चार मिनट लेती है।"
+    },
+    {
+     "id": "s23",
+     "type": "practice",
+     "title": "भरिए: decode, encode, round trip और SentencePiece की settings",
+     "minutes": 35,
+     "detail": "`p4m4-fill` में ही रहिए (नया session हो तो A, B, C और पिछले step की cell चलाइए)। फिर `p4m4-tokenizer` की cell D से सिर्फ़ दो lines copy करके नई cell में चलाइए: `import sentencepiece as spm` और `shlok = ...` वाली line। Training वाला हिस्सा copy मत कीजिए: उसकी settings आपको दूसरे ढाँचे में याद से भरनी हैं।\n\nपहला ढाँचा, आठ blanks:\n\n```python\nvocab = {idx: bytes([idx]) for idx in range(____)}\nfor (p0, p1), idx in merges.items():\n    vocab[idx] = ____ + ____\n\ndef decode(ids):\n    return b''.join(vocab[idx] for idx in ids).decode('utf-8', errors=____)\n\ndef encode(text):\n    ids = list(text.encode('utf-8'))\n    while len(ids) >= 2:\n        stats = get_stats(ids)\n        pair = ____(stats, key=lambda p: merges.get(p, float('inf')))\n        if pair not in merges:\n            ____\n        ids = merge(ids, pair, merges[pair])\n    return ids\n\ndef roundtrip_ok(enc_fn, dec_fn, texts):\n    return all(____(____(s)) == s for s in texts)\n\nprint(len(encode(shlok)), roundtrip_ok(encode, decode, dev_lines[:200]))\nprint(decode([224]))\n```\n\nआख़िरी दो lines: श्लोक के tokens की गिनती और 200 dev श्लोकों पर round trip; फिर एक अकेले byte का decode।\n\nदूसरा ढाँचा, चार blanks: `p4m4-tokenizer` वाला ही tokenizer, पर याद से। इसे पहले ढाँचे के नीचे नई cell में लिखिए, क्योंकि उसे पहले ढाँचे का `roundtrip_ok` चाहिए।\n\n```python\nspm.SentencePieceTrainer.train(\n    input='sn_train.txt', model_prefix='sn8k_fill', vocab_size=8000, model_type='bpe',\n    character_coverage=1.0, normalization_rule_name=____,\n    remove_extra_whitespaces=____, byte_fallback=____,\n    user_defined_symbols=['<|end|>', '<|user|>', '<|assistant|>', ____])\nspf = spm.SentencePieceProcessor(model_file='sn8k_fill.model')\n\nodd = ['ॐ नमः शिवाय', 'राम।\\nसीता॥', 'दो  रास्ते', 'क्\\u200dष', 'जय \\U0001F642', '\\u0958ानून', ' आरम्भ']\nprint(roundtrip_ok(spf.encode, spf.decode, odd))\nprint([spf.id_to_piece(i) for i in range(3, 7)])\n```\n\n`odd` में वे सब हैं जिनसे default settings टूटती थीं, और एक line जो space से शुरू होती है।\n\nहो गया जब: पहले ढाँचे में श्लोक के tokens की गिनती वही हो जो `p4m4-tokenizer` में आई थी, round trip `True` हो, और अकेले byte के decode पर एक चिह्न छपे, error नहीं; दूसरे ढाँचे में पहली line `True` छपे, और दूसरी line में चारों symbols उसी क्रम में छपें जिसमें वे `p4m4-tokenizer` की cell F में ids 3 से 6 पर छपे थे (उस notebook का saved version, जो 'Licence, files और सबूत' वाले step में बना, खोलकर cell F का output देखिए)।",
+     "tip": "श्लोक के tokens बहुत ज़्यादा हों (लगभग bytes जितने), तो `encode` पहली ही जोड़ी पर रुक रहा है: सोचिए कि merges का कौन-सा क्रम पहले लगना चाहिए। दूसरे ढाँचे में round trip `False` हो तो हर setting के लिए 'SentencePiece के defaults' वाले step का कारण याद कीजिए; दूसरी line में चारों symbols न दिखें, या कोई cell F वाले से अलग हो, तो `user_defined_symbols` का आख़िरी blank दोबारा सोचिए; पहली line का `True` इस blank की ग़लती नहीं पकड़ता।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s24",
+     "type": "build",
+     "title": "खाली notebook से: दो tokenizers और उनकी तुलना",
+     "minutes": 50,
+     "aiFree": true,
+     "detail": "एक **बिल्कुल खाली** Kaggle notebook खोलिए, नाम `p4m4-rebuild`, Internet `On`। 50 मिनट का timer लगाइए।\n\nबनाना है:\n\n1. Itihasa का train और dev text, NFC के साथ (cells A, B और C copy कर सकते हैं)।\n2. Byte-level BPE: `get_stats`, `merge`, training के पहले 50,000 code points पर vocabulary 500 (यानी 244 merges), `vocab`, `decode`, `encode`।\n3. पहले 200 dev श्लोकों पर अपने BPE का round trip: `True`।\n4. SentencePiece BPE, 8,000 pieces, इस course की settings के साथ, और यही round trip उस पर भी।\n5. पहले 500 dev श्लोकों पर दोनों के tokens प्रति 1,000 code points, और एक वाक्य कि फ़र्क़ क्यों है।\n\nनियम:\n\n- AI से मदद नहीं।\n- Cells A, B, C के अलावा कुछ copy नहीं; बाक़ी सब खुद लिखिए।\n- सिर्फ़ official docs देख सकते हैं: Python का documentation और SentencePiece की training settings की सूची (`options.md`)।\n\n50 मिनट में पूरा न हो तो रुक जाइए और लिखिए कि कहाँ अटके; अगली बार के लिए यही सबसे काम की जानकारी है। आख़िर में page के ऊपर **खुद बनाओ** खोलकर तीन वाक्य लिखिए (क्या याद था, क्या देखना पड़ा, कहाँ अटके) और दर्ज कीजिए: **पूरा बन गया** या **अटक गए**।\n\nहो गया जब: notebook ऊपर से नीचे चले और दोनों round trips `True` हों, या आपने साफ़ लिख लिया हो कि कौन-सा हिस्सा याद नहीं आया; और rebuild दर्ज हो।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s25",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का Quiz वाला हिस्सा खोलिए और बिना notes, बिना notebook और बिना AI के हल कीजिए। Predict वाले सवालों में code चलाइए मत; काग़ज़ पर हिसाब लगाइए। हर ग़लत जवाब के बाद उसका कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए। एक हफ़्ते बाद यही quiz आपके Revision में दोबारा आएगा।"
+    },
+    {
+     "id": "s26",
+     "type": "explain",
+     "title": "समझाइए: मेरा GPT 'धर्मक्षेत्रे' को कैसे पढ़ेगा",
+     "minutes": 25,
+     "detail": "बिना कुछ देखे डायरी में 8-10 वाक्य लिखिए, किसी ऐसे दोस्त के लिए जो संस्कृत जानता है पर coding नहीं। सवाल: **'धर्मक्षेत्रे' मेरे GPT तक पहुँचने से पहले किन-किन रूपों से गुज़रता है, और मैंने GPT-2 का tokenizer क्यों नहीं लिया?**\n\nये शब्द सही मतलब में आने चाहिए: code point, UTF-8, अक्षर (grapheme cluster), NFC, merge rule, vocabulary size।\n\nपहले काग़ज़ पर 'धर्मक्षेत्रे' के code points, bytes और अक्षर गिनिए, और अपने वाक्यों में इस्तेमाल कीजिए। फिर `p4m4-tokenizer` में (A से D और H चलाकर) `len`, `.encode('utf-8')`, `split_aksharas` और `sp.encode(..., out_type=str)` से मिलाइए।\n\nफिर Concepts से मिलाइए। जो छूटा उसे नीचे 'छूटा था:' लिखकर जोड़िए, और जो वाक्य गोल-मोल लगे उसे दोबारा लिखिए।\n\nहो गया जब: छहों शब्द सही मतलब में आ चुके हों, काग़ज़ की तीनों गिनतियाँ notebook से मिला ली हों, और सबसे कमज़ोर वाक्य दोबारा लिखा हो।"
+    },
+    {
+     "id": "s27",
+     "type": "review",
+     "title": "Cards, error log और आगे का रास्ता",
+     "minutes": 15,
+     "detail": "1. इस module के cards Revision में जोड़िए और 2 अपने बनाइए: एक उस bug पर जिसने सबसे ज़्यादा समय लिया, एक उस बात पर जिसने सबसे ज़्यादा चौंकाया (जैसे GPT-2 के tokens की गिनती)।\n2. Error log में इस module की सबसे बड़ी अटकन, उसका कारण और हल लिखिए।\n3. डायरी में एक line: p4m7 में आप Sanskrit चुनेंगे या Hindi, और आपके tokenizer के नतीजे इस फ़ैसले के बारे में क्या कहते हैं।\n\nअगला module, p4m5, model का वह हिस्सा खोलता है जो इन tokens को आपस में 'बात' करने देता है: attention।\n\nहो गया जब: cards Revision में दिखें, error log की line लिखी हो, और Sanskrit या Hindi वाला फ़ैसला (या उसका कारण कि अभी क्यों नहीं) डायरी में हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Unicode code point",
+   "hi": "हर चिह्न का पक्का number",
+   "oneLine": "Unicode की सूची में किसी एक चिह्न का पक्का number, जैसे क = U+0915; Python की string इन्हीं का क्रम है।",
+   "explain": "p1m3 में आप [[Unicode]] से मिले थे: वह साझा सूची जिसमें हर चिह्न का एक पक्का number है। वह number **code point** कहलाता है। `ord('क')` 2325 देता है, जिसे hex में U+0915 लिखते हैं। Python की string code points का क्रम है, और `len` उन्हीं को गिनता है: आपके श्लोक में 87।\n\nDevanagari को Unicode में U+0900 से U+097F तक, 128 जगहों का एक हिस्सा मिला है। उसमें व्यंजन और स्वर letters हैं, पर मात्राएँ, हलन्त, अनुस्वार और नुक़्ता अलग code points हैं, जो अपने से पहले वाले में जुड़ते हैं। इसीलिए 'श्री' 4 code points है।\n\nTokenizer के लिए सबसे सीधा रास्ता है: हर code point एक token। p4m1 के Devanagari नामों में यही था, और इस module की तुलना में `chars` वाला tokenizer भी यही है। इसकी vocabulary छोटी है (आपके text के सौ के आसपास चिह्न), पर sequences लंबी, और जो code point training में नहीं दिखा, उसके लिए कोई id नहीं। सारी लिपियों के सारे code points लें तो vocabulary लगभग 150,000 की हो जाती और Unicode में नए चिह्न जुड़ते रहते; Karpathy ने video में यही कारण गिनाए।",
+   "analogy": "Railway में हर station का एक पक्का code होता है: नई दिल्ली NDLS, मुंबई सेंट्रल MMCT; system नाम से नहीं, code से पहचानता है। Code point हर चिह्न का ऐसा ही code है। पर जैसे एक यात्रा में कई station आते हैं, वैसे ही आँख को दिखने वाले एक अक्षर में कई code points हो सकते हैं।",
+   "misconception": "ग़लतफ़हमी: एक code point यानी एक अक्षर। Devanagari में मात्रा, हलन्त और अनुस्वार अलग code points हैं; 'श्री' 4 code points है, आँख के लिए एक अक्षर। Code point Unicode की इकाई है, आँख की नहीं।",
+   "lab": "lab-tokenizer",
+   "deep": [
+    {
+     "res": "unicode-devanagari",
+     "part": "पहले पन्ने की तालिका और उसके बाद नामों की सूची"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "UTF-8",
+   "hi": "code point को bytes में लिखने का नियम",
+   "oneLine": "हर code point को 1 से 4 bytes में लिखने का नियम; Devanagari का हर code point 3 bytes लेता है।",
+   "explain": "File और memory में अक्षर नहीं, bytes होते हैं: 0 से 255 तक के numbers। UTF-8 वह नियम है जो हर code point को bytes में बदलता है। English के अक्षर, अंक और space 1 byte लेते हैं, Devanagari का हर code point 3, और emoji 4।\n\nपहला byte बताता है कि इस चिह्न के कितने bytes हैं (`1110` से शुरू हो तो 3), और बाक़ी हर byte `10` से शुरू होता है। इसी साँचे से आपने काग़ज़ पर 'क' के E0 A4 95 निकाले। U+0900 से U+097F तक हर code point के पहले दो bytes E0 A4 या E0 A5 हैं; सिर्फ़ तीसरा byte बताता है कि चिह्न कौन-सा है।\n\nTokenizer के लिए इसके दो नतीजे हैं। पहला: जो tokenizer bytes से शुरू करता है (byte-level BPE), उसे Devanagari text में सबसे ज़्यादा यही दोहराई जाने वाली जोड़ियाँ दिखती हैं, और उसकी पहली merges characters को वापस जोड़ने में जाती हैं; आपकी cell K2 में सबसे ऊपर यही जोड़ी आई, और आगे training में यही पहली merge बनेगी। दूसरा: GPT-2 का tokenizer, जो English पर सीखा था, Devanagari के ज़्यादातर code points को दो-दो tokens में काटता है ('हि' = 4 tokens)। Bytes का फ़ायदा यह है कि कोई भी text, किसी भी लिपि में, बिना `<unk>` के लिखा जा सकता है; SentencePiece की `byte_fallback` setting (जिसका मतलब आप 'SentencePiece के defaults' वाले step में देखेंगे) इसी का इस्तेमाल करती है।",
+   "analogy": "चिट्ठी के पते में PIN code: एक ही मोहल्ले की हर चिट्ठी पर पहले के अंक एक जैसे होते हैं, सिर्फ़ मकान number बदलता है। Devanagari के हर code point के पहले दो bytes वही 'PIN code' हैं, तीसरा byte मकान number। जो छाँटने वाला सबसे ज़्यादा दोहराया हिस्सा ढूँढेगा, उसे सबसे पहले PIN code ही दिखेगा।",
+   "misconception": "ग़लतफ़हमी: Hindi के लिए अलग encoding चाहिए, या UTF-8 हर अक्षर को 1 byte देता है। UTF-8 हर लिपि के लिए एक ही नियम है; फ़र्क़ बस इतना है कि Devanagari के हर code point के 3 bytes लगते हैं और English के 1।",
+   "lab": "lab-tokenizer",
+   "deep": [
+    {
+     "res": "kz2h-tokenizer",
+     "part": "'Unicode byte encodings, ASCII, UTF-8, UTF-16, UTF-32' वाला chapter"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Grapheme cluster (अक्षर)",
+   "hi": "आँख को दिखने वाला एक अक्षर",
+   "oneLine": "Code points का वह समूह जो screen पर एक अक्षर दिखता है, जैसे 'श्री' (4 code points) या 'कि' (2)।",
+   "explain": "जिसे आँख एक अक्षर पढ़ती है, उसे Unicode **grapheme cluster** कहता है। 'कि' में दो code points हैं (क और ि), पर grapheme cluster एक। p1m3 का आपका `split_aksharas` इसी का एक सरल रूप है: mark पिछले टुकड़े में जुड़ता है, और हलन्त के बाद आया व्यंजन भी। `regex` library का `\\X` यही काम Unicode के पूरे नियमों से करता है। आपके छह शब्दों में दोनों के जवाब लगभग हर जगह मिले; ZWJ वाले शब्द में नहीं, क्योंकि ZWJ mark नहीं, `Cf` (format) किस्म का चिह्न है और आपका नियम उसे नहीं जानता।\n\nये नियम बदलते भी हैं: 'क्ष' जैसे संयुक्ताक्षर को एक cluster मानने का नियम Unicode में 2023 (version 15.1) में आया, इसलिए पुराने औज़ार उसे दो गिनते हैं।\n\nTokenizer के लिए सवाल यह है कि token की सीमा अक्षर के बीच में पड़ती है या नहीं। GPT-2 का regex हर मात्रा पर शब्द काटता है। आपके SentencePiece में भी मात्रा या हलन्त से शुरू होने वाले सैकड़ों pieces निकले, क्योंकि BPE अक्षर नहीं, सिर्फ़ गिनती देखता है। हर अक्षर को एक token बनाने वाले tokenizer की कीमत आप 'बड़ी तुलना' वाले step में नापेंगे, और अक्षरों से शुरू होने वाला BPE इस module का stretch है।",
+   "analogy": "थाली में रखी कचौड़ी आँख को एक चीज़ दिखती है, भले उसमें आटा, दाल और मसाला अलग-अलग डले हों। Grapheme cluster वह कचौड़ी है और code points उसकी सामग्री। Tokenizer अगर कचौड़ी को बीच से काटकर आधी एक डिब्बे में और आधी दूसरे में रखे, तो वह अक्षर को बीच से काटने वाला token है।",
+   "misconception": "ग़लतफ़हमी: tokenizer अक्षर पहचानकर काटता है। BPE सिर्फ़ पड़ोसी टुकड़ों की गिनती देखता है; आपके SentencePiece में भी मात्रा से शुरू होने वाले सैकड़ों pieces निकले, जो अक्षर को बीच से काटते हैं।",
+   "lab": "lab-tokenizer",
+   "deep": [
+    {
+     "res": "amit-shukla-llm",
+     "part": "Devanagari tokenizer वाला chapter: code point और akshara tokenization की तुलना (draft; सहायक की तरह पढ़िए)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Normalization (NFC)",
+   "hi": "एक तय रूप में लाना",
+   "oneLine": "एक ही दिखने वाले text की अलग-अलग code point वाली लिखावटों को एक तय रूप में लाना, ताकि `==` और गिनतियाँ सही चलें।",
+   "explain": "'क़ानून' दो तरह से लिखा जा सकता है: क़ एक code point (U+0958) से, या क + नुक़्ता (U+0915 U+093C) से। Screen पर दोनों एक जैसे दिखते हैं, पर `==` `False` देता है, और tokenizer के लिए ये दो अलग sequences हैं: model एक ही शब्द को दो शब्द समझकर दोनों से आधा-आधा सीखेगा।\n\n**Normalization** हर लिखावट को एक तय रूप में लाता है। NFC आम तौर पर टुकड़ों को जोड़कर एक code point बनाता है। पर U+0958 से U+095F वाले आठ नुक़्ते वाले अक्षर (क़ ख़ ग़ ज़ ड़ ढ़ फ़ य़) Unicode की उस सूची में हैं जिन्हें कभी जोड़ा नहीं जाता, इसलिए NFC उन्हें खोलकर दो code points बनाता है (ऩ, ऱ और ऴ इस सूची में नहीं हैं; उन्हें NFC जोड़कर एक code point बनाता है); आपकी cell में `nb` के पहले दो code points 0x915 और 0x93c निकले। मक़सद छोटा करना नहीं, एक तय रूप है।\n\nनियम: tokenizer के training text पर NFC, और बाद में model को दिए हर text पर भी वही NFC। NFKC इससे कड़ा रूप है, जो कुछ चिह्न बदल भी देता है; SentencePiece का default उसी जैसा है, इसलिए हमने `identity` रखा और NFC खुद किया। ZWJ और ZWNJ को NFC नहीं छूता।",
+   "analogy": "Agency के CRM में एक ही client 'Sharma Traders' और 'SHARMA TRADERS ' के नाम से दो बार दर्ज हो, तो रिपोर्ट में वह दो client बन जाता है और हर एक की बिक्री आधी दिखती है। Normalization वह सफ़ाई है जो लिखावट के फ़र्क़ मिटाकर एक रूप देती है, ताकि गिनती सही हो।",
+   "misconception": "ग़लतफ़हमी: NFC हमेशा चिह्नों को जोड़कर text छोटा करता है। U+0958 से U+095F वाले आठ नुक़्ते वाले अक्षरों को NFC उल्टा खोलकर दो code points बनाता है; उसका काम एक तय रूप देना है, छोटा करना नहीं।"
+  },
+  {
+   "id": "c5",
+   "term": "Byte-pair encoding",
+   "hi": "जोड़ियाँ मिलाकर tokens बनाना",
+   "oneLine": "सबसे ज़्यादा बार साथ आने वाली जोड़ी को बार-बार एक नए token में मिलाकर vocabulary बनाने का तरीका।",
+   "explain": "**Byte-pair encoding (BPE)** पहले data compression का तरीका था। बाद में machine translation के लिए इसे अपनाया गया, GPT-2 ने इसे bytes पर चलाया, और आज ज़्यादातर LLM tokenizers इसी परिवार के हैं। आपने इसे हाथ से लिखा:\n\n1. Text को bytes (0 से 255) की list बनाइए।\n2. हर पड़ोसी जोड़ी गिनिए (`get_stats`)।\n3. सबसे ज़्यादा बार आने वाली जोड़ी को हर जगह एक नए id से बदलिए (`merge`), 256 से शुरू करके।\n4. जब तक vocabulary तय आकार की न हो जाए, दोहराइए।\n\nआपकी 744 merges ने 100,000 code points के bytes को कई गुना कम tokens में बदल दिया। Devanagari पर पहली merge E0 A4 थी, और शुरू की ज़्यादातर merges characters जोड़ रही थीं; पूरे अक्षर, फिर शब्दों के टुकड़े, बाद में बनते हैं।\n\nSentencePiece भी BPE करता है, पर bytes से नहीं, code points से शुरू करके, और सिर्फ़ दुर्लभ चिह्नों के लिए bytes पर लौटता है (इस setting का नाम `byte_fallback` है; उसका मतलब आप 'SentencePiece के defaults' वाले step में देखेंगे)। इस एक फ़र्क़ का असर आप 'बड़ी तुलना' वाले step में खुद नापेंगे।",
+   "analogy": "Agency के WhatsApp पर जो वाक्य रोज़ लिखे जाते हैं, उनके लिए quick replies बन जाते हैं: 'payment मिल गया' एक tap में। BPE भी यही करता है: जो जोड़ी सबसे ज़्यादा बार आती है, उसका एक shortcut token बना देता है, फिर shortcuts के भी shortcuts।",
+   "misconception": "ग़लतफ़हमी: BPE शब्द या व्याकरण पहचानकर tokens बनाता है। वह सिर्फ़ पड़ोसी जोड़ियों की गिनती देखता है; इसलिए उसके tokens कभी आधे characters हैं, कभी शब्द के साथ जुड़ी space, और कभी मात्रा से शुरू होने वाले टुकड़े।",
+   "lab": "lab-tokenizer",
+   "deep": [
+    {
+     "res": "minbpe",
+     "part": "README और `exercise.md`: BasicTokenizer से GPT-4 जैसे tokenizer तक के क़दम"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Merge rule",
+   "hi": "जोड़ी मिलाने का नियम",
+   "oneLine": "Training में सीखी एक जोड़ी और उसका नया id; encode इन नियमों को उसी क्रम में लगाता है जिसमें वे बने थे।",
+   "explain": "आपके BPE की पूरी सीख एक dictionary में है: `merges`। उसकी हर entry एक **merge rule** है: जोड़ी (a, b) मिले तो उसे id c से बदलो। पहला नियम था (224, 164) → 256।\n\n`vocab` इन्हीं नियमों से बनता है: हर नए id के bytes उसके दोनों हिस्सों के bytes जोड़कर। इसके लिए नियम उसी क्रम में चलने चाहिए जिसमें बने, क्योंकि बाद वाले नियमों के हिस्से अक्सर पहले वाले नियमों से बने ids हैं।\n\n`encode` नए text पर गिनती नहीं करता। वह मौजूद जोड़ियों में से वह चुनता है जिसका नियम training में सबसे पहले बना (सबसे छोटा id), उसे लगाता है, और तब तक दोहराता है जब तक कोई मौजूद जोड़ी नियमों में न हो। उल्टे क्रम में लगाएँ तो बाद वाले नियमों की जोड़ियाँ मिलेंगी ही नहीं, क्योंकि उनके हिस्से अभी बने ही नहीं।\n\nSentencePiece भी अपनी `.model` file में pieces को उनके क्रम के साथ रखता है। दो tokenizers एक ही algorithm के हों, तब भी अलग text पर सीखे merge rules अलग होते हैं; इसका असर आप Hindi कहानियों वाले step में नापेंगे।",
+   "analogy": "रसोई का क्रम: पहले अदरक-लहसुन का पेस्ट बनता है, फिर उसी पेस्ट में भुना प्याज़ मिलकर मसाला बनता है। पेस्ट बने बिना दूसरा क़दम हो ही नहीं सकता। Merge rules भी इसी क्रम में लगते हैं: बाद के नियम पहले बने ids से बने हैं।",
+   "misconception": "ग़लतफ़हमी: encode करते समय नए text की जोड़ियाँ फिर से गिनकर सबसे आम जोड़ी मिलाते हैं। नहीं; encode सिर्फ़ training वाले नियम, उनके बनने के क्रम में, लगाता है। नए text की गिनती का उस पर कोई असर नहीं।"
+  },
+  {
+   "id": "c7",
+   "term": "Vocabulary size",
+   "hi": "tokens की सूची का आकार",
+   "oneLine": "Tokenizer के कुल tokens की गिनती; यह तय करती है कि text कितना छोटा होगा और model की embedding व output layer कितनी बड़ी।",
+   "explain": "p4m1 में Roman नामों की आपकी [[Vocabulary]] 27 चिह्नों की थी; यहाँ 8,000 pieces की है। **Vocabulary size** एक hyperparameter है, यानी आपका चुना हुआ number, जिसके दोनों तरफ़ कीमत है।\n\nबड़ी vocabulary से text कम tokens में बँटता है, और model की खिड़की में ज़्यादा text आता है। पर आपके प्रयोग में 8,000 से 16,000 करने पर tokens कुछ ही कम हुए: हर बार दोगुना करने का फ़ायदा घटता जाता है।\n\nकीमत तीन तरफ़ से आती है। (1) [[Embedding table]] की हर row एक token की है: 8,000 × 384 = 3,072,000 numbers, और GPT के आख़िर की output layer भी लगभग इतनी ही। (2) दुर्लभ pieces बढ़ते हैं: जो piece training में दस बार भी न आए, उसकी row को सुधरने का मौक़ा कम मिलता है। (3) आपके छोटे model में ये parameters बाक़ी network से जगह छीनते हैं।\n\nइसलिए vocabulary data और model के आकार के हिसाब से चुनी जाती है। आपके data और p4m7 के छोटे GPT के लिए 8,000 बीच का रास्ता है; Sansar project ने भी Sanskrit के लिए 8,000 pieces रखे, हालाँकि Devanagari पर नहीं, SLP1 लिखावट पर, और BPE नहीं, unigram algorithm से।",
+   "analogy": "किराना दुकान का stock: ज़्यादा तरह का सामान रखें तो ग्राहक को एक ही जगह सब मिल जाता है (कम tokens), पर हर सामान के लिए shelf चाहिए (embedding की row), और जो चीज़ साल में दो बार बिकती है वह shelf पर धूल खाती है (दुर्लभ token, जिसे model कम बार देखता है)।",
+   "misconception": "ग़लतफ़हमी: जितनी बड़ी vocabulary, उतना अच्छा model। छोटे data पर बड़ी vocabulary के बहुत से tokens इतने कम बार आते हैं कि उनकी embedding ठीक से सीखी ही नहीं जाती, और parameters भी बढ़ते हैं।",
+   "deep": [
+    {
+     "res": "kz2h-tokenizer",
+     "part": "'how to set vocabulary set? revisiting gpt.py transformer' वाला chapter"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Special tokens",
+   "hi": "ख़ास काम के लिए रखे tokens",
+   "oneLine": "ऐसे tokens जो text नहीं, कोई संकेत हैं (जैसे document का अंत), और जिनके ids पहले से पक्के रखे जाते हैं।",
+   "explain": "आपके tokenizer के शुरू के ids text के टुकड़े नहीं, संकेत हैं। 0, 1, 2 SentencePiece के अपने हैं: `<unk>` (अनजाना), `<s>` (शुरुआत), `</s>` (अंत)। 3, 4, 5 आपने खुद रखे: `<|end|>`, `<|user|>`, `<|assistant|>`। GPT-2 में ऐसा एक token है, `<|endoftext|>`, id 50256।\n\nइनका काम model को ढाँचा बताना है। p4m7 में आप हर document के अंत में `<|end|>` लगाएँगे, ताकि model सीखे कि एक हिस्सा कहाँ ख़त्म होता है और अगला अलग है; p4m9 में `<|user|>` और `<|assistant|>` से chat का ढाँचा बनेगा। इन्हें अभी जोड़ने से उनके ids पक्के हो गए; बाद में जोड़ते तो tokenizer दोबारा train करना पड़ता, और हर पुराना id बदल जाता।\n\n6 पर `'\\n'` कोई संकेत नहीं, आम text है। SentencePiece training file को line-दर-line पढ़ता है और newline कभी नहीं देखता; `byte_fallback` से वह `<0x0A>` वाले byte piece के रूप में बच तो जाता, पर हमने उसे खुद एक पक्का id दिया, ताकि line-सीमा एक साफ़, पहचानने लायक़ token बने।\n\nख़तरा: अगर किसी text में ये चिह्न अक्षरशः लिखे हों, तो tokenizer उन्हें special token बना देता है। इसलिए training data में इनकी जाँच ज़रूरी है।",
+   "analogy": "Train की bogies के बीच का coupling: वह सवारी नहीं है, पर बताता है कि एक डिब्बा कहाँ ख़त्म होता है और अगला कहाँ शुरू। Special token text नहीं, text के बीच का ऐसा ही जोड़ है।",
+   "misconception": "ग़लतफ़हमी: special token बस एक अजीब-सा शब्द है जिसे model बाक़ी text की तरह पढ़ता है। उसका अपना पक्का id है, और tokenizer उसे कभी टुकड़ों में नहीं तोड़ता; इसीलिए text में वही चिह्न लिखे हों तो वे भी संकेत बन जाते हैं।",
+   "deep": [
+    {
+     "res": "kz2h-tokenizer",
+     "part": "'special tokens, tiktoken handling of, GPT-2/GPT-4 differences' वाला chapter"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Compression ratio",
+   "hi": "एक token में कितना text",
+   "oneLine": "औसतन एक token में कितने code points (या bytes) आते हैं; जितना बड़ा, उतना कम tokens में उतना ही text।",
+   "explain": "आपकी तालिका में 'chars/token' वाला column **compression ratio** है: dev के कुल code points ÷ कुल tokens। Karpathy video में bytes ÷ tokens लेते हैं; विचार वही है, इकाई अलग, इसलिए तुलना हमेशा एक ही इकाई में कीजिए। 'tokens/1000' उसी का उल्टा रूप है।\n\nCharacter-level में ratio ठीक 1 है। GPT-2 में Devanagari पर 1 से भी कम निकला: code points से ज़्यादा tokens। आपके SentencePiece में कई गुना ज़्यादा।\n\nयह क्यों मायने रखता है: model की खिड़की tokens में बँधी है। p4m7 के GPT की खिड़की 256 tokens की होगी; ratio 3 हो तो उसमें लगभग 768 code points आएँगे, ratio 0.6 हो तो लगभग 154। Training का ख़र्च भी tokens के हिसाब से है।\n\nतीन सावधानियाँ। Ratio हमेशा अनदेखे text पर नापिए; training text पर tokenizer अपने देखे शब्द पहचानकर बेहतर दिखता है। Ratio के साथ round trip भी देखिए: जो tokenizer text बदल दे (जैसे character-level में अनजाना code point ⁇ बने), उसका अच्छा ratio बेकार है। और ratio vocabulary बढ़ाकर आसानी से बढ़ता है, पर उसकी कीमत है (Vocabulary size वाला concept)।",
+   "analogy": "Courier की packing: अच्छी packing में 1,000 चीज़ें 300 डिब्बों में आती हैं, ढीली packing में 1,600 में। Truck (model की खिड़की) डिब्बों की गिनती से भरता है, चीज़ों से नहीं।",
+   "misconception": "ग़लतफ़हमी: जिसका compression ratio ज़्यादा, वही tokenizer बेहतर। Ratio vocabulary बढ़ाकर आसानी से बढ़ता है, पर कीमत parameters और दुर्लभ tokens में चुकानी पड़ती है; और training text पर नापा ratio सच से अच्छा दिखता है।"
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "आपके byte-level BPE की पहली merge (224, 164) थी। Sanskrit text में यह जोड़ी सबसे ज़्यादा क्यों आती है?",
+   "options": [
+    "224 और 164 मिलकर 'क' बनाते हैं, और 'क' Sanskrit का सबसे आम अक्षर है",
+    "U+0900 से U+093F तक के हर Devanagari code point के UTF-8 bytes इन्हीं दो से शुरू होते हैं, और Sanskrit के ज़्यादातर characters (सारे व्यंजन भी) इसी हिस्से में हैं, इसलिए यह जोड़ी बार-बार आती है",
+    "UTF-8 Devanagari के लिए compression के ख़ास codes रखता है, और 224, 164 उनमें पहला है",
+    "BPE हमेशा सबसे छोटे numbers वाली जोड़ी पहले मिलाता है"
+   ],
+   "answer": 1,
+   "why": "Devanagari का हर code point 3 bytes का है। U+0900 से U+093F तक के हर code point के पहले दो bytes E0 A4 (224, 164) हैं, और बाक़ी (जैसे ी, ु, े, हलन्त और दंड) के E0 A5। सारे व्यंजन, स्वर अ से औ, और ा व ि पहले हिस्से में हैं, इसलिए Sanskrit text में यह जोड़ी औसतन लगभग हर चौथे byte पर आती है। 224, 164 अकेले कोई अक्षर नहीं बनाते: 'क' के लिए तीसरा byte (149) भी चाहिए। BPE numbers का आकार नहीं, सिर्फ़ गिनती देखता है।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक client की website पर Hindi search है। लोग 'क़ानून' खोजते हैं, पर कुछ पन्ने नहीं मिलते, जबकि उन पर यही शब्द साफ़ दिखता है। सबसे संभावित कारण और इलाज क्या है?",
+   "options": [
+    "शब्द दो अलग code point लिखावटों में है; खोज के शब्द और पन्नों के text, दोनों को NFC करके मिलाइए",
+    "Search Hindi नहीं समझता; पन्नों को English में लिखिए",
+    "पन्नों का text UTF-8 में नहीं है; file को दोबारा save कीजिए",
+    "नुक़्ता एक गड़बड़ी है; सारे text से नुक़्ते हटा दीजिए"
+   ],
+   "answer": 0,
+   "why": "'क़' एक code point (U+0958) से भी लिखा जाता है और 'क' + नुक़्ता से भी; screen पर दोनों एक जैसे दिखते हैं पर `==` उन्हें अलग मानता है। दोनों तरफ़ NFC करने पर लिखावट एक हो जाती है। Encoding गड़बड़ होती तो शब्द दिखता ही नहीं, बेमतलब चिह्न दिखते। नुक़्ते हटाने से 'ज़' और 'ज' जैसे अलग शब्द एक हो जाएँगे, यानी नई ग़लती।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "एक दोस्त कहता है: 'GPT-2 का tokenizer तैयार है और बड़ा भी है, अपने Sanskrit GPT में वही ले लो।' इसके ख़िलाफ़ सबसे मज़बूत तर्क क्या है?",
+   "options": [
+    "GPT-2 का tokenizer Devanagari को decode ही नहीं कर पाता; हर अक्षर ⁇ बन जाता है",
+    "उसकी vocabulary 50,257 की है, जो Sanskrit के सब शब्दों के लिए बहुत छोटी है",
+    "वह Devanagari के ज़्यादातर code points को दो-दो tokens में काटता है और उसका regex मात्राओं पर शब्द तोड़ता है; इसलिए वही खिड़की बहुत कम text देखती है और model को अक्षर जोड़ना भी सीखना पड़ता है",
+    "OpenAI का licence उसे दूसरी भाषाओं के लिए इस्तेमाल करने की मनाही करता है"
+   ],
+   "answer": 2,
+   "why": "आपकी तालिका में GPT-2 ने dev पर code points से भी ज़्यादा tokens दिए, और श्लोक के 87 code points के 146 tokens। वह byte-level है, इसलिए round trip ठीक है: ⁇ नहीं आता, बस text बहुत लंबा हो जाता है। समस्या vocabulary का आकार नहीं, यह है कि उसके merges English text पर सीखे गए थे।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "आपके पास लगभग 70 लाख code points का Sanskrit text और लगभग 1 करोड़ parameters वाला छोटा GPT है। कोई सुझाव देता है कि vocabulary 8,000 से बढ़ाकर 64,000 कर दो, 'क्योंकि tokens कम होंगे'। सबसे सही जवाब क्या है?",
+   "options": [
+    "ठीक है: tokens कम होने से हर हाल में loss कम होगा",
+    "Vocabulary का model के parameters पर कोई असर नहीं होता, इसलिए कोई कीमत नहीं",
+    "Vocabulary बढ़ाने से round trip टूट जाएगा",
+    "Tokens कुछ कम होंगे, पर embedding और output layer आठ गुना बड़ी होंगी, और बहुत से pieces इतने दुर्लभ होंगे कि उनकी embedding ठीक से सीखी नहीं जाएगी; इतने data और model के लिए यह घाटे का सौदा है"
+   ],
+   "answer": 3,
+   "why": "आपके प्रयोग में vocabulary दोगुनी करने का फ़ायदा हर बार घटता गया, जबकि embedding table सीधे vocabulary के साथ बढ़ी और दुर्लभ pieces तेज़ी से बढ़े। 64,000 × 384 ही लगभग 2.5 करोड़ numbers हैं, पूरे model से भी ज़्यादा। Round trip vocabulary के आकार से नहीं टूटता।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "p4m7 में आप हर document के अंत में `<|end|>` लगाएँगे। मान लीजिए किसी कहानी के बीच में, किसी वजह से, ये सात चिह्न अक्षरशः लिखे हैं: `<|end|>`। आपका tokenizer क्या करेगा?",
+   "options": [
+    "उन्हें सात अलग चिह्नों की तरह आम text में बदलेगा, क्योंकि वे कहानी के बीच में हैं",
+    "उन्हें id 3 वाला special token बना देगा, और model को वहाँ document का अंत दिखेगा; इसलिए training data में पहले से इनकी जाँच करनी चाहिए",
+    "Error देकर रुक जाएगा",
+    "उन्हें `<unk>` बना देगा"
+   ],
+   "answer": 1,
+   "why": "`user_defined_symbols` text में जहाँ भी मिलें, एक token बनते हैं; `sp.encode('राम<|end|>सीता', out_type=str)` में आपने यही देखा। Tokenizer को नहीं पता कि यह 'असली' अंत है या नहीं, और वह कोई error नहीं देता। इसलिए data जोड़ने से पहले जाँचिए कि text में `<|end|>` पहले से न हो।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "concept": "c2",
+   "q": "यह code क्या छापेगा? (चलाए बिना)",
+   "code": "s = 'नमस्ते'\nprint(len(s), len(s.encode('utf-8')), len('namaste'.encode('utf-8')))",
+   "answer": "6 18 7",
+   "why": "'नमस्ते' = न म स ् त े, यानी 6 code points; हर एक के 3 bytes, कुल 18। 'namaste' के 7 Latin अक्षर, हर एक का 1 byte। आँख को 'नमस्ते' में 3 अक्षर दिखते हैं (न, म, स्ते), पर `len` उन्हें नहीं गिनता।"
+  },
+  {
+   "id": "q7",
+   "type": "predict",
+   "concept": "c6",
+   "q": "यह code BPE का एक क़दम चलाता है। क्या छपेगा?",
+   "code": "ids = [7, 8, 7, 8, 9, 7, 8]\ncounts = {}\nfor pair in zip(ids, ids[1:]):\n    counts[pair] = counts.get(pair, 0) + 1\ntop = max(counts, key=counts.get)\nnew, i = [], 0\nwhile i < len(ids):\n    if i < len(ids) - 1 and (ids[i], ids[i + 1]) == top:\n        new.append(256)\n        i += 2\n    else:\n        new.append(ids[i])\n        i += 1\nprint(top, counts[top], new)",
+   "answer": "(7, 8) 3 [256, 256, 9, 256]",
+   "why": "जोड़ियाँ हैं (7,8), (8,7), (7,8), (8,9), (9,7), (7,8): (7,8) तीन बार। वह हर जगह 256 बनती है, और 9 अकेला बचता है। 7 tokens 4 रह गए।"
+  },
+  {
+   "id": "q8",
+   "type": "numeric",
+   "concept": "c9",
+   "q": "आपके tokenizer का dev पर compression ratio 3.4 code points प्रति token है। p4m7 के GPT की खिड़की 256 tokens की होगी। उस खिड़की में औसतन लगभग कितने code points आएँगे?",
+   "answer": 870.4,
+   "tolerance": 1,
+   "unit": "code points",
+   "why": "$256 \\times 3.4 = 870.4$। Character-level tokenizer में वही खिड़की सिर्फ़ 256 code points देखती, और 0.6 ratio वाले tokenizer में लगभग 154।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c7",
+   "q": "Vocabulary 8,000 है और हर token की embedding 384 numbers की। Embedding table में कुल कितने numbers होंगे?",
+   "answer": 3072000,
+   "tolerance": 0,
+   "unit": "numbers",
+   "why": "हर token की एक row: $8000 \\times 384 = 3{,}072{,}000$। GPT के आख़िर की output layer भी लगभग इतनी ही बड़ी होती है, इसलिए vocabulary का असर parameters पर दो बार पड़ता है।"
+  },
+  {
+   "id": "q10",
+   "type": "predict",
+   "concept": "c4",
+   "q": "`'\\u0958'` नुक़्ते वाला 'क़' है, एक code point में। यह code क्या छापेगा?",
+   "code": "import unicodedata\na = '\\u0958'\nb = unicodedata.normalize('NFC', a)\nprint(len(a), len(b), a == b)",
+   "answer": "1 2 False",
+   "why": "U+0958 उन अक्षरों में है जिन्हें Unicode कभी जोड़कर नहीं रखता, इसलिए NFC उसे क (U+0915) + नुक़्ता (U+093C) में खोल देता है: लंबाई 2, और मूल string से अलग। NFC का काम तय रूप देना है, हमेशा छोटा करना नहीं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c3",
+   "q": "संस्कृत जानने वाले किसी दोस्त को समझाइए: 'श्री' आँख को एक अक्षर दिखता है, Python उसे 4 गिनता है और UTF-8 में वह 12 bytes है। तीनों गिनतियाँ किस चीज़ की हैं, और tokenizer बनाते समय इनमें से हर एक क्यों मायने रखती है?",
+   "rubric": [
+    "अक्षर (grapheme cluster) वह है जो आँख देखती है; 'श्री' = श + ् + र + ी, चार code points का एक cluster",
+    "Code point Unicode का number है और Python का `len` यही गिनता है",
+    "UTF-8 हर Devanagari code point को 3 bytes में लिखता है: 4 × 3 = 12",
+    "Byte-level BPE bytes से शुरू करता है, इसलिए उसकी पहली merges characters जोड़ने में जाती हैं",
+    "जो token किसी अक्षर को बीच से काटता है (जैसे मात्रा से शुरू होने वाला), वह आँख की इकाई से मेल नहीं खाता"
+   ],
+   "model": "तीनों गिनतियाँ अलग चीज़ें गिनती हैं। आँख 'श्री' को एक अक्षर देखती है; Unicode इसे grapheme cluster कहता है। Unicode उस अक्षर को चार चिह्नों में रखता है: श, हलन्त, र और ई की मात्रा, और हर चिह्न का एक number है, जिसे code point कहते हैं; Python का len यही गिनता है, इसलिए 4। File में हर code point UTF-8 के नियम से bytes में लिखा जाता है, और Devanagari के हर code point के 3 bytes लगते हैं, इसलिए 12। Tokenizer के लिए यह इसलिए मायने रखता है कि जो tokenizer bytes से शुरू करता है, उसे पहले इन तीन-तीन bytes को जोड़कर characters बनाने पड़ते हैं, और जो सिर्फ़ गिनती से जोड़ियाँ चुनता है, वह कभी अक्षर को बीच से काट देता है, जैसे मात्रा से शुरू होने वाला token। इसलिए tokens को code points और अक्षरों, दोनों से मिलाकर देखना ज़रूरी है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c6",
+   "q": "अपने शब्दों में समझाइए: BPE की training में merge rules कैसे बनते हैं, और बाद में किसी नए वाक्य को encode करते समय उन्हें किस क्रम में और क्यों लगाया जाता है?",
+   "rubric": [
+    "Training: पूरे text की पड़ोसी जोड़ियाँ गिनी जाती हैं और सबसे आम जोड़ी को एक नया id मिलता है (256 से आगे)",
+    "यह तब तक दोहराया जाता है जब तक vocabulary तय आकार की न हो; हर क़दम एक merge rule है",
+    "Encode में नए text की गिनती नहीं होती; नियम उसी क्रम में लगते हैं जिसमें training में बने (सबसे छोटा id पहले)",
+    "क्रम ज़रूरी है क्योंकि बाद वाले नियमों के हिस्से पहले वाले नियमों से बने ids हैं",
+    "जब मौजूद कोई जोड़ी नियमों में न हो, encode रुक जाता है"
+   ],
+   "model": "Training में text को bytes की list बनाया जाता है, फिर हर पड़ोसी जोड़ी गिनी जाती है। सबसे ज़्यादा बार आने वाली जोड़ी को एक नया id मिलता है, 256 से शुरू करके, और text में हर जगह वह जोड़ी इस id से बदल दी जाती है। यह एक merge rule है। यही तब तक दोहराया जाता है जब तक vocabulary तय आकार की न हो जाए; मेरे BPE में 744 बार। नए वाक्य को encode करते समय कोई गिनती नहीं होती। वाक्य को bytes में बदलकर देखा जाता है कि उसकी जोड़ियों में से किसका नियम training में सबसे पहले बना था, यानी किसका id सबसे छोटा है; वही नियम लगता है, और फिर यही दोबारा। यह क्रम इसलिए ज़रूरी है कि बाद के नियमों के हिस्से पहले के नियमों से बने ids होते हैं; पहले वाले न लगें तो बाद वाली जोड़ियाँ मिलेंगी ही नहीं। जब वाक्य की कोई भी जोड़ी नियमों में नहीं बचती, encode रुक जाता है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "`len('कि')` 2 क्यों देता है, जबकि आँख एक अक्षर देखती है?",
+   "back": "`len` code points गिनता है: क और ि की मात्रा। आँख grapheme cluster गिनती है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "UTF-8 में एक Devanagari code point कितने bytes लेता है, और उनके पहले दो bytes क्या होते हैं?",
+   "back": "3 bytes; पहले दो E0 A4 या E0 A5 (224 164 या 224 165)।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "Devanagari पर byte-level BPE की शुरुआती merges ज़्यादातर क्या जोड़ती हैं, और क्यों?",
+   "back": "एक ही character के bytes, क्योंकि हर Devanagari code point के पहले दो bytes दो में से एक ही जोड़ी (E0 A4 या E0 A5) होते हैं, और यही जोड़ियाँ text में सबसे ज़्यादा दोहराई जाती हैं।",
+   "concept": "c5"
+  },
+  {
+   "id": "k4",
+   "front": "NFC क्या करता है?",
+   "back": "एक ही दिखने वाले text की अलग-अलग code point वाली लिखावटों को एक तय रूप में लाता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k5",
+   "front": "Client की Hindi CSV में एक ही नाम दो अलग नामों की तरह गिना जा रहा है, जबकि दोनों एक जैसे दिखते हैं। पहला शक किस पर?",
+   "back": "दो अलग code point लिखावटों पर (जैसे नुक़्ता); दोनों तरफ़ NFC करके मिलाइए।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "Encode में merge rules training वाले क्रम में ही क्यों लगाने पड़ते हैं?",
+   "back": "बाद वाले नियमों के हिस्से पहले वाले नियमों से बने ids हैं; उल्टे क्रम में वे जोड़ियाँ मिलेंगी ही नहीं।",
+   "concept": "c6"
+  },
+  {
+   "id": "k7",
+   "front": "BPE training का एक क़दम एक वाक्य में क्या है?",
+   "back": "सबसे ज़्यादा बार साथ आने वाली पड़ोसी जोड़ी को हर जगह एक नए id से बदलना।",
+   "concept": "c5"
+  },
+  {
+   "id": "k8",
+   "front": "Vocabulary बड़ी करने का फ़ायदा और कीमत क्या है?",
+   "back": "फ़ायदा: कम tokens। कीमत: बड़ी embedding और output layer, और ज़्यादा दुर्लभ tokens।",
+   "concept": "c7"
+  },
+  {
+   "id": "k9",
+   "front": "Sanskrit GPT के लिए GPT-2 का tokenizer क्यों नहीं लेते?",
+   "back": "वह ज़्यादातर Devanagari code points को दो-दो tokens में काटता है: श्लोक के 87 code points, 146 tokens।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "हमारे SentencePiece में `<|end|>`, `<|user|>`, `<|assistant|>` अभी से क्यों रखे?",
+   "back": "ताकि उनके ids (3, 4, 5) पक्के रहें और p4m7 व p4m9 में tokenizer दोबारा train न करना पड़े।",
+   "concept": "c8"
+  },
+  {
+   "id": "k11",
+   "front": "SentencePiece के defaults से बना tokenizer newline खोता है, दो spaces को एक करता है और emoji को ⁇ बनाता है। कौन-सी तीन settings बदलेंगे?",
+   "back": "`normalization_rule_name='identity'`, `remove_extra_whitespaces=False`, `byte_fallback=True`।",
+   "concept": "c8"
+  },
+  {
+   "id": "k12",
+   "front": "Compression ratio 3.4 code points प्रति token हो, तो 1,000 code points के लगभग कितने tokens?",
+   "back": "लगभग 294 (1000 ÷ 3.4)।",
+   "concept": "c9"
+  },
+  {
+   "id": "k13",
+   "front": "किसी नए tokenizer की सबसे पहली जाँच कौन-सी है?",
+   "back": "अनदेखी हर line पर `decode(encode(x)) == x`, यानी round trip।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Kaggle notebook में Itihasa के श्लोकों पर दो tokenizers बनाइए: अपने हाथ से लिखा byte-level BPE (500 tokens की vocabulary) और SentencePiece का BPE (8,000 pieces, इस course की settings के साथ)। दोनों जाँचिए कि text ज्यों का त्यों लौटता है या नहीं, और dev के 500 श्लोकों पर दोनों के tokens प्रति 1,000 code points की तुलना कीजिए।",
+  "criteria": [
+   "AI की मदद के बिना; सिर्फ़ data वाली cells (A, B, C) copy की जा सकती हैं; Python का documentation और SentencePiece की `options.md` देख सकते हैं",
+   "50 मिनट के अंदर",
+   "`get_stats`, `merge`, training loop, `vocab`, `decode` और `encode` खुद लिखे हों",
+   "दोनों tokenizers का round trip पहले 200 dev श्लोकों पर `True` हो",
+   "दोनों के tokens प्रति 1,000 code points छपे हों, और एक वाक्य में फ़र्क़ का कारण लिखा हो"
+  ],
+  "minutes": 50
+ },
+ "checkpoint": {
+  "title": "Devanagari tokenizer, बिना सहारे",
+  "tasks": [
+   "खाली notebook वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes और बिना AI के दीजिए।",
+   "काग़ज़ पर 'धर्मक्षेत्रे' और 'विद्यार्थी' के code points, UTF-8 bytes और अक्षर गिनिए, और एक-एक वाक्य में लिखिए कि NFC, merge rule और vocabulary size क्या हैं।"
+  ],
+  "pass": "Rebuild की notebook चलती है और दोनों round trips `True` हैं (या आपने साफ़ लिखा है कि कौन-सा हिस्सा याद नहीं आया); quiz में 12 में से कम से कम 9 सही हैं; काग़ज़ की गिनतियाँ आपने notebook में `len`, `.encode('utf-8')` और `split_aksharas` से जाँच ली हैं; और तीनों शब्द सही अर्थ में समझाए गए हैं।"
+ },
+ "tutorPrompts": [
+  "मैं Devanagari text पर byte-level BPE लिख रहा/रही हूँ और यह error या ग़लत नतीजा आया है। हल सीधे मत बताइए। पहले मुझसे पूछिए कि मुझे क्या लगता है कि गड़बड़ी कहाँ है, फिर एक-एक hint दीजिए: [code और output यहाँ चिपकाइए]",
+  "मुझसे एक-एक करके 5 सवाल पूछिए जिनसे पता चले कि मैं code point, UTF-8 byte और अक्षर (grapheme cluster) का फ़र्क़ सच में समझा/समझी हूँ। हर सवाल में कोई नया Devanagari शब्द लीजिए, और मेरे जवाब के बाद बताइए कि क्या सही था और क्या छूटा।",
+  "मैं समझाने की कोशिश कर रहा/रही हूँ कि encode में merge rules training वाले क्रम में क्यों लगते हैं। मेरी व्याख्या में क्या ग़लत है या क्या छूटा, यह बताइए, पर पूरा सही जवाब खुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]",
+  "मेरी tokenizers की तुलना की तालिका यह है: [तालिका यहाँ चिपकाइए]। मुझसे ऐसे सवाल पूछिए जिनसे मैं खुद नतीजा निकालूँ कि अपने छोटे GPT के लिए कौन-सा tokenizer और कितनी बड़ी vocabulary चुनूँ। अपना फ़ैसला मत बताइए।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "GPT-2 (या किसी English-भारी model) का tokenizer अपने Sanskrit या Hindi GPT के लिए ले लेना।",
+   "fix": "वह ज़्यादातर Devanagari code points को दो-दो tokens में काटता है और उसका regex मात्राओं पर शब्द तोड़ता है। अपने text पर अपना tokenizer train कीजिए और अनदेखे text पर tokens गिनकर तुलना कीजिए।"
+  },
+  {
+   "trap": "SentencePiece को default settings से train करना। Newlines और दो spaces चुपचाप खो जाते हैं, दुर्लभ चिह्न ⁇ बनते हैं, और कोई error नहीं आता।",
+   "fix": "इस course की settings (`identity`, `remove_extra_whitespaces=False`, `byte_fallback=True`, `character_coverage=1.0`, चारों symbols) रखिए, और हर नए tokenizer पर अजीब strings वाली round trip जाँच चलाइए।"
+  },
+  {
+   "trap": "NFC भूल जाना: एक ही शब्द दो लिखावटों में दो अलग token sequences बनता है, और model उसे दो शब्द समझकर सीखता है।",
+   "fix": "Tokenizer के training text पर, और बाद में model को दिए हर text पर, `unicodedata.normalize('NFC', ...)` लगाइए।"
+  },
+  {
+   "trap": "Tokenizer को उसी text पर परखना जिस पर वह train हुआ, या Sansar पर train करके Itihasa पर परखना।",
+   "fix": "Dev के श्लोक अलग रखिए और सारे नंबर उन्हीं पर निकालिए। Sansar में Itihasa के श्लोक भी हैं, इसलिए वह जोड़ी परीक्षा के सवाल पहले दिखा देती है।"
+  },
+  {
+   "trap": "अगले दिन notebook खोलकर सीधे बीच की cell चलाना; `NameError: name 'sp' is not defined` या file न मिलने का error आता है।",
+   "fix": "Session बंद होने पर variables और `/kaggle/working` की files मिट जाती हैं। हर नई बैठक में A से D ऊपर से चलाइए, और BPE वाले steps में K2, L और M भी।"
+  },
+  {
+   "trap": "हाथ वाले BPE को पूरे text पर train करना; cell घंटों चलती रहती है।",
+   "fix": "हर merge पूरा text दोबारा गिनता है। सीखने के लिए 100,000 code points काफ़ी हैं; पूरे text पर tokenizer SentencePiece से बनाइए, जो C++ में लिखा है और सेकंडों में चलता है।"
+  }
+ ],
+ "refresh": "Kaggle के menus और switches के नाम, `tiktoken`, `sentencepiece` और `datasets` के versions, और Hugging Face पर datasets की files बदलती रहती हैं। दिसंबर 2026 तक: Itihasa की files `train.sn.csv`, `dev.sn.csv`, `test.sn.csv` हैं और उसका एक line वाला `load_dataset` पुरानी loading script की वजह से शायद न चले; Regional-TinyStories का licence पक्का नहीं; Sansar का tokenizer CC BY-NC 4.0 पर है। Code न चले तो पहले cell A से versions छापिए और dataset के page का Files हिस्सा देखिए। Karpathy का tokenizer वाला video 2024 का है; उसका तरीका आज भी वही है, पर tiktoken के नए encodings (जैसे `o200k_base`) उसमें नहीं हैं।"
+}
