@@ -192,7 +192,8 @@ Data model: a document is a tree of maps; the leaves are records: plain objects 
 ```
 storage                       { ok } ; false once localStorage has thrown          loadLocal(): load all documents from localStorage
 docIds() → string[]           peek(id) → document | undefined (read only)          doc(id) → document, created as { u: 0 } if absent
-change(id, fn)                fn(doc, now) mutates and stamps each touched record with u = now; then doc.u = now, write to
+change(id, fn)                fn(doc, now) mutates and stamps each touched record with u = now (Task 12: now is the clock, but later
+                              than doc.u and not before resetAt(); use dayKey() for the day); then doc.u = now, write to
                               localStorage after 200 ms (flushed on pagehide), remote.touch(id) if set, bus.emit('data', id)
 setRemote(r)                  r = { touch(id) }; hook for sync.js
 adopt(id, merged)             replace a document with a merged copy from the server; saved locally; emits ('data', id); no remote.touch
@@ -218,7 +219,7 @@ Documents and shapes, as written by course.js (`u` on every record and on the ro
 | `act-<yyyy>` | `{ days: { <dayKey>: { min, steps, cards } } }` | `logActivity` |
 | `journal-<yyyy-mm>` | `{ entries: { <id>: { t, day, kind, text, mod, cause, fix, del: 0 } } }`; deleted: `{ del: 1 }` | `saveEntry`, `deleteEntry` |
 
-`last`, `due`, `first` are day numbers; `day` is a day key; `t` and the map keys `<ms>` are `Date.now()` values. The quiz attempt fields are whatever quiz.js passes to `addQuizAttempt` (the store.js
+`last`, `due`, `first` are day numbers; `day` is a day key; `t` is a `Date.now()` value and the map keys `<ms>` are the time stamp `now` of `change()`. The quiz attempt fields are whatever quiz.js passes to `addQuizAttempt` (the store.js
 header suggests `score, total, wrong`); keep them flat, an array for `wrong` is fine. UI keys in use: `pace`, `tab:<mid>`, `open:<mid>`, `draft:ocf:<mid>`, `draft:ocb:<mid>`, `draft:rb:<mid>`,
 `draft:diary`, `minday:<dayKey>`.
 ### course.js

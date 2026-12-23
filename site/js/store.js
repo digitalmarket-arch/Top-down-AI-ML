@@ -91,7 +91,11 @@ export const device = (() => { let v = lsGet(NS + 'device'); if (!v) { v = Math.
 let remote = null; // set by sync.js: { touch(id) }
 export function setRemote(r) { remote = r; }
 
-/** Change a document. `fn(doc, now)` mutates it; every record it touches must get `u = now`. */
+/**
+ * Change a document. `fn(doc, now)` mutates it; every record it touches must get `u = now`. `now` is a time stamp for
+ * merging, not the time of day: when this device's clock is behind the one that made the copy it changes, or that
+ * erased everything, `now` is just after that. Otherwise the merge would take the older text back.
+ */
 export function change(id, fn) {
   // Start from what is saved, not from what this tab remembers: a tab left open since yesterday must not undo today's work.
   if (id !== 'meta') absorb('meta', readStored('meta'));
@@ -99,7 +103,7 @@ export function change(id, fn) {
   const had = docs.has(id);
   const d = doc(id);
   const before = stable(d);
-  const now = Date.now();
+  const now = Math.max(Date.now(), (d.u || 0) + 1, resetAt());
   fn(d, now);
   if (stable(d) === before) { if (!had) docs.delete(id); return; } // nothing changed: no new time stamp, nothing to save or announce
   d.u = now;
@@ -155,7 +159,7 @@ export function importAll(data) {
   // Restoring a backup after "erase everything" is a new change: records older than the reset are re-dated to now.
   // Otherwise the erased (empty, newer) documents win the merge here, and prune() drops the records on every device.
   const t = resetAt();
-  const now = Date.now();
+  const now = Math.max(Date.now(), t + 1); // newer than the erase, also on a device whose clock is behind
   const redate = (x) => {
     if (!isObj(x)) return x;
     const out = {};
@@ -196,7 +200,7 @@ export function prune(d, t) {
   return out;
 }
 export function wipeAll() {
-  const now = Date.now();
+  const now = Math.max(Date.now(), ...[...docs.values()].map((d) => (d.u || 0) + 1)); // newer than all it erases, see change()
   for (const id of [...docs.keys(), 'meta']) {
     docs.set(id, id === 'meta' ? { u: now, reset: { u: now, at: now } } : { u: now });
     pending.add(id);

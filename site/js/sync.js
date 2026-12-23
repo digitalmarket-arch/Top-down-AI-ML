@@ -16,6 +16,7 @@ const MAX_BYTES = 250000;  // the database refuses a document over 262,144
 const ANSWER = 10000;      // no server snapshot after this long: say so
 const REOPEN = [5000, 15000, 60000];
 const REOPEN_BUDGET = [60000, 300000]; // when the platform says that a budget is used up
+const RESEND = [15000, 60000, 300000]; // documents that could not be saved while the listener lives: tried again after
 const PAUSE = 30000;
 const GONE = ['not_granted', 'capability_disabled', 'capability_removed'];
 const FINAL = ['revoked', 'invalid_argument', 'transform_error'];
@@ -31,6 +32,8 @@ let answerTimer = 0;
 let reopenTimer = 0;
 let tries = 0;        // listeners that ended since the server last answered
 let paused = 0;       // timer of a pause of the queue
+let resendTimer = 0;
+let resends = 0;      // times that resendTimer was set since there was last a reason to think that the server is there
 
 const server = new Map();  // docId -> stable() of the server's copy, as far as this page knows it
 const dirty = new Set();   // documents that the server does not have as they are here
@@ -174,11 +177,11 @@ function compare(id, news) {
   const mine = plain(peek(id));
   if (mine === undefined || stable(mine) === server.get(id)) { if (!flying.has(id)) clean(id); return; }
   mark(id);
-  const waits = timers.has(id) || ready.has(id) || flying.has(id);
-  if (!waits && (news || !bad.has(id))) later(id, QUIET);
+  if (!waits(id) && (news || !bad.has(id))) later(id, QUIET);
 }
 
 // ---------------------------------------------------------------- the queue
+const waits = (id) => timers.has(id) || ready.has(id) || flying.has(id); // it is sent without a further reason
 const keepDirty = () => uiSet(DIRTY, dirty.size ? [...dirty] : null); // so that a reload sends them again
 function mark(id) { if (!dirty.has(id)) { dirty.add(id); keepDirty(); } }
 function clean(id) {
@@ -205,8 +208,16 @@ function later(id, ms) {
 
 /** Send again what could not be saved: `also` names a kind that waits for a person, besides the unreachable ones. */
 function again(also) {
+  env.clearTimeout(resendTimer);
+  resendTimer = resends = 0;
   for (const [id, kind] of bad) if (kind === 'unreachable' || kind === also) { bad.delete(id); ready.add(id); }
   env.setTimeout(() => { pump(); tell(); }, 0);
+}
+
+/** Try the unreachable documents without a sign that it will work. The problem stays on show until one is saved. */
+function resend() {
+  for (const [id, kind] of bad) if (kind === 'unreachable' && !waits(id)) ready.add(id);
+  pump();
 }
 
 function pump() {
@@ -261,6 +272,8 @@ function failed(id, write, e) {
   } else {
     failedOnce.delete(id);
     bad.set(id, 'unreachable');
+    // Nothing may ever happen on this page again, and the server can recover without a word.
+    resendTimer ||= env.setTimeout(() => { resendTimer = 0; resend(); tell(); }, RESEND[Math.min(resends++, RESEND.length - 1)]);
   }
 }
 
@@ -268,8 +281,8 @@ function failed(id, write, e) {
 function sendNow() {
   for (const [id, timer] of timers) { env.clearTimeout(timer); ready.add(id); }
   timers.clear();
-  pump();
+  resend();
 }
 // Registered here and not in initSync(), after store.js has registered its own: the browser's copy is saved first.
 window.addEventListener('pagehide', sendNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendNow(); else if (col) again(); });

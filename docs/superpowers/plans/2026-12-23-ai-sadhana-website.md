@@ -673,8 +673,13 @@ test('a listener that ends is opened again', ...)    // endListener({ code: 'una
                                           // 5 s, then 15 s → a third listener and 'synced'
 test('a terminal code is not retried', ...)          // endListener({ code: 'revoked' }) → problem().kind 'stopped'; after
                                           // 10 minutes still no new listener; retry() opens one
-test('a failed write is tried once more, then waits', ...)  // failNextWrite(2) → two attempts and no third until
-                                          // remoteSet brings a server snapshot
+test('a failed write is tried once more, then waits', ...)  // failNextWrite(2) → two attempts and no third before the
+                                          // 15 s back-off, unless remoteSet brings a server snapshot
+test('a server that recovers silently gets what is waiting', ...)  // failNextWrite(4) and nothing else happens →
+                                          // the documents are sent again by the timer, 'synced'
+test('hiding the page and coming back to it send what is waiting', ...)
+test('a clock that is behind does not undo a later edit', ...)  // the same for an un-tick, for work after an erase
+                                          // made elsewhere, and for an erase on the slow device
 test('one write in flight per document', ...)        // three quick changes → writes to that document never overlap; the last holds all three
 test('waiting writes go out when the page is hidden', ...)  // a change, then sleepTab(w) before the debounce → the
                                           // write is in fake.writes

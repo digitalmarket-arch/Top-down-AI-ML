@@ -312,11 +312,54 @@ test('a failed write is tried once more, then waits', async () => {
   w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
   await pass(2000);
   assert.deepEqual([fake.writes.length, w.said()], [1, ['saving', null]]);
-  await pass(60000);                         // its own two failed writes have come back as snapshots meanwhile
+  await pass(10000);                         // its own two failed writes have come back as snapshots meanwhile
   assert.deepEqual([fake.writes.length, w.said()], [2, ['error', 'unreachable']]);
   fake.remoteSet('prog-p1m2', { u: 5, steps: { s1: { u: 5, d: 1 } } });
   await pass(1000);
   assert.deepEqual([fake.writes.length, w.said()], [3, DONE]);
+});
+
+test('a server that recovers silently gets what is waiting', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  await A.start(); await B.start();
+  fake.failNextWrite(4);                     // the tick and the minutes of the day, two tries each
+  A.course.setStep('p1m1', 's1', true);
+  await pass(10000);
+  assert.deepEqual([fake.writes.length, A.said()], [4, ['error', 'unreachable']]);
+  await pass(20000);                         // nothing happens on the page or elsewhere
+  assert.deepEqual([fake.writes.length, A.said(), B.course.stepDone('p1m1', 's1')], [6, DONE, true]);
+  await pass(60 * 60000);
+  assert.equal(fake.writes.length, 6);
+});
+
+test('a server that stays away is tried ever more slowly', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.failNextWrite(100);
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(5000);
+  const said = w.events;
+  const tries = [];
+  for (const ms of [20000, 60000, 5 * 60000, 5 * 60000, 5 * 60000]) { await pass(ms + 5000); tries.push(fake.writes.length); }
+  assert.deepEqual(tries, [4, 6, 8, 10, 12]); // after 15 s, 60 s, then every 5 minutes, two tries each
+  assert.deepEqual([w.said(), w.events], [['error', 'unreachable'], said]); // the text in the rail does not flicker meanwhile
+});
+
+test('hiding the page and coming back to it send what is waiting', async () => {
+  for (const event of ['hidden', 'visible']) {
+    const fake = makeFake();
+    const w = await device(fake);
+    await w.start();
+    fake.failNextWrite(2);
+    w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+    await pass(10000);
+    assert.deepEqual([fake.writes.length, w.said()], [2, ['error', 'unreachable']]);
+    if (event === 'hidden') sleepTab(w); else w.fire('document:visibilitychange');
+    await pass(1000);
+    assert.deepEqual([fake.writes.length, w.said()], [3, DONE], event);
+  }
 });
 
 test('a connection that comes back sends what is waiting, even when it brings nothing new', async () => {
@@ -498,4 +541,73 @@ test('every change of the status is announced, and nothing else', async () => {
   fake.endListener({ code: 'revoked' });
   assert.deepEqual(seen.slice(-3), ['saving', 'synced', 'error']);
   assert.ok(seen.every((s, i) => s !== seen[i - 1]), seen.join(' '));
+});
+
+// ---- devices whose clocks differ ----
+/** Run `fn` on a device whose clock is `ms` behind. */
+const behind = (ms, fn) => { clock.now -= ms; try { return fn(); } finally { clock.now += ms; } };
+const HOUR = 3600000;
+async function pair() {
+  const fake = makeFake();
+  const phone = await device(fake), laptop = await device(fake.device());
+  await phone.start(); await laptop.start();
+  return { fake, phone, laptop };
+}
+
+test('a clock that is behind does not undo a later edit', async () => {
+  const { fake, phone, laptop } = await pair();
+  phone.course.setStep('p1m1', 's1', true);
+  phone.course.saveEntry({ id: 'e1', text: 'phone' });
+  await pass(4000);
+  const [entry] = laptop.course.journalEntries();
+  behind(HOUR, () => {
+    laptop.course.saveEntry({ ...entry, text: 'laptop' });
+    laptop.course.setStep('p1m1', 's1', false);
+  });
+  await pass(5000);
+  for (const w of [phone, laptop]) assert.deepEqual([w.course.journalEntries().map((e) => e.text), w.course.stepDone('p1m1', 's1'), w.said()], [['laptop'], false, DONE]);
+  assert.equal(fake.remoteGet(entry.doc).entries.e1.text, 'laptop');
+});
+
+test('work after an erase made elsewhere stays, also when the clock is behind', async () => {
+  const { phone, laptop } = await pair();
+  phone.course.setStep('p1m1', 's1', true);
+  await pass(4000);
+  const backup = laptop.store.exportAll();
+  phone.store.wipeAll();
+  await pass(4000);
+  behind(HOUR, () => {
+    laptop.course.setStep('p1m1', 's2', true);
+    laptop.course.saveEntry({ text: 'new' });
+  });
+  await pass(5000);
+  const has = (w) => [['s1', 's2'].map((s) => w.course.stepDone('p1m1', s)), w.course.journalEntries().length, w.said()];
+  for (const w of [phone, laptop]) assert.deepEqual(has(w), [[false, true], 1, DONE]);
+  behind(HOUR, () => laptop.store.importAll(backup)); // restoring a backup is new work too
+  await pass(5000);
+  for (const w of [phone, laptop]) assert.deepEqual(has(w), [[true, true], 1, DONE]);
+});
+
+test('an erase on a device whose clock is behind erases everywhere', async () => {
+  const { fake, phone, laptop } = await pair();
+  phone.course.setStep('p1m1', 's1', true);
+  phone.course.setSettings({ minutes: 90 });
+  await pass(4000);
+  behind(HOUR, () => laptop.store.wipeAll());
+  await pass(5000);
+  for (const w of [phone, laptop]) assert.deepEqual([w.course.stepDone('p1m1', 's1'), w.course.settings().minutes === 90, w.said()], [false, false, DONE]);
+  assert.equal(fake.remoteGet('prog-p1m1').steps?.s1, undefined);
+});
+
+test('a record keeps the study day of the device that made it, whatever time stamp it needs', async () => {
+  const { phone, laptop } = await pair();
+  phone.course.setStep('p1m1', 's1', true);  // the phone's clock is two days ahead of the laptop's
+  await pass(4000);
+  behind(48 * HOUR, () => {
+    const today = laptop.core.dayKey();
+    laptop.course.addQuizAttempt('p1m1', { score: 1, total: 2 });
+    laptop.course.addRebuild('p1m1', true, '');
+    laptop.course.setCheckpoint('p1m1', true);
+    assert.deepEqual([laptop.course.quizAttempts('p1m1')[0].day, laptop.course.rebuilds('p1m1')[0].day, laptop.course.checkpoint('p1m1').day], [today, today, today]);
+  });
 });

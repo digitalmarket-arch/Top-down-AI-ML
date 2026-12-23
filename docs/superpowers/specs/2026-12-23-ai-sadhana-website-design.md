@@ -276,7 +276,12 @@ with four changes, each pinned by a test (B14: D08, D16, D17, D18):
   nothing to convert.
 
 A record stays flat (numbers, strings, arrays): `merge` treats an object that holds another object as a map.
-Merging is last-writer-wins on the devices' clocks, so a device whose clock is behind loses a conflict.
+Merging is last-writer-wins on time stamps. A stamp is the device's clock, but always later than the copy it
+changes and never before the last reset: `max(Date.now(), doc.u + 1, resetAt())` in `change()`, and later than
+every document in `wipeAll()`. So a device whose clock is behind can edit, un-tick and erase what it has received
+from another device, and work after an erase stays. It loses only a true conflict: two devices changed the same
+record and neither had seen the other's change. `importAll` re-dates records older than the reset to now, or to
+just after the reset when the clock is behind it. A stamp can therefore be ahead of the clock: the study day of a record is `dayKey()`, never `dayKey(now)`.
 
 One browser, several tabs: a tab merges what is stored into its memory before every change and before every
 write, and on the `storage` event; at load, and whenever a newer reset marker arrives, records older than the
@@ -345,11 +350,14 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    while a document is dirty is merged in before the write, and a document leaves the dirty set only when its
    `set` has resolved. The snapshot handler itself never writes: it marks documents dirty and the queue sends
    them, and a document equal to the server's copy is never sent. When the page becomes hidden
-   (`visibilitychange` to hidden, or `pagehide`), waiting writes are sent at once, without the debounce and
-   within the same limits. A rejected write, by `e.code`: `unavailable`, or a code not named here: one more try
-   after 1 to 3 seconds (random); if that fails too the document stays dirty with `unreachable`, and is sent
-   again with the next server snapshot that brings something new or ends a gap, the next write that succeeds, the
-   `online` event, `retry()` or its own next change.
+   (`visibilitychange` to hidden, or `pagehide`), waiting writes and `unreachable` documents are sent at once,
+   without the debounce and within the same limits. A rejected write, by `e.code`: `unavailable`, or a code not
+   named here: one more try after 1 to 3 seconds (random); if that fails too the document stays dirty with
+   `unreachable`, and is sent again with the next server snapshot that brings something new or ends a gap, the next
+   write that succeeds, the `online` event, the page becoming visible, `retry()` or its own next change. Because
+   none of these may ever happen, a timer sends the `unreachable` documents again after 15 s, then 60 s, then every
+   5 minutes, while the listener is alive and the server has answered on it. Each of the other reasons, except a
+   change, starts these waits over.
    `resource_exhausted`: the queue pauses for 30 seconds. `quota_exceeded`: `full`, sent again only with
    `retry()` or a change of that document.
    `invalid_argument` or `transform_error` (also what a viewer who may not write gets): `stopped`, that document
@@ -357,10 +365,11 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
 6. `status()` is `local` as in step 1; `error` while `problem()` is not null; `saving` before the first server
    snapshot and while a document is dirty or being written; otherwise `synced`. Every change of either emits
    `sync` on the `bus`. A problem ends with what cures it. A problem of the connection (`unreachable`,
-   `stopped`): a server snapshot. A problem of one document: `unreachable` when it is sent again, `too-big`
-   when it measures under the cap again, `full` and `stopped` when that document is saved (another document's
-   success does not end them: a full database still takes writes to documents that exist). Of
-   several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
+   `stopped`): a server snapshot. A problem of one document: `unreachable` when it is sent again
+   (by the timer or while the page is being hidden: when it is saved, so that the text does not flicker),
+   `too-big` when it measures under the cap again, `full` and `stopped` when that document is saved (another
+   document's success does not end them: a full database still takes writes to documents that exist).
+   Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
    `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. Settings shows the
    same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
