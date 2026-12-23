@@ -635,6 +635,8 @@ its concept (B6.9). The matching is one pure function,
   published version must not lose. It is never written to `localStorage` and never synced. `app.js` adds it to
   the `hot` snapshot and copies `saved.session` back into it in `start`, before the first render. Its two keys:
   `quiz` (B6.1) and `tutor` (B8).
+- A display formula that is wider than its place has a shade at an edge while there is more of it on that side. It is
+  drawn in CSS over the colour of the ground, `--ground` (by default the page).
 - Today: a short day is 10 minutes of cards and 5 of diary; the step row stays as optional with no minutes
   added. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
   it is not written yet, shows no step row and offers Revision. On Saturday and Sunday a 30-minute

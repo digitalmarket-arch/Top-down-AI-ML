@@ -305,4 +305,47 @@ const wording = {
   },
 };
 
-module.exports = [address, phone, labs, work, twice, ...opened, wording];
+// A formula that is wider than its place shows at the edge that it goes on, only on the side where there is more.
+const formulas = ['light', 'dark'].flatMap((colorScheme) => [320, 390].map((width) => ({
+  name: `module-formula-${width}-${colorScheme}`,
+  viewport: { width, height: 800 },
+  async run(page, t) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    /** How far the colour at the two edges of a formula is from the one in its middle: [left, right]. */
+    const edges = async (box) => {
+      const shot = (await box.screenshot({ animations: 'disabled' })).toString('base64');
+      return page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        g.drawImage(img, 0, 0);
+        const at = (x) => [...g.getImageData(x, 1, 1, 1).data]; // the top line has no part of the formula in it
+        const mid = at(Math.round(img.width / 2));
+        return [2, img.width - 3].map((x) => Math.max(...at(x).map((v, i) => Math.abs(v - mid[i]))));
+      }, shot);
+    };
+    let wide = 0, narrow = 0;
+    for (const route of ['#m-p1m4-math', '#m-p1m6-math', '#m-p1m6-concepts']) {
+      await t.go(route);
+      await page.locator('.katex-display').first().waitFor({ state: 'attached' });
+      await page.locator('[aria-expanded="false"]', { hasText: 'हल दिखाइए' }).evaluateAll((all) => all.forEach((b) => b.click()));
+      await page.evaluate(() => document.fonts.ready.then(() => null));
+      for (const box of await page.locator('.katex-display').all()) {
+        const more = await box.evaluate((el) => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); return el.scrollWidth - el.clientWidth; });
+        const [left, right] = await edges(box);
+        if (more <= 1) { narrow++; t.ok(left < 3 && right < 3, `${route}: a formula that fits has plain edges (${left}, ${right})`); continue; }
+        if (more < 30) continue; // almost all of it is there; the edge is only half drawn
+        wide++;
+        t.ok(left < 3 && right > 18, `${route}: at the start only the right edge says that there is more (${left}, ${right})`);
+        await box.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+        const [l, r] = await edges(box);
+        t.ok(l > 18 && r < 3, `${route}: at the end only the left one (${l}, ${r})`);
+      }
+      if (route === '#m-p1m4-math') await t.shot(`module-formula-${width}-${colorScheme}`);
+    }
+    t.ok(wide > 1 && narrow > 1, `both kinds were seen (${wide} wide, ${narrow} narrow)`);
+  },
+})));
+
+module.exports = [address, phone, labs, work, twice, ...opened, wording, ...formulas];
