@@ -239,7 +239,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .stage > header p { margin: 0 0 0 auto; font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .stage > .what { color: var(--ink-2); font-size: 16px; margin: 0 0 6px; max-width: 64ch; }
 .steps { margin: 0; padding: 0; list-style: none; }
-.step { border-top: 1px solid var(--line); }
+.step { border-top: 1px solid var(--line); scroll-margin-top: 12px; }
+@media (max-width: 900px) { .step { scroll-margin-top: 64px; } } /* clear of the top bar */
 .step:first-child { border-top: 0; }
 .step-h { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 13px 0; }
 .check { appearance: none; -webkit-appearance: none; width: 30px; height: 30px; margin: 1px 0 0; border: 2px solid var(--ink); border-radius: 3px; background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: none; }

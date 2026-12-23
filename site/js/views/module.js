@@ -150,7 +150,7 @@ export async function moduleView(el, route) {
     });
     const refresh = () => { counters.forEach((f) => f()); for (const st of m.stages) for (const s of st.steps) { const li = body.querySelector(`#st-${s.id}`); if (li) { const d = stepDone(id, s.id); li.dataset.done = d ? '1' : '0'; const c = li.querySelector('.check'); if (c.checked !== d) c.checked = d; } } };
     refresh();
-    if (toOpen && uiGet('open:' + id, '') === toOpen && openId) requestAnimationFrame(() => { const li = body.querySelector(`#st-${toOpen}`); if (li) li.scrollIntoView({ block: 'center' }); });
+    if (toOpen && uiGet('open:' + id, '') === toOpen && openId) requestAnimationFrame(() => { const li = body.querySelector(`#st-${toOpen}`); if (li) li.scrollIntoView({ behavior: 'instant', block: 'start' }); }); // a step can be longer than the screen: start at its title
     return refresh;
   };
 
