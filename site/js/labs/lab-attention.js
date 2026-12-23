@@ -158,13 +158,15 @@ export function mount(root, ctx) {
     })))));
   const fill = () => { for (const { box, M, i, k } of boxes) { box.value = num(heads.own[M][i][k], 6); box.setAttribute('aria-invalid', 'false'); } wrong.clear(); };
 
+  // Only what is on the screen goes back: the numbers typed on the other side can be a long sum from paper.
   const back = ctx.button('शुरू जैसा कीजिए', () => {
-    Object.assign(heads, { story: clone(STORY), own: clone(OWN) });
-    Object.assign(chosen, { story: FIRST, own: 0 });
+    const story = which === 'story';
+    heads[which] = clone(story ? STORY : OWN);
+    chosen[which] = story ? FIRST : 0;
     causal = false;
     mask.set('off');
-    for (const k of Object.keys(picks)) picks[k].set(chosen[k]);
-    fill();
+    picks[which].set(chosen[which]);
+    if (!story) fill();
     paint(true);
     picks[which].el.querySelector('[aria-pressed="true"]').focus(); // the button goes away
   }, { id: 'lat-again' });
@@ -179,6 +181,7 @@ export function mount(root, ctx) {
   function paint(speak = false) {
     const s = heads[which], i = chosen[which], w = look(s, causal), n = seen(s, causal, i), out = model.output(w, s.V)[i];
     const story = which === 'story', start = story ? STORY : OWN;
+    const gaps = !story && wrong.size > 0; // a box without a number says nothing about the story
     for (const el of root.querySelectorAll('[data-only]')) el.hidden = el.dataset.only !== which;
     for (const k of Object.keys(picks)) picks[k].el.hidden = k !== which;
     for (const one of sliders) one.set(heads.story[one.M][chosen.story][one.k]);
@@ -191,7 +194,7 @@ export function mount(root, ctx) {
     problem.hidden = !wrong.size;
     total.set('1');
     mixed.set(pair(out, 2));
-    back.hidden = !wrong.size && !causal && i === (story ? FIRST : 0) && JSON.stringify(s) === JSON.stringify(start);
+    back.hidden = !gaps && !causal && i === (story ? FIRST : 0) && JSON.stringify(s) === JSON.stringify(start);
 
     clear(numbers).append(...heads.story.words.map((word, j) => h('tr', { class: j === i ? 'on' : null }, th('row', word), ['Q', 'K', 'V'].map((M) => h('td', { text: pair(heads.story[M][j]) })))));
     const scores = s.K.map((k) => dot(s.Q[i], k)), scaled = model.scores(s.Q, s.K)[i];
@@ -209,7 +212,7 @@ export function mount(root, ctx) {
         return cell;
       }))))));
     paper.textContent = sums(s, causal, i);
-    if (speak && !wrong.size) heard.say(`${who.textContent}। Output ${pair(out, 2)}।`);
+    if (speak && !gaps) heard.say(`${who.textContent}। Output ${pair(out, 2)}।`);
   }
 
   const head = (names) => h('thead', null, h('tr', null, names.map((t) => th('col', t))));
@@ -242,11 +245,11 @@ export function mount(root, ctx) {
       h('div', { class: 'lab-chart' }, h('h3', { class: 'lab-title', text: 'काग़ज़ वाला हिसाब' }), paper,
         ctx.caption('हर number यहाँ गोल करके लिखा है, पर हिसाब पूरे number से हुआ है। इसलिए हाथ से करने पर आख़िरी अंक थोड़ा अलग आ सकता है।')),
       h('div', { class: 'lab-side' }, h('h3', { class: 'lab-title', text: 'सारे weights एक साथ' }), all,
-        ctx.caption('हर row एक शब्द है जो देख रहा है, हर column वह शब्द जिसे देखा जा रहा है। गहरा रंग यानी बड़ा weight। हर row का जोड़ 1 है (गोल करने से 0.99 या 1.01 भी दिख सकता है)। घेरे वाली row आपका चुना हुआ शब्द है, और × यानी mask ने काट दिया।'),
+        ctx.caption('हर row एक शब्द है जो देख रहा है, हर column वह शब्द जिसे देखा जा रहा है। तेज़ नीला रंग यानी बड़ा weight। हर row का जोड़ 1 है (गोल करने से 0.99 या 1.01 भी दिख सकता है)। घेरे वाली row आपका चुना हुआ शब्द है, और × यानी mask ने काट दिया।'),
         ctx.caption('GPT अगला शब्द लिखना सीखता है। अगर training के समय वह आगे के शब्द देख ले, तो जवाब पहले से सामने होगा और वह कुछ नहीं सीखेगा। इसलिए GPT में causal mask हमेशा चालू रहता है।'))),
     ctx.tryThis([
       '“वाक्य वाले” numbers पर “उसने” चुनिए, फिर “पी”। हर एक का सबसे बड़ा weight किस पर है? अब फिर “उसने” चुनिए और उसकी query में व्यक्ति 0 और चीज़ 2 कीजिए। अब वह किसे सुनता है, और output में क्या बदला?',
-      '“शुरू जैसा कीजिए” दबाइए। “लाया” चुनकर उसकी key में व्यक्ति 2 और चीज़ 0 कीजिए, ठीक “रवि” की key जैसा। अब “उसने” चुनिए: क्या वह “रवि” और “लाया” में फ़र्क़ कर पाता है? Attention सिर्फ़ ये numbers देखता है, शब्द की जगह नहीं। इसलिए GPT में हर शब्द की position अलग से जोड़ी जाती है।',
+      '“वाक्य वाले” numbers पर रहकर “शुरू जैसा कीजिए” दबाइए। “लाया” चुनकर उसकी key में व्यक्ति 2 और चीज़ 0 कीजिए, ठीक “रवि” की key जैसा। अब “उसने” चुनिए: क्या वह “रवि” और “लाया” में फ़र्क़ कर पाता है? Attention सिर्फ़ ये numbers देखता है, शब्द की जगह नहीं। इसलिए GPT में हर शब्द की position अलग से जोड़ी जाती है।',
       'पहले अंदाज़ा लगाकर लिखिए: causal mask चालू हो और वाक्य का पहला शब्द “रवि” चुना हो, तो उसके weights क्या होंगे? और उसकी query बदलने से वे कैसे बदलेंगे? अब चलाकर मिलाइए।',
     ]));
   fill();

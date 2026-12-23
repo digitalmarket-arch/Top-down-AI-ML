@@ -52,13 +52,13 @@ export function part(v) {
 
 /** How a picture stands: 'clean', 'letter' (more letter than noise), 'noise' (the other way round) or 'gone'. */
 export const state = (abar) => (abar === 1 ? 'clean' : Math.sqrt(abar) < FAINT ? 'gone' : abar > 0.5 ? 'letter' : 'noise');
-const WORDS = { letter: 'अक्षर noise से भारी है', noise: 'noise अक्षर से भारी है', gone: 'अक्षर लगभग मिट चुका है' };
+const WORDS = { letter: 'अक्षर ज़्यादा, noise कम', noise: 'noise ज़्यादा, अक्षर कम', gone: 'अक्षर लगभग मिट चुका है' };
 
 /** What both pictures show at step t. */
 export function tell(t) {
   const [a, b] = [at(LINEAR, t), at(COSINE, t)], [sa, sb] = [state(a), state(b)];
   if (!t) return { title: 'Step 0: साफ़ अक्षर, कोई noise नहीं', line: 'अभी √ᾱ = 1 है, यानी पूरा अक्षर बचा है। Slider को दाईं तरफ़ ले जाइए।' };
-  const title = `Step ${t}: ${sa === sb ? `दोनों में ${WORDS[sa]}` : `linear में ${WORDS[sa]}, cosine में ${WORDS[sb]}`}`;
+  const title = `Step ${t}: ${sa === sb ? `दोनों में ${WORDS[sa]}` : `linear में ${WORDS[sa]}; cosine में ${WORDS[sb]}`}`;
   const [pa, pb] = [Math.sqrt(a), Math.sqrt(b)].map(part);
   const parts = `अक्षर का हिस्सा √ᾱ linear में ${pa} है और cosine में ${pb}`;
   if (sa === 'gone' && sb === 'gone') return { title, line: `${parts}। दोनों चित्र अब लगभग शुद्ध noise हैं। नया चित्र बनाने वाला model ऐसे ही noise से शुरू करता है।` };
@@ -70,7 +70,7 @@ export function tell(t) {
 /** Where the two schedules pass the same marks. */
 export function tellSchedules() {
   const [half, faint] = [0.5, FAINT ** 2].map((v) => [LINEAR, COSINE].map((abar) => firstBelow(abar, v)));
-  return `Linear में noise step ${half[0]} पर ही अक्षर से भारी हो जाता है, cosine में step ${half[1]} पर। अक्षर का हिस्सा √ᾱ linear में step ${faint[0]} पर ${FAINT} से नीचे चला जाता है, cosine में step ${faint[1]} पर।`;
+  return `Linear में noise का हिस्सा step ${half[0]} पर ही अक्षर के हिस्से से ज़्यादा हो जाता है, cosine में step ${half[1]} पर। अक्षर का हिस्सा √ᾱ linear में step ${faint[0]} पर ${FAINT} से नीचे चला जाता है, cosine में step ${faint[1]} पर।`;
 }
 
 /** The sum for one pixel. */
@@ -203,7 +203,7 @@ export function mount(root, ctx) {
     title2.textContent = way.title;
     line2.textContent = way.line;
 
-    const words = (abar) => ({ clean: 'साफ़ अक्षर', letter: 'अक्षर noise से भारी', noise: 'noise अक्षर से भारी', gone: 'लगभग शुद्ध noise' }[state(at(abar, t))]);
+    const words = (abar) => ({ ...WORDS, clean: 'साफ़ अक्षर', gone: 'लगभग शुद्ध noise' }[state(at(abar, t))]);
     linear.canvas.setAttribute('aria-label', `“${LETTER}” का चित्र, linear schedule, step ${t}: ${words(LINEAR)}`);
     cosine.canvas.setAttribute('aria-label', `“${LETTER}” का चित्र, cosine schedule, step ${t}: ${words(COSINE)}`);
     from.canvas.setAttribute('aria-label', `Noise वाला चित्र, linear schedule, step ${t}`);
@@ -230,6 +230,7 @@ export function mount(root, ctx) {
     h('h3', { class: 'lab-part', text: 'किसी भी step पर एक छलाँग में' }),
     sum,
     ctx.caption('नियम यही है: xₜ = √ᾱ × x₀ + √(1 − ᾱ) × ε। x₀ साफ़ pixel है, ε (epsilon) उस pixel का noise, और xₜ step t का pixel। इसमें बीच के steps कहीं नहीं आते। छोटे-छोटे कई noise जोड़ने पर भी वैसा ही एक बड़ा noise बनता है, इसलिए step 700 का चित्र सीधे बन जाता है। Training में इससे बहुत समय बचता है। (ऊपर के numbers गोल किए हुए हैं।)'),
+    ctx.caption('Slider पीछे लाने पर अक्षर इसलिए लौट आता है कि lab के पास साफ़ अक्षर रखा है, और हर step का चित्र सीधे उसी से नया बनता है। यह network का वापसी का रास्ता नहीं है: network को वापसी में कोई साफ़ अक्षर नहीं मिलता।'),
 
     h('h3', { class: 'lab-part', text: 'वापसी का रास्ता' }), heard2.el,
     ctx.caption('इस lab में कोई train किया हुआ network नहीं है। यहाँ सिर्फ़ यह दिखता है कि network को क्या पहचानना है: noise वाला चित्र देखकर उसमें मिला noise। जिसे noise ठीक-ठीक पता हो, वह उसे घटाकर साफ़ अक्षर निकाल सकता है। नीचे linear schedule वाला चित्र है। अंदाज़े में ग़लती हम जान-बूझकर मिलाते हैं, ताकि उसका असर दिखे।'),
@@ -238,6 +239,7 @@ export function mount(root, ctx) {
     ctx.controls(slider2.el, error.el),
     line2,
     ctx.caption('असली network को noise पता नहीं होता। वह अंदाज़ा लगाता है, और अंदाज़े में कुछ ग़लती रहती ही है। इसलिए वह एक ही बार में साफ़ चित्र पर नहीं पहुँचता: थोड़ा noise हटाता है, नए चित्र पर फिर अंदाज़ा लगाता है, और ऐसा बहुत सारे छोटे कदमों में करता है। Training में उसका loss अंदाज़े और असली noise के फ़र्क़ का वर्ग है, सारे pixels का औसत।'),
+    ctx.caption(`ऊपर “${LETTER}” इसलिए लौटता है कि noise उसी में मिलाया गया था। नया चित्र बनाते समय कोई असली चित्र छिपा नहीं होता। Model सिर्फ़ random noise से शुरू करता है और हर कदम पर वह हिस्सा हटाता है जो उसे noise लगता है। आख़िर में जो बनता है, वह नया चित्र है, उन चित्रों जैसा जिनसे उसने सीखा था।`),
     ctx.tryThis([
       'Slider को 0 पर ले जाइए, फिर धीरे-धीरे 1000 तक। किस step पर आप अक्षर पहचान नहीं पाते: linear वाले चित्र में, और cosine वाले में? दोनों steps लिखिए और ᾱ का graph देखिए।',
       '“वापसी का रास्ता” में step 100 और ग़लती 10% रखिए। लौटा हुआ अक्षर कैसा है? अब ग़लती उतनी ही रहने दीजिए और step 800 कीजिए। क्या वही 10% अब भी छोटी ग़लती है?',

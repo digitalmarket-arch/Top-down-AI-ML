@@ -8,6 +8,7 @@ export { NAMES };
 export const LONGEST = 10;   // letters; a longer name is cut, as in lab-first-model
 export const SMOOTHEST = 10; // the end of the smoothing slider
 export const START = { row: 0, smooth: 0, word: 'priya' }; // no name in the list has “pr”
+export const PLAIN = { name: 'rahul', nonsense: 'shananan' }; // with every smoothing the nonsense has the smaller NLL
 const TEN = 10;
 
 export const model = {
@@ -204,7 +205,8 @@ export function mount(root, ctx) {
     g.fillText('↓ अक्षर', 0, 13);
     chars.forEach((_, i) => { letter(i, X(i) + cw / 2, top - 6, wide); letter(i, left / 2 - 1, Y(i) + rh / 2 + low * 0.3, low, i === row); });
 
-    // The table: the more often, the darker. Roots, so that a pair which came once can be told from one that never came.
+    // The table: the more often, the stronger the colour, which is darker in the light theme and lighter in the dark one.
+    // Roots, so that a pair which came once can be told from one that never came.
     counts.forEach((own, x) => own.forEach((v, y) => {
       if (!v) return;
       g.globalAlpha = 0.16 + 0.84 * Math.sqrt((v - 1) / (most - 1));
@@ -294,9 +296,9 @@ export function mount(root, ctx) {
   }
 
   root.append(h('h3', { text: '200 नामों में किस अक्षर के बाद क्या आता है' }), heard.el,
-    ctx.caption('Bigram यानी दो अक्षरों की जोड़ी, एक के ठीक बाद दूसरा। यह table 200 असली नामों की ऐसी जोड़ियाँ गिनती है: row मौजूदा अक्षर की, column अगले अक्षर का, और cell जितना गहरा, जोड़ी उतनी बार आई। “.” नाम की शुरुआत और अंत, दोनों का निशान है। नया नाम भी इसी से बनता है: row से एक अक्षर निकालिए, फिर उस अक्षर की row पर जाइए, जब तक “.” न निकल आए।'),
+    ctx.caption('Bigram यानी दो अक्षरों की जोड़ी, एक के ठीक बाद दूसरा। यह table 200 असली नामों की ऐसी जोड़ियाँ गिनती है: row मौजूदा अक्षर की, column अगले अक्षर का, और cell में नीला रंग जितना तेज़, जोड़ी उतनी ज़्यादा बार आई। “.” नाम की शुरुआत और अंत, दोनों का निशान है। नया नाम भी इसी से बनता है: row से एक अक्षर निकालिए, फिर उस अक्षर की row पर जाइए, जब तक “.” न निकल आए।'),
     h('div', { class: 'lab-two' },
-      h('div', { class: 'lab-chart lab-plane' }, legend([['heat', 'गहरा: ज़्यादा बार'], ['row', 'चुनी हुई row'], ['odds', 'उसकी probability'], ['drawn', 'अभी निकला']]), chart.el, said),
+      h('div', { class: 'lab-chart lab-plane' }, legend([['heat', 'तेज़ रंग: ज़्यादा बार'], ['row', 'चुनी हुई row'], ['odds', 'उसकी probability'], ['drawn', 'अभी निकला']]), chart.el, said),
       h('div', { class: 'lab-side' },
         h('div', { class: 'lab-draw' }, writing, draw1),
         drawn,
@@ -307,7 +309,7 @@ export function mount(root, ctx) {
         ctx.caption('ख़ाली cell वाली जोड़ी इन नामों में कभी नहीं आई। नीचे के bars में सबसे ऊँचे पर उसकी probability लिखी है, बाकी bars उसी के हिसाब से छोटे हैं।'))),
 
     h('h3', { class: 'lab-part', text: 'दस नाम, और smoothing' }), heard2.el,
-    ctx.caption('NLL (negative log-likelihood) बताता है कि असली नाम पढ़ते समय model हर अगले अक्षर पर औसतन कितना चौंका। छोटा हो, तो बेहतर। Smoothing यानी हर जोड़ी की गिनती में थोड़ा जोड़ देना, ताकि जो जोड़ी कभी नहीं दिखी, उसे भी छोटा-सा मौका मिले।'),
+    ctx.caption('NLL (negative log-likelihood) बताता है कि असली नाम पढ़ते समय model हर अगले अक्षर पर औसतन कितना चौंका। यह औसत जितना छोटा, model उतना बेहतर। Smoothing यानी हर जोड़ी की गिनती में थोड़ा जोड़ देना, ताकि जो जोड़ी कभी नहीं दिखी, उसे भी छोटा-सा मौका मिले।'),
     ctx.controls(slider.el, back2),
     h('div', { class: 'lab-trio' }, mean.el, own.el, never.el),
     cost,
@@ -319,6 +321,7 @@ export function mount(root, ctx) {
     h('h3', { class: 'lab-part', text: 'कोई नाम परखिए' }),
     h('label', { class: 'lab-pick', for: 'lbi-word' }, h('span', { text: 'अंग्रेज़ी अक्षरों में एक नाम, जैसे अपना:' }), typed),
     verdict,
+    ctx.caption(`यह number नाम की अच्छाई नहीं नापता। यह सिर्फ़ बताता है कि नाम की जोड़ियाँ इन 200 नामों में कितनी आम हैं। “${PLAIN.nonsense}” कोई नाम नहीं है, फिर भी उसका NLL असली नाम “${PLAIN.name}” से छोटा है। दोनों लिखकर देखिए।`),
     h('div', { class: 'lab-wide' }, partsBox),
     ctx.caption('−ln हर जोड़ी पर चौंकने का number है: probability 100% हो, तो 0, और probability जितनी छोटी, number उतना बड़ा। इन सबका औसत ही उस नाम का NLL है। ln यहाँ वही log है जो log loss में था।'),
     h('p', { class: 'lab-caption' }, h('a', { href: '#lab-first-model', text: '“नाम बनाने वाला model”' }),

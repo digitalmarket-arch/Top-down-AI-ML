@@ -700,7 +700,7 @@ const CHECKS = {
     assert.doesNotMatch(mixed, /के बाद/);
   },
 
-  'lab-bigram'(m, f, { START, LONGEST, SMOOTHEST, NAMES, tellRow, tellSum, tellNll, tellWord, tellDraw, tellTen }) {
+  'lab-bigram'(m, f, { START, PLAIN, LONGEST, SMOOTHEST, NAMES, tellRow, tellSum, tellNll, tellWord, tellDraw, tellTen }) {
     const small = m.table(f.names);
     assert.deepEqual([small.chars, small.counts], [f.chars, f.counts]);
     near(m.probs(small.counts), f.probs);
@@ -817,6 +817,9 @@ const CHECKS = {
     assert.equal(m.nll([START.word], chars, levels[0]), Infinity);
     assert.ok(m.nll([START.word], chars, levels[1]) < Infinity && !names.has(START.word));
     assert.match(word(START.word), /p के बाद r/);
+    // The page says that a small NLL makes no name good, with two words. True wherever the smoothing slider stands.
+    assert.ok(names.has(PLAIN.name) && !names.has(PLAIN.nonsense));
+    levels.forEach((p, s) => assert.ok(m.nll([PLAIN.nonsense], chars, p) < nlls[s] && nlls[s] < m.nll([PLAIN.name], chars, p), `smoothing ${s}`));
   },
 
   'lab-attention'(m, f, { STORY, OWN, REACH, tellWho, tellWhy, tellMask, tellHeard, weightText, sums }) {
@@ -941,7 +944,7 @@ const CHECKS = {
     assert.deepEqual([1, 0.9999, 0.6301, 0.0049, 0.00001, 0].map(part), ['1', '>0.99', '0.63', '<0.01', '<0.01', '0']);
 
     // Both sentences at every step.
-    const words = { letter: 'अक्षर noise से भारी है', noise: 'noise अक्षर से भारी है', gone: 'अक्षर लगभग मिट चुका है' };
+    const words = { letter: 'अक्षर ज़्यादा, noise कम', noise: 'noise ज़्यादा, अक्षर कम', gone: 'अक्षर लगभग मिट चुका है' };
     const seen = new Set();
     for (let t = 0; t <= T; t++) {
       const { title, line } = tell(t), msg = `${title} | ${line}`, [a, b] = [at(lin, t), at(cos, t)], [sa, sb] = [state(a), state(b)];
@@ -951,7 +954,7 @@ const CHECKS = {
       if (!t) { assert.match(title, /साफ़ अक्षर/); continue; }
       for (const [s, v] of [[sa, a], [sb, b]]) assert.equal(s, Math.sqrt(v) < 0.1 ? 'gone' : v > 1 - v ? 'letter' : 'noise', msg);
       if (sa === sb) assert.ok(title.endsWith(`दोनों में ${words[sa]}`), msg);
-      else assert.ok(title.endsWith(`linear में ${words[sa]}, cosine में ${words[sb]}`), msg);
+      else assert.ok(title.endsWith(`linear में ${words[sa]}; cosine में ${words[sb]}`), msg);
       if (/ज़्यादा हिस्सा मिटा दिया/.test(line)) assert.ok(part(Math.sqrt(a)) !== part(Math.sqrt(b)) && a < b, msg);
       if (/लगभग एक जैसे/.test(line)) assert.ok(t < T / 10 && Math.abs(Math.sqrt(a) - Math.sqrt(b)) < 0.02, msg);
       else assert.ok(line.includes(`linear में ${part(Math.sqrt(a))} है और cosine में ${part(Math.sqrt(b))}`), msg);
