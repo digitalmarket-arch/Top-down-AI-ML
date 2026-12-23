@@ -379,7 +379,11 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    document's success does not end them: a full database still takes writes to documents that exist).
    Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
-   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. Settings shows the
+   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. When a new try cannot
+   help, because one document is `too-big` or was refused (`stopped` while the listener is alive; `problem()`
+   then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
+   there is no account copy it is "सहेजा नहीं जा रहा", in the look of `error`, also a link to `#prefs`. A hidden
+   `role="status"` line in the rail says when sync stops and when it is back, and nothing else. Settings shows the
    same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
    सुरक्षित है; जुड़ते ही account में चला जाएगा।"; `too-big` "<नाम> इतना बड़ा हो गया है कि account में नहीं सहेजा
    जा सकता। वह इस browser में है; backup ले लीजिए।" (the document named in words: the diary or the own cards of
@@ -579,7 +583,14 @@ query: a line on what can be searched; nothing found: "कुछ नहीं �
 **B6.9 Changes to existing views.**
 
 - Shell: after a route change (not on `sameView`) set `document.title` to "<page title> | AI साधना" and move
-  focus to `#main`.
+  focus to `#main`, unless the view has put it on something of its own. A render that another one has overtaken
+  touches neither scroll, focus nor title.
+- A page that is still open when the study day changes is drawn again at the same place: when it becomes visible,
+  or within a minute while it is visible, but not while the focus is in a text box. Revision does this itself.
+- Everything that lies over the page (questions, the pace dialog, the "और" sheet) goes through `openModal` in
+  `ui/dialog.js`: focus kept inside and given back, Escape or a press and release on the scrim closes it, the page
+  behind does not scroll.
+- A click on a link to the address that is already open draws the page again.
 - A single concept has an address of its own, `#m-<id>-concepts-<concept id>` (`route.at`). The concepts tab opens
   with that concept at the top of the screen and the focus on its heading; the router leaves scroll and focus
   alone. An id the module does not have opens the tab as without it. Every link that means one concept (glossary

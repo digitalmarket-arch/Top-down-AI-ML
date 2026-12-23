@@ -49,7 +49,8 @@ export function problem() {
   const kinds = [link, ...bad.values()];
   const kind = WORST_FIRST.find((k) => kinds.includes(k));
   if (!kind) return null;
-  return kind === 'too-big' ? { kind, doc: [...bad].find(([, k]) => k === kind)[0] } : { kind };
+  // With the document, when it is one that a new try cannot help. A stopped connection can be opened again.
+  return kind === 'too-big' || (kind === 'stopped' && link !== kind) ? { kind, doc: [...bad].find(([, k]) => k === kind)[0] } : { kind };
 }
 export function status() {
   if (!col || gone) return 'local';

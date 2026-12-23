@@ -37,7 +37,7 @@ export function roadmap(el) {
         h('h1', { text: 'शून्य से अपने GPT तक, और उसके आगे' }),
         h('p', { class: 'lede', text: `${ix.totals.modules} modules, ${ix.totals.hours} घंटे। पहले पाँच phases (${ix.totals.coreHours} घंटे) आपको अपने हाथ से GPT बनाने तक ले जाते हैं; बाक़ी तीन agency, vision और research की दिशा में हैं।` }),
         h('ul', { class: 'meta' },
-          h('li', null, 'आपकी रफ़्तार: ', h('b', { text: `हफ़्ते में ${fmtHours(Math.round((weeklyMinutes(s) / 60) * 10) / 10)} नया काम` })),
+          h('li', null, 'आपकी रफ़्तार: ', h('b', { text: `हफ़्ते में ${fmtHours(Math.round((weeklyMinutes(s) / 60) * 10) / 10)} modules का काम` })),
           h('li', null, 'बचा हुआ पूरा रास्ता: ', h('b', { text: fmtSpan(fc.end.weeks) })),
           h('li', null, h('a', { href: '#prefs', text: 'रफ़्तार बदलिए' })))),
       phases);

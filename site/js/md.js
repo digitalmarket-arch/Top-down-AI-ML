@@ -55,12 +55,24 @@ export function codeBlock(code, lang) {
   return h('div', { class: 'codewrap' }, h('pre', { tabindex: '0' }, h('code', null, highlight(code, lang))), copy);
 }
 
-let pop = null;
-function closePop() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey, true); } }
-function outside(e) { if (pop && !pop.contains(e.target)) closePop(); }
-function onKey(e) { if (e.key === 'Escape') closePop(); }
+let pop = null; // the open popover, and the term it belongs to
+let popTerm = null;
+function closePop() {
+  if (!pop) return;
+  pop.remove();
+  popTerm.setAttribute('aria-expanded', 'false');
+  pop = popTerm = null;
+  document.removeEventListener('pointerdown', outside, true);
+  document.removeEventListener('focusin', outside, true);
+  document.removeEventListener('keydown', onKey, true);
+  window.removeEventListener('hashchange', closePop);
+}
+function outside(e) { if (pop && !pop.contains(e.target) && !popTerm.contains(e.target)) closePop(); }
+function onKey(e) { if (e.key === 'Escape') { const term = popTerm; closePop(); term.focus({ preventScroll: true }); } }
 function openTerm(btn, key) {
+  const again = popTerm === btn;
   closePop();
+  if (again) return;
   const entries = look.term(key) || [];
   const e = entries.find((x) => x.o) || entries[0];
   pop = h('div', { class: 'pop', role: 'dialog', 'aria-label': 'शब्द का मतलब' });
@@ -69,18 +81,35 @@ function openTerm(btn, key) {
     const mod = look.mod(e.m);
     pop.append(h('b', null, e.t, e.h ? h('span', { class: 'hi', text: `  ${e.h}` }) : null));
     pop.append(h('p', { text: e.o || `यह शब्द आगे "${mod ? mod.title : e.m}" में विस्तार से आएगा।` }));
-    pop.append(h('a', { href: `#m-${e.m}-concepts`, text: e.o ? 'पूरी व्याख्या पढ़िए' : 'वह module देखिए', onclick: closePop }));
+    pop.append(h('a', { href: e.o ? `#m-${e.m}-concepts-${e.c}` : `#m-${e.m}`, text: e.o ? 'पूरी व्याख्या पढ़िए' : 'वह module देखिए', onclick: closePop }));
   }
-  document.body.append(pop);
+  // Right after its term, so that Tab goes from the one to the other.
+  btn.after(pop);
+  popTerm = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  // Where it should stand in the window, and from there the way to it from the box it is placed in.
   const r = btn.getBoundingClientRect();
-  const w = pop.offsetWidth;
-  const left = Math.max(12, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - w - 12));
-  let top = r.bottom + window.scrollY + 8;
-  if (r.bottom + pop.offsetHeight + 16 > window.innerHeight && r.top - pop.offsetHeight - 8 > 0) top = r.top + window.scrollY - pop.offsetHeight - 8;
-  pop.style.left = `${left}px`;
-  pop.style.top = `${top}px`;
-  setTimeout(() => { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true); }, 0);
-  window.addEventListener('hashchange', closePop, { once: true });
+  pop.style.left = pop.style.top = '0';
+  const at = pop.getBoundingClientRect();
+  const left = Math.max(12, Math.min(r.left, document.documentElement.clientWidth - at.width - 12));
+  const above = r.bottom + at.height + 16 > window.innerHeight && r.top - at.height - 8 > 0;
+  pop.style.left = `${left - at.left}px`;
+  pop.style.top = `${(above ? r.top - at.height - 8 : r.bottom + 8) - at.top}px`;
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('focusin', outside, true);
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('hashchange', closePop);
+}
+
+/** Put the sign of an outside link at its end, tied to the last word, so that it never stands alone on a line. */
+function addSign(link) {
+  let end = link.lastChild;
+  while (end && ['STRONG', 'CODE'].includes(end.tagName)) end = end.lastChild;
+  if (!(end instanceof Text)) { link.append(icon('ext', 14)); return; } // a formula
+  const at = end.data.trimEnd().lastIndexOf(' ') + 1;
+  const word = h('span', { class: 'signed' }, end.data.slice(at), icon('ext', 14));
+  end.data = end.data.slice(0, at);
+  end.after(word);
 }
 
 const INLINE = /(`[^`\n]+`)|(\$\$[\s\S]+?\$\$)|(\$(?!\s)[^$\n]+?\$)|(\[\[[^\]|\n]+(?:\|[^\]\n]+)?\]\])|(\[[^\]\n]+\]\(res:[a-z0-9-]+\))|(\*\*(?=\S)[\s\S]+?\*\*)|\b(p[0-7]m\d{1,2}|sprint s[1-3])\b/g;
@@ -96,14 +125,14 @@ export function inline(text, into = document.createDocumentFragment()) {
     else if (m[3]) into.append(mathNode(tok.slice(1, -1), false));
     else if (m[4]) {
       const [key, shown] = tok.slice(2, -2).split('|');
-      into.append(h('button', { class: 'term', type: 'button', text: (shown || key).trim(), onclick: (e) => openTerm(e.currentTarget, key.trim()) }));
+      into.append(h('button', { class: 'term', type: 'button', 'aria-expanded': 'false', text: (shown || key).trim(), onclick: (e) => openTerm(e.currentTarget, key.trim()) }));
     } else if (m[5]) {
       const mm = /^\[([^\]]+)\]\(res:([a-z0-9-]+)\)$/.exec(tok);
       const r = look.res(mm[2]);
       const a = h('a', { class: 'reslink', href: r && r.url ? r.url : `#resources`, 'data-res': mm[2], title: r ? `${r.title} (${r.by})` : null });
       if (r && r.url) { a.target = '_blank'; a.rel = 'noopener'; }
       inline(mm[1], a);
-      if (r && r.url) a.append(icon('ext', 14));
+      if (r && r.url) addSign(a);
       into.append(a);
     } else if (m[6]) into.append(inline(tok.slice(2, -2), h('strong')));
     else if (m[7]) {

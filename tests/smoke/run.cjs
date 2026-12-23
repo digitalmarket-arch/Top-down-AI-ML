@@ -88,9 +88,11 @@ function serve() {
 function makeT(page, base, { shots, note, beat }) {
   const at = () => (page.url().startsWith(base) ? page.url().slice(base.length) : page.url());
   const drawn = () => { const m = document.getElementById('main'); return !document.getElementById('boot') && !!m && m.childElementCount > 0 && !window.__smokeWait; };
+  // A forgotten `await` would pass every t.ok. The promise itself is let go of; its own failure says nothing new.
+  const notAwaited = (values, label) => { for (const v of values) if (v instanceof Promise) v.catch(() => {}); note(`${label}: not awaited (at ${at()})`); };
   return {
-    ok(cond, label) { beat(); if (!cond) note(`${label}: expected a true value, saw ${show(cond)} (at ${at()})`); },
-    eq(a, b, label) { beat(); if (!util.isDeepStrictEqual(a, b)) note(`${label}: expected ${show(b)}, saw ${show(a)} (at ${at()})`); },
+    ok(cond, label) { beat(); if (cond instanceof Promise) notAwaited([cond], label); else if (!cond) note(`${label}: expected a true value, saw ${show(cond)} (at ${at()})`); },
+    eq(a, b, label) { beat(); if (a instanceof Promise || b instanceof Promise) notAwaited([a, b], label); else if (!util.isDeepStrictEqual(a, b)) note(`${label}: expected ${show(b)}, saw ${show(a)} (at ${at()})`); },
     /** Open a route and wait until its view has drawn. The first call loads the site. */
     async go(hash = '') {
       beat();

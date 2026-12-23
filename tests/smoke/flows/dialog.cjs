@@ -30,6 +30,22 @@ module.exports = {
     t.eq(await page.locator('.scrim').count(), 0, 'the dialog is gone after Escape');
     t.eq(await focusedHref(page), '#roadmap', 'focus is back on the opener after Escape');
 
+    // X24: text selected in the word field, the mouse let go outside; and the other way round.
+    await open(page, { title: 'सारी progress मिटाएँ?', body: 'यह वापस नहीं आएगी।', word: 'मिटाओ' });
+    const field = await box.locator('input').boundingBox();
+    const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to); await page.mouse.up(); };
+    await drag([field.x + 30, field.y + 10], [5, 5]);
+    t.eq(await page.locator('.dialog').count(), 1, 'a drag out of the dialog does not close it');
+    await drag([5, 5], [field.x + 30, field.y + 10]);
+    t.eq(await page.locator('.dialog').count(), 1, 'nor does a drag into it');
+    const y = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(5, 400);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(150);
+    t.eq(await page.evaluate(() => window.scrollY), y, 'the page behind does not scroll');
+    await page.keyboard.press('Escape');
+    t.eq(await answer(page), false, 'and Escape still answers no');
+
     // Without a word: the button says yes, and Tab stays inside.
     await open(page, { title: 'यह entry हटाएँ?', body: 'डायरी से यह entry हट जाएगी।', okLabel: 'हटा दीजिए' });
     for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
