@@ -133,6 +133,150 @@ const words = {
   },
 };
 
+const lineFit = {
+  name: 'labs-line-fit',
+  async run(page, t) {
+    const heading = () => page.locator('.lab h3').first().textContent();
+    const steps = async () => Number((await readouts(page))[1]);
+    const text = (sel) => page.locator(sel).textContent();
+    const rate = (r) => page.locator(`[id="llf-rate-${r}"]`).click();
+    const done = () => page.waitForFunction(() => document.querySelector('#llf-run').textContent !== 'रोकिए');
+    await t.go('#lab-line-fit');
+    await page.locator('#llf-step').waitFor();
+    t.eq(await readouts(page), ['35.85', '0'], 'opens with a line that misses');
+    const line = async () => [await text('label[for="llf-m"] output'), await text('label[for="llf-c"] output')];
+    const off = (sel) => page.locator(sel).getAttribute('aria-disabled');
+    const curves = () => page.locator('.lab canvas').nth(1).getAttribute('aria-label');
+    t.eq([await text('#llf-back'), await off('#llf-back')], ['पहली रेखा पर लौटाइए', 'true'], 'there is nowhere to go back to yet');
+    t.eq(await page.locator('.lab canvas').evaluateAll((all) => all.map((el) => el.style.touchAction)), ['auto', 'auto'], 'a finger on a picture scrolls the page');
+
+    // By hand, a step, and by hand again: always the same two numbers.
+    await page.click('#llf-step');
+    t.eq(await readouts(page), ['6.09', '1'], 'one step');
+    t.eq(await text('label[for="llf-m"] output'), '2.39', 'the slider says the slope itself, not the nearest tenth');
+    t.ok((await text('.lab .lab-out')).includes('नया m = 2.389 − 0.03 × 4.56 =\u00a02.252'), `the next step is written out: ${await text('.lab .lab-out')}`);
+    await page.focus('#llf-m');
+    await page.keyboard.press('ArrowRight');
+    t.eq([await text('label[for="llf-m"] output'), await text('label[for="llf-c"] output'), await steps()], ['2.50', '10.26', 0], 'the hand takes over from there; only what it moved has changed');
+    await page.click('#llf-step');
+    t.eq(await text('#llf-back'), 'शुरुआत पर लौटाइए', 'after a step, back means the start of this run');
+    await page.click('#llf-back');
+    t.eq([await line(), await steps()], [['2.50', '10.26'], 0], 'back to where the hand left it');
+    t.eq([await text('#llf-back'), await off('#llf-back')], ['पहली रेखा पर लौटाइए', 'false'], 'and from there to the first line');
+    await page.click('#llf-back');
+    t.eq([await line(), await readouts(page), await off('#llf-back')], [['1.00', '10.00'], ['35.85', '0'], 'true'], 'the first line again');
+
+    // The three learning rates from the first line, and the pause button.
+    await page.click('#llf-run');
+    await page.waitForFunction(() => Number(document.querySelectorAll('.lab .lab-readout b')[1].textContent) > 2);
+    await page.click('#llf-run');
+    const paused = await steps();
+    await page.waitForTimeout(400);
+    t.ok(paused < 100 && await steps() === paused, `it stops when asked, at ${paused}`);
+    await rate(0.06);
+    t.eq(await readouts(page), ['35.85', '0'], 'another learning rate starts from the same line');
+    await page.click('#llf-run');
+    await done();
+    t.eq(await heading(), 'Loss बेक़ाबू हो गया', 'too large');
+    const at = await readouts(page);
+    await page.focus('#llf-step');
+    await page.keyboard.press('Enter');
+    t.eq(await readouts(page), at, 'and no further step is taken');
+    await page.waitForTimeout(800);
+    t.ok((await text('.lab .sr[role="status"]')).startsWith('Loss बेक़ाबू हो गया।'), 'the end of a run is read out');
+    await rate(0.0003);
+    await page.click('#llf-run');
+    await done();
+    t.eq([await heading(), await steps()], ['रेखा points से दूर है', 100], 'too small');
+
+    // The earlier runs stay to compare, until a slider makes a new start.
+    t.ok(/learning rate 0\.0003 पर 100 कदम बाद.*पिछली दौड़, learning rate 0\.03: .*पिछली दौड़, learning rate 0\.06: /.test(await curves()), `three runs in one picture: ${await curves()}`);
+    await slide(page, '#llf-c', 12);
+    t.ok(!(await curves()).includes('पिछली दौड़'), `a new start, no old run: ${await curves()}`);
+
+    // A run that has blown up, and then only the other slider: the line is one that the sliders show, and steps work again.
+    await rate(0.06);
+    await page.click('#llf-run');
+    await done();
+    t.eq([await heading(), await off('#llf-step'), await off('#llf-run')], ['Loss बेक़ाबू हो गया', 'true', 'true'], 'blown up');
+    await slide(page, '#llf-c', 8);
+    const [m0, c0] = await line();
+    t.ok(['−2.00', '8.00'].includes(m0) && c0 === '8.00', `both numbers within their sliders: ${m0}, ${c0}`);
+    t.eq([await steps(), await off('#llf-step'), await off('#llf-run')], [0, 'false', 'false'], 'steps are possible again');
+    t.ok((await lab(page).innerText()).includes('या “एक कदम” दबाइए') && !(await lab(page).innerText()).includes('training रोक दी गई'), 'and the words say so too');
+    await rate(0.03);
+    const high = Number((await readouts(page))[0].replace(/,/g, ''));
+    await page.click('#llf-step');
+    t.ok(await steps() === 1 && Number((await readouts(page))[0].replace(/,/g, '')) < high / 2, 'a step with a good learning rate mends it');
+
+    // Leaving in the middle of a run stops it; with reduced motion a run is one change.
+    await page.click('#llf-run');
+    await t.go('#labs');
+    t.eq(await lab(page).count(), 0, 'left while running');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#lab-line-fit');
+    await page.click('#llf-run');
+    t.eq(await readouts(page), ['3.16', '100'], 'all steps at once');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await rate(0.06);
+    await page.click('#llf-run');
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 320, 'long numbers fit on a small phone');
+  },
+};
+
+const threshold = {
+  name: 'labs-threshold',
+  async run(page, t) {
+    const heading = () => page.locator('.lab h3').first().textContent();
+    const at = () => page.inputValue('#lth-t');
+    const cells = () => page.locator('.lab-cm td b').allTextContents();
+    await t.go('#lab-threshold');
+    await page.locator('#lth-t').waitFor();
+    t.eq([await heading(), await cells(), await readouts(page)], ['नफ़ा ₹9,750: 15 calls, 6 customer', ['6', '9', '3', '42'], ['40%', '67%', '80%']], 'opens at 0.50');
+    const sum = () => page.locator('.lab .lab-out').textContent();
+    t.eq(await sum(), 'नफ़ा = customer × कमाई − calls × ख़र्च\n6 × ₹2,000 − 15 × ₹150 =\u00a0₹9,750', 'the profit is written out');
+
+    // The ends.
+    await page.focus('#lth-t');
+    await page.keyboard.press('Home');
+    t.eq([await cells(), await readouts(page)], [['9', '51', '0', '0'], ['15%', '100%', '15%']], 'threshold 0 calls everybody');
+    t.ok((await sum()).endsWith('\n9 × ₹2,000 − 60 × ₹150 =\u00a0₹9,000'), `the sum for everybody: ${await sum()}`);
+    await page.keyboard.press('End');
+    t.eq([await cells(), await readouts(page)], [['0', '0', '9', '51'], ['0 ÷ 0', '0%', '85%']], 'threshold 1 calls nobody');
+    t.ok((await lab(page).innerText()).includes('precision निकल ही नहीं सकती'), 'and says why there is no precision');
+
+    // The line in the picture: a click brings it, a drag moves it, a drag that begins elsewhere does not.
+    for (const n of [0, 1]) {
+      const canvas = page.locator('.lab canvas').nth(n);
+      await canvas.scrollIntoViewIfNeeded();
+      const box = await canvas.boundingBox();
+      const x = (v) => box.x + 38 + v * (box.width - 52), y = box.y + box.height / 2;
+      await page.mouse.click(x(0.31), y);
+      t.eq(await at(), '0.31', `picture ${n}: a click`);
+      await page.mouse.move(x(0.31) + 3, y);
+      await page.mouse.down();
+      await page.mouse.move(x(0.6), y, { steps: 4 });
+      t.eq(await at(), '0.6', `picture ${n}: a drag`);
+      await page.mouse.move(box.x - 40, y, { steps: 4 });
+      t.eq(await at(), '0', `picture ${n}: past the end`);
+      await page.mouse.up();
+      await page.mouse.move(x(0.8), y);
+      t.eq(await at(), '0', `picture ${n}: let go`);
+      t.eq(await canvas.evaluate((el) => el.style.touchAction), 'pan-y', `picture ${n}: a finger still scrolls the page`);
+    }
+
+    // The money moves the best threshold.
+    await slide(page, '#lth-t', 0.31);
+    t.eq(await heading(), 'नफ़ा ₹11,800: 28 calls, 8 customer', 'the best threshold for these prices');
+    t.ok((await lab(page).innerText()).includes('इन दामों पर इससे ज़्यादा नफ़ा किसी और threshold पर नहीं।'), 'and the page says so');
+    await slide(page, '#lth-cost', 500);
+    t.ok((await lab(page).innerText()).includes('threshold 0.63 से 0.66 पर'), 'a dear call moves it');
+    t.ok((await sum()).endsWith('\n8 × ₹2,000 − 28 × ₹500 =\u00a0₹2,000'), `the sum with a dear call: ${await sum()}`);
+    await page.waitForTimeout(800);
+    t.ok((await page.locator('.lab .sr[role="status"]').textContent()).startsWith(await heading()), 'the result is read out once it stands still');
+  },
+};
+
 const loading = {
   name: 'labs-loading',
   allow: [/lab-neuron\.js/],
@@ -172,4 +316,4 @@ const loading = {
   },
 };
 
-module.exports = [every, words, loading];
+module.exports = [every, words, lineFit, threshold, loading];

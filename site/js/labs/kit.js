@@ -110,6 +110,16 @@ function makeCtx(root, opts) {
       let a = seed >>> 0;
       return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     },
+    /**
+     * A line that only a screen reader gets, for a result that changes with every pixel of a drag: `say(text)` reads out
+     * the last text once the changes have paused. Returns { el, say }.
+     */
+    announcer() {
+      const el = h('p', { class: 'sr', role: 'status' });
+      let wait = 0;
+      stops.push(() => clearTimeout(wait));
+      return { el, say(text) { clearTimeout(wait); wait = setTimeout(() => { el.textContent = text; }, 600); } };
+    },
     onStop(fn) { stops.push(fn); },
   };
   ctx._stops = stops;
