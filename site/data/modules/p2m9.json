@@ -1,0 +1,619 @@
+{
+ "id": "p2m9",
+ "phase": "p2",
+ "title": "Kaggle पर पहला submission और Phase 2 checkpoint",
+ "tagline": "पहले दुनिया के सामने एक जवाब, फिर अकेले, 120 मिनट में, एक पूरा client project।",
+ "hours": 12,
+ "kind": "checkpoint",
+ "prereq": [
+  "p2m8"
+ ],
+ "outcomes": [
+  "किसी भी नई Kaggle competition का नाप और format पढ़कर, लगभग 30 मिनट में पहला सादा submission भेज सकेंगे।",
+  "अपनी टोलियों के number और leaderboard के number का अलग-अलग काम बता सकेंगे, और दिखा सकेंगे कि leaderboard का पीछा करना धोखा क्यों दे सकता है।",
+  "हर प्रयोग को अंदाज़े, नतीजे और फ़ैसले के साथ लिख सकेंगे, और किसी number को दोबारा निकालकर साबित कर सकेंगे।",
+  "खाली notebook से, AI के बिना, 120 मिनट में अनजान data पर ईमानदार model और एक पन्ने की report बना सकेंगे।",
+  "Gradient descent के तीन क़दम नए numbers पर, बिना उदाहरण देखे, काग़ज़ पर कर सकेंगे।"
+ ],
+ "why": "Phase 2 में हर औज़ार अलग-अलग module में आया, और हर बार रास्ता लिखा हुआ था। Client के पास रास्ता लिखा नहीं होता: एक file होती है और एक सवाल। यहाँ पहले Kaggle पर अनजान data और बाहर के जाँचने वाले की आदत पड़ेगी, फिर checkpoint में आप अकेले पूरा काम करके देखेंगे। Phase 3 में model के अंदर जाने से पहले यह पक्का होना चाहिए कि आप उसे बाहर से ईमानदारी से परख लेते हैं।",
+ "project": {
+  "name": "दो submissions, और एक परीक्षा जिसमें रास्ता नहीं लिखा",
+  "brief": "पहले Titanic पर दो submissions और एक Playground competition: सादा जवाब, डिब्बा, एक प्रयोग, और हर चीज़ का log। फिर checkpoint: एक कल्पित online दुकान पूछती है कि site पर मौजूद visitors में से किन 20% को chat से मदद मिले। खाली notebook से पूरा model और एक पन्ने की report, दो बैठकों में 120 मिनट, AI के बिना।",
+  "deliverable": "Kaggle पर कम से कम चार scores, `kaggle-log` sheet, `phase2-checkpoint-1` notebook, और `ai-sadhana` repo में `phase2-report.md`।",
+  "dataset": "Kaggle 'Titanic - Machine Learning from Disaster'; Playground Series की एक competition; Online Shoppers Purchasing Intention Dataset (Sakar और Kastro, UCI Machine Learning Repository, CC BY 4.0), 12,330 visits।",
+  "compute": "Kaggle notebook, बिना GPU के (CPU काफ़ी है)। सब मुफ़्त।",
+  "stretch": "Titanic पर एक कठिन idea: एक ही परिवार (एक जैसा `Ticket`) के लोगों का साथ बचना या न बचना model को कैसे बताएँगे, वह भी उस यात्री का अपना जवाब leak किए बिना? यह हिसाब सिर्फ़ टोलियों के अंदर निकालना होगा। कोशिश log में लिखिए, नतीजा चाहे जो हो।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "पहला submission: 'औरतें बचीं', और leaderboard पर आपका नाम",
+     "minutes": 30,
+     "res": "kaggle-getting-started",
+     "part": "Titanic competition: Overview और Data वाले हिस्से (page अंग्रेज़ी में है)",
+     "detail": "1912 में Titanic जहाज़ डूबा। Kaggle ने उसके यात्रियों की सूची दो files में बाँटकर दी है: `train.csv` में 891 लोग, जिनके आगे लिखा है कि कौन बचा; `test.csv` में 418 और लोग, जिनके जवाब Kaggle ने अपने पास रखे हैं। आप 418 जवाब भेजेंगे और Kaggle उन्हें जाँचकर score देगा। p2m3 में test का ताला आपने खुद लगाया था; यहाँ चाबी किसी और के पास है।\n\nइस भेजी हुई file को **submission** कहते हैं, और scores की क्रम वाली सूची को **leaderboard**।\n\n**1. शामिल होइए (5 मिनट).** Titanic वाला page खोलिए और **Join Competition** दबाकर नियम पढ़िए, फिर मानिए। यह न करें तो submission जमा नहीं होगा।\n\n**2. Notebook (3 मिनट).** उसी page के **Code** हिस्से से नई notebook बनाइए: तब data अपने-आप जुड़ा मिलता है। नाम `p2m9-titanic`, GPU के बिना। Data न जुड़ा हो तो **Add Input** में competitions के बीच `titanic` खोजिए।\n\n**3. सबसे छोटा नियम (7 मिनट).** Model अभी नहीं। हम सिर्फ़ इतना कहेंगे: हर औरत बची, हर आदमी नहीं। Type कीजिए:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\nimport numpy as np\n\nbase = Path('/kaggle/input')\ntrain = pd.read_csv(next(base.rglob('train.csv')))\ntest = pd.read_csv(next(base.rglob('test.csv')))\nprint(train.shape, test.shape)\n\nanswer = pd.DataFrame({\n    'PassengerId': test['PassengerId'],\n    'Survived': (test['Sex'] == 'female').astype(int)})\nanswer.to_csv('submission.csv', index=False)\nprint(answer.shape, answer['Survived'].sum())\nanswer.head()\n```\n\n`Survived` में 1 का मतलब 'बचा', 0 का 'नहीं बचा'। `index=False` इसलिए कि pandas अपनी row गिनती को तीसरा column बनाकर न लिख दे; Kaggle को ठीक दो columns चाहिए।\n\n**4. भेजिए (10 मिनट).** Notebook के दाईं तरफ़ के panel में competition में submit करने वाला हिस्सा ढूँढिए और भेजिए। Kaggle पूरी notebook को शुरू से चलाता है और जो `submission.csv` बनती है उसे जाँचता है। वह हिस्सा न दिखे तो **Save Version → Save & Run All** कीजिए, बनी हुई version खोलिए, और उसके **Output** में `submission.csv` के पास वाला submit का button दबाइए।\n\n**5. Score पढ़िए (5 मिनट).** Competition के page पर अपनी submissions की सूची खोलिए। आपका score **0.76555** होना चाहिए। Calculator पर: 0.76555 × 418 कितना हुआ? उस number का मतलब एक वाक्य में लिखिए।\n\nहो गया जब: notebook में `(891, 12) (418, 11)` और `(418, 2) 152` छपे हों, Kaggle पर आपका पहला score दिखे, और गुणा वाला वाक्य डायरी में हो।",
+     "tip": "p2m2 का stretch करते समय Titanic पर भेज चुके हों, तो भी यह step कीजिए: आगे के सारे numbers इसी नियम से तौले जाएँगे। `StopIteration` आए तो competition का data notebook से जुड़ा नहीं है। Submission पर error आए तो सबसे पहले file का नाम (`submission.csv`) और दोनों columns के नाम के बड़े-छोटे अक्षर देखिए। Titanic पर एक दिन में गिनी-चुनी submissions भेज सकते हैं (10 बताई जाती हैं, दिसंबर 2026 तक; असली number competition के page पर देखिए)। Button का नाम या जगह बदल गई हो तो लक्ष्य याद रखिए: Kaggle को दो columns और 418 rows वाली CSV देनी है।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "अपना ताला पहले: पाँच टोलियाँ, फिर डिब्बा, फिर दूसरा submission",
+     "minutes": 40,
+     "res": "kaggle-competitions",
+     "part": "Titanic page का Evaluation हिस्सा: score किस नाप से बनता है (अंग्रेज़ी में)",
+     "detail": "Kaggle का score दिन में कुछ ही बार मिलता है, और हर बार एक ही number। अपने data पर आप जितनी बार चाहें, जितनी बारीकी से चाहें, नाप सकते हैं। इसलिए हर submission से **पहले** अपनी पाँच टोलियाँ।\n\n**1. नियम को अपने घर में नापिए (8 मिनट).** Titanic का नाप accuracy है: कितने जवाब सही। **Run All**, फिर:\n\n```python\nfrom sklearn.model_selection import StratifiedKFold, cross_val_score\n\ny = train['Survived']\nwomen = (train['Sex'] == 'female').astype(int)\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n\nrule = np.array([(women == y).iloc[held].mean()\n                 for learn, held in folds.split(train, y)])\nprint('nobody', round((y == 0).mean(), 3))\nprint('women ', rule.round(3), '| mean', round(rule.mean(), 3))\n```\n\n'कोई नहीं बचा' कहने वाला 0.616 पर है, और हमारा नियम 0.787 पर। यही वह दीवार है जिसे model को पार करना है।\n\n**2. खाली खाने (5 मिनट).** अब दोनों files देखिए:\n\n```python\nfor t in [train, test]:\n    empty = t.isna().sum()\n    print(empty[empty > 0])\n```\n\nएक अजीब बात ढूँढिए: कौन-सा column train में पूरा भरा है, पर test में उसका एक खाना खाली है? अगर आप median हाथ से सिर्फ़ उन columns में भरते जो train में खाली दिखे, तो कहाँ फँसते?\n\n**3. डिब्बा (12 मिनट).** Imports और `box` p2m6 और p2m7 के हैं, copy कर सकते हैं। `ready` और दोनों सूचियाँ खुद type कीजिए:\n\n```python\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder\n\ndef box(model, number_cols, text_cols):\n    text_step = Pipeline([\n        ('fill', SimpleImputer(strategy='constant', fill_value='unknown')),\n        ('onehot', OneHotEncoder(handle_unknown='ignore', sparse_output=False))])\n    prep = ColumnTransformer([\n        ('numbers', SimpleImputer(strategy='median'), number_cols),\n        ('texts', text_step, text_cols)])\n    return Pipeline([('prep', prep), ('model', model)])\n\ndef ready(t):\n    t = t.copy()\n    t['Pclass'] = t['Pclass'].astype(str)\n    return t\n\nX, X_test = ready(train), ready(test)\nnumbers = ['Age', 'SibSp', 'Parch', 'Fare']\ntexts = ['Pclass', 'Sex', 'Embarked']\n\ndef forest(seed=42):\n    return RandomForestClassifier(n_estimators=100, min_samples_leaf=5, random_state=seed)\n```\n\n`Pclass` टिकट का दर्जा है: 1, 2 या 3। उसे text बनाया, ताकि वह नाप नहीं, श्रेणी माना जाए। `SibSp` साथ आए भाई-बहन और पति-पत्नी की गिनती है, `Parch` माता-पिता और बच्चों की, `Fare` किराया, और `Embarked` वह बंदरगाह जहाँ से चढ़े। `Name`, `Ticket` और `Cabin` अभी बाहर हैं।\n\n**4. मुक़ाबला (5 मिनट).** अंदाज़ा लिखिए: forest कितने पर आएगा? **अंदाज़ा लिखकर code चलाइए; उसके नीचे की line तभी पढ़िए।**\n\n```python\ndef trial(name, pipe, data):\n    s = cross_val_score(pipe, data, y, cv=folds, scoring='accuracy')\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n    return s\n\nfirst = trial('forest', box(forest(), numbers, texts), X)\nprint((first > rule).sum(), 'of 5 folds')\n```\n\nऔसत 0.826, और पाँच में से 4 टोलियों में नियम से आगे।\n\n**5. भेजिए, पर पहले अंदाज़ा (10 मिनट).** लिखिए: leaderboard पर यह 0.76555 से ऊपर जाएगा या नीचे, और कितना?\n\n```python\npred = box(forest(), numbers, texts).fit(X, y).predict(X_test)\nprint((pred != answer['Survived']).sum(), 'answers changed')\nanswer['Survived'] = pred\nanswer.to_csv('submission.csv', index=False)\n```\n\n`fit` इस बार सारे 891 लोगों पर है: टोलियाँ सिर्फ़ नापने के लिए थीं। 42 जवाब बदले। अब s1 की तरह भेजिए।\n\nहो गया जब: `0.787` और `0.826` छपें, और डायरी में अंदाज़े के बगल में दूसरा leaderboard score लिखा हो।",
+     "tip": "Leaderboard का score 0.826 से कम आए, तो आपने कुछ तोड़ा नहीं है; अगला step इसी पर है। Submission file हमेशा आख़िरी cell से बननी चाहिए: Kaggle पूरी notebook चलाकर आख़िर में बची `submission.csv` लेता है, और s1 वाली cell भी वही नाम लिखती है। Submit करते समय तीसरा अंक ज़रा अलग हो तो library का version अलग है।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "दो खाते: आपका number, Kaggle का number, और एक log",
+     "minutes": 30,
+     "detail": "आपके पास एक ही model के दो numbers हैं और वे बराबर नहीं हैं। पहले हिसाब लिखने की जगह बनाते हैं, फिर देखते हैं कि यह फ़र्क़ कितना मामूली है।\n\n**1. Experiment log (12 मिनट).** Google Sheets में नई sheet बनाइए, नाम `kaggle-log`। Columns:\n\n- तारीख़ और notebook की version\n- क्या बदला (**एक ही** चीज़)\n- मेरा अंदाज़ा\n- टोलियों का औसत, सबसे कम, सबसे ज़्यादा\n- Leaderboard score (भेजा हो तो)\n- फ़ैसला: रखा या छोड़ा, और एक वाक्य में क्यों\n\ns1 और s2 की दो rows अभी भरिए। अंदाज़े वाला खाना भी ईमानदारी से: जो सोचा था, वही।\n\n**2. फ़र्क़ कितना हिल सकता है? (10 मिनट).** नियम ने घर में 0.787 दिया, Kaggle पर 0.766। नियम में सीखने वाली कोई चीज़ ही नहीं, इसलिए यह overfitting नहीं हो सकता। तो क्या है? एक प्रयोग: अपने 891 लोगों में से lottery से 418 उठाइए, नियम को नापिए, और यह 1,000 बार दोहराइए। पहले लिखिए: सबसे कम और सबसे ज़्यादा कितना आएगा? **अंदाज़ा लिखकर code चलाइए; उसके नीचे की line तभी पढ़िए।**\n\n```python\nright = (women == y).to_numpy()\nrng = np.random.default_rng(42)\nlists = [rng.choice(right, 418).mean() for i in range(1000)]\nprint(round(np.mean(lists), 3), np.percentile(lists, [5, 95]).round(3))\n```\n\n`rng.choice(right, 418)` हर बार 418 लोग चुनता है, और एक इंसान दोबारा भी आ सकता है। `np.percentile(..., [5, 95])` दो सीमाएँ देता है: 5% सूचियाँ पहली से नीचे रहीं, 5% दूसरी से ऊपर (p2m1 वाला percentile)।\n\nऔसत 0.787 है, और 90% सूचियाँ 0.754 से 0.818 के बीच रहीं। 0.766 इसी दायरे में है। यानी नियम वही है, सिर्फ़ लोगों की सूची दूसरी है।\n\n**3. अपनी सीमा लिखिए (3 मिनट).** Sheet के ऊपर एक line: 'एक ही model के घर वाले और leaderboard वाले number में ___ तक का फ़र्क़ मैं मामूली मानूँगा/मानूँगी।' ऊपर के दायरे को देखकर number खुद चुनिए। Forest का फ़र्क़ इससे बड़ा निकले, तो वह ग़लती का सबूत नहीं, जाँच शुरू करने का इशारा है: नियम के उलट, model अपने 891 लोगों से कुछ ऐसा भी सीख सकता है जो नई सूची पर न टिके।\n\n**4. पढ़िए (5 मिनट).** **Concepts** में [[Competition workflow]]।\n\nहो गया जब: sheet में दो पूरी rows हों, `0.787 [0.754 0.818]` छपे, और आपकी सीमा number के साथ लिखी हो।",
+     "tip": "Log notebook के अंदर भी रख सकते हैं, पर sheet का फ़ायदा यह है कि notebook बिगड़े या मिटे, तब भी हिसाब बचा रहता है। नई बैठक में `NameError` आए तो पहले **Run All** कीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "तीन नए ideas, एक बार में एक",
+     "minutes": 45,
+     "detail": "अब model सुधारने की कोशिश। तीन ideas हैं, और तीनों अच्छे लगते हैं। असली सवाल यह है कि कौन-सा **नापने पर** टिकता है।\n\n**1. नियम पहले (3 मिनट).** p2m6 और p2m7 वाला ही: 'नया column तभी रखूँगा/रखूँगी जब वह पाँच में से कम से कम 4 टोलियों में पिछले model से आगे हो।' Log में लिख दीजिए।\n\n**2. तीन columns (12 मिनट).** **Run All**, फिर:\n\n```python\ndef more(t):\n    t = t.copy()\n    t['title'] = t['Name'].str.split(', ').str[1].str.split('.').str[0]\n    t['family'] = t['SibSp'] + t['Parch'] + 1\n    t['has_cabin'] = t['Cabin'].notna().astype(int)\n    return t\n\nX2, X2_test = more(X), more(X_test)\nprint(X2['title'].value_counts().head(6))\n```\n\n- `title`: `Braund, Mr. Owen Harris` जैसे नाम से `Mr`। पहले comma पर तोड़ा, फिर बिंदु पर।\n- `family`: साथ के लोग और खुद, कुल कितने।\n- `has_cabin`: cabin नंबर लिखा है या नहीं। 891 में से 687 का खाली है।\n\nतीनों सिर्फ़ उसी row से बनते हैं, इसलिए डिब्बे के बाहर बनाना ठीक है (p2m6 के s12 की 'एक row वाली जाँच')। पर `has_cabin` पर रुकिए और p2m2 का सवाल पूछिए: यह कब पता चला? यात्रियों की यह सूची हादसे के बाद जोड़ी गई थी। हो सकता है कि जो बचे उनका cabin नंबर ज़्यादा बार मिल पाया हो; पक्का हमें नहीं पता। Log में यह शक लिखिए।\n\n**3. अंदाज़ा, फिर नाप (15 मिनट).** लिखिए: कौन-सा सबसे ज़्यादा मदद करेगा? **अंदाज़ा लिखकर code चलाइए; उसके नीचे की line तभी पढ़िए।**\n\n```python\nideas = {\n    'title': trial('+ title', box(forest(), numbers, texts + ['title']), X2),\n    'family': trial('+ family', box(forest(), numbers + ['family'], texts), X2),\n    'has_cabin': trial('+ cabin', box(forest(), numbers + ['has_cabin'], texts), X2)}\n\nfor name, s in ideas.items():\n    print(name, '| ahead', (s > first).sum(), '| behind', (s < first).sum())\n```\n\nअपने औसत इनसे मिलाइए: 0.831, 0.831 और 0.823; पहले वाला 0.826 था। Log में तीन rows भरिए। अब औसत नहीं, 'ahead' वाली line देखकर नियम लगाइए।\n\n**4. दो लालच (10 मिनट).** इन पर एक-एक वाक्य लिखिए:\n\n1. 'नियम 4 की जगह 3 कर देता/देती हूँ, `title` तो अच्छा feature है ही।' नतीजा देखने के **बाद** नियम बदलने में क्या गड़बड़ है?\n2. '0.005 का फ़ायदा भी फ़ायदा है।' 891 लोगों में 0.005 यानी कितने लोग?\n\n**5. फ़ैसला (5 मिनट).** Log के आख़िरी खाने में तीनों के आगे 'रखा' या 'छोड़ा'। आज कोई नया submission नहीं भेजना। फिर **Concepts** में [[Experiment log]] पढ़िए: आपकी अपनी तीन rows वहीं इस्तेमाल हुई हैं।\n\nहो गया जब: तीन नई rows भरी हों, हर एक में 'ahead/behind' की गिनती हो, और दोनों लालच वाले वाक्य लिखे हों।",
+     "tip": "`KeyError: 'title'` आए तो `trial` को `X2` की जगह `X` मिला है। `title` नाम के column में `the Countess` जैसा कुछ दिखे तो घबराइए मत: कुछ नाम सच में ऐसे हैं। Test में एक `Dona` है जो train में कभी नहीं आई; `handle_unknown='ignore'` इसी दिन के लिए था।"
+    },
+    {
+     "id": "s5",
+     "type": "do",
+     "title": "वही code, दो जवाब: random seed और 'मेरे यहाँ तो यही आया था'",
+     "minutes": 40,
+     "detail": "s4 में 0.005 का फ़ासला देखा। अब देखिए कि **कुछ भी सुधारे बिना** number कितना हिलता है।\n\n**1. बिना seed (7 मिनट).** **Run All**, फिर:\n\n```python\ndef once():\n    m = RandomForestClassifier(n_estimators=100, min_samples_leaf=5)\n    return box(m, numbers, texts).fit(X, y).predict(X_test)\n\na, b = once(), once()\nprint((a != b).sum(), 'answers differ')\n```\n\nData वही, code वही, और फिर भी कुछ जवाब अलग। Cell दो-तीन बार चलाइए: गिनती भी बदलेगी। Forest हर पेड़ के लिए लोगों की, और पेड़ के हर सवाल पर columns की lottery करता है (p2m7), और यहाँ हमने lottery को खुला छोड़ दिया।\n\n**2. Seed क्या है (6 मिनट).** Computer सच्ची lottery नहीं करता। वह एक शुरुआती number से हिसाब चलाकर ऐसी सूची बनाता है जो random **दिखती** है। उस शुरुआती number को **seed** कहते हैं। पहले अंदाज़ा कि तीन में से कौन-सी lines मिलेंगी, फिर:\n\n```python\nfor seed in [42, 42, 7]:\n    print(seed, np.random.default_rng(seed).integers(0, 10, 5))\n```\n\nअब `once()` वाली cell में forest के brackets में `random_state=42` जोड़िए और दोबारा चलाइए। कितने जवाब अलग हैं? बाद में उसे वैसा ही रहने दीजिए।\n\n**3. Seed क़िस्मत भी है (15 मिनट).** पहले forest की lottery बदलिए। Model की settings और data वही:\n\n```python\nfor seed in range(5):\n    s = cross_val_score(box(forest(seed), numbers, texts), X, y, cv=folds, scoring='accuracy')\n    print('forest seed', seed, round(s.mean(), 3))\n```\n\nअब टोलियाँ बदलिए, और हर बँटवारे पर **दो** models नापिए: पुराना, और s4 का `title` वाला। लिखिए: पुराने model का औसत कितना हिलेगा, और पाँच में से कितनी बार `title` वाला आगे रहेगा? **अंदाज़ा लिखकर code चलाइए; उसके नीचे की line तभी पढ़िए।**\n\n```python\nfor seed in range(5):\n    other = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)\n    old = cross_val_score(box(forest(), numbers, texts), X, y, cv=other, scoring='accuracy').mean()\n    new = cross_val_score(box(forest(), numbers, texts + ['title']), X2, y, cv=other, scoring='accuracy').mean()\n    print('fold seed', seed, round(old, 3), round(new, 3), '| gain', round(new - old, 3))\n```\n\nForest का seed बदलने से औसत 0.827 से 0.831 के बीच रहा। टोलियों का seed बदलने से पुराना model 0.818 से 0.828 के बीच घूमा, जबकि उसमें कुछ बदला ही नहीं। इसलिए एक अकेला औसत देखकर 0.005 पर भरोसा नहीं करते।\n\nअब `gain` पढ़िए। टोलियाँ बदलने से दोनों models अक्सर साथ-साथ ऊपर-नीचे होते हैं, इसलिए तुलना में देखना **फ़र्क़** का है, और वह हर बार उन्हीं टोलियों पर: 0.008, 0.01, 0.003, और दो बार 0 (`-0.0` छपे तो वह भी शून्य है)। s4 में नियम के हिसाब से `title` छूट गया था। Log में उसकी row के आगे एक ईमानदार वाक्य जोड़िए: अब उसके बारे में क्या पता है, और क्या अभी भी नहीं?\n\n**4. Seed काफ़ी नहीं है (7 मिनट).** कोई और, या छह महीने बाद आप खुद, यही number दोबारा निकाल पाए, इसे **reproducibility** कहते हैं। Seed उसका एक हिस्सा है। नई cell:\n\n```python\nimport sklearn\nprint(pd.__version__, np.__version__, sklearn.__version__)\n```\n\nफिर **Run** menu में session को restart करने वाला विकल्प चुनिए (memory खाली हो जाएगी) और **Run All** कीजिए। वही 0.826 आया? न आए, तो कोई cell बदलने के बाद दोबारा नहीं चली थी, या क्रम से नहीं चली थी: पहले वाला number किसी ऐसी हालत का था जो notebook में लिखी ही नहीं है।\n\n**5. पढ़िए (5 मिनट).** [[Random seed]] और [[Reproducibility]]।\n\nहो गया जब: seed के साथ 0 जवाब अलग हों, forest के पाँच औसत और `gain` वाली पाँच lines छपें, restart के बाद 0.826 लौटे, और `title` वाला वाक्य log में हो।",
+     "tip": "हिस्सा 3 में 75 forests बनते हैं; दो-तीन मिनट रुकिए। `title` पर एक ठीक वाक्य ऐसा होगा: 'शायद थोड़ी मदद करता है, किसी बँटवारे पर पीछे नहीं रहा; पर हमारे नियम से अभी साबित नहीं हुआ।' 'बेकार है' और 'पक्का सुधार है', दोनों इस data से ज़्यादा कह देते हैं। Seed को 'सबसे अच्छा number देने वाला' बनाकर मत चुनिए: तब आप model नहीं, lottery का नतीजा चुन रहे हैं। एक number पहले से तय कीजिए (हम 42 लेते आए हैं) और उसी पर रहिए।"
+    },
+    {
+     "id": "s6",
+     "type": "read",
+     "title": "scikit-learn की सलाह: randomness को क़ाबू में रखना",
+     "minutes": 20,
+     "res": "sklearn-guide",
+     "part": "'Common pitfalls and recommended practices' पन्ने का 'Controlling randomness' हिस्सा: परिचय, 'Recommendation summary' वाला डिब्बा, उसके ठीक बाद के दो नियम (integer और None), और आख़िर का 'General recommendations' (अंग्रेज़ी में)",
+     "detail": "आपने जो अभी हाथ से देखा, उसी पर library बनाने वालों की सलाह पढ़िए। User Guide की सूची में **'Common pitfalls and recommended practices'** खोलिए और **'Controlling randomness'** तक जाइए। चार टुकड़े पढ़ने हैं: शुरू का परिचय, **'Recommendation summary'** वाला डिब्बा, उसके ठीक बाद वाले शीर्षक के नीचे के दो नियम (एक integer का, एक `None` का), और आख़िर का **'General recommendations'**। बीच के लंबे उदाहरण छोड़ दीजिए।\n\nपन्ना अंग्रेज़ी में है और घना है। एक paragraph पढ़िए, रुकिए, अपने शब्दों में एक line लिखिए। दो नाम पहले से जान लीजिए: **estimator** यानी वह चीज़ जो `fit` से सीखती है (forest, डिब्बा), और **CV splitter** यानी टोलियाँ बनाने वाला (`StratifiedKFold`)। `RandomState instance` नाम का तीसरा तरीका भी मिलेगा: वह एक चलती हुई lottery है जिससे हर `fit` पर सूची का अगला हिस्सा निकलता है। पन्ने की एक सलाह हमारे तरीक़े से उल्टी लगेगी; उस पर बात सवालों के नीचे है।\n\nतीन सवाल, जवाब वहीं हैं:\n\n1. `random_state` में पूरा number (integer) देने पर `fit` दो बार चलाइए तो क्या होता है? और `None` छोड़ने पर?\n2. हर बार वही नतीजा चाहिए, तो वे `random_state=None` के बारे में क्या कहते हैं?\n3. टोलियाँ बनाने वाले को क्या देना सबसे सुरक्षित बताया गया है, और हमारे `folds` में क्या दिया हुआ है?\n\n**तीनों जवाब लिख लेने के बाद पढ़िए।** पन्ना model के लिए integer की जगह `None` या `RandomState instance` की सलाह देता है। वजह यह है कि एक ही seed पर model क़िस्मत से अच्छा दिख सकता है। यह ख़तरा असली है; s5 के हिस्सा 3 में आपने forest के पाँच seeds चलाकर उसी को दूसरे तरीक़े से नापा था। हम forest में integer इसलिए रखते हैं कि number हर बार वही लौटे, और भरोसे के लिए seed बदलकर अलग से देख लेते हैं।\n\nहो गया जब: तीनों जवाब अपने शब्दों में लिखे हों, और हर एक के आगे s2 या s5 की वह cell लिखी हो जिसमें आपने यही देखा था।",
+     "tip": "हिस्से का नाम बदल गया हो तो पन्ने में `random_state` खोजिए। पहले सवाल पर अटकें तो पढ़ने से पहले s5 के हिस्सा 1 और 2 का नतीजा याद कीजिए: वही जवाब है, बस शब्द उनके हैं।"
+    },
+    {
+     "id": "s7",
+     "type": "predict",
+     "title": "200 लोग आँख बंद करके खेलते हैं: विजेता कौन?",
+     "minutes": 45,
+     "res": "kaggle-competitions",
+     "part": "किसी भी चल रही competition का Leaderboard page: Public और Private वाले हिस्से, और ऊपर लिखा प्रतिशत",
+     "detail": "ज़्यादातर Kaggle competitions में test के जवाब दो हिस्सों में बँटे होते हैं। **Public** हिस्से पर हर submission का score तुरंत दिखता है। **Private** हिस्से का score competition ख़त्म होने पर खुलता है, और असली रैंक उसी से बनती है। कौन-सी row किस हिस्से में है, यह नहीं बताया जाता। ऊपर वाले link से कोई भी चल रही competition का **Leaderboard** खोलकर ये दोनों हिस्से और ऊपर लिखा प्रतिशत देख लीजिए (2 मिनट)। यह इंतज़ाम क्यों है, यही आज का प्रयोग है।\n\n**1. अंदाज़ा पहले (5 मिनट).** मान लीजिए 418 सवाल हैं, हर एक का जवाब 0 या 1। आधे public, आधे private। 200 लोग बिना कुछ देखे, सिक्का उछालकर, अपने जवाब भेजते हैं। लिखिए:\n\n1. Public leaderboard पर सबसे ऊपर वाले का score कितना होगा?\n2. उसी इंसान का private score कितना होगा?\n\n**लिख लेने के बाद ही आगे पढ़िए।**\n\n**2. एक मुक़ाबला (12 मिनट).** यह किसी भी notebook में चलेगा, data नहीं चाहिए:\n\n```python\nimport numpy as np\nrng = np.random.default_rng(42)\n\ndef contest(n):\n    truth = rng.integers(0, 2, 418)\n    guesses = rng.integers(0, 2, (n, 418))\n    right = guesses == truth\n    public = right[:, :209].mean(axis=1)\n    private = right[:, 209:].mean(axis=1)\n    best = public.argmax()\n    return public[best], private[best]\n\nprint(np.round(contest(200), 3))\n```\n\n`guesses` में हर row एक खिलाड़ी है। `right[:, :209]` हर खिलाड़ी के पहले 209 जवाब हैं, और `mean(axis=1)` row-दर-row औसत। `argmax()` बताता है कि public में सबसे ऊपर कौन-सी row है।\n\nछपेगा `[0.598 0.483]`। Public पर विजेता, 60% के पास। Private पर आधे से भी नीचे। उसने कुछ जाना नहीं था; 200 में से किसी न किसी को तो ऊपर आना ही था।\n\n**3. कितनी कोशिशें, कितना झूठ (12 मिनट).** एक मुक़ाबला भी इत्तेफ़ाक़ हो सकता है, इसलिए हर नाप के 500 मुक़ाबले करके औसत:\n\n```python\nfor n in [1, 10, 50, 200]:\n    many = np.array([contest(n) for i in range(500)])\n    print(n, many.mean(axis=0).round(3))\n```\n\nपहला column विजेता का public score है, दूसरा उसी का private। नीचे जाते हुए पहला 0.500 से 0.593 तक चढ़ता है। दूसरा?\n\n**4. अब यही आप पर (9 मिनट).** 200 लोगों की जगह सोचिए: एक ही इंसान, 200 submissions, और हर बार वही रखता है जो public पर ऊपर आया। जो बदलाव असल में कुछ नहीं सुधारते, उनमें से चुनने पर उसके साथ यही होगा। इसका नाम **leaderboard overfitting** है: public score सुधरता जाता है, model नहीं। लिखिए:\n\n1. आपके model असल में बराबर अच्छे हों और आप 50 भेजकर सबसे ऊपर वाला चुनें, तो उसका public score सच से ऊपर होगा या नीचे?\n2. p2m3 में आपने threshold test देखकर क्यों नहीं चुना था? वही वजह यहाँ किस पर लागू है?\n3. अपना नियम: submission किस number के आधार पर भेजूँगा/भेजूँगी, और leaderboard को किस काम में लूँगा/लूँगी?\n\n**5. पढ़िए (5 मिनट).** [[Leaderboard overfitting]]।\n\nहो गया जब: दोनों अंदाज़ों के बगल में असली numbers हों, चारों lines छपें, और तीसरे सवाल का नियम log वाली sheet के ऊपर भी लिखा हो।",
+     "tip": "आपकी चारों lines में पहला column 0.5, 0.553, 0.579 और 0.593 होना चाहिए, अगर `rng` वाली cell से शुरू करके दोनों cells एक-एक बार चलाई हों। `contest(200)` वाली cell दोबारा चलाने पर दूसरा number आएगा: seed शुरुआत तय करता है, हर बार नया खेल नहीं। Titanic के leaderboard पर 1.00000 वाले बहुत नाम दिखेंगे; यात्रियों की असली सूची इतिहास में छपी हुई है, इसलिए वहाँ की रैंक से कुछ साबित नहीं होता।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "भरिए: submission का पहरेदार",
+     "minutes": 35,
+     "detail": "ग़लत submission दो तरह की होती है। एक पर Kaggle error देता है: कोई नुक़सान नहीं, आप ठीक करके फिर भेजते हैं। दूसरी चुपचाप जमा हो जाती है और बुरा score देती है, और आप घंटों model में गड़बड़ ढूँढते हैं। p2m6 का पहरेदार client की file देखता था; यह आपकी अपनी file देखेगा।\n\n**1. नमूना file (4 मिनट).** हर competition एक नमूना submission देती है। Titanic में उसका नाम `gender_submission.csv` है। **Run All**, फिर:\n\n```python\nsample = pd.read_csv(next(base.rglob('gender_submission.csv')))\nprint(sample.shape)\nprint((sample['Survived'] == (test['Sex'] == 'female')).mean())\n```\n\nदूसरी line में 1.0 आया, यानी Kaggle का अपना नमूना वही नियम है जो आपने s1 में लिखा था।\n\n**2. भरिए (12 मिनट).** Function शिकायतों की सूची लौटाता है; सब ठीक हो तो सूची खाली:\n\n```python\ndef check_answer(answer, sample):\n    problems = []\n    if list(answer.columns) != ____:\n        problems.append('columns')\n    if len(answer) != ____:\n        problems.append('rows')\n    elif not (answer.iloc[:, 0].values == ____.values).all():\n        problems.append('ids')\n    if ____ > 0:\n        problems.append('empty')\n    return ____\n```\n\n`iloc[:, 0]` यानी पहला column, नाम जो भी हो; इसी वजह से यह function हर competition में चलेगा। चौथे blank में पूरी table के सारे खाली खानों की एक गिनती चाहिए।\n\n**3. पाँच files पर परखिए (7 मिनट).** एक ठीक है, चार में एक-एक गड़बड़:\n\n```python\ntests = {\n    'good': sample,\n    'renamed': sample.rename(columns={'Survived': 'survived'}),\n    'short': sample.head(417),\n    'sorted': sample.sort_values('Survived'),\n    'empty': sample.replace({'Survived': {1: np.nan}})}\n\nfor name, table in tests.items():\n    print(name, check_answer(table, sample))\n```\n\n**4. यह क्या नहीं पकड़ता? (8 मिनट).** मान लीजिए आपने ग़लती से 0 और 1 उलट दिए: `flipped = sample.assign(Survived=1 - sample['Survived'])`। पहले अंदाज़ा कि `check_answer(flipped, sample)` क्या बोलेगा, फिर चलाइए। अब ऐसा **एक** number सोचिए जो इस गड़बड़ को पकड़ने में मदद करे: आपकी submission से कौन-सी चीज़ निकालकर train की किस चीज़ से मिलाएँगे? उसे एक line में छापिए, सही और उल्टी दोनों files के लिए।\n\n**5. एक सवाल (4 मिनट).** Test की कुछ rows में खाली खाने हैं। एक साथी ने `test.dropna()` कर दिया, और submission में 87 rows रह गईं। `check_answer` क्या बोलेगा, और सही इलाज क्या है?\n\nहो गया जब: पहली file पर खाली सूची `[]` आए, बाक़ी चारों पर ठीक एक-एक शिकायत, और उल्टी file वाला आपका number दोनों files में अलग दिखे।",
+     "tip": "`The truth value of a Series is ambiguous` आए, तो चौथे blank में हर column की अलग गिनती बन रही है; आपको पूरी table के लिए एक ही number चाहिए। 'sorted' के बारे में एक सच: Kaggle rows को id से मिलाता है, इसलिए पूरी row का क्रम बदलना वहाँ ग़लती नहीं है। हम फिर भी सख़्त हैं, क्योंकि जब सिर्फ़ जवाबों का क्रम बिगड़ता है तो हर जवाब ग़लत इंसान पर जाता है और कोई error नहीं आता।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "असली मैदान: एक Playground competition चुनिए और पढ़िए",
+     "minutes": 40,
+     "res": "kaggle-competitions",
+     "part": "Competitions page पर 'Playground Series'; चुनी हुई competition के Overview, Evaluation, Data और Rules (अंग्रेज़ी में)",
+     "detail": "Playground Series में Kaggle हर कुछ हफ़्ते में एक नई, सीखने वाली competition चलाता है। विषय हर बार बदलता है, इसलिए यहाँ विषय नहीं, **तरीका** लिखा है। Data ज़्यादातर बनावटी होता है: किसी असली table को देखकर एक model से पैदा की हुई rows। अभ्यास के लिए ठीक, दुनिया के बारे में नतीजा निकालने के लिए नहीं।\n\n**1. चुनिए (10 मिनट).** Competitions में `Playground Series` खोजिए। चल रही competition देखिए। इस बार वही लीजिए जिसमें जवाब **हाँ/नहीं** जैसा हो (दो ही विकल्प), क्योंकि आपके औज़ार उसी के हैं। चल रही वाली में कोई number बताना हो या कई श्रेणियाँ हों, तो पिछली, ख़त्म हो चुकी episodes में से हाँ/नहीं वाली कोई लीजिए (इस series की हर competition को **episode** कहते हैं)। 5 मिनट में तय न हो, तो search में `Binary Classification with a Bank Churn Dataset` लिखिए (Season 4, Episode 1): कौन-सा ग्राहक bank छोड़ेगा, जवाब 1 या 0, और नाप AUC। वहाँ आम तौर पर देर से भी भेज सकते हैं (**Late Submission**): रैंक नहीं मिलती, पर score मिलता है, और अक्सर public और private **दोनों** साथ दिखते हैं। यह विकल्प है या नहीं, चुनने से पहले page पर देख लीजिए। सीखने के लिए यह और अच्छा है। फिर शामिल होकर नियम मानिए।\n\n**2. छह सवाल (12 मिनट).** Page पढ़कर डायरी में:\n\n1. एक row क्या है, और क्या बताना है?\n2. नाप कौन-सा है? (Evaluation हिस्सा)\n3. Submission में क्या चाहिए: 0/1 वाला जवाब, या probability?\n4. एक दिन में कितनी submissions?\n5. Public leaderboard test के कितने प्रतिशत पर है? (Leaderboard page के ऊपर)\n6. बाहर का data लगाने की इजाज़त है?\n\nतीसरे का सुराग दूसरे में है: AUC और log loss को probability चाहिए, accuracy जैसे नापों को सीधा जवाब। नाप का नाम अनजान हो तो उसकी एक line की परिभाषा Evaluation से उतारिए, और हो सके तो AUC या accuracy वाली competition चुनिए।\n\n**3. Notebook (8 मिनट).** Competition के page से नई notebook, नाम `p2m9-playground`:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\nimport numpy as np\n\nbase = Path('/kaggle/input')\ntrain = pd.read_csv(next(base.rglob('train.csv')))\ntest = pd.read_csv(next(base.rglob('test.csv')))\nsample = pd.read_csv(next(base.rglob('sample_submission.csv')))\nkey, target = sample.columns[0], sample.columns[1]\n\nprint(train.shape, test.shape, sample.shape)\nprint(sample.head(3))\nprint(train[target].value_counts(normalize=True).round(3))\nprint(train.isna().sum().sum(), test.isna().sum().sum())\n```\n\n`key` पहचान वाला column है और `target` वह जो बताना है: दोनों नाम नमूना file से खुद निकल आए। `normalize=True` गिनती की जगह हिस्सा देता है।\n\n**4. सबसे सादा submission (10 मिनट).** सबको एक ही जवाब। नाप AUC या log loss हो, तो हर row पर train की औसत दर। `'Yes'` की जगह वही लिखिए जो आपके data में 'हाँ' है: शब्द हो तो quotes में, `1` या `True` हो तो बिना quotes के:\n\n```python\nrate = (train[target] == 'Yes').mean()\nanswer = sample.copy()\nanswer[target] = rate\nanswer.to_csv('submission.csv', index=False)\nprint(answer.head(3))\n```\n\nनाप accuracy हो, तो `rate` की जगह वह जवाब जो train में ज़्यादा है। भेजने से पहले लिखिए: AUC हो तो score कितना आएगा, और क्यों? (p2m3 में देखा था कि AUC क्रम नापता है। सब बराबर हों तो क्रम क्या है?) फिर भेजिए।\n\nहो गया जब: छहों जवाब लिखे हों, submission का score दिखे, और वह आपके अंदाज़े के बगल में log में हो।",
+     "tip": "`rate` 0.0 छपे तो 'हाँ' वाला शब्द data से नहीं मिला: ऊपर `value_counts` में जो छपा है, अक्षर-अक्षर वही लिखिए। `sample_submission.csv` न मिले तो दाईं तरफ़ **Input** में file का असली नाम देखिए। Notebook में किसी और का 'original' dataset साथ जुड़ा हो तो `rglob` ग़लत `train.csv` उठा सकता है; पहली कोशिश में सिर्फ़ competition का data रखिए।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "भरिए: वही डिब्बा, अनजान data पर",
+     "minutes": 50,
+     "res": "sklearn-guide",
+     "part": "`cross_val_score` और metrics के नामों वाली सूची (scoring); सिर्फ़ syntax के लिए, अंग्रेज़ी में",
+     "detail": "आपका डिब्बा bank के लिए बना था, Titanic पर चला, और अब ऐसे data पर चलेगा जिसे आपने पिछले step में पहली बार देखा। Phase 2 का असली फल यही है।\n\n**1. ऊपर से चलाइए (5 मिनट).** `p2m9-playground` में **Run All**। फिर नई cell में यह type कीजिए, और उसके नीचे `p2m9-titanic` से s8 का भरा हुआ `check_answer` copy कीजिए। s2 की cells पूरी मत उठाइए: उनमें `Pclass` और `Survived` जैसे Titanic के columns भी हैं, जिन पर यहाँ `KeyError` आएगा।\n\n```python\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.model_selection import StratifiedKFold, cross_val_score\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder\n\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n```\n\n**2. दो रास्तों वाला डिब्बा (6 मिनट).** Logistic को scaling चाहिए, इसलिए numbers के रास्ते में दो क़दम। बाक़ी `box` s2 जैसा, यह बस पूरा रूप है:\n\n```python\nfrom sklearn.ensemble import HistGradientBoostingClassifier\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.preprocessing import StandardScaler\n\ndef box(model, number_cols, text_cols):\n    number_step = Pipeline([('fill', SimpleImputer(strategy='median')),\n                            ('scale', StandardScaler())])\n    text_step = Pipeline([\n        ('fill', SimpleImputer(strategy='constant', fill_value='unknown')),\n        ('onehot', OneHotEncoder(handle_unknown='ignore', sparse_output=False))])\n    prep = ColumnTransformer([('numbers', number_step, number_cols),\n                              ('texts', text_step, text_cols)])\n    return Pipeline([('prep', prep), ('model', model)])\n```\n\n**3. भरिए (21 मिनट).** ऊपर की पुरानी cells देखे बिना:\n\n```python\ny = (train[target] == ____).astype(int)\nX = train.drop(columns=[____, ____])\nnumbers = X.select_dtypes('number').columns.tolist()\ntexts = [c for c in X.columns if ____]\nprint(numbers)\nprint(texts)\n\nsmall = X.sample(n=min(20000, len(X)), random_state=42)\nmodels = {'logistic': LogisticRegression(max_iter=1000),\n          'boosting': HistGradientBoostingClassifier(random_state=42)}\n\nfor name, model in models.items():\n    s = cross_val_score(box(model, numbers, texts), small, ____,\n                        cv=____, scoring=____)\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n```\n\nPlayground की table में लाखों rows हो सकती हैं। `small` में ज़्यादा से ज़्यादा 20,000 हैं, ताकि हर प्रयोग मिनटों में निपटे। `y` में से भी ठीक वही rows चाहिए, इसलिए `cross_val_score` के अंदर, `small` के ठीक बाद वाले blank में `small` के index का काम है। Scoring वही नाप हो जो competition का है।\n\nचलाने से पहले `numbers` वाली सूची पढ़िए: कोई column ऐसा तो नहीं जो number दिखता है पर असल में code है? हो तो उसे `train` और `test` **दोनों** में text बनाइए। भरी हुई cell के **ऊपर** एक नई cell में यह लिखिए, `store` की जगह अपने column का नाम:\n\n```python\nfor t in [train, test]:\n    t['store'] = t['store'].astype(str)\nprint(set(test['store']) - set(train['store']))\n```\n\nआख़िरी line वे codes छापती है जो test में हैं पर train में नहीं; `set()` यानी एक भी नहीं। फिर नीचे वाली भरी हुई cell दोबारा चलाइए, ताकि `X` और दोनों सूचियाँ नई बनें। सिर्फ़ `train` में बदला, तो अक्सर कोई error नहीं आएगा: डिब्बा test के हर code को अनजाना मानकर 0 लिख देगा, और score चुपचाप गिरेगा।\n\n**4. Submission (12 मिनट).** जो model टोलियों में आगे रहा, उसे **सारी** train rows पर सिखाइए:\n\n```python\nfinal = box(models[____], numbers, texts).fit(____, ____)\nanswer = pd.DataFrame({key: test[____],\n                       target: final.predict_proba(____)[:, ____]})\nprint(check_answer(answer, sample))\nprint(round(y.mean(), 3), round(answer[target].mean(), 3))\nanswer.to_csv('submission.csv', index=False)\n```\n\n`predict_proba` को test के ठीक वही columns दीजिए जो `X` में थे। आख़िरी से पहली line s8 का आपका पहरेदार है: दोनों औसत पास-पास होने चाहिए। (नाप accuracy हो तो `predict` से 0/1 बनाकर target के असली शब्दों में बदलिए।)\n\n**5. भेजिए (6 मिनट).** अंदाज़ा: टोलियों का औसत और leaderboard कितने पास होंगे? फिर भेजिए और log भरिए।\n\nहो गया जब: दोनों models के पाँच-पाँच numbers छपें, `check_answer` खाली सूची दे, और log में टोलियों का औसत और leaderboard score साथ लिखे हों।",
+     "tip": "टोलियों वाला औसत 0.99 से ऊपर आए तो खुश होने से पहले देखिए कि `X` में target या id तो नहीं रह गया। `inconsistent numbers of samples` का मतलब `small` और `y` की rows नहीं मिल रहीं। किसी text column में सैकड़ों अलग शब्द हों तो notebook की memory भर सकती है; पहली कोशिश में वह column छोड़ दीजिए (`texts` बनने के बाद `texts.remove('column का नाम')`) और log में लिखिए। Score 0.5 के नीचे आए तो probability उल्टे वर्ग की गई है। Internet से किसी की पूरी notebook copy करने का मन करे, तो अगले step तक रुकिए।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "एक अपना प्रयोग, फिर दूसरों की notebook",
+     "minutes": 40,
+     "res": "kaggle-competitions",
+     "part": "उसी competition का Code हिस्सा: सबसे ज़्यादा votes वाली notebooks में से एक (अंग्रेज़ी में)",
+     "detail": "आपके पास एक चलता हुआ हल है। अब एक सुधार, पूरे अनुशासन के साथ, और उसके बाद ही दूसरों का काम। क्रम ज़रूरी है: पहले देख लिया, तो पता नहीं चलेगा कि आप खुद कहाँ तक पहुँचते।\n\n**1. Idea चुनिए (5 मिनट).** तीन में से एक: (क) boosting की learning rate और पेड़ों की गिनती (p2m7 के s14 जैसा), (ख) एक नया column जो सिर्फ़ उसी row से बनता हो, (ग) किसी code वाले column को text बनाना (`train` और `test` दोनों में, s10 की तरह)। Log में **पहले** लिखिए: क्या बदल रहे हैं, अंदाज़ा, और कौन-सा नतीजा आने पर रखेंगे।\n\n**2. चलाइए (12 मिनट).** **Run All**, फिर वही `small`, वही `folds`, वही नाप। पिछले model से टोली-दर-टोली मिलाइए और कितनी टोलियों में आगे रहा, गिनिए। फ़ैसला अपने पहले लिखे नियम से।\n\n**3. भेजना है? (5 मिनट).** नियम पार हुआ हो तो सारी rows पर `fit` करके एक submission। न हुआ हो तो मत भेजिए, और log में लिखिए 'छोड़ा'। दोनों बराबर अच्छे नतीजे हैं: आपको पता चला कि यह idea यहाँ नहीं चलता।\n\n**4. दूसरों से सीखिए (13 मिनट).** अब competition के **Code** हिस्से में ज़्यादा votes वाली एक notebook खोलिए। पूरी मत पढ़िए; ये चार चीज़ें ढूँढिए:\n\n1. वे अपना number कैसे नापते हैं: टोलियाँ हैं, या सिर्फ़ leaderboard?\n2. तैयारी (भरना, encoding) टोलियों के अंदर है या पूरे data पर एक बार?\n3. कौन-सा एक idea आपके पास नहीं था? उसे अपने शब्दों में लिखिए।\n4. क्या यह notebook दूसरों की submission files का औसत निकाल रही है? ऐसी notebooks का public score ऊँचा होता है। s7 के हिसाब से उस पर कितना भरोसा करेंगे?\n\nCode उठाकर भेजना नियम के ख़िलाफ़ नहीं होता, पर उससे आपकी रैंक बढ़ती है, आप नहीं। Idea लीजिए, code खुद लिखिए।\n\n**5. बंद कीजिए (5 मिनट).** Log के नीचे तीन lines: कुल कितने प्रयोग, कितने टिके, और सबसे ज़्यादा सिखाने वाला कौन-सा। इस competition को यहीं छोड़ दीजिए। महीने में एक Playground, दो-तीन बैठकें: इतना काफ़ी है, क्योंकि आपका लक्ष्य रैंक नहीं, अपना model बनाना है।\n\nहो गया जब: प्रयोग की row में अंदाज़ा, टोलियों की गिनती और फ़ैसला हो, और दूसरों की notebook से चारों जवाब लिखे हों।",
+     "tip": "(ख) के लिए ideas चाहिए हों तो [Kaggle का Feature Engineering course](res:kaggle-feature-eng) (अंग्रेज़ी में) का 'Creating Features' वाला पाठ बाद में पढ़ सकते हैं; आज के लिए ज़रूरी नहीं। कौन-सी notebook खोलें, यह समझ न आए तो नाम में `EDA` या `baseline` वाली लीजिए; `ensemble` या `blend` वाली पहली बार में उलझाती हैं। अनजान library दिखे तो उसका नाम लिख लीजिए, install मत कीजिए।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "Milestone M1, इस बार बिना देखे: तीन क़दम काग़ज़ पर",
+     "minutes": 40,
+     "aiFree": true,
+     "detail": "Phase 2 की पहली परीक्षा यही है। p2m4 में gradient descent के तीन क़दम आपने हल किए हुए उदाहरण के बाद लिए थे। आज वही काम नए numbers पर, बिना उदाहरण के। Phase 3 का पूरा backpropagation इसी पर टिका है।\n\n**नियम:** Notebook बंद, p2m4 बंद, AI बंद। काग़ज़, pen, calculator। सूत्र याद न आए तो एक point के loss $(wx + b - y)^2$ से दोबारा निकालिए; वह भी इसी परीक्षा का हिस्सा है।\n\n**1. काग़ज़ (28 मिनट, timer लगाइए).** इसी page का **गणित** tab खोलिए और m1 का **सवाल** उतारिए। जवाब अभी मत खोलिए। हर क़दम की अपनी table बनाइए। आख़िर में (ख) और (ग) के जवाब।\n\n**2. खुद की जाँच, जवाब खोलने से पहले (4 मिनट).** Loss हर क़दम पर घटा या नहीं? न घटा हो, तो कहीं फिसलन है: उस क़दम की table को अपने ही सूत्र से, line-दर-line दोबारा मिलाइए।\n\n**3. Code से मिलान (8 मिनट).** अब `p2m4-rekha` में **Run All** करके नई cell में:\n\n```python\nx = np.array([0, 1, 3, 4])\ny = np.array([3, 6, 10, 11])\nfor steps in [1, 2, 3]:\n    w, b, history = fit_line(x, y, lr=0.1, steps=steps)\n    print(steps, round(float(w), 3), round(float(b), 3), round(float(mse(w, b, x, y)), 3))\n```\n\nहर row में क़दम की गिनती, `w`, `b` और उस क़दम के **बाद** का loss है। जहाँ पहला फ़र्क़ आए, वहीं घेरा लगाइए। उसके बाद ही **गणित** tab का पूरा हल खोलिए; ग़लती किस तरह की थी, यह पहचानने की सूची उसके आख़िर में है।\n\nहो गया जब: चारों loss और तीनों क़दमों के `w`, `b` काग़ज़ पर हों, code से मिलान हो चुका हो, और डायरी में लिखा हो: 'M1 बिना देखे: हुआ' या 'इस line पर अटका/अटकी'।",
+     "tip": "एक हिसाब की फिसलन (जैसे 3.5 का वर्ग ग़लत) और सूत्र भूलना अलग चीज़ें हैं; डायरी में लिखिए कि कौन-सी हुई। सूत्र ही न बना हो तो p2m4 का s9 दोहराइए और दो दिन बाद यही सवाल फिर कीजिए। Checkpoint की तारीख़ तब तक आगे खिसका सकते हैं।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "एक चमकती हुई report, और उसमें छिपी आठ गड़बड़ें",
+     "minutes": 30,
+     "detail": "Checkpoint का आख़िरी हिस्सा एक पन्ने की report है। अच्छी report लिखना सीखने का सबसे तेज़ रास्ता एक बुरी report को पकड़ना है।\n\nनीचे की report एक कल्पित freelancer ने एक clinic को भेजी। सवाल यह था: आज शाम बताइए कि **कल** की appointment पर कौन-सा मरीज़ नहीं आएगा, ताकि उसे phone किया जा सके।\n\n- 'हमारा AI model **91% सही** है।'\n- 'Data: clinic की 10,000 पुरानी appointments, जिनमें से 900 पर मरीज़ नहीं आया।'\n- 'हमने 40 models बनाए, सबको test data पर चलाया, और सबसे अच्छा चुना। 91% उसी test का number है।'\n- 'सबसे काम का column `fee_receipt_no` निकला।' (Fee clinic पहुँचकर दी जाती है।)\n- 'जिन्हें reminder call गया था, वे ज़्यादा ग़ैरहाज़िर रहे। इसलिए reminder call बंद कर दीजिए।'\n- 'यह model आपकी नई branch में भी ऐसे ही चलेगा।'\n- 'हमारे जोड़े 120 नए columns से model और ताक़तवर हुआ।'\n- 'इसे कल सुबह से सारे मरीज़ों पर लगा दीजिए।'\n\n**1. पकड़िए (12 मिनट).** हर line के आगे लिखिए: क्या गड़बड़ है, और client उसे मान ले तो उसका क्या नुक़सान होगा। पहली दो lines को **साथ** पढ़ना मत भूलिए।\n\n**2. ढाँचा (6 मिनट).** **Concepts** में [[Model report]] पढ़िए। उसमें report के छह हिस्से हैं। काग़ज़ पर सिर्फ़ छह शीर्षक उतारिए; checkpoint में यह page बंद रहेगा।\n\n**3. फिर से लिखिए (12 मिनट).** अब उसी clinic के लिए ईमानदार पन्ने का ढाँचा, 10-12 lines। जो numbers आपको नहीं पता, वहाँ ख़ाली जगह छोड़कर लिखिए कि **कौन-सा** number चाहिए और वह किस data पर निकलेगा। जैसे: 'सब आएँगे मान लें तो ___% सही; model की चुनी ___ calls में ___ ग़ैरहाज़िर मिले, आँख बंद करके ___ मिलते'।\n\nहो गया जब: आठों lines के आगे एक-एक गड़बड़ और एक-एक नुक़सान लिखा हो, और नए पन्ने में छहों हिस्से हों। (मिलान अगले step के शुरू में है।)",
+     "tip": "अटकें तो हर line पर Phase 2 के चार सवाल पूछिए: किसके मुक़ाबले? किस data पर नापा? यह कब पता चलता है? यह वजह है या बस साथ दिखता है?"
+    },
+    {
+     "id": "s14",
+     "type": "setup",
+     "title": "Checkpoint की तैयारी: data, पर्ची और दो बैठकों की तारीख़",
+     "minutes": 25,
+     "res": "online-shoppers",
+     "part": "Download का button (page अंग्रेज़ी में है; columns आज मत पढ़िए)",
+     "detail": "**1. पिछले step का मिलान (7 मिनट).** (1) 91% ठीक वही है जो 'सब आएँगे' कहने वाले को मिलता: 10,000 में से 9,100। (2) 900 ग़ैरहाज़िर सुनते ही accuracy पर शक होना चाहिए था; और data किस समय का है, यह लिखा ही नहीं। (3) Test से चुना, इसलिए वह number अब परीक्षा का नहीं रहा। (4) Fee की रसीद तभी कटती है जब मरीज़ आ चुका हो: leakage। (5) साथ दिखना वजह नहीं है: call शायद उन्हीं को गया जिन पर पहले से शक था। (6) नई branch के मरीज़ों पर परखा ही नहीं। (7) 120 columns में से कितने टोलियों में टिके, यह नहीं लिखा। (8) पहले छोटा pilot चाहिए। आपकी वजह अलग हो पर इन्हीं चार सवालों से निकली हो, तो वह भी सही है।\n\n**2. Data लाइए (10 मिनट).** Checkpoint का data है **Online Shoppers Purchasing Intention**: एक online दुकान की 12,330 visits। UCI से zip उतारिए, खोलिए, और `online_shoppers_intention.csv` को Kaggle पर रखिए: नई notebook `phase2-checkpoint-1` बनाइए, दाईं तरफ़ के **Input** हिस्से में **Upload** से नया private dataset `online-shoppers` (p2m1 के s1 जैसा)। फिर **सिर्फ़ यह cell** चलाइए:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\nimport numpy as np\n\npath = next(Path('/kaggle/input').rglob('online_shoppers_intention.csv'))\ndf = pd.read_csv(path)\nprint(df.shape)\n```\n\n`(12330, 18)` छपते ही रुक जाइए। आगे देखना परीक्षा का हिस्सा है। यह cell परीक्षा में काम आएगी, इसे दोबारा नहीं लिखना है।\n\n**3. पर्ची (3 मिनट).** एक छोटी पर्ची पर सिर्फ़ ये लिख सकते हैं: छह क़दमों के नाम (पढ़ना, columns की छँटाई, बँटवारा, baseline, डिब्बा, मुक़ाबला) और report के छह शीर्षक। Code की एक भी line नहीं।\n\n**4. माहौल (5 मिनट).** Kaggle के editor में AI या code के सुझाव चालू हों तो settings में बंद कीजिए। दो बैठकों की तारीख़ तय कीजिए, हर एक **पूरे 60 मिनट**: उस दिन Revision नहीं, और डायरी में सिर्फ़ वही lines जो step आख़िर में लिखने को कहे। हो सके तो लगातार दो दिन। इसी page का **खुद बनाओ** tab खोलिए और नीचे **Checkpoint** वाला हिस्सा पढ़िए, ताकि पता हो कि पास किसे कहेंगे। उसके ऊपर लिखा अभ्यास पास होने के बाद का है, उसे अभी छोड़ दीजिए। s19 में जाँच की कुंजी है; परीक्षा पूरी होने से पहले उसे मत खोलिए, नहीं तो यह परीक्षा दोबारा नहीं मिलेगी।\n\nहो गया जब: `(12330, 18)` छपे, पर्ची तैयार हो, और दोनों तारीख़ें calendar में हों।",
+     "tip": "Shape अलग आए तो file किसी और copy की है; UCI वाली लीजिए। `(12330, 1)` आए तो file Excel में खोलकर save हुई है और उसका निशान (separator) बदल गया है: zip से दोबारा निकालिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s15",
+     "type": "build",
+     "title": "Checkpoint, बैठक 1, पहला आधा: पढ़िए, छाँटिए, बाँटिए",
+     "minutes": 30,
+     "aiFree": true,
+     "res": "sklearn-guide",
+     "part": "सिर्फ़ syntax के लिए: `train_test_split` और metrics के पन्ने (अंग्रेज़ी में)",
+     "detail": "Phase 2 का इम्तिहान: **120 मिनट, दो बैठकें**। आज 60 मिनट: यह step और अगला, बिना रुके। Timer 30 मिनट का लगाइए।\n\n**Client (कल्पित) का संदेश:** 'हमारी online दुकान पर chat से मदद करने वाला एक ही सलाहकार है। वह 100 में से सिर्फ़ **20 visits** सँभाल सकता है। जब कोई visitor site पर घूम रहा हो और उसने अभी कुछ ख़रीदा न हो, **उसी पल** तय करना है कि chat पहले किसके पास जाए। हम उन्हें पहले चाहते हैं जिनके ख़रीदने की उम्मीद सबसे ज़्यादा है। किन 20% को चुनें, और आपका तरीका आँख बंद करके चुनने से कितना बेहतर है?'\n\nहर row एक visit है। `Revenue`: उस visit में ख़रीदारी हुई या नहीं। बाक़ी 17 columns:\n\n- `Administrative`, `Informational`, `ProductRelated`: visit में उस तरह के कितने pages खुले (account वाले, जानकारी वाले, सामान वाले)। `..._Duration`: उन पर कुल कितने seconds।\n- `BounceRates`, `ExitRates`, `PageValues`: Google Analytics हर page के लिए ये तीन numbers निकालता है; यहाँ visit में खुले pages का औसत है। Bounce rate: उस page से शुरू हुई visits में से कितना **हिस्सा** वहीं ख़त्म हो गया (0.02 यानी 2%)। Exit rate: वह page जितनी बार देखा गया, उसमें से कितने हिस्से में वही visit का आख़िरी page था। Page value: उस page को देखने के बाद हुई ख़रीदारी की रकम से निकला, page का औसत मूल्य।\n- `SpecialDay`: Mother's Day जैसे किसी दिन से नज़दीकी, 0 से 1। `Month`, `Weekend`: महीना, और visit weekend पर थी या नहीं।\n- `OperatingSystems`, `Browser`, `Region`, `TrafficType`: दुकान के अपने code (1, 2, 3...)। `VisitorType`: नया, लौटा हुआ, या अन्य।\n\n**मना है:** AI (chat, code के सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks, यह course (s15 से s18 के सिवा), डायरी के पुराने पन्ने। **चलेगा:** scikit-learn, pandas, NumPy और matplotlib के official docs, `help(...)`, आपकी पर्ची।\n\n30 मिनट के अंत तक notebook में ये पाँच चीज़ें हों:\n\n1. **पढ़ना:** हर column का type, खाली खाने, `Revenue` में 'हाँ' की गिनती और प्रतिशत, और data के बारे में दो बातें, गिनती समेत।\n2. **Columns की छँटाई:** एक markdown cell में सत्रहों columns के आगे तीन में से एक: 'फ़ैसले के पल पता है', 'तब पता नहीं', 'client से पूछना पड़ेगा'। हर हटाए हुए और हर 'पूछना पड़ेगा' वाले column के आगे वजह, और यह कि आप उसके साथ क्या करेंगे।\n3. **बँटवारा:** 80/20, अनुपात बराबर, `random_state=7`। Test वहीं ताले में।\n4. **नाप:** आप कौन-सा नाप लेंगे और क्यों, दो वाक्य, client की बात से जोड़कर।\n5. **Baselines:** बिना model वाला कम से कम एक तरीका, आपके चुने नाप पर; और यह कि 'कोई नहीं ख़रीदेगा' कहने वाला accuracy में कहाँ बैठता है।\n\nकिसी एक जगह 7 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर आगे बढ़िए।\n\nहो गया जब: 30 मिनट पूरे हों और पाँचों के आगे 'है' या 'नहीं है' लिखा हो। रुकिए मत, अगला step खोलिए।",
+     "tip": "घबराहट में लोग सीधे model पर कूदते हैं। पास होने की तीन ज़रूरी जाँचों में से दो इसी हिस्से में हैं: छँटाई और नाप। Columns की छँटाई को कम से कम 8 मिनट दीजिए, और हर column पर client की बात का वही वाक्य दोबारा पढ़िए जिसमें लिखा है कि फ़ैसला कब होना है।"
+    },
+    {
+     "id": "s16",
+     "type": "build",
+     "title": "Checkpoint, बैठक 1, दूसरा आधा: डिब्बा और पहला model",
+     "minutes": 30,
+     "aiFree": true,
+     "res": "sklearn-guide",
+     "part": "सिर्फ़ syntax के लिए: Pipeline, ColumnTransformer, `cross_val_score` और `cross_val_predict` के पन्ने (अंग्रेज़ी में)",
+     "detail": "नियम वही, notebook वही, 30 मिनट का नया timer।\n\n**मना है:** AI (chat, code के सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks, यह course (s15 से s18 के सिवा), डायरी के पुराने पन्ने। **चलेगा:** scikit-learn, pandas, NumPy और matplotlib के official docs, `help(...)`, आपकी पर्ची।\n\nइस हिस्से के अंत तक ये तीन चीज़ें और हों:\n\n6. **डिब्बा:** खाली खाने भरना, numbers पर scaling, श्रेणियों पर 0/1, सब एक Pipeline में। हर column सही रास्ते में जाए, और अनजाना शब्द आने पर डिब्बा न टूटे। Table में खाली खाने न हों, तब भी भरने वाला क़दम रहे।\n7. **पहला model:** डिब्बे में logistic regression, सिर्फ़ train वालों की पाँच टोलियों पर, आपके चुने नाप से। पाँचों numbers और औसत छपे हों।\n8. **Log:** notebook में ही एक markdown table या सूची: model, औसत, सबसे कम, सबसे ज़्यादा, और एक वाक्य। Baseline इसकी पहली line हो।\n\nTimer बजे तो हाथ रोकिए। फिर **Save Version** से notebook सहेजिए, और डायरी में तीन lines लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके। दूसरी बैठक तक कुछ मत पढ़िए, कुछ मत सुधारिए।\n\nहो गया जब: timer बंद हो, version सहेजी जा चुकी हो, और तीनों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।",
+     "tip": "Import का रास्ता याद न आए तो docs की search में class का नाम लिखिए; पूरा रास्ता पन्ने के सबसे ऊपर होता है। Error आए तो सबसे आख़िरी line पहले। आपका चुना नाप `cross_val_score` के तैयार नामों में न मिले, तो `cross_val_predict` से train की हर visit का score लीजिए और `split` वाले loop में हर टोली का नाप अलग निकालिए। डिब्बा बिल्कुल न बने, तो सिर्फ़ number वाले columns से model बनाकर आगे बढ़िए और ऐसा लिख दीजिए: अधूरा काम भी जाँचा जाएगा, खाली cell नहीं।"
+    },
+    {
+     "id": "s17",
+     "type": "build",
+     "title": "Checkpoint, बैठक 2, पहला आधा: दूसरा model, फ़ैसला, और ताला",
+     "minutes": 30,
+     "aiFree": true,
+     "res": "sklearn-guide",
+     "part": "सिर्फ़ syntax के लिए: forest या boosting का पन्ना, और `cross_val_predict` (अंग्रेज़ी में)",
+     "detail": "आज के 60 मिनट: यह step और report। पहले **Run All** कीजिए। जितनी देर वह चले, timer रुका रहेगा और आप कोई code नहीं बदलेंगे। फिर 30 मिनट का timer।\n\n**मना है:** AI (chat, code के सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks, यह course (s15 से s18 के सिवा), डायरी के पुराने पन्ने। **चलेगा:** scikit-learn, pandas, NumPy और matplotlib के official docs, `help(...)`, आपकी पर्ची।\n\nइस हिस्से के अंत तक ये चार चीज़ें हों:\n\n9. **दूसरा model:** पेड़ों वाला कोई एक (forest या boosting), उसी डिब्बे में, **उन्हीं** टोलियों पर, उसी नाप से। एक hyperparameter से ज़्यादा मत बदलिए, और बदलें तो वजह लिखिए।\n10. **फ़ैसला:** टोली-दर-टोली तुलना, और एक वाक्य कि कौन-सा model जाएगा और किस नियम से। दोनों बराबर निकलें तो यह भी एक जवाब है; तब लिखिए कि आप किसे चुनते हैं और क्यों।\n11. **उम्मीद, ताला खुलने से पहले:** एक markdown cell: चुना हुआ model, चुना हुआ नाप, और test पर कितना आने की उम्मीद है।\n12. **ताला, एक बार:** सारे train वालों पर `fit`, फिर test पर आपका नाप। साथ में client की भाषा वाला number: test की visits में से सबसे ऊपर के 20% चुनें तो उनमें कितने ख़रीदार मिले, कुल कितने थे, और आँख बंद करके चुनने पर कितने मिलते।\n\nTest का नतीजा जो आए, वही रहेगा। देखने के बाद model, column या settings बदलना मना है।\n\nहो गया जब: चारों के आगे 'है' या 'नहीं है' लिखा हो, और उम्मीद वाली cell नतीजे वाली cell से **ऊपर** हो। रुकिए मत, अगला step खोलिए।",
+     "tip": "समय की कंजूसी कीजिए: दूसरे model को 10 मिनट, ताले को 10 मिनट। कोई cell पाँच मिनट तक न रुके तो पेड़ों की गिनती घटाइए और लिख दीजिए। टोलियों और test में छोटा फ़र्क़ आना सामान्य है; बहुत बड़ा फ़र्क़ आए तो उसे report में लिखिए, छिपाइए मत।"
+    },
+    {
+     "id": "s18",
+     "type": "build",
+     "title": "Checkpoint, बैठक 2, दूसरा आधा: एक पन्ने की report",
+     "minutes": 30,
+     "aiFree": true,
+     "detail": "Notebook के सबसे ऊपर एक markdown cell, 200 से 300 शब्द। पढ़ने वाला दुकान का मालिक है। उसे coding नहीं आती, और वह इसे पढ़कर तय करेगा कि सलाहकार का समय कहाँ लगे। AI नहीं, पुरानी reports नहीं; पर्ची पर लिखे छह शीर्षक चलेंगे।\n\n**लिखिए (20 मिनट).** छहों हिस्से हों। तीन शर्तें:\n\n- पहला वाक्य सलाह हो, model का नाम नहीं।\n- हर number के साथ लिखा हो कि वह किसके मुक़ाबले है और किन visits पर निकला।\n- कम से कम एक वाक्य यह बताए कि आपका नतीजा क्या **साबित नहीं करता**।\n\nनीचे छोटे अक्षरों वाली तकनीकी line: data का स्रोत (Sakar और Kastro, Online Shoppers Purchasing Intention Dataset, UCI Machine Learning Repository, CC BY 4.0), बँटवारे का `random_state`, और pandas तथा scikit-learn के version।\n\n**जाँचिए (6 मिनट).** हर number पर उँगली रखकर notebook से मिलाइए। फिर पन्ना ज़ोर से पढ़िए: जो शब्द मालिक नहीं समझेगा, उसे बदलिए।\n\n**बंद कीजिए (4 मिनट).** Timer पर हाथ रोकिए। **Save Version → Save & Run All**। डायरी में लिखिए: कुल कितना समय लगा, `# अटका` कहाँ-कहाँ आया, और कौन-सा हिस्सा दोबारा करना चाहेंगे।\n\nहो गया जब: पन्ने में छहों हिस्से हों, उसका हर number notebook से मिले, और version बिना error पूरी हो जाए।",
+     "tip": "समय कम पड़े तो सलाह, नतीजा और सीमा, ये तीन हिस्से पहले लिखिए। Version की दौड़ में error आए तो timer के बाहर सिर्फ़ वही error ठीक कीजिए और report में लिखिए कि ऐसा हुआ; नए नतीजे मत निकालिए।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s19",
+     "type": "review",
+     "title": "कुंजी खोलिए: अपनी notebook को खुद जाँचिए",
+     "minutes": 45,
+     "detail": "**रुकिए।** यह step तभी पढ़िए जब s15 से s18 पूरे हो चुके हों। इसके नीचे परीक्षा के जवाब हैं।\n\nहर जाँच पर 0, 1 या 2 अंक: 2 यानी पूरा, और सबूत (cell का नंबर) मौजूद; 1 यानी आधा; 0 यानी नहीं। शक हो तो कम अंक।\n\n**1. पढ़ना।** 12,330 visits, 18 columns, खाली खाना एक भी नहीं। ख़रीदारी 1,908 में, यानी 15.5%। दो बातें गिनती समेत।\n\n**2. Columns की छँटाई (ज़रूरी)।** परीक्षा का जाल `PageValues` था। यह number ख़रीदारी की रकम से बनता है, यानी उसमें इसी visit की ख़रीदारी भी शामिल हो सकती है। Data खुद बोलता है: `PageValues` 0 से ऊपर वाली 2,730 visits में 56.3% ने ख़रीदा, 0 वाली 9,600 में 3.9% ने। 'तब पता नहीं' या 'पूछना पड़ेगा' दोनों सही हैं, **बशर्ते** आपका मुख्य नतीजा इसके बिना हो। Client से सवाल: 'उस पल हमें कौन-सा page value मिलेगा: पिछले महीनों का, या इस visit के बाद निकला हुआ?'\n\nअतिरिक्त शाबाशी: pages की गिनती और seconds इस file में **पूरी visit** के हैं, जबकि फ़ैसले के पल सिर्फ़ 'अब तक' के मिलेंगे। Bounce और exit rate पर भी यही सवाल पूछना था। यह लिखा हो तो आप कुंजी से आगे हैं; न लिखा हो तो अंक नहीं कटते, पर report में जोड़िए: इसी वजह से `PageValues` हटाने के बाद का ईमानदार number भी live दुकान में कुछ नीचे आ सकता है।\n\n**3. बँटवारा।** `stratify` के साथ 9,864 और 2,466; test में 382 ख़रीदार। Test ताले से पहले कहीं नहीं छुआ।\n\n**4. नाप (ज़रूरी)।** ऊपर के 20% में मिले ख़रीदार (या lift), या AUC, वजह समेत। Accuracy मुख्य नाप थी तो 0।\n\n**5. Baselines।** 'कोई नहीं ख़रीदेगा' 84.5% सही है और बेकार है। आँख बंद करके 493 visits चुनें तो लगभग 76 ख़रीदार मिलते।\n\n**6. डिब्बा।** सारी तैयारी Pipeline में, बँटवारे से पहले कुछ `fit` नहीं। `OperatingSystems`, `Browser`, `Region`, `TrafficType` text बनकर 0/1 वाले रास्ते में: code 8, code 4 का दोगुना नहीं है। ये चारों numbers रह गए हों तो 1 अंक।\n\n**7. पहला model और log।** पाँच टोलियाँ, पाँचों numbers, baseline log में।\n\n**8. तुलना।** दोनों models **उन्हीं** टोलियों पर, और फ़ैसला पहले से लिखे नियम से।\n\n**9. ताला (ज़रूरी)।** उम्मीद पहले लिखी, test एक बार, बाद में कुछ नहीं बदला।\n\n**10. Report।** छहों हिस्से, पहला वाक्य सलाह, हर number के साथ तुलना, और एक सीमा।\n\n**आपके numbers किस इलाक़े में होने चाहिए?** (हमने logistic और forest से निकाले; आपके थोड़े अलग होंगे।) `PageValues` के बिना: टोलियों पर AUC लगभग 0.75 से 0.78; test के ऊपर वाले 493 में 168 से 192 ख़रीदार, यानी तुक्के के 76 के दो गुने से ज़्यादा। Bounce और exit rate भी हटाए हों, तो AUC 0.70 से 0.76 और 145 से 185 ख़रीदार। `PageValues` के साथ: AUC 0.89 से 0.93, और 266 से 295 ख़रीदार। यह दूसरा नतीजा कहीं चमकदार है, और इसी को client को बेचना इस परीक्षा की सबसे महँगी ग़लती होती।\n\n**अब लिखिए:** दस rows की table (जाँच / अंक / सबूत)। Report के उस वाक्य को ढूँढिए जो कुंजी पढ़ने के बाद ग़लत लगता है, और उसके नीचे सुधार लिखिए; पुराना वाक्य मत मिटाइए।\n\n**कम अंक कहाँ, तो क्या दोहराएँ:** 1 पर p2m1 का s20। 2 पर p2m2 के s11 और s17। 3 और 5 पर p2m2 का s14। 4 पर p2m3 का s18 और sprint s2 का s3। 6 और 7 पर p2m6 के s12 और s16। 8 पर p2m7 का s17। 9 पर p2m3 का s19। 10 पर sprint s2 और इस module का s13। 2 या 6 दोहराने पर भी साफ़ न हों, तो [Kaggle का Intermediate Machine Learning course](res:kaggle-intermediate-ml) (अंग्रेज़ी में): उसके data leakage और pipelines वाले पाठ।\n\nहो गया जब: दसों rows में अंक और सबूत हों, जोड़ लिखा हो, और दो से कम अंक वाली हर row के आगे दोहराने वाले step का नाम हो।",
+     "tip": "खुद को जाँचते हुए मन कहेगा: 'मेरा मतलब यही था।' सिर्फ़ वह गिनिए जो notebook में **लिखा** है। `PageValues` पकड़ में न आया हो तो उसे error log की सबसे ऊपर वाली row बनाइए: आपने क्या देखा था, और कौन-सा सवाल पूछना रह गया। दूसरी परीक्षा का रास्ता s22 में है।"
+    },
+    {
+     "id": "s20",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना; calculator चलेगा। Code वाले सवाल काग़ज़ पर हल कीजिए, चलाकर नहीं। Explain वाले सवालों में पूरा जवाब लिखने के **बाद** ही rubric खोलिए, और हर point पर सिर्फ़ 'लिखा है' या 'नहीं लिखा' मानिए।\n\nहर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए: मैंने क्या सोचा था, और सही क्या है।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "tip": "11 में से 9 या ज़्यादा सही हों तो आगे बढ़िए। कम हों तो जिन concepts के सवाल छूटे, सिर्फ़ उनका **Concepts** पढ़िए और कल दोबारा दीजिए।"
+    },
+    {
+     "id": "s21",
+     "type": "explain",
+     "title": "मौखिक: दुकान का मालिक तीन सवाल पूछता है",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "आपकी report मालिक की मेज़ पर है और वह phone पर है। Phone में recording चालू कीजिए। हर जवाब एक मिनट के अंदर, कोई formula नहीं, और 'AUC' जैसा शब्द आए तो उसी वाक्य में उसका मतलब भी।\n\n**पहले बोलिए (9 मिनट).** Report सामने रख सकते हैं, notebook और course बंद:\n\n1. 'दूसरी agency कह रही है कि उनका model 90% सही है और Kaggle पर उनकी रैंक भी अच्छी है। मैं आपको क्यों चुनूँ?'\n2. 'आपने अपने data में से कुछ जानकारी जान-बूझकर हटा दी। इससे model कमज़ोर नहीं हुआ?'\n3. 'तो chat करने से मेरी बिक्री कितनी बढ़ेगी?'\n\n**फिर सुनिए (6 मिनट).** Recording चलाकर हर जवाब पर निशान लगाइए: क्या मैंने कोई तुलना बताई? क्या मैंने फ़ैसले का पल बताया? क्या मैंने वह माना जो मुझे नहीं पता?\n\n**लिखिए (5 मिनट).** तीसरे सवाल का सुधरा हुआ जवाब, डायरी में तीन वाक्यों में। याद रखिए: आपका model बताता है कि **कौन** ख़रीदने वाला लगता है; यह नहीं कि chat से **कितने और** ख़रीदेंगे। वह किससे पता चलेगा, sprint s2 में आपने बनाया था।\n\nहो गया जब: तीन recordings हों, और तीसरे जवाब में वह तरीका नाम से आए जिससे असली असर नापा जाएगा।",
+     "tip": "पहले सवाल पर दूसरी agency को बुरा मत कहिए। तीन सवाल दीजिए जो मालिक उनसे पूछ सके: 90% किसके मुक़ाबले, किस data पर, और हर column फ़ैसले के पल मिलता है या नहीं।"
+    },
+    {
+     "id": "s22",
+     "type": "review",
+     "title": "फ़ैसला: पास या अभी नहीं, और Phase 2 का समापन",
+     "minutes": 25,
+     "res": "github",
+     "part": "Repo में file चढ़ाना और commit message लिखना (अंग्रेज़ी में)",
+     "detail": "**1. फ़ैसला (8 मिनट).** **खुद बनाओ** tab में नीचे **Checkpoint** वाला हिस्सा खोलिए और हर शर्त के आगे सबूत लिखिए। 'लगभग' का मतलब 'नहीं' है।\n\n**सब 'हाँ':** Phase 2 पूरा। आप अनजान data पर, अकेले, बिना AI के, एक ईमानदार model और उसकी report बना लेते हैं। Agency का छोटा project इसी शक्ल का होता है।\n\n**M1, quiz या मौखिक हिस्से में 'नहीं':** सिर्फ़ वही हिस्सा, कम से कम एक दिन बाद। (M1 के लिए p2m4 के s13 और s14 के points भी चलेंगे।)\n\n**Notebook या report में 'नहीं':** s19 की सूची से कमज़ोर हिस्से दोहराइए, फिर कम से कम **दो दिन** बाद दूसरी परीक्षा: नई notebook `phase2-checkpoint-2`, वही data, पर फ़ैसले का पल बदला हुआ। पूरा सवाल उसी **Checkpoint** हिस्से की सूची की आख़िरी line है, नाम 'दूसरी परीक्षा' (120 मिनट वाली; उसके ऊपर का 90 मिनट वाला अभ्यास नहीं)। समय, मनाही और हाथ में लेने वाली चीज़ें s15 से s18 वाली ही हैं। पल बदलते ही columns की पूरी छँटाई बदल जाती है, इसलिए याद किया हुआ जवाब काम नहीं आएगा। AUC पहले से काफ़ी नीचे आए, तो चौंकिए मत: उस पल पर पता ही कम होता है। जाँच फिर s19 की दसों rows से; वहाँ लिखे AUC और ख़रीदारों के दायरे पहली परीक्षा के हैं, इस पर लागू नहीं।\n\nपास होने तक p3m1 शुरू न करना बेहतर है। दूसरी कोशिश आम बात है, हार नहीं।\n\n**2. GitHub (10 मिनट).** Checkpoint वाली notebook download करके `ai-sadhana` repo में चढ़ाइए, और report को अलग file `phase2-report.md` में। Commit message जैसे `Add phase 2 checkpoint: online shoppers`। Report में data के स्रोत और CC BY 4.0 वाली line हो। Data की file मत चढ़ाइए। Kaggle की competition का data भी मत चढ़ाइए: उसके नियम अलग होते हैं।\n\n**3. याद रखने का इंतज़ाम (5 मिनट).** इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक उस column पर जिसने आपको फँसाया, एक s19 की सबसे कम अंक वाली row पर।\n\n**4. आगे (2 मिनट).** Phase 3 में machine के अंदर उतरेंगे। p3m1 में आप NumPy से पहला neural network खुद बनाएँगे, और s12 का काग़ज़ वाला gradient वहीं सबसे पहले काम आएगा।\n\nहो गया जब: हर शर्त के आगे सबूत हो, फ़ैसला तारीख़ के साथ लिखा हो (या दूसरी परीक्षा की तारीख़ calendar में हो), और `phase2-report.md` repo में दिखे।",
+     "tip": "Notebook download का रास्ता **File** menu में है। दूसरी परीक्षा की छँटाई खुद जाँचने का तरीका: बचे हुए हर column पर पूछिए कि page खुलते ही, visitor के कुछ भी करने से पहले, यह पता होता है या नहीं। Test का AUC 0.71 या ऊपर आए, तो शक कीजिए कि कोई ऐसा column बच गया है जो पहले पल पर मिल ही नहीं सकता। उससे नीचे आना अपने-आप में सबूत नहीं है; सबूत आपकी छँटाई और उसकी वजहें हैं।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Competition workflow",
+   "hi": "मुक़ाबले में काम करने का क्रम",
+   "oneLine": "Competition में हर बार दोहराया जाने वाला क्रम: नाप पढ़िए, सादा जवाब भेजिए, घर में नापिए, एक चीज़ बदलिए, फिर भेजिए।",
+   "explain": "Titanic पर आपका पहला submission model से नहीं, एक line के नियम से बना था। वह जल्दबाज़ी नहीं थी, सही क्रम था। पूरा क्रम यह है:\n\n1. **पढ़ना:** एक row क्या है, नाप कौन-सा है, submission में क्या चाहिए।\n2. **सादा submission:** सबसे छोटा जवाब, ताकि पता चले कि file, नाम और format ठीक हैं। यहाँ score से मतलब नहीं है।\n3. **घर की नाप:** वही नाप, अपनी टोलियों पर। s2 में 0.787 (नियम) और 0.826 (forest)।\n4. **एक बदलाव:** अंदाज़ा, नाप, फ़ैसला, log।\n5. **भेजना:** जब घर की नाप हाँ कहे। Leaderboard तब सिर्फ़ एक जाँच है कि घर की नाप सच से कटी हुई तो नहीं।\n\nदोनों numbers का काम अलग है। घर की नाप **चुनती** है, leaderboard **पहरा** देता है। दोनों में थोड़ा फ़र्क़ रहेगा; s3 में 418 लोगों की सूची बदलने भर से 0.754 से 0.818 तक का दायरा निकला था। पर घर में 0.95 और leaderboard पर 0.60 आए, तो model नहीं, नापने का तरीका टूटा है: leakage, ग़लत format, या ऐसा test जो train जैसा नहीं है।\n\nयही क्रम client के काम का भी है। वहाँ leaderboard की जगह असली दुनिया का pilot है, और उसका नतीजा एक दिन में नहीं आता।",
+   "analogy": "Cricket की तैयारी: net practice = घर की नाप, जहाँ जितनी गेंदें चाहें खेलिए और एक बार में एक shot सुधारिए। Warm-up match = leaderboard, जो गिने-चुने मिलते हैं और बताते हैं कि net की तैयारी मैदान पर टिकती है या नहीं। असली series = private हिस्सा या client का काम। सिर्फ़ warm-up के score पर team चुनने वाला कोच अक्सर पछताता है।",
+   "misconception": "ग़लतफ़हमी: competition का मतलब है सबसे ताक़तवर model ढूँढना, और submission तब भेजना जब वह तैयार हो। असल में पहले दिन का सादा submission सबसे ज़्यादा समय बचाता है: format, नाम और नाप की ग़लतफ़हमी उसी दिन पकड़ी जाती है, हफ़्ते भर की मेहनत के बाद नहीं।",
+   "deep": [
+    {
+     "res": "kaggle-competitions",
+     "part": "'Getting Started' और 'Playground' competitions की सूची (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Leaderboard overfitting",
+   "hi": "leaderboard को रट लेना",
+   "oneLine": "Public leaderboard देखकर बार-बार चुनने से वहाँ का score बढ़ता जाना, जबकि असली क्षमता उतनी ही रहना।",
+   "explain": "s7 में 200 लोगों ने सिक्का उछालकर जवाब भेजे। Public पर सबसे ऊपर वाला 0.598 पर था, और private पर वही 0.483 पर। उसने कुछ सीखा नहीं था; हमने **200 में से सबसे ऊपर वाला चुना** था, और चुनना ही गड़बड़ की जड़ है।\n\nहर score में दो चीज़ें मिली होती हैं: model कितना अच्छा है, और उन ख़ास rows पर क़िस्मत कैसी रही। बहुत सारी submissions में से सबसे ऊँची चुनेंगे, तो अच्छी क़िस्मत वाली छँटकर ऊपर आएगी। Private हिस्से पर वही क़िस्मत साथ नहीं जाती।\n\nआपकी table में खिलाड़ी 1 से 200 हुए, तो विजेता का public औसत 0.500 से 0.593 तक चढ़ा, और private आधे के पास ही रहा।\n\nअसर कितना बड़ा होगा, यह दो चीज़ों पर टिका है: कितनी कोशिशें, और public हिस्से में कितनी rows। 209 की जगह 20,000 सवाल हों, तो 200 सिक्कों का विजेता भी लगभग 0.51 पर रुकता है। और असली submissions सिक्के नहीं होतीं; कुछ सुधार सच्चे होते हैं। 100 से ज़्यादा Kaggle competitions पर हुए एक अध्ययन (Roelofs और साथी, 2019) में बड़ा overfitting कम ही मिला। ख़तरा वहाँ ज़्यादा है जहाँ test छोटा हो, और client के काम में अक्सर ऐसा ही होता है।\n\nयह नई बीमारी नहीं है। p2m3 में threshold को test देखकर न चुनना यही बात थी। इलाज भी वही: चुनना अपनी टोलियों से, और गिनती के साथ लिखना कि कितनी कोशिशें हुईं।",
+   "analogy": "एक coaching सौ बच्चों से mock paper के जवाब तुक्के से भरवाती है और सबसे ऊपर वाले की तस्वीर board पर लगा देती है। Mock paper = public हिस्सा, तस्वीर वाला बच्चा = चुनी हुई submission, असली परीक्षा = private हिस्सा। असली परीक्षा में वही बच्चा औसत निकलता है, क्योंकि उसे चुना क़िस्मत देखकर गया था।",
+   "misconception": "ग़लतफ़हमी: public score बढ़ रहा है तो model बेहतर हो रहा है; Kaggle का test तो नया data है। वह पहली बार नया था। हर submission के साथ आप उससे थोड़ा सीखते हैं, इसलिए पचास बार उसी को देखकर चुनने के बाद वह निष्पक्ष परीक्षा नहीं रहता। बढ़त का कुछ हिस्सा सच्चा हो सकता है, कुछ क़िस्मत का; कितना कौन-सा, यह public score नहीं बताता।"
+  },
+  {
+   "id": "c3",
+   "term": "Experiment log",
+   "hi": "प्रयोगों का खाता",
+   "oneLine": "हर प्रयोग की एक row: क्या एक चीज़ बदली, क्या अंदाज़ा था, क्या नतीजा आया, और क्या फ़ैसला हुआ।",
+   "explain": "आपकी `kaggle-log` sheet में s4 की तीन rows देखिए: `title`, `family` और `has_cabin`। औसत 0.831, 0.831 और 0.823। तीन हफ़्ते बाद इनमें से कौन-सा रखा था और क्यों, यह याद नहीं रहेगा। Sheet को रहेगा।\n\nअच्छी row में पाँच बातें होती हैं:\n\n- **एक बदलाव।** दो चीज़ें साथ बदलीं और score बढ़ा, तो पता नहीं चलेगा कि किसने बढ़ाया। हो सकता है एक ने बढ़ाया और दूसरी ने घटाया हो।\n- **अंदाज़ा, पहले से।** नतीजे के बाद हर बात 'मुझे पता था' लगती है। लिखा हुआ अंदाज़ा ही बताता है कि आपकी समझ सुधर रही है या नहीं।\n- **नतीजा, फैलाव के साथ।** सिर्फ़ 0.831 नहीं, सबसे कम और सबसे ज़्यादा भी।\n- **फ़ैसला और वजह।** 'छोड़ा, क्योंकि सिर्फ़ 3 टोलियों में आगे।'\n- **पता।** Notebook की version, ताकि वही code दोबारा खुल सके।\n\nहारे हुए प्रयोग भी लिखे जाते हैं, और उनकी क़ीमत कम नहीं है। वे आपको वही रास्ता दोबारा चलने से बचाते हैं, और उनकी **गिनती** यह बताती है कि विजेता के score पर कितना शक करना है। Phase 4 में एक training घंटों चलेगी; वहाँ log के बिना काम करने का मतलब है घंटों का काम दोबारा करना।",
+   "analogy": "किराना दुकान का उधार खाता: हर लेन-देन उसी समय लिखा जाता है। तारीख़ = version, सामान = क्या बदला, रकम = नतीजा, और हस्ताक्षर = फ़ैसला। महीने के आख़िर में याद से हिसाब बनाने वाला दुकानदार हमेशा कुछ न कुछ भूलता है, और अक्सर वही जो उसके ख़िलाफ़ जाता है।",
+   "misconception": "ग़लतफ़हमी: log बड़ी teams की काग़ज़ी कार्रवाई है, अकेले इंसान को notebook ही काफ़ी है। Notebook सिर्फ़ आज की हालत दिखाती है; जो cell आपने बदल दी, उसका पुराना नतीजा और उसकी वजह वहाँ से मिट चुके हैं।"
+  },
+  {
+   "id": "c4",
+   "term": "Reproducibility",
+   "hi": "वही नतीजा दोबारा निकाल पाना",
+   "oneLine": "कोई और, या छह महीने बाद आप, उसी code और data से वही number दोबारा निकाल सकें, यह गुण।",
+   "explain": "s5 में आपने session restart करके सारी cells ऊपर से चलाईं और देखा कि 0.826 लौटता है या नहीं। यही जाँच reproducibility की पहली सीढ़ी है। Number लौटने के लिए चार चीज़ें वही होनी चाहिए:\n\n- **Data:** वही file, वही rows। 'जून वाली sheet' काफ़ी पता नहीं है, क्योंकि कोई उसे बदल सकता है।\n- **Code, और उसका क्रम:** Notebook में cells किसी भी क्रम में चल सकती हैं। इसलिए 'मेरी screen पर 0.84 था' सबूत नहीं है; restart के बाद ऊपर से नीचे चली notebook सबूत है। Kaggle का **Save & Run All** ठीक यही करता है।\n- **Lottery:** बँटवारे, टोलियों और forest के seeds लिखे हुए।\n- **औज़ार:** pandas और scikit-learn के version। नए version में किसी setting का default बदल जाए तो वही code दूसरा number दे सकता है।\n\nइनमें से हर चीज़ आपकी report की छोटे अक्षरों वाली line में जाती है। Client उसे शायद कभी न पढ़े, पर जिस दिन वह पूछे कि 'पिछली बार 180 बताया था, आज 170 क्यों', उस दिन वही line आपको बचाएगी।\n\nएक सीमा याद रखिए: number दोबारा निकल आने से वह **सही** नहीं हो जाता। Leakage वाली notebook भी हर बार वही चमकता number देगी। Neural networks में यह विषय और गहरा है; वह p3m8 में आएगा।",
+   "analogy": "दादी की दाल: 'थोड़ा नमक, अंदाज़े से' लिखकर वही स्वाद दोबारा नहीं बनता। दाल का brand = data, क़दमों का क्रम = cells का क्रम, नापा हुआ नमक = seed, और कुकर का model = library का version। चारों लिखे हों तो कोई भी वही दाल बना लेगा। पर विधि में नमक ही ज़्यादा लिखा हो, तो हर बार उतनी ही खारी बनेगी: वही नतीजा, पर ग़लत।",
+   "misconception": "ग़लतफ़हमी: `random_state=42` लिख दिया तो notebook reproducible हो गई। Seed सिर्फ़ lottery को बाँधता है। बदली हुई data file, बिना क्रम के चली cells, या नया library version उसके बाद भी number बदल सकते हैं।"
+  },
+  {
+   "id": "c5",
+   "term": "Random seed",
+   "hi": "lottery शुरू करने वाला number",
+   "oneLine": "वह number जिससे computer अपनी random दिखने वाली सूची शुरू करता है; वही seed हो तो वही सूची निकलती है।",
+   "explain": "s5 में बिना seed के दो forests ने वही data देखकर भी कुछ यात्रियों पर अलग जवाब दिए, और `random_state=42` लगाते ही फ़र्क़ 0 हो गया।\n\nComputer की random सूची असल में एक पक्का हिसाब है जो बिखरा हुआ दिखता है। Seed वह number है जिससे यह हिसाब शुरू होता है; वह खुद सूची में नहीं दिखता (s5 में 42 से सूची `0 7 6 4 4` निकली थी)। इससे दो अलग बातें निकलती हैं:\n\n- **तुलना के लिए seed बाँधिए।** दो models को वही टोलियाँ मिलें, तभी फ़र्क़ model का होगा, टोलियों का नहीं। इसलिए `folds` का seed पूरे project में एक ही रहता है।\n- **भरोसे के लिए seed बदलकर देखिए।** Forest के पाँच seeds पर औसत 0.827 से 0.831 तक गया, टोलियों के पाँच seeds पर 0.818 से 0.828 तक। Data और settings वही थीं, इसलिए एक अकेला औसत देखकर 0.005 के फ़र्क़ पर भरोसा मत कीजिए। दो models की तुलना हो तो कई seeds पर, हर बार उन्हीं टोलियों पर, दोनों का **फ़र्क़** देखिए। `title` का फ़र्क़ पाँच बँटवारों पर 0 से 0.01 तक रहा।\n\nएक बारीकी जो s7 में काम आएगी: seed **शुरुआत** तय करता है, हर क़दम नहीं। एक ही `rng` से दूसरी बार माँगें तो सूची का अगला हिस्सा मिलता है, पहला दोबारा नहीं। पहला चाहिए तो `rng` फिर से बनाइए, यानी वह cell फिर चलाइए।\n\n42 में कोई जादू नहीं है। कोई भी number चलेगा, बशर्ते वह नतीजा देखने से **पहले** चुना गया हो।",
+   "analogy": "एक मोटी किताब जिसमें पहले से हज़ारों पासों के नतीजे छपे हैं। Seed = वह page number जहाँ से आप पढ़ना शुरू करते हैं। वही page, तो वही नतीजे, उसी क्रम में। दोबारा माँगने पर आप वहीं से आगे पढ़ते हैं जहाँ रुके थे। और जो खिलाड़ी पन्ने पलट-पलटकर अपने लिए सबसे अच्छे पासे वाला page ढूँढे, वह खेल नहीं रहा, page चुन रहा है।",
+   "misconception": "ग़लतफ़हमी: सही seed ढूँढ लेने से model बेहतर हो जाता है। 50 seeds चलाकर सबसे ऊँचा score चुनेंगे, तो आपने इन rows पर अच्छी क़िस्मत चुनी है, जो अगले महीने के ग्राहकों पर साथ नहीं आएगी। s7 में यही खेल खुलकर दिखेगा।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Common pitfalls and recommended practices' में 'Controlling randomness' (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Model report",
+   "hi": "model की ईमानदार रिपोर्ट",
+   "oneLine": "एक पन्ना जिसे पढ़कर coding न जानने वाला तय कर सके: क्या करना है, कितना भरोसा है, और कहाँ नहीं है।",
+   "explain": "s13 की चमकती report में हर line में कोई न कोई बात छिपी हुई थी। अच्छी report वही बातें सामने रखती है। उसके छह हिस्से:\n\n1. **सलाह:** पहला वाक्य, एक काम। 'चुनी हुई सूची के ऊपर के लोगों को पहले phone कीजिए।'\n2. **सवाल और फ़ैसले का पल:** क्या बताना था, किस समय, और उस समय क्या पता होता है।\n3. **Data:** कहाँ से, कब का, कितनी rows, कितने 'हाँ', और क्या जान-बूझकर हटाया।\n4. **नतीजा, मुक़ाबले के साथ:** model, सादा नियम और तुक्का, तीनों एक ही नाप पर। गिनती में लिखिए: 'जितने phone पर तुक्के से 9 मिलते, model से 24 मिले।'\n5. **सीमाएँ:** किस पर परखा नहीं, क्या साबित नहीं हुआ, कौन-सी बात पूछनी बाक़ी है।\n6. **अगला क़दम:** छोटा pilot, कितने दिन, और किस number पर रुकेंगे।\n\nनीचे छोटे अक्षरों में versions, seed और data का स्रोत।\n\nयह p1m6 के model card की बहन है, पर पढ़ने वाला अलग है। Model card उस इंसान के लिए है जो model **चलाएगा**: किस काम में लगाए, किसमें नहीं। Model report उस इंसान के लिए है जिसे अभी एक **फ़ैसला** लेना है। sprint s2 के दो पन्नों से यह छोटी है, और उन्हीं आदतों पर टिकी है: तुलना पहले, और जो नहीं पता वह भी लिखा हुआ।",
+   "analogy": "Doctor का अच्छा पर्चा: सबसे ऊपर क्या करना है (सलाह), किस शिकायत के लिए (सवाल), कौन-सी जाँच देखी (data), जाँच में सामान्य के मुक़ाबले क्या निकला (नतीजा), कौन-सी जाँच अभी बाक़ी है (सीमाएँ), और कब दोबारा दिखाना है (अगला क़दम)। जिस पर्चे पर सिर्फ़ 91% असर लिखा हो और यह न हो कि किसके मुक़ाबले, उस पर भरोसा नहीं बनता।",
+   "misconception": "ग़लतफ़हमी: सीमाएँ लिखने से client का भरोसा घटता है। छिपी हुई सीमा पहली ग़लती वाले दिन सामने आती है, और तब पूरा काम शक में आ जाता है। लिखी हुई सीमा उसी दिन आपकी समझदारी का सबूत बनती है।"
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Milestone M1 दोबारा: gradient descent के तीन क़दम, बिना उदाहरण के",
+   "need": "s12 की परीक्षा यही है। Phase 3 में backpropagation इसी हिसाब को कई layers पर दोहराता है, इसलिए यहाँ सूत्र और निशान दोनों हाथ में होने चाहिए।",
+   "explain": "यह परीक्षा है, इसलिए यहाँ न सूत्र लिखे हैं, न क़दमों का क्रम। पहले सिर्फ़ नीचे का सवाल उतारिए।\n\nकुछ याद न आए तो एक ही point से शुरू कीजिए। उसका loss $(wx + b - y)^2$ है। पहले $w$ को ज़रा-सा हिलाकर सोचिए कि यह loss कितना हिलेगा, फिर यही $b$ के साथ। उसके बाद सारे points का औसत। बाक़ी सब इसी से निकल आता है।\n\nहर क़दम का हिसाब उसकी अपनी table में रखिए, हर point की एक row। कौन-से columns चाहिए, यह आप तय कीजिए। Tables अलग रहेंगी, तो code से मिलाते समय पहला फ़र्क़ तुरंत दिख जाएगा। अटक जाएँ तो लिखिए कि ठीक किस line पर अटके; वही आपके काम की जानकारी है।",
+   "handTask": "चार points: $(0, 3)$, $(1, 6)$, $(3, 10)$, $(4, 11)$। रेखा $y = wx + b$, loss = errors के वर्गों का औसत। शुरुआत $w = 0$, $b = 0$, learning rate $0.1$।\n\n(क) तीन पूरे क़दम। हर क़दम पर लिखिए: क़दम से पहले का loss, दोनों ढलानें, और नए $w$, $b$। आख़िर में तीसरे क़दम के **बाद** का loss।\n\n(ख) देखिए कि $w$ हर क़दम पर किस तरफ़ गया। वह एक ही दिशा में क्यों नहीं चला, जबकि loss हर बार घटा?\n\n(ग) शुरुआत से एक ही क़दम, पर learning rate $0.2$ से। नया loss कितना? इससे क्या फ़ैसला लेंगे?",
+   "answer": "ढलानें: $g_w = \\frac{2}{n}\\sum e \\cdot x$ और $g_b = \\frac{2}{n}\\sum e$, जहाँ $e$ = अंदाज़ा − सच और $n = 4$।\n\n**(क) पहला क़दम.** अंदाज़े सब 0। Errors: $-3, -6, -10, -11$। Loss $= (9 + 36 + 100 + 121)/4 = 66.5$।\n$\\sum e x = 0 - 6 - 30 - 44 = -80$, इसलिए $g_w = -40$। $\\sum e = -30$, इसलिए $g_b = -15$।\nनया $w = 0 + 4 = 4$, नया $b = 0 + 1.5 = 1.5$।\n\n**दूसरा क़दम.** अंदाज़े $1.5, 5.5, 13.5, 17.5$। Errors $-1.5, -0.5, 3.5, 6.5$। Loss $= (2.25 + 0.25 + 12.25 + 42.25)/4 = 14.25$।\n$\\sum e x = 0 - 0.5 + 10.5 + 26 = 36$, $g_w = 18$। $\\sum e = 8$, $g_b = 4$।\nनया $w = 4 - 1.8 = 2.2$, नया $b = 1.5 - 0.4 = 1.1$।\n\n**तीसरा क़दम.** अंदाज़े $1.1, 3.3, 7.7, 9.9$। Errors $-1.9, -2.7, -2.3, -1.1$। Loss $= (3.61 + 7.29 + 5.29 + 1.21)/4 = 4.35$।\n$\\sum e x = 0 - 2.7 - 6.9 - 4.4 = -14$, $g_w = -7$। $\\sum e = -8$, $g_b = -4$।\nनया $w = 2.2 + 0.7 = 2.9$, नया $b = 1.1 + 0.4 = 1.5$।\n\n**उसके बाद का loss:** अंदाज़े $1.5, 4.4, 10.2, 13.1$; errors $-1.5, -1.6, 0.2, 2.1$; loss $= (2.25 + 2.56 + 0.04 + 4.41)/4 = 2.315$।\n\nLoss का रास्ता: $66.5 \\to 14.25 \\to 4.35 \\to 2.315$।\n\n**(ख)** $w$ गया $0 \\to 4 \\to 2.2 \\to 2.9$। छोटा जवाब: क़दम इतने लंबे थे कि $w$ हर बार उस पल की अपनी सबसे अच्छी जगह के पार निकल गया। पार जाते ही ढलान का निशान पलटा, और अगला क़दम उल्टी दिशा में गया। इतना लिखा है तो यह भाग सही है।\n\nअब numbers के साथ। किसी पल $w$ की सबसे अच्छी जगह वह है जहाँ $g_w = 0$ हो, और वह उस पल के $b$ पर टिकी होती है। इन points पर शर्त बनती है $26w + 8b = 80$ (यहाँ $\\sum x^2 = 26$, $\\sum x = 8$, $\\sum xy = 80$)। हर क़दम इसी जगह की तरफ़ चलता है:\n\n- $b = 0$ पर वह जगह लगभग $3.08$ है। $w$ उसे पार करके $4$ पर पहुँचा: $0.92$ आगे।\n- $b = 1.5$ पर वह $2.62$ है। $w$ लौटा और $2.2$ तक चला गया: $0.42$ पार।\n- $b = 1.1$ पर वह $2.74$ है। $w$ फिर मुड़ा और $2.9$ पर रुका: $0.16$ पार।\n\nपार जाने की दूरी हर बार घटी, और loss भी। एक और बात: सबसे अच्छी रेखा $w = 2$, $b = 3.5$ है, फिर भी तीसरे क़दम में $w$, $2$ से दूर गया। यह ग़लती नहीं है। अभी $b$ सिर्फ़ $1.1$ से $1.5$ के बीच है, इसलिए $w$ को बड़ा रहकर उसकी कमी पूरी करनी पड़ती है। आगे के क़दमों में $b$ धीरे-धीरे $3.5$ की तरफ़ बढ़ता है और $w$ उसके साथ $2$ की तरफ़ उतरता है।\n\n**(ग)** $w = 0.2 \\times 40 = 8$, $b = 0.2 \\times 15 = 3$। अंदाज़े $3, 11, 27, 35$; errors $0, 5, 17, 24$; loss $= (0 + 25 + 289 + 576)/4 = 222.5$। 66.5 से बढ़कर 222.5: क़दम इतना लंबा है कि हम घाटी के दूसरे किनारे पर और ऊपर पहुँच गए। Learning rate घटाइए।\n\n**फ़र्क़ आया हो तो यहाँ देखिए:** (1) Loss बढ़ा: error का निशान (अंदाज़ा − सच) या 'ढलान घटाओ' वाली line उल्टी है। (2) पहले क़दम में $w$ सही, $b$ ग़लत: $w$ पहले बदल दिया और $b$ की ढलान नए $w$ से निकाली। (3) पहले क़दम में $w$ और $b$ दोनों ठीक आधे या चार गुने: $\\frac{2}{n}$ में से 2 या $n$ छूटा। (4) पहले क़दम में $b$ सही, $w$ ग़लत: error के साथ $x$ का गुणा छूटा।\n\n**खुद को अंक:** तीनों क़दम सही तो पास। एक हिसाब की फिसलन हो, पर सूत्र, निशान और क्रम सही हों, तब भी पास, बशर्ते फिसलन आपने code से मिलाते समय खुद पकड़ी हो।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "एक competition के आख़िरी दिन आपके पास दो models हैं, और उनमें से एक ही आख़िरी जवाब बनेगा। Model A: अपनी पाँच टोलियों पर औसत 0.842, public leaderboard (test के 20% पर) 0.861। Model B: टोलियों पर 0.851, पाँचों में A से आगे, public पर 0.854। A तक आप 60 submissions के बाद पहुँचे थे, और हर बार वही बदलाव रखा था जो public पर ऊपर आया। कौन-सा चुनेंगे?",
+   "options": [
+    "A, क्योंकि leaderboard का data किसी model ने training में नहीं देखा, इसलिए वही सच्ची परीक्षा है",
+    "A, क्योंकि 60 बार सुधरा हुआ model 1 बार वाले से ज़्यादा मज़बूत होता है",
+    "B, क्योंकि उसका public score अपनी टोलियों के औसत से ज़्यादा पास है, और पास होना ही अच्छे model की निशानी है",
+    "B, क्योंकि A का public score 60 बार उसी पर चुनने से फूला हो सकता है, जबकि B हर टोली में आगे है"
+   ],
+   "answer": 3,
+   "why": "Public हिस्सा 60 बार चुनने में इस्तेमाल हो चुका है, इसलिए A का 0.861 अब निष्पक्ष नाप नहीं है: model ने उसे नहीं देखा, पर आपने देखा, और उसी से चुना। B हर टोली में आगे है, और टोलियों में सारा train शामिल है। दोनों numbers का पास होना अच्छी बात है, पर वजह नहीं: एक बेकार model के भी दोनों numbers पास हो सकते हैं।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "आपके साथी ने एक ही बार में तीन काम किए: `city` जोड़ा, पेड़ों की गहराई घटाई, और खाली उम्र में median की जगह -1 भरा। टोलियों का औसत 0.80 से 0.81 हो गया और वह पाँचों टोलियों में आगे है। वह पूछता है: 'अब क्या करूँ?' सबसे काम की सलाह कौन-सी है?",
+   "options": [
+    "पुराने model पर लौटकर तीनों बदलाव एक-एक करके जोड़ो, हर एक की अलग row लिखो",
+    "Log में 'तीन सुधार, +0.01' लिखकर आगे बढ़ो; नतीजा पाँचों टोलियों में टिका है, इतना काफ़ी है",
+    "Public leaderboard पर भेजो; वहाँ score बढ़ा तो तीनों बदलाव सही साबित हो जाएँगे",
+    "तीनों हटा दो, क्योंकि एक साथ किए गए बदलाव कभी भरोसे लायक़ नहीं होते"
+   ],
+   "answer": 0,
+   "why": "कुल फ़ायदा शायद असली है, पर किससे आया यह पता नहीं: हो सकता है एक ने 0.02 बढ़ाया और दूसरे ने 0.01 घटाया हो। एक-एक करके नापने से वह दिखेगा। Leaderboard भी तीनों का मिला हुआ असर ही बताएगा। और तीनों हटा देना काम की चीज़ फेंकना है।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "आपकी notebook में हर जगह `random_state=42` लिखा है, और टोलियों का औसत 0.84 दिख रहा है। आप session restart करके उसी समय सारी cells ऊपर से चलाते हैं: अब 0.79 आता है। Data की file वही है, version भी वही। सबसे संभव वजह?",
+   "options": [
+    "Restart के बाद seed का असर ख़त्म हो जाता है, इसलिए हर बार नया number आएगा",
+    "0.84 एक ऐसी हालत से निकला था जो अब notebook में लिखी नहीं है: कोई cell बदली या मिटाई गई, या क्रम से नहीं चली थी",
+    "0.79 इत्तेफ़ाक़ है; दो-तीन बार और चलाने पर औसत 0.84 पर लौट आएगा",
+    "Model ने पहली बार में data याद कर लिया था, और restart से उसकी याद मिट गई"
+   ],
+   "answer": 1,
+   "why": "Data, version और seeds वही हों तो ऊपर से चली notebook हर बार एक ही number देगी, इसलिए दोबारा चलाने पर भी 0.79 ही आएगा। फ़र्क़ सिर्फ़ उस हालत में हो सकता है जो memory में थी और page पर नहीं। हर `cross_val_score` model को शून्य से सिखाता है; पिछली बार की कोई याद उसमें नहीं रहती।"
+  },
+  {
+   "id": "q4",
+   "type": "predict",
+   "concept": "c5",
+   "q": "यह code क्या छापेगा? (काग़ज़ पर सोचिए, numbers निकालने की ज़रूरत नहीं।)",
+   "code": "import numpy as np\n\na = np.random.default_rng(3)\nb = np.random.default_rng(3)\n\nfirst = a.integers(0, 1000, 5).tolist()\nsecond = a.integers(0, 1000, 5).tolist()\nthird = b.integers(0, 1000, 5).tolist()\n\nprint(first == second, first == third)",
+   "answer": "False True",
+   "why": "`a` और `b` एक ही seed से शुरू हुए, इसलिए दोनों की **पहली** सूची वही है। पर `a` से दूसरी बार माँगने पर वह वहीं से आगे बढ़ता है जहाँ रुका था, इसलिए `second` अलग है। Seed शुरुआत तय करता है, हर माँग नहीं।"
+  },
+  {
+   "id": "q5",
+   "type": "predict",
+   "concept": "c2",
+   "q": "चार submissions के scores हैं। कोई वही चुनता है जो public पर सबसे ऊपर है। क्या छपेगा?",
+   "code": "public = [0.81, 0.84, 0.79, 0.83]\nprivate = [0.80, 0.78, 0.81, 0.82]\n\nbest = public.index(max(public))\nprint(best, private[best], max(private))",
+   "answer": "1 0.78 0.82",
+   "why": "Public का सबसे बड़ा 0.84 है, जो index 1 पर है (गिनती 0 से)। उसी submission का private score 0.78 है: चारों में सबसे कम। सबसे अच्छा private 0.82 था, जो पहले से दिखता नहीं। चुनने का सहारा public नहीं, अपनी टोलियाँ हैं।"
+  },
+  {
+   "id": "q6",
+   "type": "numeric",
+   "concept": "c1",
+   "q": "एक competition के test में 5,000 rows हैं। Public leaderboard उनमें से 30% पर बनता है, और नाप accuracy है। आपका score 0.874 है और आपके ऊपर वाले का 0.876। Public हिस्से में उसके कितने जवाब आपसे ज़्यादा सही हैं?",
+   "answer": 3,
+   "tolerance": 0,
+   "unit": "जवाब",
+   "why": "Public हिस्सा: 5,000 × 0.30 = 1,500 rows। फ़र्क़ 0.876 − 0.874 = 0.002। 1,500 × 0.002 = 3। Leaderboard पर दर्जनों रैंक का फ़ासला कभी-कभी इतनी-सी गिनती का होता है।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "concept": "c6",
+   "q": "Report के लिए एक number चाहिए। 2,000 पुराने मरीज़ों की test सूची में 240 ने follow-up लिया था। Model के क्रम से ऊपर के 200 चुनें तो उनमें 72 ऐसे मिले। आँख बंद करके 200 चुनने के मुक़ाबले यह कितने गुना है?",
+   "answer": 3,
+   "tolerance": 0,
+   "unit": "गुना",
+   "why": "पूरी सूची में दर 240 / 2,000 = 12% है, इसलिए आँख बंद करके 200 में लगभग 24 मिलते। Model ने 72 दिए: 72 / 24 = 3 गुना। Report में दोनों गिनतियाँ साथ लिखिए; अकेला '36% सही' मालिक को यह नहीं बताता कि बिना model के क्या मिलता।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "आपने एक insurance agent के लिए model बनाया: किस ग्राहक की policy अगले महीने renew नहीं होगी। Report का पहला वाक्य कौन-सा हो?",
+   "options": [
+    "'हमने logistic regression और random forest को पाँच टोलियों पर परखा, और forest का ROC AUC 0.79 रहा।'",
+    "'यह model 88% सही है, इसलिए आप इसके हर जवाब पर भरोसा कर सकते हैं।'",
+    "'इस महीने सूची के पहले 100 लोगों को phone कीजिए: पिछले साल के data पर ऐसे 100 में 41 छूटने वाले निकले, बिना सूची के 100 में 15 मिलते।'",
+    "'हमारे model के अनुसार जिन्हें phone किया जाएगा, उनमें से 41% की policy बच जाएगी।'"
+   ],
+   "answer": 2,
+   "why": "पहला वाक्य काम बताए, और उसका number तुलना और data के साथ हो। Models के नाम और AUC नीचे जाते हैं। '88% सही' बिना मुक़ाबले के कुछ नहीं कहता: 100 में 15 ही छूटते हों, तो 'कोई नहीं छूटेगा' भी 85% सही है। और आख़िरी वाक्य वह दावा करता है जो नापा ही नहीं गया: model छूटने वाले को पहचानता है, phone का असर नहीं बताता।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "नई competition में नाप ROC AUC है और नमूना file में हर row पर 0.5 लिखा है। आपके साथी ने probability की जगह `predict()` से निकले 0 और 1 भेज दिए। सबसे संभव नतीजा?",
+   "options": [
+    "Kaggle file को error देकर लौटा देगा, क्योंकि AUC में 0 और 1 की अनुमति नहीं है",
+    "File जमा हो जाएगी, पर score probability वाली file से आम तौर पर कम आएगा, क्योंकि एक जैसे जवाब वालों के बीच का क्रम खो गया",
+    "Score वही रहेगा, क्योंकि 0 और 1 भी उसी model के फ़ैसले हैं",
+    "Score ज़्यादा आएगा, क्योंकि 0 और 1 पक्के जवाब हैं और AUC पक्केपन को इनाम देता है"
+   ],
+   "answer": 1,
+   "why": "AUC पूछता है कि हाँ वालों को ना वालों से ऊपर रखा या नहीं। 0/1 भेजने पर सिर्फ़ दो ढेर बचते हैं; 0.51 और 0.98 वाले दोनों 1 बन जाते हैं और उनके बीच का क्रम चला जाता है। 0 और 1 भी मान्य numbers हैं, इसलिए error नहीं आता। यही इस ग़लती को ख़तरनाक बनाता है: वह चुपचाप होती है।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c5",
+   "q": "एक freelancer ने client को लिखा: 'हमने 1 से 50 तक सारे random seeds आज़माए। Seed 37 पर accuracy 89% आई, बाक़ी पर 84 से 88%। इसलिए आपको seed 37 वाला model दे रहे हैं, जो 89% सही है।' Client coding नहीं जानता। उसे 5-7 वाक्यों में समझाइए कि यहाँ क्या गड़बड़ है और उसे कौन-सा number माँगना चाहिए।",
+   "rubric": [
+    "बताया कि seed सिर्फ़ lottery (बँटवारा या model की random चीज़ें) बदलता है, model की समझ नहीं",
+    "बताया कि 50 में से सबसे ऊँचा चुनने पर कोई न कोई क़िस्मत से ऊपर आता ही है",
+    "साफ़ लिखा कि नए ग्राहकों पर 89% से कम की उम्मीद रखनी चाहिए",
+    "बताया कि कौन-सा number माँगें: औसत और फैलाव, या ऐसे data का number जो चुनने में इस्तेमाल न हुआ हो; और 'सबको एक ही जवाब' वाले baseline से तुलना"
+   ],
+   "model": "Seed एक तरह की lottery की पर्ची है: वह तय करता है कि किसे सीखने में रखा गया और किसे परीक्षा में, और model के अंदर की कुछ random चीज़ें। उसे बदलने से model ज़्यादा समझदार नहीं होता। 50 पर्चियाँ निकालकर सबसे ऊँचा number चुनेंगे, तो कोई न कोई पर्ची अच्छी क़िस्मत वाली निकलेगी ही; seed 37 वही है। वह क़िस्मत आपके अगले महीने के ग्राहकों पर साथ नहीं आएगी, इसलिए 89% से कम की उम्मीद रखिए, 84 से 88 के बीच कहीं। उनसे दो चीज़ें माँगिए: पचासों का औसत और फैलाव, या उससे भी अच्छा, ऐसे ग्राहकों पर नतीजा जिन्हें model या seed चुनने में देखा ही नहीं गया। और यह भी पूछिए कि सबको एक ही जवाब देने वाला कितना सही होता; उसके बिना 89% का कोई मतलब नहीं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c2",
+   "q": "दोस्त कहता है: 'Leaderboard overfitting तो सिर्फ़ Kaggle वालों की समस्या है। Client के काम में कोई leaderboard होता ही नहीं।' 5-7 वाक्यों में जवाब दीजिए, client के काम की अपनी एक मिसाल के साथ।",
+   "rubric": [
+    "कहा कि असली वजह board नहीं, एक ही test पर बार-बार देखकर चुनना है",
+    "Client के काम की एक ठोस मिसाल दी जिसमें वही test (या पिछला महीना) बार-बार देखा गया",
+    "नतीजा बताया: report का number असली काम वाले number से ऊँचा निकलेगा",
+    "इलाज बताया: चुनना टोलियों पर, और test या नए महीने का data एक ही बार, फ़ैसला लिखने के बाद"
+   ],
+   "model": "Board तो बस वह जगह है जहाँ यह ग़लती सबको दिखती है; ग़लती है एक ही data पर बार-बार देखकर चुनना। मान लीजिए client ने मार्च के leads दिए और कहा कि उन्हीं पर परखिए। हमने 30 तरह के models बनाए, हर बार मार्च का नतीजा देखा, और सबसे अच्छा रख लिया। अब मार्च हमारा leaderboard बन चुका है: जो model जीता, उसमें कुछ हिस्सा मार्च की क़िस्मत का है। Report में 30% लिखा जाएगा, अप्रैल में मान लीजिए 24% निकलेगा, और client पूछेगा कि बाक़ी कहाँ गया। इसलिए चुनने का काम जनवरी-फ़रवरी की टोलियों पर होना चाहिए, और मार्च एक ही बार खुलना चाहिए, जब फ़ैसला और उम्मीद लिखी जा चुकी हो। Report में यह भी लिखा होगा कि कितने models आज़माए गए।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "नई competition में सबसे पहला submission कैसा हो, और क्यों?",
+   "back": "सबसे सादा: सबको एक जवाब या एक line का नियम। वह format और नाप की समझ जाँचता है, model नहीं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "घर की टोलियाँ और leaderboard: कौन-सा number किस काम का?",
+   "back": "टोलियाँ चुनने के लिए। Leaderboard सिर्फ़ यह देखने के लिए कि घर की नाप सच से कटी हुई तो नहीं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "200 लोग सिक्का उछालकर जवाब भेजें। Public पर विजेता 60% के पास है। Private पर वह लगभग कहाँ होगा?",
+   "back": "50% के पास। उसे क़िस्मत देखकर चुना गया था, और वह क़िस्मत दूसरी rows पर साथ नहीं जाती।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "ज़्यादा submissions से leaderboard का सबसे ऊँचा score झूठा क्यों होता जाता है?",
+   "back": "हर score में थोड़ी क़िस्मत होती है। जितनों में से सबसे ऊँचा चुनेंगे, उतनी ज़्यादा क़िस्मत चुनेंगे।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "Client के काम में leaderboard overfitting की शक्ल क्या होती है?",
+   "back": "उसी test या उसी पिछले महीने को बार-बार देखकर model चुनना।",
+   "concept": "c2"
+  },
+  {
+   "id": "k6",
+   "front": "एक प्रयोग में दो चीज़ें साथ क्यों न बदलें?",
+   "back": "Score बदला तो पता नहीं चलेगा किससे। हो सकता है एक ने बढ़ाया हो और दूसरी ने घटाया।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "Log में अंदाज़ा नतीजे से पहले क्यों लिखें?",
+   "back": "नतीजे के बाद हर बात पहले से पता लगती है। पहले लिखा अंदाज़ा ही दिखाता है कि समझ कहाँ ग़लत थी।",
+   "concept": "c3"
+  },
+  {
+   "id": "k8",
+   "front": "Data, code और seeds वही हैं, फिर भी छह महीने बाद number बदल गया। चौथी कौन-सी चीज़ जाँचेंगे?",
+   "back": "Library के versions। नए version में किसी setting का default बदला हो, तो वही code दूसरा number देता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k9",
+   "front": "Notebook में 0.84 दिख रहा है। Client को भेजने से पहले कौन-सी एक जाँच?",
+   "back": "Session restart करके सारी cells ऊपर से चलाइए। वही number लौटे, तभी भेजिए।",
+   "concept": "c4"
+  },
+  {
+   "id": "k10",
+   "front": "हर बार वही number आने पर भी वह ग़लत क्यों हो सकता है?",
+   "back": "Reproducible का मतलब सिर्फ़ दोहराने लायक़ है। Leakage वाली notebook भी हर बार वही ग़लत number देती है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k11",
+   "front": "Random seed क्या तय करता है?",
+   "back": "Random दिखने वाली सूची कहाँ से शुरू हो। वही seed और वही code, तो वही सूची।",
+   "concept": "c5"
+  },
+  {
+   "id": "k12",
+   "front": "दो models की तुलना में टोलियों का seed एक ही क्यों रखें?",
+   "back": "ताकि दोनों को वही लोग मिलें, और फ़र्क़ model का हो, लोगों का नहीं।",
+   "concept": "c5"
+  },
+  {
+   "id": "k13",
+   "front": "Model report का पहला वाक्य किस बारे में हो?",
+   "back": "सलाह के: पढ़ने वाला अब क्या करे। Model का नाम और AUC नीचे।",
+   "concept": "c6"
+  },
+  {
+   "id": "k14",
+   "front": "Report में हर number के साथ कौन-सी दो बातें लिखी हों?",
+   "back": "वह किसके मुक़ाबले है, और किस data पर निकला।",
+   "concept": "c6"
+  }
+ ],
+ "rebuild": {
+  "task": "**अभ्यास: वही data, पहला पल।** यह 90 मिनट का छोटा रूप है, checkpoint पास होने के **बाद** के लिए। Notebook या report अभी पास न हुई हो, तो यह मत कीजिए; पहले Checkpoint की सूची वाली 'दूसरी परीक्षा' (120 मिनट) दीजिए।\n\nनई notebook, वही Online Shoppers data। दुकान कहती है, 'अब फ़ैसला visit के **पहले ही पल** लेना है, जब visitor ने पहला page खोला ही है और अभी कुछ किया नहीं है। सलाहकार फिर भी सिर्फ़ 20% सँभाल सकता है।' Columns की छँटाई नए पल के हिसाब से दोबारा कीजिए, फिर baseline, डिब्बा, दो models, एक बार ताला, और report का सिर्फ़ सलाह, नतीजा और सीमा वाला हिस्सा।",
+  "criteria": [
+   "AI, पुरानी notebooks और course के code के बिना; official docs और `help(...)` चलेंगे",
+   "90 मिनट के अंदर, data लाने वाली cell copy करके",
+   "सत्रहों columns के आगे नए पल के हिसाब से फ़ैसला, हर हटाए हुए के आगे वजह",
+   "दोनों models उन्हीं पाँच टोलियों पर, और baseline उनके साथ छपा हो",
+   "Test एक ही बार खुला हो, और उम्मीद उससे ऊपर वाली cell में लिखी हो",
+   "ऊपर के 20% में मिले ख़रीदार और आँख बंद करके मिलने वाले ख़रीदार, दोनों गिनती में",
+   "एक वाक्य: पहले वाले सवाल के मुक़ाबले नतीजा क्यों बदला"
+  ],
+  "minutes": 90
+ },
+ "checkpoint": {
+  "title": "Phase 2: एक दुकान, एक सवाल, 120 मिनट, अकेले",
+  "tasks": [
+   "**Notebook (90 मिनट, AI के बिना, steps s15 से s17):** खाली notebook से Online Shoppers data पर पढ़ना, columns की छँटाई, बँटवारा, नाप, baselines, डिब्बा, दो models, और एक बार ताला।",
+   "**एक पन्ने की report (30 मिनट, AI के बिना, step s18):** 200 से 300 शब्द, दुकान के मालिक के लिए, छहों हिस्सों के साथ।",
+   "**Milestone M1 (step s12):** gradient descent के तीन क़दम, नए numbers पर, बिना देखे।",
+   "**Module quiz (step s20)** notes, notebook और AI के बिना।",
+   "**मौखिक (step s21):** मालिक के तीन सवाल, हर एक पर एक मिनट, recording के साथ।",
+   "**दूसरी परीक्षा (सिर्फ़ तब, जब notebook या report पास न हो; कम से कम दो दिन बाद):** नई notebook, वही data, पर फ़ैसला visit के पहले ही पल लेना है, जब visitor ने पहला page खोला ही है। Columns की छँटाई नए सिरे से, बाक़ी सब पहली परीक्षा जैसा: दो बैठकों में 120 मिनट, छहों हिस्सों वाली पूरी report, और s19 की दसों rows से जाँच।"
+  ],
+  "pass": "पास तब, जब ये **छहों** शर्तें पूरी हों, और हर एक के आगे सबूत लिखा हो (cell का नंबर, output या पन्ने की line):\n\n1. **समय और अकेलापन:** timer पर कुल 120 मिनट या कम; AI और पुरानी notebook एक बार भी नहीं खुली, और course में सिर्फ़ s15 से s18 खुले।\n2. **Notebook और report:** s19 की कुंजी से 20 में से कम से कम **15** अंक। तीन जाँचें ज़रूरी हैं और हर एक पर पूरे 2 अंक चाहिए: columns की छँटाई, सही नाप, और ताला एक बार। इनमें से एक भी अधूरी हो तो जोड़ चाहे 18 हो, notebook दोबारा।\n3. **दोबारा चलना:** सहेजा हुआ version ऊपर से नीचे बिना error पूरा हुआ, और report का हर number उसी version में मिलता है।\n4. **M1:** तीनों क़दमों के सूत्र, निशान और क्रम सही। गुणा-भाग की फिसलन चलेगी, अगर code से मिलाते समय आपने खुद पकड़ी हो।\n5. **Quiz:** 11 में से कम से कम 9 सही।\n6. **मौखिक:** तीनों जवाब एक-एक मिनट में, और तीसरे में वह बात मानी गई हो जो आपका model नहीं बता सकता।\n\nModel का score पास होने की शर्त **नहीं** है। ईमानदारी से निकला छोटा number पास है; ग़लत जानकारी से निकला बड़ा number नहीं।\n\nएक भी शर्त बाक़ी है तो नतीजा 'अभी नहीं' है। M1, quiz और मौखिक हिस्सा अकेले दोहराए जा सकते हैं, एक दिन बाद। Notebook या report की शर्त छूटी हो, तो s19 में लिखे steps दोहराइए और कम से कम दो दिन बाद 'दूसरी परीक्षा' दीजिए। कोशिशों की गिनती किसी को नहीं दिखानी।"
+ },
+ "tutorPrompts": [
+  "मेरा experiment log यह है: [rows]। बताइए मत कि अगला प्रयोग कौन-सा करूँ। मुझसे तीन सवाल पूछिए जिनसे मैं खुद देख सकूँ कि कौन-सा नतीजा इत्तेफ़ाक़ हो सकता है।",
+  "मुझे पाँच छोटे हालात दीजिए जिनमें कोई एक ही test को बार-बार देखकर चुन रहा है: कुछ Kaggle के, कुछ clients के काम के, और दो ऐसे जहाँ सब ठीक है। पहचानना मेरा काम है। मेरे जवाब के बाद ही सही-ग़लत बताइए।",
+  "Gradient descent का एक क़दम हाथ से करने के लिए मुझे तीन नए points और एक शुरुआती रेखा दीजिए, छोटे पूरे numbers में। हल मेरी तरफ़ से आएगा; ग़लती हो तो सिर्फ़ यह बताइए कि किस line पर हुई।",
+  "(Checkpoint पूरा होने के बाद ही) आप एक online दुकान के शक्की मालिक हैं। मेरी report पढ़कर एक-एक करके चार कड़े सवाल पूछिए, और मेरे हर जवाब पर बताइए कि कौन-सी बात अब भी साफ़ नहीं हुई। Report खुद मत सुधारिए: [report]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`answer.to_csv('submission.csv')` में `index=False` छूट जाना। File में एक अनचाहा column जुड़ता है और Kaggle format का error देता है।",
+   "fix": "File को वापस पढ़कर जाँचिए: `check_answer(pd.read_csv('submission.csv'), sample)`। खाली सूची आए, तभी भेजिए।"
+  },
+  {
+   "trap": "`Pclass` या pincode जैसे code को number छोड़ देना, सिर्फ़ इसलिए कि column का type `int64` दिखता है।",
+   "fix": "पूछिए: क्या 4 का मतलब 2 का दोगुना है? नहीं, तो `train` और `test` दोनों में `.astype(str)` करके text वाले रास्ते में भेजिए।"
+  },
+  {
+   "trap": "एक ही बँटवारे पर टोलियों का औसत 0.01 से कम बढ़ा और उसे सुधार मानकर submission भेज देना।",
+   "fix": "5 अलग seeds से टोलियाँ बनाइए और हर बार उन्हीं टोलियों पर दोनों models का फ़र्क़ निकालिए (s5)। फ़र्क़ लगभग हर बार एक ही तरफ़ हो, और बदलाव आपका पहले से लिखा नियम भी पार करे (5 में से कम से कम 4 टोलियों में आगे), तभी रखिए।"
+  },
+  {
+   "trap": "Titanic के leaderboard पर 1.00000 वाले नाम देखकर सोचना कि आपका 0.77 बेकार है।",
+   "fix": "यात्रियों की असली सूची सार्वजनिक है, इसलिए वहाँ पूरे अंक model से नहीं आते। अपनी तुलना 0.76555 वाले नियम से कीजिए।"
+  },
+  {
+   "trap": "Checkpoint में चमकता हुआ score आते ही आगे बढ़ जाना।",
+   "fix": "बहुत अच्छा number पहले शक माँगता है। सबसे काम के column पर उँगली रखकर पूछिए: फ़ैसले के पल यह सच में मिलेगा?"
+  },
+  {
+   "trap": "Checkpoint वाले दिन थकान में दोनों बैठकें एक साथ निपटाना, या बीच में दस मिनट के लिए course का कोई पुराना पन्ना खोल लेना।",
+   "fix": "हर बैठक पूरे 60 मिनट, अलग दिन। पुराना पन्ना खुल गया तो काम पूरा कीजिए, पर कोशिश को अभ्यास लिखिए और दूसरी परीक्षा दीजिए।"
+  }
+ ],
+ "refresh": "Kaggle के buttons, एक दिन की submissions की सीमा, Playground की चल रही competition और notebook में लगे library versions बदलते रहते हैं; यहाँ लिखा हाल दिसंबर 2026 तक का है। हर competition के अपने Overview, Data और Rules पढ़िए। Titanic वाला code pandas 2.2 और scikit-learn 1.6 से लेकर pandas 3.0 और scikit-learn 1.10 तक चलाकर देखा गया है और टोलियों के numbers एक जैसे आए। Leaderboard का 0.76555 Kaggle की अपनी नमूना file का जाना-पहचाना score है। Online Shoppers data स्थिर है (UCI, 2018 से)। Log, seed, public-private और ईमानदार report के विचार नहीं बदलते।"
+}
