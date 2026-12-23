@@ -149,7 +149,7 @@ listener runs in its own `try`/`catch`.
 | `data` | a document id: `meta`, `prog-<mid>`, `srs-<mid>`, `own-cards-<yyyy-mm>`, `act-<yyyy>`, `journal-<yyyy-mm>` | `store.change()` (every write helper in course.js), `store.adopt()` (sync), the `storage` event of another tab, and the delayed save when it finds that another tab changed a stored document |
 | `data` | `'*'` | `importAll()`, `wipeAll()`, and any of the above when it brought an erase from another tab |
 | `data` | `'meta'` | home.js, an extra emit after onboarding when the hash is already `#today` |
-| `storage-failed` | none | store.js, the first time a `localStorage` write or read throws |
+| `storage-failed` | none | store.js, the first time a `localStorage` read or write throws after load; a failed write probe in `loadLocal()` only sets `storage.ok = false`, which app.js reads after start (`warnStorage`) |
 | `sync` | none | sync.js, whenever `[status(), problem()]` changes |
 | `onboard` | none | today.js, the button `#td-pace`; app.js answers with `openOnboarding()` |
 
@@ -546,7 +546,7 @@ its last section for the same kind of host-drawn control.
 ### labs/kit.js and labs/draw.js
 A lab is one file `js/labs/<id>.js`, id matching `/^lab-[a-z0-9-]+$/` and listed in `briefs.json` → `labs`. It exports
 `mount(root, ctx)` and `model` (its pure maths, fed by `tests/labs.test.mjs` with the numbers of
-`tests/fixtures/labs-reference.json`); most labs export more, see "Other exports of the lab files" below. `root` is an empty `div.lab[data-lab=<id>]` (also class `lab-hero` on the start
+`tests/fixtures/labs-reference.json`, which `tools/build-lab-fixtures.py` writes); most labs export more, see "Other exports of the lab files" below. `root` is an empty `div.lab[data-lab=<id>]` (also class `lab-hero` on the start
 page). `mount` is called synchronously and may return a stop function; a returned promise is ignored. Rules in the file
 header: no outside libraries or network; works from 320 px wide; every control reachable by keyboard; colours only from
 `ctx.colors()`; text in Hinglish; no animation that starts by itself when `ctx.reduced` is true.
@@ -847,8 +847,8 @@ Only the edges that matter for a change.
 - Time model: `plan.js` is imported by `course.js` (`GAPS`, `QUIZ_GAP`, `QUIZ_REPEAT`, `rebuildEstimate`, `weeklyWork`,
   `simulate`) and `today.js` (`QUIZ_REPEAT`, `WEEKLY_REVIEW`).
 - Labs: `kit.js` is imported by `home.js` and `library.js` (`mountLab`) and `module.js` (`labOpener`); it imports
-  `ui/seg.js`. A lab file imports `core.js` and may import `labs/draw.js`; nothing imports a lab file except the dynamic
-  import in `mountLab`.
+  `ui/seg.js`. A lab file imports nothing except, in some labs, `./draw.js` (which imports `h` from `core.js`); everything
+  else reaches it through `ctx`. Nothing imports a lab file except the dynamic import in `mountLab`.
 - `ui/redraw.js`: today.js, module.js, review.js, journal.js. `ui/dialog.js`: app.js, home.js, module.js, journal.js,
   prefs.js. `ui/seg.js`: home.js, journal.js, kit.js. `ui/comment.js`: module.js.
 
@@ -999,6 +999,12 @@ math, quiz, cards, rebuild, checkpoint, tutorPrompts, pitfalls, refresh`.
   t)` gets `t.ok`, `t.eq` (a failed check is noted and the flow goes on), `t.go(hash)` (opens a route and waits for its
   first drawing), `t.store(docId)` (a stored document) and `t.shot(name)` (with `--shots`, a picture in
   `tests/smoke/shots/`, which git ignores). Font requests are answered with an empty stylesheet unless `--shots`.
+- `node tools/check-resources-checked.mjs <phase id> [...]` fails while a resource used by those phases has no checked
+  link in `tools/authoring/resource-fixes.json`, or when `site/data/resources.json` was not rebuilt after a record or a
+  source address changed: run it before the resources of a phase go on the page.
+- `python3 tools/build-lab-fixtures.py` (NumPy) writes `tests/fixtures/labs-reference.json`, the numbers that
+  `tests/labs.test.mjs` asks of each lab's `model`; run it after changing the maths of a lab, and only together with the
+  definitions in spec B7.
 - Node tests run the site files with `tests/shim.mjs` (a controllable clock, a minimal `window`, `document` and
   `localStorage`, and `world()`, a fresh copy of the site modules per tab or device) and `tests/fake-db.mjs` (a stand-in
   for the `db` and `user` capabilities).
@@ -1048,7 +1054,10 @@ Spec B14 holds the full defect list (D01 to D18, V1 to V36) with the rule after 
     only through `ui/seg.js`); `fmtMin` in Task 2 (`4dc02c8`) says "1 घंटा 55 मिनट".
 
 Found while this file was rewritten (read only, not checked in a browser):
-- `labs.css` uses `.lab-split` for two different things: the tokenizer's list of letters (`ul.lab-split`, with rules for
-  `.lab-split li` and `.lab-split li > div`) and the threshold lab's layout box (`div.lab-split`). The threshold lab's
-  `ul.lab-sums` stands inside its box, so its items also match the tokenizer's rules (a 4 px top bar, and
-  `display: flex` for a `div` inside an item). Whether that shows is not checked. **Open**.
+- `labs.css` uses `.lab-split` for two different things: the tokenizer's list of letters (`ul.lab-split`) and the
+  threshold lab's layout box (`div.lab-split`). Every tokenizer rule leaks into the threshold lab: the base rule
+  `.lab-split { display: flex; flex-wrap: wrap; list-style: none }` lays out the threshold's `div.lab-split`;
+  `.lab-split li` puts a 4 px top bar on each item of its `ul.lab-sums`; `.lab-split li > div` makes each readout a flex
+  column; `.lab-split li > div > span` draws a 1 px box around the label. Seen on the page at 390 and 1280 px:
+  'Precision', 'Recall' and 'Accuracy' each sit in a thin box under a thick bar, the percentage below. **Open**; the cure
+  is to rename one of the two classes (Task 17b).

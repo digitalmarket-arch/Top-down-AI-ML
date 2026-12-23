@@ -14,7 +14,7 @@ A Hinglish AI/ML course for one learner, and the website that carries it.
 The owner is a beginner with no coding background. Write to them in simple Hinglish (Devanagari sentences,
 technical terms in English), explain jargon, use Indian context (₹, GST) and be direct.
 
-Checks: `node tools/validate.mjs`, `node tools/validate-resources.mjs`, `node tests/srs.test.mjs`,
-`node tests/course.test.mjs` and `node --test tests/store.test.mjs` (the failures of these two are the known
-defects listed in the design document, section B14; tested fixes are the `validated-fixes` patch files next to
-it, applied in Task 2 of the build plan).
+Checks: `npm run check` (content and resources), `npm test` (every unit test; all pass since Task 2 of the build plan
+fixed the defects of the design document, section B14), `node tools/check-ids.mjs` (no published id may disappear) and
+`node tests/smoke/run.cjs` (the site in a headless browser; `--only <names>` for some flows). The code itself is
+described in `docs/superpowers/specs/2026-12-23-site-code-reference.md`.
