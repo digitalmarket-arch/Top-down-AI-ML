@@ -8,6 +8,7 @@ import { inline } from '../md.js';
 const RATE = [[1, 'फिर से'], [2, 'मुश्किल'], [3, 'ठीक'], [4, 'आसान']];
 const SHORT_DAY = 10; // cards in one session on a short day, as Today promises
 const AHEAD = 7;      // days of coming rebuilds and quizzes that are listed
+const TWICE = 400;    // ms: a second press this soon belongs to a double click
 
 const onDay = (key) => `${relDay(key)}, ${fmtDate(key)} को`;
 const dueText = (key, today) => (key < today ? `${dayNum(today) - dayNum(key)} दिन से बाक़ी` : relDay(key, today));
@@ -79,6 +80,16 @@ export function review(el) {
   };
 
   // ---------- the card session ----------
+  // The next control is drawn where the pressed one was. Without this the second click of a double click on "जवाब
+  // दिखाइए" would rate the card "फिर से", unread and for good. Phones may report every tap as a first click, so the
+  // time counts as well. A click made with the keyboard has detail 0.
+  let pressed = -Infinity;
+  flash.addEventListener('click', (e) => {
+    if (!e.detail || !e.target.closest('a, button')) return;
+    const again = e.detail > 1 || e.timeStamp - pressed < TWICE;
+    pressed = e.timeStamp;
+    if (again) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   /** Draw the session area. After an action of the learner, `focus` goes to that part and the card is kept in view. */
   const show = (kids, focus) => {
     clear(flash).append(...kids.filter(Boolean));
@@ -129,10 +140,11 @@ export function review(el) {
 
   const drawEnd = (moved) => {
     const left = cardCounts().now;
-    const day = nextCardDay();
+    const day = left ? '' : nextCardDay(); // a later day would tell the learner to stay away from the cards that are left
     show([h('div', { class: 'card', id: 'rv-end', tabindex: '-1' },
       h('h2', { text: left ? 'यह session पूरा हुआ' : 'आज के cards पूरे हुए' }),
       h('p', { text: `आपने ${done} ${done === 1 ? 'card देखा' : 'cards देखे'}। ${missed ? `${missed} पर "फिर से" चुना।` : 'किसी पर "फिर से" नहीं चुना।'}` }),
+      left ? h('p', { text: left === 1 ? '1 card अभी बाक़ी है। आज न हो पाए तो कल यहीं मिलेगा।' : `${left} cards अभी बाक़ी हैं। आज न हो पाएँ तो कल यहीं मिलेंगे।` }) : null,
       day ? h('p', { text: `अगले cards ${onDay(day)} आएँगे।` }) : null,
       h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#today', text: 'आज के session पर लौटिए' }),
         left ? button('rv-more', left === 1 ? 'बचा हुआ 1 card भी कीजिए' : `बचे हुए ${left} cards भी कीजिए`, () => start(true), 'btn') : null))],
@@ -195,6 +207,17 @@ export function review(el) {
     else if (mode === 'end') drawEnd();
     else if ((mode === 'front' || mode === 'back') && !waiting(card)) nextCard(false);
   };
+  // The page can stay open for days, on a phone above all. A session that is under way goes on.
+  let drawnOn = dayKey();
+  const newDay = () => {
+    if (drawnOn === dayKey()) return;
+    drawnOn = dayKey();
+    drawCounts();
+    drawDues();
+    const held = flash.contains(document.activeElement);
+    if (mode === 'back') drawCard(held); // the intervals on the buttons count from today
+    else if (mode !== 'front' && mode !== 'again') start(held);
+  };
   const onKey = (e) => {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.scrim')) return;
     if (e.target.closest('input, textarea, select')) return;
@@ -211,6 +234,17 @@ export function review(el) {
     h('section', { class: 'sec' }, h('h2', { text: 'लौटने वाले rebuild और quiz' }), dues)));
   start();
   document.addEventListener('keydown', onKey);
+  document.addEventListener('visibilitychange', newDay);
+  window.addEventListener('focus', newDay);
+  const clock = setInterval(newDay, 60000); // a screen that only went dark sends neither event when it wakes
   const off = bus.on('data', onData);
-  return () => { off(); document.removeEventListener('keydown', onKey); run++; mode = 'left'; };
+  return () => {
+    off();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('visibilitychange', newDay);
+    window.removeEventListener('focus', newDay);
+    clearInterval(clock);
+    run++;
+    mode = 'left';
+  };
 }
