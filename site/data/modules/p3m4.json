@@ -1,0 +1,733 @@
+{
+ "id": "p3m4",
+ "phase": "p3",
+ "title": "PyTorch की नींव: tensors, autograd, training loop",
+ "tagline": "वही network तीसरी बार, अब PyTorch में, और numbers से सबूत कि गणित वही है।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p3m3"
+ ],
+ "outcomes": [
+  "खाली notebook से पूरा PyTorch script लिख सकेंगे: float32 tensors, `TensorDataset` और `DataLoader`, `nn.Module` वाली class, loss, optimizer, पाँच क़दमों वाला training loop, परख और model को file में सहेजना।",
+  "अपने NumPy network के शुरुआती weights PyTorch model में भरकर दिखा सकेंगे कि पहला loss, एक weight का gradient और एक क़दम के बाद के weights दोनों तरफ़ एक हैं, और `(784, 64)` बनाम `(64, 784)` का फ़र्क़ समझा सकेंगे।",
+  "Training loop के पाँच क़दम (forward, loss, zero_grad, backward, step) बिना सोचे क्रम से लिख सकेंगे, और हर क़दम छूटने पर क्या होता है, यह अपने नापे हुए numbers से बता सकेंगे।",
+  "अपनी files के लिए `Dataset` class लिखकर Devanagari अंकों पर वही training चला सकेंगे, और model व data को `.to(device)` से GPU पर भेज सकेंगे।",
+  "Shape, dtype, label और device वाले errors की आख़िरी line पढ़कर बता सकेंगे कि कौन-सी दो चीज़ें मेल नहीं खा रहीं।"
+ ],
+ "why": "p3m1 में आपने network NumPy से लिखा, p3m2 में उसके gradients हाथ से निकाले, और p3m3 में ऐसा engine बनाया जो gradient खुद निकालता है, पर एक-एक number पर और धीरे। PyTorch वही engine है, पूरी tables पर और तेज़। इस module में आप वही network तीसरी बार बनाएँगे और numbers मिलाकर देखेंगे कि अंदर कोई नया गणित नहीं है। आगे का हर project (CNN, ResNet, आपका अपना GPT) इसी training loop पर चलेगा, इसलिए उसे यहीं रटने की हद तक पक्का करना है।",
+ "project": {
+  "name": "अंक पढ़ने वाला network, तीसरी बार: अब PyTorch में",
+  "brief": "पहले एक तैयार PyTorch notebook चलाइए जो p3m1 वाले Digit Recognizer पर एक-दो मिनट में 90% के पार पहुँचती है। फिर उसे खोलिए: tensor, autograd, `nn.Module`, loss, optimizer, `DataLoader`। बीच में असली जाँच: अपने NumPy network के शुरुआती weights PyTorch model में भरकर पहला loss, एक weight का gradient और एक क़दम, तीनों दोनों तरफ़ मिलाइए। आख़िर में अपनी `Dataset` class से Devanagari अंक, GPU पर एक दौड़, और सीखा हुआ model file में सहेजकर वापस लाना।",
+  "deliverable": "Kaggle notebooks: `p3m4-pytorch` (पूरा script और प्रयोगों की tables), `p3m4-ek-hi` (NumPy बनाम PyTorch: loss, gradient और एक क़दम का मिलान, एक text cell में निष्कर्ष), `p3m4-devanagari` (अपनी `Dataset` class के साथ) और `p3m4-khali` (खाली notebook से लिखा script); साथ में काग़ज़ पर training loop के पाँच क़दम और हर एक के छूटने का नतीजा।",
+  "dataset": "Kaggle की `Digit Recognizer` competition का `train.csv` (p3m1 वाला: 42,000 अंक, 28 x 28), और [Devanagari dataset](res:devanagari-dataset) के अंकों वाले 10 folders (p3m1 वाली copy; CC BY 4.0)।",
+  "compute": "ज़्यादातर काम CPU पर (Accelerator `None`): यह network इतना छोटा है कि data पढ़ने के बाद 5 चक्कर की training आम तौर पर एक मिनट के अंदर हो जाती है। GPU सिर्फ़ एक step में, यह देखने के लिए कि वह कैसे चालू होता है और इतने छोटे network पर कितना फ़र्क़ डालता है।",
+  "stretch": "Digit Recognizer के `test.csv` पर PyTorch model के जवाब निकालकर submit कीजिए (p3m1 का stretch, अब PyTorch से), या hidden layer में 64 की जगह 128 रखकर validation accuracy और समय, दोनों का फ़र्क़ नापिए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "तैयार notebook: वही network, PyTorch में, एक-दो मिनट की training",
+     "minutes": 40,
+     "detail": "p3m1 में जो network आपने NumPy से लिखा था, आज वही PyTorch में चलेगा। PyTorch वह library है जो fastai के नीचे सारा हिसाब करती थी (p1m1)। p1m6 में आपने उसके कुछ टुकड़े छुए थे; आज पूरा network उसी में।\n\nKaggle पर नई notebook बनाइए, नाम `p3m4-pytorch`, Accelerator `None`। **Add Input** से `Digit Recognizer` जोड़िए, जैसे p3m1 में। PyTorch Kaggle और Colab में पहले से लगा होता है, install नहीं करना।\n\nनीचे की चार cells p3m1 वाले अपवाद की तरह **आज copy कर सकते हैं**: इनकी हर line इस module में खुलेगी, और s19 और s21 में आप इन्हें खुद लिखेंगे। Cell 1 p3m1 वाली data cell ही है, ऊपर दो imports ज़्यादा।\n\n```python\n# cell 1: data\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nimport torch\nfrom torch import nn\n\npath = next(Path('/kaggle/input').rglob('train.csv'))\ndata = pd.read_csv(path)\nX_all = data.drop(columns='label').to_numpy() / 255\ny_all = data['label'].to_numpy()\nX_train, y_train = X_all[:40000], y_all[:40000]\nX_valid, y_valid = X_all[40000:], y_all[40000:]\nprint(torch.__version__, np.__version__)\nprint(X_train.shape, X_valid.shape)\n```\n\n```python\n# cell 2: tensors और DataLoader\nfrom torch.utils.data import TensorDataset, DataLoader\n\nXt = torch.tensor(X_train, dtype=torch.float32)\nyt = torch.tensor(y_train)\nXv = torch.tensor(X_valid, dtype=torch.float32)\nyv = torch.tensor(y_valid)\ntrain_dl = DataLoader(TensorDataset(Xt, yt), batch_size=100, shuffle=True)\n```\n\n```python\n# cell 3: model, loss और optimizer\nclass Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layer1 = nn.Linear(784, 64)\n        self.layer2 = nn.Linear(64, 10)\n\n    def forward(self, x):\n        return self.layer2(torch.relu(self.layer1(x)))\n\ntorch.manual_seed(42)\nmodel = Net()\nloss_fn = nn.CrossEntropyLoss()\nopt = torch.optim.SGD(model.parameters(), lr=0.1)\n\nwith torch.no_grad():\n    print(loss_fn(model(Xv), yv).item())\n```\n\nCell 3 की आख़िरी दो lines training से पहले का loss छापती हैं: p3m1 s9 वाली पहली जाँच। (`torch.no_grad()` का मतलब s18 में खुलेगा; अभी इतना कि यह सिर्फ़ जाँच है, सीखना नहीं।) Cell 3 चलाने से पहले लिखिए कि यह number लगभग कितना होना चाहिए।\n\n```python\n# cell 4: training\nfor epoch in range(5):\n    for xb, yb in train_dl:\n        out = model(xb)              # 1. forward\n        loss = loss_fn(out, yb)      # 2. loss\n        opt.zero_grad()              # 3. पुराने gradients साफ़\n        loss.backward()              # 4. नए gradients\n        opt.step()                   # 5. एक क़दम\n    with torch.no_grad():\n        out = model(Xv)\n        acc = (out.argmax(dim=1) == yv).float().mean().item()\n        print(epoch + 1, round(loss_fn(out, yv).item(), 3), round(acc, 3))\n```\n\nCell 4 चलाने से पहले दो अंदाज़े लिखिए: पहले चक्कर के बाद accuracy कितनी होगी, और 5 चक्कर बाद आपके p3m1 वाले cell 6 के नतीजे से कम, बराबर या ज़्यादा? हर line में तीन numbers आएँगे: चक्कर, परखने वाली 2,000 तस्वीरों पर loss, और उनमें से कितना हिस्सा सही।\n\nहो गया जब: cell 3 का loss 2.3 के आसपास हो, cell 4 की पाँचों lines छपें, पहले चक्कर के बाद accuracy लगभग 0.9 और पाँचवें के बाद 0.93 से 0.95 के बीच हो, और आपके दोनों अंदाज़े बगल में लिखे हों।",
+     "tip": "Cell 4 दोबारा चलाने पर training वहीं से **आगे** बढ़ती है, p3m1 की तरह; शुरू से चलानी हो तो पहले cell 3 चलाइए। `StopIteration`: data नहीं जुड़ा। `mat1 and mat2 must have the same dtype`: cell 2 में `dtype=torch.float32` छूटा है (यही error s4 में जान-बूझकर आएगा)। `torch.manual_seed(42)` की वजह से एक ही session में बार-बार चलाने पर numbers वही आते हैं; दूसरे computer या version पर आख़िरी अंक थोड़े अलग हो सकते हैं।"
+    },
+    {
+     "id": "s2",
+     "type": "predict",
+     "title": "अंदर झाँकिए: weights की shapes, गिनती और एक तस्वीर",
+     "minutes": 35,
+     "detail": "`p3m4-pytorch` खोलिए। नया session हो तो cells 1 से 4 क्रम से चलाइए; आगे हर step में 'cells 1 से 4' का मतलब यही रहेगा।\n\n**1. ढाँचा.** नई cell में `print(model)` चलाइए। दो lines में `in_features` और `out_features` दिखेंगे: हर layer कितने numbers लेती है और कितने देती है।\n\n**2. Shapes, पहले काग़ज़ पर.** p3m1 में `W1` की shape `(784, 64)` थी, `b1` की `(64,)`, `W2` की `(64, 10)`, `b2` की `(10,)`। PyTorch में इन्हीं के नाम `layer1.weight`, `layer1.bias`, `layer2.weight`, `layer2.bias` हैं। चारों की shape का अंदाज़ा लिखिए, फिर:\n\n```python\nfor name, p in model.named_parameters():\n    print(name, tuple(p.shape))\n```\n\nचलाने के बाद आगे पढ़िए। `layer1.weight` की shape `(64, 784)` है, `(784, 64)` नहीं। PyTorch हर neuron के weights को एक **row** में रखता है, ठीक वैसे जैसे p1m6 में `W[j]` था; p3m1 में neuron `j` के weights `W1[:, j]`, यानी एक column थे। तो `layer1.weight` आपके `W1` का पलटा रूप है, `W1.T`। हिसाब फिर भी वही रहता है, क्योंकि `nn.Linear` अंदर `x @ weight.T + bias` करता है। s7 में यह बात numbers से पक्की होगी।\n\n**3. गिनती.** p1m6 वाली line से:\n\n```python\nprint(sum(p.numel() for p in model.parameters()))\n```\n\nचलाने से पहले p3m1 s11 में निकाली अपनी गिनती लिखिए।\n\n**4. एक तस्वीर.**\n\n```python\nwith torch.no_grad():\n    scores = model(Xv[:1])\np = torch.softmax(scores, dim=1)\nprint(scores)\nprint(p, p.sum())\nprint('जवाब', p.argmax().item(), '| असल में', y_valid[0])\n```\n\n`model(...)` दस कच्चे scores देता है, यानी p3m1 का `Z2`; probabilities बनाने वाला softmax model के **अंदर नहीं** है। क्यों नहीं, यह s10 में नापेंगे। `dim=1` वही है जो NumPy में `axis=1` था, और `.item()` एक number वाले tensor से आम Python number निकालता है; दोनों p1m6 में मिले थे।\n\n**5. ग़लतियाँ गिनिए.**\n\n```python\nwith torch.no_grad():\n    pred = model(Xv).argmax(dim=1)\nprint(len(yv), 'में से', (pred != yv).sum().item(), 'ग़लत')\n```\n\np3m1 s12 के आख़िर में आपने NumPy network की ग़लतियाँ गिनी थीं। दोनों गिनतियाँ साथ लिखिए। बिल्कुल बराबर होने की उम्मीद मत कीजिए: शुरुआती weights और batches का क्रम अलग है।\n\nहो गया जब: चारों shapes आपके अंदाज़ों के बगल में हों, `layer1.weight` के पलटे होने का कारण एक वाक्य में लिखा हो, parameters की गिनती p3m1 वाली से मिले, और ग़लतियों की दोनों गिनतियाँ साथ लिखी हों।",
+     "tip": "`print` में `y_valid[0]` बस `7` जैसा number छपता है; पर cell की आख़िरी line में उसे अकेला लिखें तो `np.int64(7)` जैसा दिखता है, क्योंकि वह NumPy का `int64` number है। दोनों का मतलब एक ही है। Probabilities में `1.7065e-07` जैसा लिखा दिखे तो `e-07` का मतलब है 10⁻⁷ से गुणा, यानी एक करोड़ से भाग: 0.00000017, लगभग शून्य। `scores` के साथ `grad_fn` न छपे तो ठीक है: `torch.no_grad()` के अंदर PyTorch हिसाब का रिकॉर्ड नहीं रखता। `NameError: model` का मतलब है कि इस session में cell 3 नहीं चली।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s3",
+     "type": "watch",
+     "title": "CampusX: tensors, Hinglish में",
+     "minutes": 30,
+     "detail": "PyTorch की Hinglish रीढ़ CampusX (Nitish Singh) की PyTorch playlist है। Playlist खोलिए और tensors वाला video चुनिए; वह शुरुआत में, introduction वाले video के बाद है।\n\nVideo लंबा हो सकता है। आज 30 मिनट: tensor बनाने के तरीके, dtype, shape, गणित के operations, और NumPy array से tensor और वापस। GPU वाला हिस्सा आए तो सिर्फ़ देखिए; उस पर काम s16 में होगा। जो हिस्सा p1m4 वाले NumPy जैसा लगे, उसे 1.25x पर चलाइए।\n\nदेखते समय तीन सवालों के जवाब लिखिए:\n\n1. Tensor बनाने के कौन-से तीन तरीके दिखे, और हर एक से बने tensor की dtype क्या थी?\n2. dtype बदलनी हो तो कैसे बदलते हैं?\n3. NumPy array से tensor कैसे बनता है, और tensor से NumPy array कैसे?\n\nCode type मत कीजिए; अगले step में अपने हाथ से करेंगे।\n\nहो गया जब: तीनों जवाब डायरी में हों। किसी सवाल का जवाब video के इन 30 मिनटों में न मिले, तो [Learn the Basics](res:pytorch-tutorials) का 'Tensors' page खोलकर वही हिस्सा पढ़िए (अंग्रेज़ी में) और वहाँ से लिखिए।",
+     "res": "campusx-pytorch",
+     "part": "Tensors वाला video: tensor बनाने के तरीके, dtype, shape, गणित के operations, और NumPy array से आना-जाना",
+     "tip": "YouTube पर playlist का नाम अलग दिख सकता है (जैसे 'Practical Deep Learning using PyTorch'); CampusX के channel की playlists में PyTorch वाली ढूँढिए। Videos की numbering बदल सकती है, इसलिए title में 'Tensor' शब्द देखिए।"
+    },
+    {
+     "id": "s4",
+     "type": "practice",
+     "title": "Tensor: NumPy array, जो अपना device और हिसाब का रिकॉर्ड जानता है",
+     "minutes": 45,
+     "detail": "नई Kaggle notebook `p3m4-tensor`, Accelerator `None`, कोई data नहीं। हर block चलाने से पहले उसका output काग़ज़ पर लिखिए।\n\n**1. NumPy जैसा (10 मिनट).**\n\n```python\nimport numpy as np\nimport torch\nfrom torch import nn\n\na = np.array([[1, 2, 3], [4, 5, 6]])\nt = torch.tensor(a)\nprint(t)\nprint(t.shape, t.dtype, t.device)\nprint(t.sum(dim=1), a.sum(axis=1))\nprint(t @ t.T)\n```\n\n`shape`, `@`, `.T` और broadcasting, सब p1m4 और p3m1 जैसे हैं। नया है `t.device`: tensor जानता है कि वह किस memory में रखा है, `cpu` में या GPU (`cuda`) में।\n\n**2. एक फ़र्क़ जिस पर हाथ अटकता है: `max` (5 मिनट).**\n\n```python\nm = torch.tensor([[1, 5, 3], [4, 2, 6]])\nprint(m.max(dim=1))\nprint(m.argmax(dim=1))\n```\n\nNumPy का `max(axis=1)` सिर्फ़ सबसे बड़े numbers देता था। PyTorch का `max(dim=1)` दो चीज़ें देता है: `values` और `indices`। सिर्फ़ जगह चाहिए तो `argmax`।\n\n**3. dtype: float64 बनाम float32 (15 मिनट).** पहले अंदाज़ा, फिर:\n\n```python\nprint(torch.tensor(np.array([0.5, 0.25])).dtype)\nprint(torch.tensor([0.5, 0.25]).dtype)\n```\n\nNumPy दशमलव वाले numbers आम तौर पर `float64` में रखता है (हर number 8 bytes), और PyTorch Python के दशमलव numbers से बने tensors को `float32` में (4 bytes)। p1m6 में आपने parameters की गिनती को 4 से गुणा करके bytes निकाले थे: वह 4 यही है। आधी memory और GPU पर कहीं तेज़ हिसाब; बदले में सटीकता लगभग 7 अंकों तक, 16 की जगह। NumPy array से बना tensor NumPy की dtype साथ लाता है।\n\nअब जान-बूझकर टकराइए। पहले लिखिए: चलेगा या error?\n\n```python\nlayer = nn.Linear(3, 2)\nx = torch.tensor(np.array([[1.0, 2.0, 3.0]]))\nprint(layer(x))\n```\n\nError की **आख़िरी line** पढ़िए। उसमें `dtype` शब्द और दो नाम होंगे, `Double` (float64) और `Float` (float32): एक आपके `x` का है, दूसरा layer के weights का। ठीक कीजिए: `torch.tensor(..., dtype=torch.float32)`। `p3m4-pytorch` की cell 2 में `Xt` इसी तरह बना था।\n\n**4. वापस NumPy और Python में (5 मिनट).**\n\n```python\ns = torch.tensor([1.5, 2.5])\nprint(s.numpy(), s.tolist(), s.sum().item())\n```\n\n**5. हिसाब का रिकॉर्ड रखने वाला tensor (10 मिनट).**\n\n```python\nw = torch.ones(3, requires_grad=True)\ntotal = (w * 2).sum()\nprint(w)\nprint(total)\n```\n\n`grad` यानी **gradient** (p2m4 और p3m2 वाला, हिंदी में ढलान: यह number थोड़ा बढ़े तो loss कितना बदलेगा)। PyTorch के कई नामों में यही शब्द छिपा है: `requires_grad`, `grad_fn`, और आगे आने वाले `.grad` और `zero_grad`। `requires_grad=True` का मतलब: इस tensor का gradient चाहिए, इसलिए इस पर जो भी हिसाब हो, उसका रिकॉर्ड रखा जाए। `total` के साथ छपा `grad_fn=<SumBackward0>` वही रिकॉर्ड है: 'मैं एक sum से बना हूँ'। p3m3 के `Value` में यह काम `_prev` और `_op` करते थे। अगले दो steps इसी पर हैं।\n\nआख़िर में Concepts में [[Tensor]] पढ़िए।\n\nहो गया जब: पाँचों blocks के अंदाज़े और असली output साथ लिखे हों, dtype वाला error ठीक करके चला हो, और एक वाक्य में लिखा हो कि tensor में NumPy array से ज़्यादा क्या है।",
+     "tip": "`tensor([ 6, 15])` और `[ 6 15]` में commas और ख़ाली जगहें सिर्फ़ छापने का ढंग हैं। Error का शब्द-ब-शब्द रूप PyTorch के version के साथ बदलता है; आख़िरी line में `dtype` और दोनों नाम ढूँढिए।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "CampusX: autograd, यानी gradient अपने-आप",
+     "minutes": 30,
+     "detail": "p3m3 में आपने `Value` class लिखी थी जो एक-एक number का gradient निकालती थी। PyTorch का autograd यही काम पूरे tensors पर करता है। CampusX की playlist में autograd वाला video खोलिए; वह tensors वाले के बाद आता है।\n\nVideo 30 मिनट से काफ़ी लंबा है। आज 30 मिनट, दो टुकड़ों में, p3m3 के नाम मन में रखकर। पहला टुकड़ा: शुरू से तब तक, जब तक `requires_grad=True`, `backward()` और `.grad` वाला code चलता न दिख जाए। दूसरा टुकड़ा: video का आख़िरी हिस्सा, जहाँ gradients साफ़ करना और `torch.no_grad()` आता है (progress bar को आख़िर की तरफ़ खिसकाकर वह जगह ढूँढिए)। बीच का हिस्सा किसी और दिन। देखते समय: video में जो derivative हाथ से निकलता है, वह आपके `_backward` का काम है, और PyTorch का `backward()` वही है जो आपके `Value` में था।\n\nतीन सवाल:\n\n1. PyTorch को कैसे बताते हैं कि किस tensor का gradient चाहिए?\n2. `backward()` के बाद gradient कहाँ मिलता है, और `backward()` किस तरह के output पर सीधे बुलाया जा सकता है?\n3. बिना साफ़ किए दोबारा `backward()` करने पर gradient का क्या होता है, और उसे साफ़ कैसे करते हैं?\n\nहो गया जब: तीनों जवाब डायरी में हों, और हर एक के आगे p3m3 के `Value` की वह चीज़ लिखी हो जो वही काम करती थी। कोई जवाब इन दो टुकड़ों में न मिले, तो [Learn the Basics](res:pytorch-tutorials) का 'Automatic Differentiation with torch.autograd' page देखिए।",
+     "res": "campusx-pytorch",
+     "part": "Autograd वाला video (title में 'Autograd'), दो टुकड़े: शुरू का हिस्सा (`requires_grad`, `backward()`, `.grad`) और आख़िरी हिस्सा (gradients का जुड़ते जाना, उन्हें साफ़ करना, और `torch.no_grad()`)",
+     "tip": "हाथ से derivative वाला हिस्सा p3m2 जैसा लगे तो 1.25x पर चलाइए। बीच का हिस्सा (हाथ से derivatives के और examples) किसी और दिन देखिए; अगले step के लिए ये तीन सवाल काफ़ी हैं।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "Autograd को हाथ के हिसाब से मिलाइए",
+     "minutes": 40,
+     "detail": "`p3m4-tensor` खोलिए (नया session हो तो पहले imports वाली cell चलाइए)।\n\n**1. p3m3 का neuron, अब tensors में (15 मिनट).** Karpathy वाला neuron: `x1 = 2`, `x2 = 0`, `w1 = -3`, `w2 = 1`, `b = 6.8813735870195432`, और आख़िर में tanh। p3m3 में हर number एक `Value` था; यहाँ दोनों `x` एक tensor में हैं, दोनों `w` एक में। चलाने से पहले p3m3 की अपनी notebook से लिखिए कि `w1`, `w2` और `b` के gradients कितने निकले थे।\n\n```python\nx = torch.tensor([2.0, 0.0])\nw = torch.tensor([-3.0, 1.0], requires_grad=True)\nb = torch.tensor(6.8813735870195432, requires_grad=True)\no = torch.tanh((x * w).sum() + b)\no.backward()\nprint(o.item(), w.grad, b.grad, x.grad)\n```\n\n`x.grad` `None` क्यों है? (`x` बनाते समय क्या नहीं लिखा?)\n\nअब नई cell में, `w` और `b` दोबारा बनाए **बिना**, वही हिसाब फिर से। पहले अंदाज़ा लिखिए कि `w.grad` क्या छपेगा:\n\n```python\no = torch.tanh((x * w).sum() + b)\no.backward()\nprint(w.grad, b.grad)\n```\n\nचलाने के बाद पढ़िए: PyTorch नया gradient पुराने में **जोड़ता** है, ठीक p3m3 के `+=` की तरह। साफ़ करने के लिए `w.grad = None` और `b.grad = None`। पूरे network पर यही बात s11 में नापेंगे।\n\n**2. सीधी line, हाथ से और autograd से (20 मिनट).** p2m4 वाला हिसाब। तीन points: `x` = 1, 2, 3 और `y` = 2, 4, 5। शुरुआत `w = 1`, `b = 0`। Loss = mean squared error, यानी (अंदाज़ा − सच)² का औसत।\n\nकाग़ज़ पर निकालिए: (क) loss, (ख) $w$ का gradient $\\frac{2}{n}\\sum (\\hat y - y)\\,x$, (ग) $b$ का gradient $\\frac{2}{n}\\sum (\\hat y - y)$। फिर:\n\n```python\nx = torch.tensor([1.0, 2.0, 3.0])\ny = torch.tensor([2.0, 4.0, 5.0])\nw = torch.tensor(1.0, requires_grad=True)\nb = torch.tensor(0.0, requires_grad=True)\nloss = ((w * x + b - y) ** 2).mean()\nloss.backward()\nprint(loss.item(), w.grad.item(), b.grad.item())\n```\n\nअब learning rate 0.1 से एक क़दम। पहले बिना किसी सावधानी के, नई cell में:\n\n```python\nw -= 0.1 * w.grad\n```\n\nError की आख़िरी line में `leaf Variable` और `in-place` जैसे शब्द होंगे। मतलब: जिस tensor का रिकॉर्ड रखा जा रहा है उसे सीधे बदलना मना है, क्योंकि यह बदलाव भी रिकॉर्ड में चढ़ जाता। Weights बदलना सीखने वाले हिसाब का हिस्सा नहीं है, इसलिए उसे रिकॉर्ड बंद करके कीजिए:\n\n```python\nwith torch.no_grad():\n    w -= 0.1 * w.grad\n    b -= 0.1 * b.grad\nprint(w.item(), b.item(), ((w * x + b - y) ** 2).mean().item())\n```\n\nनया `w`, नया `b` और नया loss पहले काग़ज़ पर निकालिए, फिर मिलाइए। p1m6 s9 में यही `with torch.no_grad():` और `-=` आपने बिना पूरा समझे लिखा था।\n\nहो गया जब: neuron के तीनों gradients p3m3 वाले से मिलें, दूसरी बार वाले gradient का कारण लिखा हो, और line वाला loss, दोनों gradients और एक क़दम के बाद का loss काग़ज़ से तीन दशमलव तक मिलें।",
+     "tip": "PyTorch के numbers आख़िरी अंकों में थोड़े अलग दिखें, जैसे `-7.333333492279053`, तो वह float32 की गोलाई है (s4)। `grad can be implicitly created only for scalar outputs` का मतलब है कि `backward()` किसी एक number पर नहीं, पूरी सूची पर बुलाया गया: पहले `.mean()` या `.sum()` लगाइए।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "एक ही network? NumPy के weights भरकर पहला loss मिलाइए",
+     "minutes": 45,
+     "detail": "यह इस module का सबसे ज़रूरी step है। दावा: PyTorch कोई नया गणित नहीं है; वह वही करता है जो आपने p3m1 और p3m2 में हाथ से लिखा। आज और अगले step में यह दावा numbers से जाँचेंगे।\n\nनई notebook `p3m4-ek-hi`, Accelerator `None`, `Digit Recognizer` जोड़िए। इसमें यह सब copy कीजिए, इसी क्रम में:\n\n1. `p3m4-pytorch` की cell 1 (data)।\n2. `p3m2-digits` की cells 2, 3 और 4: शुरुआती `W1`, `b1`, `W2`, `b2`; `forward`, `loss` और `accuracy`; और p3m2 में याद से लिखा आपका अपना `backward`।\n3. `p3m4-pytorch` की cell 3 में से **सिर्फ़** `class Net` वाला हिस्सा।\n\nसब चलाइए। **ध्यान:** इस notebook में `loss` आपका NumPy वाला function है। PyTorch के loss को यहाँ `loss` नाम मत दीजिए (p3m1 का `loss = loss(P, y)` वाला जाल)।\n\n**1. Weights भरना.** पहले अंदाज़ा: `model.layer1.weight` में सीधा `W1` डालेंगे तो क्या होगा?\n\n```python\nmodel = Net()\nwith torch.no_grad():\n    model.layer1.weight.copy_(torch.tensor(W1))\n```\n\nError की आख़िरी line में 784 और 64 दिखेंगे, साथ में `dimension 1` जैसे शब्द। लिखिए कि कौन-सा number `W1` की किस दिशा से आया और कौन-सा `layer1.weight` की किस दिशा से। इशारा: दिशाओं की गिनती 0 से होती है (`dim=1` की तरह), तो dimension 1 यानी दोनों tables के columns। `layer1.weight` के columns कितने हैं (s2), और `W1` के कितने? उसी से तय कीजिए कि 784 किसका है और 64 किसका। फिर s2 याद करके इस cell को ऐसा कीजिए और चलाइए:\n\n```python\nmodel = Net()\nwith torch.no_grad():\n    model.layer1.weight.copy_(torch.tensor(W1.T))\n    model.layer1.bias.copy_(torch.tensor(b1))\n    model.layer2.weight.copy_(torch.tensor(W2.T))\n    model.layer2.bias.copy_(torch.tensor(b2))\n```\n\n`copy_` एक tensor के numbers दूसरे में भर देता है। नाम के आख़िर का `_` PyTorch में बताता है कि बदलाव उसी tensor के अंदर होगा। `W1` float64 है और layer float32, इसलिए copy होते समय numbers float32 में ढल जाते हैं।\n\n**2. पहला loss, दोनों तरफ़.** चलाने से पहले लिखिए: दोनों numbers कितने दशमलव तक मिलेंगे?\n\n```python\nXv = torch.tensor(X_valid, dtype=torch.float32)\nyv = torch.tensor(y_valid)\nloss_fn = nn.CrossEntropyLoss()\n\nprint(loss(forward(X_valid)[3], y_valid))\nwith torch.no_grad():\n    print(loss_fn(model(Xv), yv).item())\n    scores = model(Xv).numpy()\nprint(np.abs(forward(X_valid)[2] - scores).max())\n```\n\nपहली दो lines: 2,000 तस्वीरों पर शुरुआती loss, एक NumPy से, एक PyTorch से। तीसरी: दोनों के कच्चे scores (`Z2` और `model(Xv)`) में सबसे बड़ा फ़र्क़।\n\nचलाने के बाद पढ़िए: losses कम से कम पाँच दशमलव तक मिलेंगे, और scores का सबसे बड़ा फ़र्क़ `2e-07` जैसा कुछ होगा, यानी 0.0000002 के आसपास, दस लाख में एक से भी छोटा। उसके आगे का फ़र्क़ float32 की गोलाई है (s4), गणित का नहीं; अगले step का tip इसे साबित करता है।\n\n**3. `nn.Linear` अंदर क्या करता है.**\n\n```python\nwith torch.no_grad():\n    a = model.layer1(Xv[:5])\n    b = Xv[:5] @ model.layer1.weight.T + model.layer1.bias\nprint(a.shape, torch.allclose(a, b))\n```\n\n`torch.allclose` वही पूछता है जो p3m1 में `np.allclose` पूछता था।\n\nहो गया जब: `.T` के बिना वाले error के दोनों numbers का स्रोत लिखा हो, दोनों losses कम से कम पाँच दशमलव तक मिलें, scores का फ़र्क़ 0.0001 से बहुत छोटा हो, और आख़िरी line `True` छापे।",
+     "tip": "Losses साफ़ अलग हों (जैसे 2.30 और 2.28), तो शायद weights भरने वाली cell चली ही नहीं और model अपने random weights पर है: उसे फिर चलाइए। `NameError: W1` का मतलब है कि `p3m2-digits` से लाई cell 2 इस notebook में नहीं चली। `Can't call numpy() on Tensor that requires grad` आए तो `.numpy()` वाली line `with torch.no_grad():` के अंदर नहीं है।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "एक weight का gradient, और एक क़दम: दोनों तरफ़ वही",
+     "minutes": 40,
+     "detail": "`p3m4-ek-hi` खोलिए। नया session हो तो ऊपर से s7 के हिस्सा 2 वाली cell (दोनों losses वाली) तक सब क्रम से फिर चलाइए: `loss_fn`, `Xv` और `yv` उसी cell में बनते हैं, और नीचे सबसे पहले `loss_fn` ही चाहिए।\n\n**1. Gradient (20 मिनट).** Training की पहली 100 तस्वीरों पर दोनों तरफ़ से gradients:\n\n```python\nXb, yb = X_train[:100], y_train[:100]\nZ1, A1, Z2, P = forward(Xb)\ndW1, db1, dW2, db2 = backward(Xb, yb, Z1, A1, P)\n\nout = model(torch.tensor(Xb, dtype=torch.float32))\nloss_fn(out, torch.tensor(yb)).backward()\ng = model.layer1.weight.grad\n```\n\nचलाने से पहले लिखिए: `g` की shape क्या होगी? और `dW1[300, 5]` (pixel 300 से hidden neuron 5 तक वाले weight का gradient) `g` में किस जगह मिलेगा? फिर नई cell में:\n\n```python\nprint(g.shape, dW1.shape)\nprint(dW1[300, 5], g[5, 300].item())\nprint(dW1[0, 5], g[5, 0].item())\nprint(np.abs(dW1 - g.T.numpy()).max())\n```\n\nदूसरी line: एक ही weight का gradient, एक बार आपके `backward` से, एक बार PyTorch के `backward()` से। p3m2 में आपने अपने `backward` को 'weight हिलाकर नापने' से परखा था ([[Gradient checking]]); यह उसी gradient तक पहुँचने का तीसरा, अलग रास्ता है। तीसरी: pixel 0 वाले weight का gradient दोनों तरफ़ 0 क्यों है? (p3m1 s15 के कोनों वाले weights याद कीजिए।) चौथी: पूरी table में सबसे बड़ा फ़र्क़।\n\nबाक़ी तीन की जाँच आप लिखिए: `dW2`, `db1` और `db2` को PyTorch के gradients (`model.layer2.weight.grad`, `model.layer1.bias.grad`, `model.layer2.bias.grad`) से `np.allclose(..., atol=1e-6)` से मिलाइए। किसमें `.T` चाहिए और किसमें नहीं, shapes देखकर तय कीजिए।\n\n**2. एक जाल, जान-बूझकर (5 मिनट).** Gradient वाली cell **दोबारा** चलाइए, फिर print वाली cell। पहले अंदाज़ा: `dW1[300, 5]` और `g[5, 300]` अब भी मिलेंगे? न मिलें तो कारण s6 में है। फिर नई cell में `model.zero_grad()` चलाइए (हर parameter की `.grad` साफ़) और gradient वाली cell एक बार चलाइए, ताकि gradient फिर एक ही बार वाला रहे।\n\n**3. एक क़दम (10 मिनट).** p3m1 का `W1 - lr * dW1`, और वही PyTorch में:\n\n```python\nlr = 0.1\nW1_new = W1 - lr * dW1\nwith torch.no_grad():\n    for p in model.parameters():\n        p -= lr * p.grad\nprint(np.abs(W1_new - model.layer1.weight.detach().numpy().T).max())\n```\n\n`.detach()` रिकॉर्ड से अलग की हुई copy देता है, जिसे `.numpy()` में बदला जा सकता है।\n\n**4. आपका सबूत (5 मिनट).** Notebook के आख़िर में एक text cell: 'PyTorch कोई नया गणित नहीं है, क्योंकि...', तीन वाक्यों में, अपने तीन मिलानों (loss, gradient, क़दम) के numbers के साथ। फिर Concepts में [[Autograd]] पढ़िए।\n\nहो गया जब: `dW1` वाला सबसे बड़ा फ़र्क़ 0.0001 से बहुत छोटा हो और बाक़ी तीनों जाँच `True` दें, दोबारा चलाने पर क्या हुआ और क्यों, यह लिखा हो, एक क़दम के बाद का फ़र्क़ 0.0001 से बहुत छोटा हो, और text cell में तीनों मिलान हों।",
+     "tip": "`NameError: name 'loss_fn' is not defined` (या `Xv`) का मतलब है कि s7 के हिस्सा 2 वाली cell इस session में नहीं चली: उसे चलाइए, फिर यहाँ से। बचा हुआ छोटा फ़र्क़ सच में float32 का है, यह देखना हो तो: s7 की weights भरने वाली cell में `model = Net()` को `model = Net().double()` कीजिए और वह cell चलाइए; फिर यहाँ gradient वाली cell में `dtype=torch.float32` की जगह `dtype=torch.float64` रखिए। `.double()` model के सारे weights float64 कर देता है, और फ़र्क़ `1e-17` जैसा, लगभग शून्य, रह जाता है। देखकर दोनों बदलाव वापस कीजिए।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "`nn.Module`: p3m3 वाली class, `parameters()` अपने-आप",
+     "minutes": 40,
+     "detail": "`p3m4-pytorch` खोलिए, cells 1 से 3 चलाइए (आज training की ज़रूरत नहीं)।\n\np3m3 में आपने `Neuron`, `Layer` और `MLP` classes लिखी थीं, और हर एक में `parameters()` खुद लिखा था, जो अंदर के सारे `Value` एक सूची में लौटाता था। `Net` में ऐसा कोई function नहीं लिखा, फिर भी cell 3 में `model.parameters()` चला। यह `nn.Module` से आता है: `class Net(nn.Module)` का मतलब है 'nn.Module में जो कुछ है, वह सब लो', जैसे p1m3 के `TinyModel` में था।\n\n**1. वह parameters कैसे ढूँढता है? (10 मिनट).** `__init__` में `self.layer1 = nn.Linear(...)` लिखते ही `nn.Module` उस हिस्से को दर्ज कर लेता है, और `parameters()` दर्ज हिस्सों के सारे weights और biases लौटाता है। अब ऐसा model जिसकी layers एक आम Python list में रखी हैं। पहले अंदाज़ा: `parameters()` कितने tensors देगा, और आख़िरी line चलेगी या नहीं?\n\n```python\nclass Broken(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layers = [nn.Linear(784, 64), nn.Linear(64, 10)]\n\n    def forward(self, x):\n        return self.layers[1](torch.relu(self.layers[0](x)))\n\nbroken = Broken()\nprint(len(list(broken.parameters())))\nprint(broken(Xv[:2]).shape)\ntorch.optim.SGD(broken.parameters(), lr=0.1)\n```\n\nचलाने के बाद पढ़िए: model जवाब तो देता है, पर `parameters()` आम list के अंदर नहीं झाँकता, और optimizer `empty parameter list` कहकर मना कर देता है। ऐसी जगह के लिए PyTorch में `nn.ModuleList` है। `self.layers = nn.ModuleList([...])` करके cell फिर चलाइए और गिनती देखिए।\n\n**2. वही network, एक line में (10 मिनट).**\n\n```python\nseq = nn.Sequential(nn.Linear(784, 64), nn.ReLU(), nn.Linear(64, 10))\nprint(seq)\nprint(sum(p.numel() for p in seq.parameters()))\n```\n\n`nn.Sequential` हिस्सों को क्रम से जोड़ देता है; रास्ता सीधा हो तो class लिखने की ज़रूरत नहीं। आगे CNN (p3m6) और GPT (Phase 4) में रास्ते सीधे नहीं रहेंगे, इसलिए class वाला तरीका ही रीढ़ है।\n\n**3. अपनी class, बिना देखे (15 मिनट).** नई cell में `Net2` लिखिए: वही दो layers, पर hidden layer में 64 की जगह 32 neurons, और ReLU `__init__` में एक हिस्से की तरह, `self.act = nn.ReLU()`, जिसे `forward` में `torch.relu` की जगह इस्तेमाल करें। पहले काग़ज़ पर parameters की गिनती और `Net2()(Xv[:3]).shape` का अंदाज़ा, फिर code से जाँच।\n\nआख़िर में Concepts में [[nn.Module]] पढ़िए।\n\nहो गया जब: `Broken` और `ModuleList` वाली दोनों गिनतियाँ आपके अंदाज़े के बगल में हों, `seq` की गिनती cell 3 वाले `Net` से मिले, और `Net2` की गिनती और output की shape काग़ज़ वाले अंदाज़े से मिलें।",
+     "res": "pytorch-tutorials",
+     "part": "वैकल्पिक: 'Build the Neural Network' page (अंग्रेज़ी में), जहाँ `nn.Module`, `nn.Linear` और `nn.Sequential` एक साथ दिखते हैं",
+     "tip": "`cannot assign module before Module.__init__() call` आए तो `super().__init__()` छूटा है या `self.layer...` के नीचे लिखा है: वह `__init__` की पहली line होनी चाहिए। `model.forward(x)` की जगह हमेशा `model(x)` लिखिए; PyTorch `forward` को खुद बुलाता है और साथ में अपने ज़रूरी काम भी करता है।"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "`nn.CrossEntropyLoss`: कच्चे scores; और softmax पहले लगा दिया तो?",
+     "minutes": 40,
+     "detail": "`p3m4-pytorch` खोलिए, cells 1 से 3 चलाइए।\n\n**1. यह वही p3m1 वाला loss है (10 मिनट).** 5 तस्वीरों पर, p3m1 के सूत्र से और PyTorch से:\n\n```python\nwith torch.no_grad():\n    out = model(Xv[:5])\n    P = torch.softmax(out, dim=1)\n    mine = -torch.log(P[torch.arange(5), yv[:5]]).mean()\n    theirs = loss_fn(out, yv[:5])\nprint(mine.item(), theirs.item())\n```\n\n`P[torch.arange(5), yv[:5]]` वही चाल है जो p3m1 की `loss` में थी: हर row से सही जवाब वाली probability। तो `nn.CrossEntropyLoss` एक साथ तीन काम करता है: softmax, सही वाली probability का −ln, और औसत। इसीलिए उसे **कच्चे scores** चाहिए, probabilities नहीं। p3m2 के M3 में आपने देखा था कि softmax और cross-entropy को एक साथ लेने पर gradient सबसे सीधा बनता है, `P` में से सही जगह पर 1 घटाओ, और बीच में कोई 0 या अनंत नहीं आता; PyTorch इसी वजह से दोनों को एक साथ करता है, p3m1 s8 वाली सावधानी के साथ (हर row का सबसे बड़ा score घटाकर)।\n\n**2. चुपचाप वाली ग़लती, नापकर (25 मिनट).** कई लोग model के आख़िर में softmax लगा देते हैं, 'ताकि output probabilities हों'। कोई error नहीं आता। नुक़सान कितना है?\n\nCell 3 में `class Net` के ठीक नीचे यह class जोड़िए:\n\n```python\nclass SoftNet(Net):\n    def forward(self, x):\n        return torch.softmax(super().forward(x), dim=1)\n```\n\n`SoftNet(Net)` यानी: `Net` का सब कुछ लो, सिर्फ़ `forward` बदलो; `super().forward(x)` पुराना `forward` चलाता है। अब cell 3 में `model = Net()` को `model = SoftNet()` कीजिए, cell 3 चलाइए, फिर cell 4।\n\nचलाने से पहले अंदाज़ा लिखिए: 5 चक्कर बाद accuracy s1 वाले `Net` के नतीजे से कितनी अलग होगी, और loss?\n\nनतीजा s1 वाली lines के बगल में लिखिए। फिर calculator से यह छोटा हिसाब कीजिए। Softmax के बाद हर output 0 और 1 के बीच है। सबसे अच्छी हालत में output होगा: सही class पर 1, बाक़ी नौ पर 0। `nn.CrossEntropyLoss` इन्हें **फिर** scores मानकर softmax लगाएगा। तब सही class की probability $\\frac{e^1}{e^1 + 9e^0}$ कितनी बनती है, और loss, यानी उसका −ln, कितना? यह model कितना भी सीखे, loss इस number से नीचे नहीं जा सकता; और scores 0 से 1 में बँधे होने से gradients भी छोटे पड़ते हैं, इसलिए सीखना धीमा होता है।\n\n**आख़िर में cell 3 में `model = Net()` वापस लिखिए** और cells 3 और 4 चलाइए। जाँच: loss फिर 2.3 के आसपास से शुरू होकर 0.3 से नीचे जाए।\n\nहो गया जब: `mine` और `theirs` कम से कम छः दशमलव तक मिलें, दोनों models की पाँच-पाँच lines साथ लिखी हों, calculator वाला सबसे छोटा loss लिखा हो और `SoftNet` का हर loss उससे ऊपर दिखे, और cell 3 में फिर `Net()` हो।",
+     "tip": "`NameError: name 'Net' is not defined` आए तो `SoftNet` वाली class `class Net` से **ऊपर** लिख दी गई है; वह `Net` से बनती है, इसलिए उसके नीचे रखिए। Probabilities चाहिए हों तो softmax model के **बाहर** लगाइए, जैसे s2 में; model कच्चे scores ही लौटाए।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "Optimizer और पाँच क़दम: हर क़दम हटाकर नापिए",
+     "minutes": 45,
+     "detail": "`p3m4-pytorch` खोलिए, cells 1 से 3 चलाइए (cell 3 में `model = Net()` है, यह देख लीजिए)।\n\n**1. `opt.step()` अंदर क्या करता है (10 मिनट).** p3m1 की cell 6 में चार lines थीं: `W1 = W1 - lr * dW1` वग़ैरह। `torch.optim.SGD` यही करता है, हर parameter के लिए। जाँचिए: दो एक जैसे models, एक optimizer से एक क़दम, दूसरा हाथ से:\n\n```python\nxb, yb = next(iter(train_dl))\n\ntorch.manual_seed(0)\nm_a = Net()\ntorch.manual_seed(0)\nm_b = Net()\nopt_a = torch.optim.SGD(m_a.parameters(), lr=0.1)\n\nopt_a.zero_grad()\nloss_fn(m_a(xb), yb).backward()\nopt_a.step()\n\nfor p in m_b.parameters():\n    p.grad = None\nloss_fn(m_b(xb), yb).backward()\nwith torch.no_grad():\n    for p in m_b.parameters():\n        p -= 0.1 * p.grad\n\nprint(torch.allclose(m_a.layer1.weight, m_b.layer1.weight))\n```\n\n`next(iter(train_dl))` DataLoader से एक batch निकालता है। तो `opt.zero_grad()` = हर parameter की `.grad` को `None` करना, और `opt.step()` = हर parameter में से `lr ×` उसका gradient घटाना। Optimizer अलग चीज़ इसलिए है कि p3m5 में क़दम लेने के बेहतर नियम आएँगे (जैसे Adam), और तब script में सिर्फ़ यह एक line बदलेगी।\n\n**2. Gradient जुड़ता है, नापकर (10 मिनट).** पहले अंदाज़ा लिखिए कि तीनों lines में क्या रिश्ता होगा, फिर:\n\n```python\nopt.zero_grad()\nfor i in range(3):\n    loss = loss_fn(model(xb), yb)\n    loss.backward()\n    print(i + 1, model.layer2.bias.grad[:3])\n```\n\nWeights नहीं बदले, batch वही रहा। तीनों lines के numbers का रिश्ता लिखिए (आख़िरी अंक गोलाई से ज़रा हिल सकता है)।\n\n**3. पाँच क़दम, एक-एक हटाकर (20 मिनट).** यह cell हर बार **नया** model और नया optimizer बनाती है और एक चक्कर चलाती है, ताकि हर प्रयोग साफ़ शुरुआत से हो:\n\n```python\ndef one_epoch(skip):\n    torch.manual_seed(42)\n    model = Net()\n    opt = torch.optim.SGD(model.parameters(), lr=0.1)\n    for xb, yb in train_dl:\n        out = model(xb)\n        loss = loss_fn(out, yb)\n        if skip != 'zero_grad':\n            opt.zero_grad()\n        if skip != 'backward':\n            loss.backward()\n        if skip != 'step':\n            opt.step()\n    with torch.no_grad():\n        out = model(Xv)\n        acc = (out.argmax(dim=1) == yv).float().mean().item()\n        return round(loss_fn(out, yv).item(), 3), round(acc, 3)\n\nfor skip in ['कुछ नहीं', 'zero_grad', 'backward', 'step']:\n    print(skip, one_epoch(skip))\n```\n\nचलाने से पहले काग़ज़ पर table बनाइए: 'क्या छोड़ा', 'मेरा अंदाज़ा', 'loss', 'accuracy'। चलने में एक-दो मिनट लगेंगे।\n\nफिर दो और, खुद:\n\n- **क्रम ग़लत:** `one_epoch` की copy बनाकर (नाम `wrong_order`) उसमें `zero_grad` को `backward` और `step` के **बीच** रखिए, और एक चक्कर चलाइए।\n- **forward और loss दोबारा न बनें:** नई cell में `out = model(xb)`, `loss = loss_fn(out, yb)`, फिर `loss.backward()` **दो बार**। दूसरी बार error आएगा; आख़िरी line में `backward through the graph a second time` जैसे शब्द होंगे। मतलब: एक `backward()` के बाद रिकॉर्ड मिटा दिया जाता है। हर batch पर forward और loss इसीलिए नए बनते हैं।\n\nआख़िर में Concepts में [[Optimizer]] पढ़िए; उसका checkpoint वाला हिस्सा s18 में काम आएगा।\n\nहो गया जब: table में छः rows हों (चार cell वाली और आपकी दो), हर row में अंदाज़ा और नतीजा हो, और 'zero_grad' वाली row के आगे एक वाक्य हो कि हिस्सा 2 के numbers इस नतीजे को कैसे समझाते हैं।",
+     "tip": "`one_epoch` हर बार `torch.manual_seed(42)` से नया model बनाता है, इसलिए चारों rows एक ही शुरुआत से हैं और उनकी तुलना ईमानदार है। `NameError: Net` या `train_dl` आए तो इस session में cells 1 से 3 नहीं चलीं। जिन rows में कोई error नहीं आया, उन्हें भी ग़ौर से पढ़िए: चुप रहने वाली ग़लतियाँ ही सबसे महँगी होती हैं।"
+    },
+    {
+     "id": "s12",
+     "type": "read",
+     "title": "Official 'Learn the Basics': optimization वाला page",
+     "minutes": 25,
+     "detail": "PyTorch का अपना tutorial सबसे ताज़ा स्रोत है; यह अंग्रेज़ी में है। [Learn the Basics](res:pytorch-tutorials) खोलिए और बाईं सूची में 'Optimizing Model Parameters' चुनिए। Page लगभग 15 मिनट का पढ़ना है। Code पढ़िए, चलाइए मत: वह FashionMNIST नाम का दूसरा dataset download करता है। जो शब्द अटके उसे डायरी में लिखिए और इस module के Concepts या शब्दकोश में ढूँढिए।\n\nचार चीज़ें ढूँढिए:\n\n1. वे optimization के अंदर कौन-से तीन क़दम गिनाते हैं?\n2. 'Full Implementation' के `train_loop` में `zero_grad` किस जगह है, और आपकी cell 4 में किस जगह?\n3. क्या उनका क्रम भी सही चलेगा? s11 के अपने 'क्रम ग़लत' वाले प्रयोग से तुलना करके तय कीजिए कि असली शर्त क्या है।\n4. वे `model.train()` और `model.eval()` कहाँ लिखते हैं? (इनका मतलब s18 में।)\n\nअपना नियम लिख लेने के बाद ही Concepts में [[Training loop]] पढ़िए; उसका 'loss' वाला हिस्सा s10 के बारे में है, और उसका आख़िरी पैराग्राफ़ अपने नियम से मिलाइए।\n\nहो गया जब: चारों जवाब डायरी में हों, तीसरे का जवाब एक नियम के रूप में लिखा हो: 'zero_grad कहीं भी हो सकता है, बशर्ते ___।', और Concept से मिलाने के बाद नियम के नीचे 'मिला' या अपना सुधार लिखा हो।",
+     "res": "pytorch-tutorials",
+     "part": "'Optimizing Model Parameters' page: 'Optimization Loop', 'Loss Function', 'Optimizer' और 'Full Implementation' वाले हिस्से",
+     "tip": "Tutorials का code समय के साथ बदलता है (दिसंबर 2026 तक का हाल यहाँ लिखा है); page पर जो दिखे वही लिखिए। इस course में हम एक ही क्रम रटेंगे (forward, loss, zero_grad, backward, step), ताकि हाथ बिना सोचे सही लिखे।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "`TensorDataset` और `DataLoader`: p3m1 का batch वाला loop, बना-बनाया",
+     "minutes": 35,
+     "detail": "`p3m4-pytorch` खोलिए, cells 1 और 2 चलाइए।\n\np3m1 की cell 6 में batches बनाने के लिए चार चीज़ें आपने खुद लिखी थीं: `rng.permutation`, 100 की छलाँग वाला `range`, `order[s:s + 100]`, और `X_train[batch]`। PyTorch में यह काम दो हिस्सों में बँटा है। **Dataset** बताता है कि कुल कितने examples हैं और नंबर `i` वाला example क्या है। **DataLoader** उनसे batches बनाता है, ज़रूरत हो तो फेंटकर।\n\nहर line का output पहले लिखिए:\n\n```python\ntrain_ds = TensorDataset(Xt, yt)\nprint(len(train_ds))\nx0, y0 = train_ds[0]\nprint(x0.shape, y0)\nprint(len(train_dl))\nxb, yb = next(iter(train_dl))\nprint(xb.shape, yb.shape, yb.dtype)\n```\n\nअब batch का नाप बदलकर। पहले काग़ज़ पर: 2,000 validation तस्वीरें, batch 64: कितने batches बनेंगे, और आख़िरी batch में कितनी तस्वीरें?\n\n```python\nvalid_dl = DataLoader(TensorDataset(Xv, yv), batch_size=64)\nsizes = [len(yb) for xb, yb in valid_dl]\nprint(len(sizes), sizes[-1])\n```\n\n**फेंटना.** चार बार 'पहले batch' के पहले दस labels:\n\n```python\nprint(next(iter(train_dl))[1][:10])\nprint(next(iter(train_dl))[1][:10])\nprint(next(iter(valid_dl))[1][:10])\nprint(next(iter(valid_dl))[1][:10])\n```\n\n`train_dl` हर बार नया क्रम देता है (`shuffle=True`), `valid_dl` हर बार वही। Training में फेंटना क्यों ज़रूरी है, और परखने में क्यों नहीं? एक-एक वाक्य लिखिए।\n\n**मिलान.** p3m1 की cell 6 की चारों चीज़ों के आगे लिखिए कि यहाँ उनका काम कौन करता है: `shuffle=True`, `batch_size=100`, `TensorDataset` का `[ ]`, या `for xb, yb in train_dl`।\n\nहो गया जब: सारे अंदाज़े असली output के बगल में हों, validation वाली दोनों गिनतियाँ काग़ज़ से मिलें, फेंटने वाले दोनों वाक्य हों, और मिलान की चारों lines भरी हों।",
+     "res": "pytorch-tutorials",
+     "part": "वैकल्पिक: 'Datasets & DataLoaders' page (अंग्रेज़ी में)",
+     "tip": "`next(iter(...))` का मतलब: DataLoader से 'अगला batch' माँगो। हर बार नया `iter` बनता है, इसलिए हर बार पहला batch आता है। `y0` के साथ `tensor(1)` जैसा छपे तो वह एक number वाला tensor है।"
+    },
+    {
+     "id": "s14",
+     "type": "watch",
+     "title": "CampusX: Dataset और DataLoader, अपनी class के साथ",
+     "minutes": 30,
+     "detail": "अब यही बात Hinglish में, और एक क़दम आगे: अपनी **Dataset class** लिखना, जो अगले step में आपकी Devanagari files पढ़ेगी। CampusX की playlist में Dataset और DataLoader वाला video खोलिए।\n\nदेखते समय तीन जवाब लिखिए:\n\n1. पूरे data पर एक साथ gradient निकालने (batch gradient descent) में क्या दिक़्क़त बताई गई? p3m1 s12 में आपने इसका एक पहलू अपने numbers से नापा था; दोनों मिलाइए।\n2. अपनी Dataset class में कौन-से functions लिखने पड़ते हैं, और हर एक का काम क्या है?\n3. एक batch बनाने के लिए DataLoader Dataset के किस function को कितनी बार बुलाता है?\n\nहो गया जब: तीनों जवाब डायरी में हों। Video 30 मिनट से लंबा हो तो ये तीन सवाल वाला हिस्सा आज, बाक़ी किसी और दिन।",
+     "res": "campusx-pytorch",
+     "part": "Dataset और DataLoader वाला video ('Dataset & DataLoader Class in PyTorch'): पूरे data पर एक साथ gradient निकालने की कमी, अपनी Dataset class के functions, और DataLoader के batch और shuffle",
+     "tip": "Video का example dataset हमारा नहीं है; सिर्फ़ class का ढाँचा देखिए: `__init__`, `__len__`, `__getitem__`। Code type मत कीजिए; अगले step में अपने data पर लिखेंगे।"
+    },
+    {
+     "id": "s15",
+     "type": "build",
+     "title": "अपनी Dataset class: Devanagari अंक सीधे files से",
+     "minutes": 50,
+     "detail": "p3m1 में Devanagari अंक पहले सारी 17,000 files खोलकर एक बड़ी table में भरे गए, फिर training हुई। Dataset class दूसरा रास्ता है: उसमें files की सिर्फ़ **सूची** रहती है, और तस्वीर तभी खुलती है जब DataLoader उसे माँगता है। Data memory से बड़ा हो (हज़ारों photos, जैसे p3m7 में), तब यही रास्ता चलता है।\n\nनई notebook `p3m4-devanagari`, Accelerator `None`, और p3m1 वाला Devanagari dataset जोड़िए। पहली cell p3m1 s18 जैसी है:\n\n```python\nfrom pathlib import Path\nfrom PIL import Image\nimport numpy as np\nimport torch\nfrom torch import nn\nfrom torch.utils.data import Dataset, DataLoader\n\nfirst = next(Path('/kaggle/input').rglob('*.png'))\nbase = first.parents[2]\nfolders = sorted(f for f in (base / 'Train').iterdir() if f.name.startswith('digit'))\nprint([f.name for f in folders])\n```\n\n`'Train'` की जगह अपनी copy वाला नाम रखिए, जैसे p3m1 में।\n\nअब class। इसे **खुद type कीजिए**, और हर line के आगे `#` के बाद अपने शब्दों में लिखिए कि वह क्या करती है:\n\n```python\nclass DevDigits(Dataset):\n    def __init__(self, folders, start, stop):\n        self.files, self.labels = [], []\n        for digit, folder in enumerate(folders):\n            files = sorted(folder.glob('*.png'))[start:stop]\n            self.files += files\n            self.labels += [digit] * len(files)\n\n    def __len__(self):\n        return len(self.files)\n\n    def __getitem__(self, i):\n        img = np.array(Image.open(self.files[i]).convert('L'))\n        x = torch.tensor(img, dtype=torch.float32).reshape(1024) / 255\n        return x, self.labels[i]\n```\n\nचलाने से पहले लिखिए कि नीचे की cell क्या-क्या छापेगी:\n\n```python\ntrain_ds = DevDigits(folders, 0, 1360)\nvalid_ds = DevDigits(folders, 1360, 1700)\nprint(len(train_ds), len(valid_ds))\nx, y = train_ds[0]\nprint(x.shape, x.max(), y)\nprint(train_ds[1360][1], train_ds[len(train_ds) - 1][1])\n```\n\n`train_ds[0]` लिखते ही Python आपका `__getitem__(0)` बुलाता है, और `len(train_ds)` आपका `__len__`; p3m3 में `a + b` के पीछे `__add__` था, वैसे ही। बँटवारा p3m1 वाला है: हर अंक की पहली 1,360 files सीखने की, अगली 340 परखने की।\n\n**Training की तैयारी.** `p3m4-pytorch` की cell 3 यहाँ copy कीजिए, उसकी आख़िरी दो lines (`with torch.no_grad():` और उसके नीचे का `print`) हटाइए, क्योंकि यहाँ `Xv` नहीं है, और उसमें **एक** number बदलिए: कौन-सा, यह p3m1 s19 से याद कीजिए। फिर:\n\n```python\ntrain_dl = DataLoader(train_ds, batch_size=100, shuffle=True)\nvalid_dl = DataLoader(valid_ds, batch_size=500)\n\ndef evaluate(model, dl):\n    right, total = 0, 0\n    with torch.no_grad():\n        for xb, yb in dl:\n            right += (model(xb).argmax(dim=1) == yb).sum().item()\n            total += len(yb)\n    return right / total\n\nprint(evaluate(model, valid_dl))\n```\n\nValidation अब एक बड़ा tensor नहीं, एक DataLoader है; इसलिए `evaluate` batch-दर-batch सही जवाब गिनता है। Training से पहले यह 0.1 के आसपास छापेगा।\n\n**Training.** `p3m4-pytorch` की cell 4 copy कीजिए। `range(5)` को `range(15)` कीजिए: p3m1 में यहाँ लगभग 2,000 क़दम थे, और 136 batches × 15 = 2,040। फिर `with torch.no_grad():` और उसके नीचे की तीनों lines हटाकर उनकी जगह, `for xb` वाली line की सीध में, यह line रखिए: `print(epoch + 1, round(evaluate(model, valid_dl), 3))`। हर चक्कर में 13,600 files फिर से खुलती हैं, इसलिए इसमें कुछ मिनट लगेंगे।\n\nआख़िर में Concepts में [[Dataset और DataLoader]] पढ़िए।\n\nहो गया जब: comments वाली class चले, तीनों छपी lines आपके अंदाज़ों से मिलें, और 15 चक्कर के बाद की validation accuracy `p3m1-devanagari` में लिखे अपने validation number के बगल में हो।",
+     "res": "devanagari-dataset",
+     "part": "वही dataset जो p1m4 और p3m1 में जोड़ा था; सिर्फ़ अंकों वाले 10 folders",
+     "tip": "दोनों accuracies कुछ प्रतिशत के अंदर होनी चाहिए; 10 प्रतिशत से ज़्यादा का फ़र्क़ हो तो `/ 255` और labels देखिए: `print(train_ds.labels[::1360])` में 0 से 9 क्रम से आने चाहिए। `StopIteration`: dataset नहीं जुड़ा। सूची ख़ाली (`[]`) आए तो folder का नाम अलग है (p3m1 s18 का tip)। `mat1 and mat2 shapes cannot be multiplied` का मतलब है कि बदलने वाला number नहीं बदला या ग़लत जगह बदला; error के चारों numbers पढ़िए (ऐसे errors s17 में पढ़ेंगे)।"
+    },
+    {
+     "id": "s16",
+     "type": "do",
+     "title": "GPU पर: `.to(device)`, एक error, और ईमानदार नाप",
+     "minutes": 40,
+     "detail": "अब तक सब CPU पर था। आज वही training GPU पर, और नाप कि फ़र्क़ कितना है।\n\n**1. CPU का समय (10 मिनट).** `p3m4-pytorch` खोलिए (Accelerator `None`) और cells 1 से 3 चलाइए। Cell 4 में सबसे ऊपर दो lines जोड़िए: `import time` और `start = time.time()`; और सबसे नीचे, किसी loop के अंदर नहीं: `print('समय', round(time.time() - start, 1), 'seconds')`। Cell 4 चलाइए और समय लिखिए।\n\n**2. GPU चालू (5 मिनट).** Session options में Accelerator `GPU T4 x2` चुनिए (p1m1 वाला तरीका)। Session नए सिरे से शुरू होगा और सारे variables मिट जाएँगे। Colab में यही काम **Runtime → Change runtime type** में `T4 GPU` चुनकर होता है (p0m2)। GPU का समय हफ़्ते के कोटे से कटता है: Kaggle पर लगभग 30 घंटे (दिसंबर 2026 तक; अपना असली कोटा Kaggle की settings में दिखता है)। Colab कोई तय कोटा नहीं बताता, और वहाँ GPU हर बार मिले, यह पक्का नहीं।\n\n**3. सब कुछ एक device पर (15 मिनट).** Cell 1 के आख़िर में दो lines जोड़िए:\n\n```python\ndevice = 'cuda' if torch.cuda.is_available() else 'cpu'\nprint(device)\n```\n\n`cuda` उस GPU का नाम है जो PyTorch को मिला। अब दो बदलाव:\n\n- Cell 2 के आख़िर में: `Xv, yv = Xv.to(device), yv.to(device)`\n- Cell 3 में `model = Net()` को `model = Net().to(device)` कीजिए।\n\n`.to(device)` tensor या model को उस device की memory में भेजता है; model के साथ उसके सारे weights चले जाते हैं। Cells 1 से 3 चलाइए। अब cell 4 चलाने से पहले लिखिए: चलेगी या नहीं? Error आए तो उसकी आख़िरी line में कौन-से दो नाम होंगे?\n\nचलाने के बाद पढ़िए: training के batches अब भी CPU पर हैं, model GPU पर, और एक हिसाब के सारे tensors एक ही device पर होने चाहिए। Error की आख़िरी line में दोनों devices के नाम दिखते हैं, `cuda:0` और `cpu`। इलाज: cell 4 में `for xb, yb in train_dl:` के ठीक नीचे पहली line यह रखिए:\n\n```python\n        xb, yb = xb.to(device), yb.to(device)\n```\n\nCell 3, फिर cell 4 चलाइए और समय लिखिए।\n\n**4. ईमानदार नतीजा (5 मिनट).** दोनों समय साथ रखिए। इतने छोटे network पर GPU लगभग बराबर निकल सकता है, या धीमा भी: हर batch में हिसाब इतना कम है कि उसे GPU तक भेजने और वहाँ काम शुरू करवाने का ख़र्च ही बड़ा पड़ता है। p0m2 में 6000 x 6000 की tables के गुणा पर GPU बहुत आगे था; यहाँ हर गुणा 100 x 784 और 784 x 64 का है। असली फ़ायदा p3m6 के CNN में दिखेगा, जहाँ हर तस्वीर पर हिसाब कई गुना बड़ा है।\n\n**काम ख़त्म होते ही** session बंद कीजिए (**Run → Stop Session**), ताकि कोटा न जले। अगले steps फिर Accelerator `None` पर हैं; device वाली lines रहने दीजिए, CPU पर `device` अपने-आप `cpu` रहेगा।\n\nआख़िर में Concepts में [[Device (CPU/GPU)]] पढ़िए।\n\nहो गया जब: दोनों समय और `device` का छपा नाम लिखा हो, device वाले error की आख़िरी line error log में हो, accuracy दोनों बार लगभग वही रही हो, एक वाक्य में लिखा हो कि यहाँ GPU से फ़ायदा कम क्यों रहा, और GPU session बंद हो।",
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor का Session options panel, जहाँ Accelerator चुना जाता है",
+     "tip": "Phone verification न होने से या कोटा ख़त्म होने से GPU न मिले, तो यह step CPU पर ही कीजिए: `device` `cpu` छापेगा, error नहीं आएगा, और बाक़ी सब चलेगा; error वाला हिस्सा पढ़कर समझिए। GPU पर रखे tensor पर `.numpy()` लगाने से भी error आता है (उसमें `cuda:0` और `Tensor.cpu()` जैसे शब्द होते हैं): पहले `.cpu()`, जैसे `t.cpu().numpy()`।"
+    },
+    {
+     "id": "s17",
+     "type": "predict",
+     "title": "Errors जान-बूझकर: आख़िरी line पहले पढ़िए",
+     "minutes": 35,
+     "detail": "Error लंबा दिखता है, पर काम की बात लगभग हमेशा उसकी आख़िरी line में होती है, और ऊपर `---->` वाला तीर बताता है कि आपकी cell की कौन-सी line टूटी। आज पाँच छोटी lines खुद चलाइए; उनमें से कुछ टूटेंगी।\n\n`p3m4-pytorch` खोलिए (Accelerator `None`), cells 1 से 3 चलाइए। नीचे की हर line **अलग cell** में रखिए, पर चलाने से **पहले** पाँचों के लिए काग़ज़ पर लिखिए: (क) चलेगी या error देगी? (ख) error हुआ तो आख़िरी line में कौन-से numbers या शब्द होंगे? (ग) चली तो output की shape?\n\n```python\nmodel(torch.rand(5, 1024))\n```\n\n```python\nmodel(Xv.reshape(-1, 28, 28))\n```\n\n```python\nmodel(Xv[0]).shape\n```\n\n```python\nloss_fn(model(Xv), torch.tensor(y_valid, dtype=torch.float32))\n```\n\n```python\nloss_fn(model(Xv[:4]), torch.tensor([3, 12, 1, 45]))\n```\n\n**चलाने के बाद पढ़िए.**\n\n- पहली दो: आख़िरी line लगभग `mat1 and mat2 shapes cannot be multiplied (AxB and CxD)` होगी। `mat1` आपका input है, `mat2` layer का `weight.T`। गुणा तभी होता है जब B और C बराबर हों (p3m1 का नियम)। हर error के नीचे लिखिए कि A, B, C, D में से हर number कहाँ से आया। दूसरी में A इतना बड़ा क्यों है? (`reshape` ने 2,000 तस्वीरों को 28-28 numbers की कितनी rows बनाया?)\n- तीसरी: error नहीं; एक अकेली तस्वीर, `(784,)`, पर भी `nn.Linear` चल जाता है।\n- चौथी: आख़िरी line में `Long` और `Float` जैसे शब्द। `nn.CrossEntropyLoss` को labels **पूरे numbers** में चाहिए (`int64`, जिसे PyTorch `Long` कहता है), क्योंकि वह उन्हें जगह (index) की तरह इस्तेमाल करता है: 'इस row से column 7 उठाओ'। Cell 2 में `yt = torch.tensor(y_train)` ने NumPy का `int64` वैसे का वैसा रखा, इसलिए वहाँ दिक़्क़त नहीं थी।\n- पाँचवीं: `Target 12 is out of bounds` जैसा। Model 10 classes देता है (0 से 9); label 12 के लिए कोई column नहीं। p3m6 में 46 अक्षरों पर यही error आएगा, अगर आख़िरी layer में 10 ही रह गए।\n\n**Error log (5 मिनट).** तीन नई lines (device वाला error s16 में दर्ज हो चुका है): shape (दोनों shape errors एक line में), dtype, और out of bounds; हर एक में आख़िरी line का मुख्य हिस्सा, कारण, इलाज।\n\nहो गया जब: पाँचों lines के आगे आपका अंदाज़ा और असली नतीजा हो, दोनों shape errors के चारों numbers का स्रोत लिखा हो, और error log में तीन नई lines जुड़ी हों।",
+     "res": "pytorch-docs",
+     "part": "`torch.nn.Linear` और `torch.nn.CrossEntropyLoss` के pages: input और target की shapes और dtype वाले हिस्से",
+     "tip": "Error का शब्द-ब-शब्द रूप PyTorch के version के साथ बदलता है; ऊपर के शब्द PyTorch 2.16 के हैं (दिसंबर 2026)। अपने version में वही निशान ढूँढिए: `shapes`, `dtype`, दो devices के नाम, `out of bounds`। इनमें से किसी line ने `model` नहीं बदला, इसलिए बाद में कुछ ठीक नहीं करना।"
+    },
+    {
+     "id": "s18",
+     "type": "do",
+     "title": "परख की हालत, `no_grad`, और model को file में सहेजना",
+     "minutes": 45,
+     "detail": "`p3m4-pytorch` खोलिए (Accelerator `None`), cells 1 से 4 चलाइए। अब model सीखा हुआ है।\n\n**1. दो अलग चीज़ें (15 मिनट).** परखते समय दो lines लिखी जाती हैं, और दोनों का काम अलग है।\n\n`model.eval()` model से कहता है: अब परख का समय है। कुछ layers training और परख में अलग बर्ताव करती हैं। हमारे `Net` में ऐसी कोई layer नहीं; पहले अंदाज़ा लिखिए कि नीचे `torch.equal` क्या छापेगा:\n\n```python\nwith torch.no_grad():\n    model.train()\n    a = model(Xv)\n    model.eval()\n    b = model(Xv)\nprint(torch.equal(a, b), model.training)\n```\n\nअब एक ऐसी layer जिस पर फ़र्क़ पड़ता है: **dropout**, जो training में random numbers को 0 कर देती है (पूरी बात p3m5 में):\n\n```python\ntorch.manual_seed(0)\ndrop = nn.Dropout(0.5)\nones = torch.ones(1, 8)\nprint(drop(ones))\ndrop.eval()\nprint(drop(ones))\n```\n\nTraining mode में कुछ numbers 0 हुए और बचे हुए 2 गुने (ताकि औसत लगभग वही रहे); eval mode में सब वैसे के वैसे।\n\n`torch.no_grad()` दूसरी चीज़ है: वह PyTorch से कहता है 'इस हिस्से का रिकॉर्ड मत रखो'। इससे memory और समय बचते हैं, पर layers का बर्ताव नहीं बदलता:\n\n```python\nout1 = model(Xv[:3])\nwith torch.no_grad():\n    out2 = model(Xv[:3])\nprint(out1.grad_fn, out2.grad_fn)\n```\n\nतो परख का पूरा तरीका: `model.eval()` **और** `with torch.no_grad():`, और training शुरू होने से पहले वापस `model.train()`। Cell 4 में `for epoch` के ठीक नीचे पहली line `model.train()` जोड़िए, और `with torch.no_grad():` के ठीक ऊपर `model.eval()`। `p3m4-devanagari` में भी: `evaluate` की पहली line `model.eval()`, और training loop में `for epoch` के ठीक नीचे `model.train()`।\n\n**2. सहेजना और वापस लाना (20 मिनट).** Cells 3 और 4 फिर चलाइए, ताकि model नए सिरे से, नए बदलावों के साथ सीखे। फिर:\n\n```python\nimport os\ntorch.save(model.state_dict(), 'p3m4-net.pt')\nfor name, t in model.state_dict().items():\n    print(name, tuple(t.shape))\nprint(os.path.getsize('p3m4-net.pt'), 'bytes')\n```\n\n`state_dict()` model के सारे सीखे हुए numbers की dictionary है: नाम से tensor। File का आकार 50,890 × 4 bytes से थोड़ा ऊपर होगा, क्योंकि नाम भी सहेजे जाते हैं। File में class का code **नहीं** है, सिर्फ़ numbers।\n\nअब नया, अनसीखा model बनाइए और उसमें ये numbers भरिए। पहले अंदाज़ा: भरने से पहले और बाद में accuracy कितनी होगी?\n\n```python\ndef val_acc(m):\n    m.eval()\n    with torch.no_grad():\n        return (m(Xv).argmax(dim=1) == yv).float().mean().item()\n\nmodel2 = Net()\nprint(val_acc(model2))\nmodel2.load_state_dict(torch.load('p3m4-net.pt', weights_only=True))\nprint(val_acc(model2), val_acc(model))\n```\n\n`weights_only=True` कहता है: इस file से सिर्फ़ tensors और साधारण चीज़ें (numbers, नाम, सूचियाँ) पढ़ो। `torch.load` अंदर Python का `pickle` इस्तेमाल करता है, जो किसी अनजानी file से code भी चला सकता है; इसलिए दूसरों की files हमेशा इसी तरह खोलिए। PyTorch 2.6 से यह अपने-आप होता है, फिर भी लिखने की आदत रखिए। (GPU वाले session में `model2 = Net().to(device)` लिखना होगा।)\n\n**3. बीच से फिर शुरू करने लायक checkpoint (5 मिनट).** लंबी training बीच में कट सकती है (Colab का session कटना, या Kaggle के session की समय-सीमा, जो दिसंबर 2026 तक अलग-अलग जगह 9 से 12 घंटे बताई जाती है; पक्का नंबर Kaggle के अपने docs में देखिए)। तब सिर्फ़ model नहीं, optimizer की हालत और चक्कर का नंबर भी चाहिए:\n\n```python\ntorch.save({'epoch': 5, 'model': model.state_dict(), 'opt': opt.state_dict()}, 'p3m4-ckpt.pt')\nck = torch.load('p3m4-ckpt.pt', weights_only=True)\nprint(ck.keys(), ck['epoch'])\nprint(ck['opt'])\n```\n\nSGD के `opt.state_dict()` में बस settings हैं (`lr` वग़ैरह)। Adam (p3m5) हर weight के लिए अपनी याद रखता है, तब यह हिस्सा भारी होगा। वापस लाना: `model.load_state_dict(ck['model'])` और `opt.load_state_dict(ck['opt'])`, फिर loop `ck['epoch']` से आगे।\n\n**Files कहाँ हैं? (5 मिनट).** Kaggle पर ये `/kaggle/working` में बनीं और session बंद होते ही मिट जाएँगी। रखनी हों तो **Save Version** कीजिए: तब ये notebook के Output में रहती हैं, वहाँ से download हो सकती हैं, और किसी दूसरी notebook में **Add Input** से आपकी notebook का output जोड़ा जा सकता है (तब file `/kaggle/input` के नीचे मिलेगी; `rglob('*.pt')` से ढूँढिए)।\n\nConcepts में [[Evaluation mode]] और [[Checkpoint saving]] पढ़िए, और [[Optimizer]] का checkpoint वाला हिस्सा फिर से देख लीजिए।\n\nहो गया जब: `torch.equal`, dropout और `grad_fn` के नतीजे आपके अंदाज़ों के बगल में हों, भरने से पहले और बाद की accuracies लिखी हों और बाद वाली `model` वाली से ठीक मिले, और दोनों notebooks में `model.eval()` और `model.train()` अपनी जगह जुड़ गए हों।",
+     "res": "pytorch-tutorials",
+     "part": "वैकल्पिक: 'Save and Load the Model' page (अंग्रेज़ी में)",
+     "tip": "Model में `eval()` के बाद training चलाने से हमारे `Net` पर कोई फ़र्क़ नहीं पड़ता, पर p3m5 में dropout वाले model पर पड़ेगा; इसीलिए आदत अभी से। `size mismatch for layer1.weight` का मतलब है कि file जिस model की थी, उसकी shapes नए model से अलग हैं (जैसे 1024 और 784)। `val_acc` नाम इसलिए कि cell 4 का `acc` एक number है; function को वही नाम दिया तो अगली बार cell 4 उसे मिटा देगी।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s19",
+     "type": "practice",
+     "title": "भरिए: पूरा PyTorch script, नई notebook में",
+     "minutes": 45,
+     "detail": "नई notebook `p3m4-bharo`, Accelerator `None`, `Digit Recognizer` जोड़िए। `p3m4-pytorch` बंद रखिए। नीचे की चार cells type कीजिए और हर `____` **ऊपर देखे बिना** भरिए। Loop के अंदर पाँच lines की जगह ख़ाली है; वे पूरी आप लिखेंगे।\n\n```python\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nimport torch\nfrom torch import nn\nfrom torch.utils.data import TensorDataset, DataLoader\n\npath = next(Path('/kaggle/input').rglob('train.csv'))\ndata = pd.read_csv(path)\nX_all = data.drop(columns='label').to_numpy() / 255\ny_all = data['label'].to_numpy()\n\nXt = torch.tensor(X_all[:40000], dtype=____)\nyt = torch.tensor(y_all[:40000])\nXv = torch.tensor(X_all[40000:], dtype=____)\nyv = torch.tensor(y_all[40000:])\ntrain_dl = DataLoader(____(Xt, yt), batch_size=____, shuffle=____)\nvalid_dl = DataLoader(____(Xv, yv), batch_size=500)\n```\n\n```python\nclass Net(____):\n    def __init__(self):\n        ____\n        self.layer1 = nn.Linear(____, ____)\n        self.layer2 = nn.Linear(____, ____)\n\n    def forward(self, x):\n        return ____\n\ntorch.manual_seed(42)\nmodel = Net()\nloss_fn = nn.____()\nopt = torch.optim.SGD(____, lr=0.1)\n```\n\n```python\ndef evaluate(model, dl):\n    model.____()\n    right, total = 0, 0\n    with torch.____():\n        for xb, yb in dl:\n            right += (model(xb).argmax(dim=____) == yb).sum().item()\n            total += len(yb)\n    return right / total\n\nprint(evaluate(model, valid_dl))\n```\n\n```python\nfor epoch in range(5):\n    model.____()\n    for xb, yb in train_dl:\n        # यहाँ पाँच lines\n\n    print(epoch + 1, round(loss.item(), 3), round(evaluate(model, valid_dl), 3))\n\ntorch.save(model.____(), 'bharo.pt')\nfresh = Net()\nfresh.load_state_dict(torch.load('bharo.pt', weights_only=____))\nprint(evaluate(fresh, valid_dl))\n```\n\nअटकें तो पहले 5 मिनट खुद सोचिए। फिर सिर्फ़ उसी एक जगह के लिए `p3m4-pytorch` देखिए, और डायरी में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nहो गया जब: training से पहले वाला `evaluate` लगभग 0.1 छापे, पहले चक्कर के बाद accuracy लगभग 0.9 हो, पाँचवें के बाद 0.93 के आसपास या ऊपर हो, और `fresh` वाला आख़िरी number पाँचवें चक्कर वाले से ठीक मिले।",
+     "tip": "पाँचों चक्कर में accuracy 0.1 के आसपास ही रहे तो पाँच lines का क्रम देखिए (s11)। धीरे चढ़े और loss 1.5 के पास अटका रहे, तो `forward` में softmax तो नहीं लगा (s10)। `IndentationError` आए तो देखिए कि loop के अंदर की lines `for xb` से चार spaces आगे हैं, और `# यहाँ पाँच lines` वाली line हट चुकी है या उसके नीचे code है।"
+    },
+    {
+     "id": "s20",
+     "type": "practice",
+     "title": "खाली पन्ना: पाँच क़दम, जब तक हाथ खुद न लिखे",
+     "minutes": 30,
+     "aiFree": true,
+     "detail": "Notebook बंद। काग़ज़ और pen। आज का लक्ष्य: training loop इतना पक्का कि लिखते समय सोचना न पड़े।\n\n**1. तीन बार, फ़ासले से (10 मिनट).** खाली पन्ने पर पूरा loop लिखिए: `for epoch ...`, `model.train()`, `for xb, yb in train_dl:`, और अंदर के पाँच क़दम, सही क्रम में। पन्ना पलटिए, 2-3 मिनट कुछ और कीजिए (जैसे Revision के दो cards), फिर बिना देखे दोबारा लिखिए। तीसरी बार इस step के बिल्कुल आख़िर में।\n\n**2. हर क़दम छूटे तो (10 मिनट).** पाँच rows की table, बिना देखे: क़दम, छूटने पर क्या होता है (error, चुपचाप कुछ नहीं सीखना, या धीरे-धीरे बिगड़ना), और आपका s11 वाला नापा हुआ नतीजा। फिर s11 की table से मिलाइए।\n\n**3. चार क्रम: कौन-सा चलेगा? (10 मिनट).** हर एक के आगे 'चलेगा' या 'नहीं', और एक वाक्य में क्यों:\n\n```text\n(क) forward, loss, zero_grad, backward, step\n(ख) forward, loss, backward, step, zero_grad\n(ग) zero_grad, forward, loss, backward, step\n(घ) forward, loss, backward, zero_grad, step\n```\n\nफिर `Dataset` class का ढाँचा लिखिए: उसके तीनों functions के नाम, और `__getitem__` क्या लौटाता है।\n\nहो गया जब: तीसरी बार का loop बिना किसी काट-छाँट के लिखा गया हो, table की पाँचों rows s11 के नतीजों से मिलें, चारों क्रमों का फ़ैसला कारण सहित हो, और Dataset का ढाँचा लिखा हो।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "खाली notebook से पूरा PyTorch script",
+     "minutes": 50,
+     "aiFree": true,
+     "detail": "नई, बिल्कुल खाली notebook `p3m4-khali`, Accelerator `None`, `Digit Recognizer` जोड़िए। 45 मिनट का timer लगाइए।\n\nबिना कुछ copy किए लिखिए:\n\n1. Data पढ़ना, 0 से 1 के नाप पर लाना, 40,000 और 2,000 में बाँटना, और float32 tensors बनाना।\n2. `TensorDataset` और `DataLoader`: training फेंटकर 100-100 के batch में, validation 500-500 में।\n3. `class Net(nn.Module)`, और parameters की कुल गिनती छापना (पहले काग़ज़ पर)।\n4. `nn.CrossEntropyLoss` और `torch.optim.SGD`।\n5. `evaluate` (`model.eval()` और `torch.no_grad()` के साथ), और training से पहले उसका number।\n6. 5 चक्कर का loop: पाँचों क़दम सही क्रम में, और हर चक्कर के बाद validation accuracy।\n7. `state_dict` को file में सहेजना, नए model में `weights_only=True` से भरना, और वही accuracy छापना।\n\n**मना है:** AI (chat, Kaggle या browser के code सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks और यह page। **चलेगा:** PyTorch (Learn the Basics समेत), NumPy और pandas के official docs।\n\nअटकें तो काग़ज़ पर लिखिए: `layer1.weight` की shape क्या है, एक batch की क्या, और labels की dtype क्या होनी चाहिए।\n\n45 मिनट पर रुक जाइए। बाक़ी 5 मिनट में लिखिए: क्या याद था, क्या docs में देखना पड़ा, कौन-सी line पर अटके। फिर page के ऊपर **खुद बनाओ** खोलकर यह दर्ज कीजिए: **पूरा बन गया** या **अटक गए**।\n\nहो गया जब: सातों काम चल गए हों और आख़िरी दोनों accuracies बराबर हों, या आपने साफ़ लिख लिया हो कि कौन-सी lines याद नहीं आईं; और rebuild दर्ज हो।",
+     "tip": "Accuracy 0.1 पर अटकी रहे तो पाँच क़दमों का क्रम देखिए; धीरे चढ़े और loss 1.5 के आसपास अटका रहे तो `forward` के आख़िर में softmax देखिए। `must have the same dtype` आए तो tensors बनाते समय `dtype` देखिए।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s22",
+     "type": "explain",
+     "title": "समझाइए: PyTorch ने क्या दिया, और क्या नहीं बदला",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "डायरी में, बिना कुछ देखे, 10-12 वाक्यों में एक ऐसे दोस्त को समझाइए जिसने आपका NumPy वाला network देखा है पर PyTorch नहीं: 'PyTorch कोई नया गणित नहीं है; फिर उसने मुझे दिया क्या?'\n\nये छह बातें आनी चाहिए, क्रम और शब्द आपके अपने:\n\n- s7 और s8 का सबूत: किसको किससे मिलाया, फ़र्क़ कितना छोटा था, और क्यों।\n- Tensor NumPy array से ज़्यादा क्या जानता है।\n- Autograd ने आपके `backward` की जगह कैसे ली, और p3m3 के `Value` से उसका रिश्ता।\n- पाँच क़दम, और `zero_grad` क्यों ज़रूरी है।\n- `model.eval()` और `torch.no_grad()` का फ़र्क़।\n- एक बात जो PyTorch में आपको उल्टी लगी (जैसे `(64, 784)`), और उसका कारण।\n\nलिखने के बाद Concepts से मिलाइए और नीचे 'सुधार:' लिखकर छूटी या ग़लत बातें अलग रंग में जोड़िए।\n\nहो गया जब: छहों बातें सही अर्थ में हों, हर अंग्रेज़ी शब्द का मतलब साथ लिखा हो, और 'सुधार:' वाला हिस्सा हो (कुछ न छूटा हो तो वहाँ 'कुछ नहीं' लिखिए)।"
+    },
+    {
+     "id": "s23",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना; काग़ज़ और calculator चलेंगे। Code वाले सवालों का output काग़ज़ पर निकालिए, चलाकर नहीं। Shape वाले सवालों में पहले shapes लिखिए, फिर विकल्प पढ़िए।\n\nहर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s24",
+     "type": "review",
+     "title": "Cards, error log और p3m5 की तैयारी",
+     "minutes": 20,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस error पर जिसने आपको सबसे ज़्यादा उलझाया, और एक अपने नापे हुए नतीजे पर (जैसे: 'zero_grad छोड़ने पर एक चक्कर बाद मेरी accuracy कितनी थी?')।\n\nError log में इस module की सबसे बड़ी अटकन: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\np3m5 के लिए एक पर्ची। वहाँ क़दम लेने के नियम बदलेंगे (momentum, Adam) और loss की curve पढ़ना सीखेंगे। पर्ची पर तीन चीज़ें:\n\n1. `p3m4-pytorch` की cell 4 के पाँचों validation losses (जो हर चक्कर के बाद छपे थे)।\n2. आपके script की वह **एक** line जो optimizer बदलने पर बदलेगी।\n3. अपने शब्दों में एक सवाल जिसका जवाब आप p3m5 में ढूँढना चाहते हैं।\n\nहो गया जब: cards जुड़ गए हों, error log में नई line हो, और पर्ची पर पाँच losses, बदलने वाली line और एक सवाल हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Tensor",
+   "hi": "PyTorch वाली numbers की table",
+   "oneLine": "PyTorch का array: NumPy जैसी numbers की table, जो अपनी dtype और device जानती है और हिसाब का रिकॉर्ड रख सकती है।",
+   "explain": "s4 में `torch.tensor(a)` ने वही table दी जो NumPy array में थी: `shape`, indexing, `@`, `.T` और broadcasting सब वैसे ही चलते हैं। फ़र्क़ बस नामों में है, जैसे `axis` की जगह `dim`, और `max(dim=1)` का values और indices दोनों देना।\n\nTensor तीन बातें ज़्यादा जानता है:\n\n- **dtype:** PyTorch दशमलव numbers को आम तौर पर `float32` (4 bytes) में रखता है, NumPy `float64` (8 bytes) में। NumPy से आया tensor `float64` रहता है, और float32 वाली layer से टकराकर `must have the same dtype` देता है; इसलिए `dtype=torch.float32`। Labels पूरे numbers (`int64`) में रहते हैं।\n- **device:** tensor किस memory में है, `cpu` या `cuda` (GPU)।\n- **रिकॉर्ड:** `requires_grad=True` वाले tensor पर हुआ हर हिसाब दर्ज होता है (`grad_fn`), ताकि बाद में gradient निकल सके।\n\n'Tensor' गणित का शब्द है: ऐसी table जिसमें दिशाएँ (dimensions) कितनी भी हो सकती हैं। अकेला number 0 दिशाओं का है, सूची 1 की, आपकी `Xt` 2 की, और p1m5 का `xb` 4 की (तस्वीरें, रंग, ऊँचाई, चौड़ाई)। आना-जाना: `torch.tensor(array, dtype=...)`, `.numpy()`, `.item()`, `.tolist()`।",
+   "analogy": "UPI वाला पैसा भी पैसा ही है, जेब के नोट जैसा; हिसाब वही। पर उसके साथ दो बातें और जुड़ी हैं: वह किस bank के खाते में है (device), और हर लेन-देन का रिकॉर्ड (requires_grad)। और जैसे एक UPI payment एक ही खाते से निकलती है, आधी एक bank से और आधी दूसरे से नहीं, वैसे ही एक हिसाब के सारे tensors एक ही device पर होने चाहिए।",
+   "misconception": "ग़लतफ़हमी: tensor कोई गहरी गणितीय चीज़ है जिसके लिए नया गणित चाहिए। यहाँ tensor बस numbers की table है, NumPy array जैसी; नया सिर्फ़ device, float32 और हिसाब का रिकॉर्ड है।",
+   "deep": [
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Tensors' page"
+    },
+    {
+     "res": "campusx-pytorch",
+     "part": "Tensors वाला video"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Autograd",
+   "hi": "अपने-आप ढलान",
+   "oneLine": "PyTorch का वह हिस्सा जो हर हिसाब का रिकॉर्ड रखता है और `backward()` पर हर weight का gradient अपने-आप निकालकर `.grad` में रख देता है।",
+   "explain": "p3m3 में आपका `Value` हर number के साथ याद रखता था कि वह किनसे बना (`_prev`), किस हिसाब से (`_op`), और पीछे gradient कैसे भेजना है (`_backward`); `backward()` topological क्रम में पीछे चलकर chain rule (p3m2) लगाता था। Autograd यही करता है, पर पूरे tensors पर: `requires_grad=True` वाले tensor से बनी हर चीज़ के साथ `grad_fn` जुड़ता है, और `loss.backward()` उसी रिकॉर्ड को पीछे की तरफ़ पढ़कर हर parameter का gradient उसकी `.grad` में रख देता है, उसी shape में।\n\ns6 और s8 से तीन नियम निकले:\n\n1. Gradient **जुड़ता** है (p3m3 का `+=`): दोबारा `backward()` से पहले उसे साफ़ करना पड़ता है (`zero_grad`, या `.grad = None`)।\n2. `backward()` एक अकेले number से चलता है, इसलिए loss पहले `.mean()` या `.sum()` से एक number बनता है।\n3. Weights बदलना रिकॉर्ड के बाहर होता है: `with torch.no_grad():`।\n\ns8 में आपने देखा कि autograd का gradient आपके हाथ से लिखे `backward` से मिलता है: पूरी table में सबसे बड़ा फ़र्क़ 0.00000001 से भी छोटा (हमारी जाँच में लगभग 0.000000003, यानी `3e-09` जैसा), और वह भी float32 की गोलाई से।",
+   "analogy": "किराना दुकान की बही: दिन भर हर बिक्री दर्ज होती है कि किस सामान से कितना बना। शाम को मालिक बही को पीछे से पढ़कर हर सामान का मुनाफ़े में हिस्सा निकाल लेता है। Forward बही भरता है, `backward()` उसे पीछे से पढ़ता है; और अगले दिन नई बही न खोली तो कल का जोड़ भी आज में जुड़ जाता है।",
+   "misconception": "ग़लतफ़हमी: `loss.backward()` weights को सुधार देता है। नहीं; वह सिर्फ़ gradient निकालकर `.grad` में रखता है। Weights `opt.step()` बदलता है, या `no_grad` के अंदर आपका `-=` (s6 और s8)।",
+   "deep": [
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Automatic Differentiation with torch.autograd' page"
+    },
+    {
+     "res": "kz2h-micrograd",
+     "part": "वह हिस्सा जहाँ Karpathy वही neuron PyTorch में चलाकर micrograd से मिलाते हैं (MLP बनाने से ठीक पहले)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "nn.Module",
+   "hi": "model का साँचा",
+   "oneLine": "PyTorch की वह class जिससे हर model बनता है: `__init__` में हिस्से, `forward` में रास्ता, और `parameters()` जैसी सुविधाएँ अपने-आप।",
+   "explain": "`class Net(nn.Module)` लिखते ही `Net` को `nn.Module` की सारी सुविधाएँ मिल जाती हैं। `__init__` की पहली line `super().__init__()` उन्हें तैयार करती है; उसके बाद `self.layer1 = nn.Linear(...)` जैसे हर हिस्से को `nn.Module` दर्ज कर लेता है। इसी दर्ज सूची से `parameters()`, `named_parameters()`, `state_dict()`, `.to(device)`, `train()` और `eval()` चलते हैं। p3m3 के `MLP` में `parameters()` आपने हाथ से लिखा था; यहाँ वह अपने-आप है, पर सिर्फ़ उन हिस्सों के लिए जो सीधे attribute हैं: आम Python list में रखी layers नहीं गिनी जातीं (s9 का `Broken`), उनके लिए `nn.ModuleList`।\n\n`model(x)` लिखने पर PyTorch आपका `forward` चलाता है। `nn.Linear(in, out)` का weight `(out, in)` shape का है, हर row एक neuron (p1m6 वाला रिवाज), और वह `x @ weight.T + bias` करता है; इसीलिए s7 में `W1.T` भरना पड़ा। सीधा रास्ता हो तो `nn.Sequential` काफ़ी है; CNN और GPT में class।",
+   "analogy": "Franchise वाली chai की दुकान: brand (nn.Module) billing machine, stock register और हिसाब-किताब पहले से देता है; आप सिर्फ़ अपना menu (`__init__`) और बनाने की विधि (`forward`) लिखते हैं। पर जो सामान register में नहीं चढ़ा, जैसे अलग थैले में रखा (आम Python list), वह stock की गिनती (`parameters()`) में नहीं आता।",
+   "misconception": "ग़लतफ़हमी: `nn.Linear(784, 64)` के weights की shape `(784, 64)` होगी। PyTorch उसे `(64, 784)` रखता है, हर row एक neuron; NumPy वाले weights भरते या gradients मिलाते समय `.T` चाहिए (s7, s8)।",
+   "deep": [
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Build the Neural Network' page"
+    },
+    {
+     "res": "pytorch-docs",
+     "part": "`torch.nn.Module` और `torch.nn.Linear` के pages"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Optimizer",
+   "hi": "क़दम उठाने वाला",
+   "oneLine": "वह object जो model के parameters की सूची रखता है: `step()` पर हर एक को उसके gradient के हिसाब से बदलता है, और `zero_grad()` पर gradients साफ़ करता है।",
+   "explain": "`torch.optim.SGD(model.parameters(), lr=0.1)` को model के parameters की **copy नहीं**, वही tensors मिलते हैं; इसलिए उसका `step()` सीधे model के weights बदलता है। s11 में आपने देखा कि SGD का `step()` ठीक वही है जो p3m1 में चार lines करती थीं: हर parameter में से `lr × .grad` घटाना। `zero_grad()` हर parameter की `.grad` को `None` कर देता है।\n\nOptimizer gradient **नहीं** निकालता; वह `loss.backward()` का काम है। Optimizer सिर्फ़ gradient पढ़कर क़दम उठाता है।\n\nयह अलग object इसलिए है कि क़दम उठाने का नियम बदल सकता है। p3m5 में momentum और Adam आएँगे: वे हर weight के लिए पिछले क़दमों की याद रखते हैं, और script में सिर्फ़ optimizer वाली एक line बदलती है। Learning rate भी optimizer के पास रहती है। उसकी हालत `opt.state_dict()` में है, जो बीच से training फिर शुरू करने के लिए checkpoint में जाती है (यह s18 में देखेंगे)।\n\nएक जाल: model नया बनाया और optimizer पुराना रहा, तो optimizer पुराने model के weights बदलता रहता है और नया model कुछ नहीं सीखता। इसलिए दोनों एक ही cell में, model के ठीक बाद।",
+   "analogy": "Net session के बाद coach हर बल्लेबाज़ की video रिपोर्ट (gradient) देखकर उसके stance में थोड़ा बदलाव करवाता है (step), और अगले session से पहले पुरानी रिपोर्ट हटा देता है (zero_grad)। रिपोर्ट बनाना coach का नहीं, video analyst (backward) का काम है। Coach बदलिए (SGD से Adam), team वही रहती है, सुधार का तरीका बदल जाता है।",
+   "misconception": "ग़लतफ़हमी: optimizer gradient निकालता है, इसलिए `opt.step()` से पहले `loss.backward()` ज़रूरी नहीं। Backward न हो तो `.grad` ख़ाली रहती है और `step()` चुपचाप कुछ नहीं करता (s11)।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 4 (04_mnist_basics.ipynb): 'Creating an Optimizer', जहाँ `step` और `zero_grad` वाला छोटा optimizer हाथ से बनता है"
+    },
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Optimizing Model Parameters' page"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Dataset और DataLoader",
+   "hi": "data का भंडार और परोसने वाला",
+   "oneLine": "Dataset बताता है कि कुल कितने examples हैं और नंबर `i` वाला कौन-सा है; DataLoader उनसे (फेंटकर) batches बनाकर देता है।",
+   "explain": "Dataset के दो काम हैं: `__len__` (कितने examples) और `__getitem__(i)` (नंबर `i` वाला `x` और `y`)। Data पहले से tensors में हो तो `TensorDataset(Xt, yt)` काफ़ी है (s13)। Files से पढ़ना हो तो अपनी class: s15 की `DevDigits` ने `__init__` में सिर्फ़ files के नाम और labels की सूची बनाई, और तस्वीर तभी खोली जब `__getitem__` बुलाया गया।\n\n`DataLoader(ds, batch_size=100, shuffle=True)` हर batch के लिए `__getitem__` को 100 बार बुलाता है, नतीजों को जोड़कर `(100, 784)` और `(100,)` वाले tensors बनाता है (Python के पूरे numbers `int64` बन जाते हैं), और हर चक्कर की शुरुआत में क्रम फेंटता है। आख़िरी batch छोटा रह सकता है: 2,000 तस्वीरें, 64 का batch, तो 32 batches और आख़िरी में 16।\n\nTraining फेंटकर, ताकि हर चक्कर में batches अलग मिलें; परख बिना फेंटे, क्योंकि वहाँ क्रम से कुछ नहीं बदलता। p3m1 की cell 6 का `rng.permutation` और `order[s:s + 100]` यही काम था। p1m5 में fastai का DataLoader भी यही काम करता था: fastai ने PyTorch वाले की जगह अपना DataLoader बनाया है, जो लगभग उसी तरह इस्तेमाल होता है; विचार वही है।",
+   "analogy": "शादी की रसोई: भंडार (Dataset) में हर पकवान का नंबर है और कुल गिनती पता है; परोसने वाला (DataLoader) हर फेरे में 100 प्लेटें एक trolley में सजाकर लाता है, और हर पंगत में क्रम बदल देता है। आख़िरी फेरे में जितनी बचीं, उतनी ही आती हैं।",
+   "misconception": "ग़लतफ़हमी: DataLoader सारा data पहले memory में भर लेता है। वह खुद कुछ नहीं भरता; जो Dataset लौटाता है वही जोड़ता है। `TensorDataset` में data पहले से memory में था, `DevDigits` में सिर्फ़ files के नाम; इसीलिए बड़े photo collections भी चल जाते हैं।",
+   "deep": [
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Datasets & DataLoaders' page, ख़ास तौर पर 'Creating a Custom Dataset for your files'"
+    },
+    {
+     "res": "campusx-pytorch",
+     "part": "Dataset और DataLoader वाला video"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Device (CPU/GPU)",
+   "hi": "हिसाब कहाँ होगा",
+   "oneLine": "वह जगह जहाँ tensor की memory और उसका हिसाब है: `cpu` या `cuda` (GPU); एक हिसाब के सारे tensors एक ही device पर होने चाहिए।",
+   "explain": "GPU (p0m2) अलग चिप है जिसकी अपनी memory है; Kaggle की T4 में लगभग 15 GB। `.to(device)` tensor की copy उस memory में बनाता है, और `model.to(device)` model के सारे weights भेज देता है।\n\nनियम एक ही है: एक हिसाब के सारे tensors एक device पर। Model GPU पर हो और batch CPU पर, तो error की आख़िरी line में दोनों नाम आते हैं, `cuda:0` और `cpu` (s16)। इसलिए ढाँचा हमेशा यही:\n\n```python\ndevice = 'cuda' if torch.cuda.is_available() else 'cpu'\nmodel = Net().to(device)\nxb, yb = xb.to(device), yb.to(device)\n```\n\nपहली दो lines एक बार, तीसरी हर batch पर। NumPy सिर्फ़ CPU जानता है, इसलिए GPU वाले tensor पर पहले `.cpu()`, फिर `.numpy()`। Official tutorial में आप `torch.accelerator` भी देखेंगे; वह इसी सवाल का नया रूप है कि कौन-सा device मिला।\n\nGPU कब काम का है: जब एक हिसाब बड़ा हो, जैसे p0m2 का 6000 x 6000 गुणा या p3m6 के CNN। हमारे छोटे network पर हर batch का हिसाब इतना छोटा है कि भेजने का ख़र्च ही भारी पड़ता है (s16)। और GPU का हर घंटा हफ़्ते के कोटे से कटता है।",
+   "analogy": "दो रसोइयाँ: घर की (CPU) और catering वाले की (GPU), जहाँ एक साथ सैकड़ों रोटियाँ सिंकती हैं। आटा जिस रसोई में है, रोटी वहीं बनेगी; आधा आटा घर पर और आधा catering पर हो तो कुछ नहीं बनता। और चार रोटियों के लिए आटा catering तक ले जाना घर पर सेंकने से ज़्यादा समय ले लेता है।",
+   "misconception": "ग़लतफ़हमी: GPU हमेशा तेज़ है, इसलिए हर training GPU पर चलानी चाहिए। छोटे हिसाबों में data भेजने और काम शुरू करवाने का ख़र्च ज़्यादा पड़ता है; फ़ायदा बड़े हिसाबों में है, और कोटा सीमित है।",
+   "deep": [
+    {
+     "res": "campusx-pytorch",
+     "part": "GPU पर training वाला video ('Neural Network Training on GPU')"
+    },
+    {
+     "res": "colab",
+     "part": "Runtime का type बदलकर GPU लेना"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Training loop",
+   "hi": "सीखने का चक्कर",
+   "oneLine": "हर batch पर पाँच क़दम, हमेशा इसी क्रम में: forward, loss, zero_grad, backward, step।",
+   "explain": "p3m3 में आपका loop `Value` वाले numbers पर चलता था; यहाँ वही ढाँचा PyTorch में है:\n\n1. **forward:** `out = model(xb)`, कच्चे scores।\n2. **loss:** `loss = loss_fn(out, yb)`। `nn.CrossEntropyLoss` softmax, सही वाली probability का −ln और औसत, तीनों खुद करता है, इसलिए उसे कच्चे scores चाहिए। Softmax पहले लगा दिया तो error नहीं आता, पर loss लगभग 1.46 से नीचे नहीं जा सकता और सीखना धीमा हो जाता है (s10)।\n3. **zero_grad:** पिछले gradients साफ़।\n4. **backward:** नए gradients `.grad` में।\n5. **step:** weights बदलते हैं।\n\ns11 के नाप: zero_grad छूटा तो gradients जुड़ते गए, और एक चक्कर बाद accuracy सामान्य 0.9 से बहुत नीचे रही (कितनी नीचे, यह data और seed के साथ बहुत बदलता है; हमारी जाँचों में 0.25 से 0.42 के बीच; चक्कर बढ़ाने पर आम तौर पर और गिरती है); backward या step छूटा, या zero_grad backward और step के बीच गया, तो numbers training से पहले जैसे ही रहे, बिना किसी error के। forward और loss हर batch पर नए न बनें तो दूसरी बार `backward` error देता है।\n\nLoop के बाहर: `for epoch`, उसके नीचे `model.train()` (इसका मतलब s18 में), और हर चक्कर के बाद परख। zero_grad पिछले step के बाद और इस backward से पहले कहीं भी हो सकता है; official tutorial उसे आख़िर में रखता है।",
+   "analogy": "Chai की विधि: पानी, पत्ती, उबाल, दूध, छानना। कोई क़दम छोड़ा तो कभी chai बनती ही नहीं (step छूटा); और बर्तन धोए बिना हर बार नई पत्ती डालते गए तो पिछली पत्ती भी उबलती रहती है और chai हर बार और कड़वी होती जाती है (zero_grad छूटा)।",
+   "misconception": "ग़लतफ़हमी: error नहीं आया तो loop ठीक है। सबसे महँगी ग़लतियाँ चुप रहती हैं: backward या step छूटना, zero_grad ग़लत जगह, softmax दो बार। पहचान: training से पहले और बाद का loss और accuracy छापिए।",
+   "deep": [
+    {
+     "res": "campusx-pytorch",
+     "part": "Training pipeline वाला video"
+    },
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Optimizing Model Parameters' page का 'Full Implementation'"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Evaluation mode",
+   "hi": "परख की हालत",
+   "oneLine": "`model.eval()` से model परख वाले बर्ताव में आता है (dropout जैसी layers बदलती हैं); यह `torch.no_grad()` से अलग चीज़ है, और परख में दोनों चाहिए।",
+   "explain": "परखते समय दो अलग चीज़ें होती हैं।\n\n`model.eval()` model का बर्ताव बदलता है। कुछ layers training और परख में अलग काम करती हैं: dropout training में random numbers को 0 करता है और परख में कुछ नहीं करता (s18); batch normalization परख में training के दौरान जमा किए औसत इस्तेमाल करता है (p3m5)। `model.training` बताता है कि model अभी किस हालत में है, और `model.train()` उसे वापस training वाली हालत में लाता है। यह gradient का रिकॉर्ड **बंद नहीं** करता।\n\n`torch.no_grad()` सिर्फ़ रिकॉर्ड बंद करता है: memory और समय बचते हैं, output में `grad_fn` नहीं रहता। यह layers का बर्ताव **नहीं** बदलता।\n\nहमारे `Net` में dropout या batch normalization नहीं है, इसलिए s18 में `eval()` से output ज़रा भी नहीं बदला। फिर भी आदत अभी से: परख से पहले `model.eval()` और `with torch.no_grad():`, और training के हर चक्कर की शुरुआत में `model.train()`। p3m5 में dropout वाला model आते ही eval भूलने पर परख हर बार थोड़ी अलग और आम तौर पर कमज़ोर आएगी, और train() भूलने पर dropout training में बंद रह जाएगा।",
+   "analogy": "Cricket में net practice और match: net में coach जान-बूझकर मुश्किलें डालता है (dropout), match में नहीं (eval)। Scorer का काग़ज़ (रिकॉर्ड) अलग बात है: match में score लिखो या न लिखो (no_grad), खेल वैसा ही रहता है।",
+   "misconception": "ग़लतफ़हमी: `torch.no_grad()` लिख दिया तो model eval mode में आ गया। नहीं; `no_grad` सिर्फ़ रिकॉर्ड बंद करता है, dropout उसके अंदर भी चलता रहता है। दोनों लिखने पड़ते हैं।",
+   "deep": [
+    {
+     "res": "pytorch-docs",
+     "part": "`torch.nn.Module` page के `eval` और `train` वाले हिस्से"
+    },
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Optimizing Model Parameters' page का `test_loop`"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Checkpoint saving",
+   "hi": "सीखे हुए numbers सहेजना",
+   "oneLine": "Model का `state_dict()` (और बीच से फिर शुरू करने के लिए optimizer की हालत और चक्कर का नंबर) file में सहेजना, ताकि बिना दोबारा training के वापस लाया जा सके।",
+   "explain": "`model.state_dict()` नाम से tensor वाली dictionary है: `layer1.weight`, `layer1.bias` वग़ैरह। `torch.save(model.state_dict(), 'p3m4-net.pt')` उसे file में लिखता है; file लगभग parameters × 4 bytes की होती है, क्योंकि हर float32 number 4 bytes का है।\n\nFile में class का code नहीं है। वापस लाने के लिए पहले उसी class का नया model बनाइए, फिर `model.load_state_dict(torch.load(path, weights_only=True))`। नाम और shapes मेल न खाएँ (जैसे 784 वाले model की file 1024 वाले में) तो `size mismatch` error आता है। `weights_only=True` सिर्फ़ tensors और साधारण चीज़ें पढ़ने देता है; `torch.load` अंदर `pickle` इस्तेमाल करता है, जो अनजानी file से code भी चला सकता है।\n\nलंबी training के लिए पूरा checkpoint: `{'epoch': ..., 'model': model.state_dict(), 'opt': opt.state_dict()}`। Session कटे (Colab का idle होना, Kaggle की समय-सीमा) तो वहीं से आगे। Kaggle पर files `/kaggle/working` में बनती हैं और session के साथ मिट जाती हैं; Save Version से Output में बचती हैं; Colab में Google Drive में सहेजिए। Phase 4 में आपका GPT घंटों चलेगा; वहाँ हर कुछ सौ क़दमों पर checkpoint इसी तरह।",
+   "analogy": "Excel में formulas वाली sheet (class का code) और उसमें भरे numbers (state_dict) अलग चीज़ें हैं। आपने सिर्फ़ numbers की copy सहेजी है; उन्हें काम में लाने के लिए वही ढाँचे वाली sheet चाहिए, वरना columns मेल नहीं खाएँगे।",
+   "misconception": "ग़लतफ़हमी: `.pt` file में पूरा model है, उसे अकेले खोलकर चला सकते हैं। `state_dict` वाली file में सिर्फ़ नाम और numbers हैं; पहले `Net()` बनाना पड़ता है, और उसकी shapes file से मिलनी चाहिए।",
+   "deep": [
+    {
+     "res": "pytorch-tutorials",
+     "part": "'Save and Load the Model' page"
+    }
+   ]
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "`layer = nn.Linear(300, 20)` लिखा। `layer.weight` की shape क्या होगी, और `layer(x)` चलने के लिए `x` की shape क्या हो सकती है?",
+   "options": [
+    "weight `(300, 20)`; x `(20, 300)`",
+    "weight `(20, 300)`; x `(8, 300)`",
+    "weight `(20, 300)`; x `(8, 20)`",
+    "weight `(300, 20)`; x `(8, 20)`"
+   ],
+   "answer": 1,
+   "why": "PyTorch हर neuron के weights एक row में रखता है, इसलिए `(out, in)` = `(20, 300)`, और अंदर `x @ weight.T + bias` होता है। `x` की हर row में 300 numbers चाहिए; rows (batch) कितनी भी हों। `(300, 20)` NumPy वाले `W1` का रिवाज है, PyTorch का नहीं; और 20 numbers वाली rows पर `(8x20 and 300x20)` वाला shape error आएगा।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक दोस्त का model 5 चक्कर बाद 0.86 accuracy पर है और validation loss 1.6 के आसपास अटका है; उसी data पर आपका 0.94 और 0.2 पर है। उसके `forward` की आख़िरी line `return torch.softmax(self.layer2(h), dim=1)` है, और loss `nn.CrossEntropyLoss()`। सबसे संभावित कारण क्या है?",
+   "options": [
+    "Learning rate बहुत छोटा है; उसे 10 गुना करने से loss 0.2 तक आ जाएगा",
+    "`nn.CrossEntropyLoss` को probabilities चाहिए, इसलिए softmax ठीक है; गड़बड़ data में है",
+    "Softmax से gradients बहुत बड़े हो जाते हैं और training फट जाती है",
+    "Softmax दो बार लग रहा है: loss खुद softmax करता है, इसलिए यह loss लगभग 1.46 से नीचे जा ही नहीं सकता"
+   ],
+   "answer": 3,
+   "why": "`nn.CrossEntropyLoss` कच्चे scores लेता है और softmax अंदर खुद लगाता है। पहले से 0 और 1 के बीच के numbers पर दूसरा softmax सबसे अच्छी हालत में भी सही class को सिर्फ़ $e/(e+9) \\approx 0.232$ देता है, यानी loss लगभग 1.46 पर रुक जाता है, और gradients छोटे पड़ते हैं, बड़े नहीं। Learning rate बढ़ाने से वह सीमा नहीं हटती।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "p3m5 में आपके model में dropout होगा। Validation पर accuracy नापते समय आप `with torch.no_grad():` लिखते हैं, पर `model.eval()` भूल जाते हैं। क्या होगा?",
+   "options": [
+    "Dropout परखते समय भी कुछ numbers को 0 करता रहेगा, इसलिए accuracy हर बार थोड़ी अलग और आम तौर पर कम आएगी",
+    "कुछ नहीं; `no_grad` अपने-आप eval mode भी चालू कर देता है",
+    "Error आएगा कि model training mode में है",
+    "Weights बदल जाएँगे, क्योंकि training mode में हर forward सीखता है"
+   ],
+   "answer": 0,
+   "why": "`no_grad` सिर्फ़ gradient का रिकॉर्ड बंद करता है; layers का बर्ताव `eval()` बदलता है। बिना `eval()` के dropout चलता रहता है, इसलिए परख random और कमज़ोर हो जाती है, पर कोई error नहीं आता। Weights सिर्फ़ `opt.step()` से बदलते हैं, forward से नहीं।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "Kaggle GPU पर cell 4 चलाते ही error आया; आख़िरी line में `Expected all tensors to be on the same device` और `cuda:0` तथा `cpu` लिखा है। Model `Net().to(device)` से बना है। सबसे सही इलाज क्या है?",
+   "options": [
+    "`Net()` से `.to(device)` हटा दीजिए; GPU चालू हो तो model अपने-आप वहाँ पहुँच जाता है",
+    "Training को `with torch.no_grad():` के अंदर चलाइए",
+    "Loop में हर batch को भी भेजिए: `xb, yb = xb.to(device), yb.to(device)`",
+    "Accelerator बंद करके फिर चालू कीजिए; यह Kaggle की गड़बड़ी है"
+   ],
+   "answer": 2,
+   "why": "Model GPU पर है और DataLoader के batches CPU पर; एक हिसाब के सारे tensors एक device पर होने चाहिए। हर batch को भी `.to(device)` से भेजना इलाज है। GPU चालू होने से कुछ भी अपने-आप नहीं जाता, और `no_grad` में training हो ही नहीं सकती, क्योंकि gradient नहीं बनेगा।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "PyTorch के official tutorial के एक version में loop का क्रम था: forward, loss, backward, step, zero_grad। आपके notes में: forward, loss, zero_grad, backward, step। कौन-सी बात सही है?",
+   "options": [
+    "Official वाला ग़लत है; gradients हर बार जुड़ते जाएँगे",
+    "दोनों ठीक हैं, क्योंकि PyTorch हर `step()` के बाद gradients अपने-आप साफ़ कर देता है",
+    "Official वाला ही सही है; backward से पहले zero_grad करने से नया gradient भी मिट जाता है",
+    "दोनों ठीक हैं: शर्त बस इतनी है कि पिछले step के बाद और अगले backward से पहले gradients एक बार साफ़ हों"
+   ],
+   "answer": 3,
+   "why": "Gradient सिर्फ़ `backward()` से जुड़ता है और `step()` उसे पढ़ता है। zero_grad loop के आख़िर में हो या शुरू में, हर backward को साफ़ `.grad` मिलती है। PyTorch अपने-आप कुछ साफ़ नहीं करता (s11 में zero_grad छोड़ने पर gradients जुड़े), और backward से **पहले** साफ़ करने से नया gradient नहीं मिटता, क्योंकि वह बाद में बनता है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "आपने दोस्त को `p3m4-net.pt` भेजी, जो `torch.save(model.state_dict(), ...)` से बनी थी। वह नई notebook में `m = torch.load('p3m4-net.pt', weights_only=True)` लिखकर `m(x)` चलाता है। क्या होगा?",
+   "options": [
+    "चलेगा; file में पूरा model है",
+    "नहीं चलेगा: file में नाम से जुड़े tensors की dictionary है; पहले वही `Net` class का model बनाकर `load_state_dict` करना होगा",
+    "नहीं चलेगा, क्योंकि `weights_only=True` weights को छोड़कर बाक़ी सब पढ़ता है",
+    "चलेगा, पर सिर्फ़ GPU पर"
+   ],
+   "answer": 1,
+   "why": "`state_dict` में सिर्फ़ नाम और tensors हैं, class का code नहीं; `torch.load` एक dictionary लौटाता है, जिसे बुलाया नहीं जा सकता। पहले `Net()` बनता है, फिर `load_state_dict`। `weights_only=True` का मतलब उल्टा है: सिर्फ़ tensors और साधारण चीज़ें पढ़ो।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "`w = torch.tensor(3.0, requires_grad=True)` के बाद दो अलग lines में `(w * w).backward()` चलाया, बीच में कुछ साफ़ नहीं किया। अब `w.grad` क्या है?",
+   "options": [
+    "`tensor(6.)`",
+    "`tensor(9.)`",
+    "`tensor(12.)`",
+    "Error, क्योंकि `backward()` दो बार नहीं चल सकता"
+   ],
+   "answer": 2,
+   "why": "$w^2$ का gradient $2w = 6$ है। हर line नया हिसाब (नया रिकॉर्ड) बनाती है, इसलिए दोनों `backward()` चलते हैं, और PyTorch दूसरा gradient पहले में जोड़ता है: $6 + 6 = 12$। Error तब आता है जब **एक ही** loss पर दो बार `backward()` हो, क्योंकि उसका रिकॉर्ड पहली बार में मिट चुका होता है।"
+  },
+  {
+   "id": "q8",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "Devanagari अंकों की training में 13,600 तस्वीरें हैं और `DataLoader(train_ds, batch_size=64, shuffle=True)` है। एक चक्कर में कितने batches बनेंगे?",
+   "answer": 213,
+   "tolerance": 0,
+   "unit": "batches",
+   "why": "$13600 / 64 = 212.5$। 212 पूरे batches में 13,568 तस्वीरें जाती हैं; बची 32 तस्वीरों का एक छोटा batch और बनता है, इसलिए 213। DataLoader आख़िरी अधूरा batch छोड़ता नहीं (जब तक `drop_last=True` न लिखा हो)।"
+  },
+  {
+   "id": "q9",
+   "type": "predict",
+   "concept": "c7",
+   "q": "यह एक weight का training loop है, plain Python में, जिसमें gradient साफ़ करने वाली line नहीं है। Loss $(w-1)^2$ है, जिसका gradient $2(w-1)$। क्या छपेगा?",
+   "code": "w, grad, lr = 0.0, 0.0, 0.1\nfor step in range(3):\n    g = 2 * (w - 1)      # इस क़दम का gradient\n    grad += g            # backward: पुराने gradient में जुड़ता है\n    w -= lr * grad       # step\nprint(round(w, 4))",
+   "answer": "1.008",
+   "why": "क़दम दर क़दम: gradient −2, जोड़ −2, w = 0.2; gradient −1.6, जोड़ −3.6, w = 0.56; gradient −0.88, जोड़ −4.48, w = 1.008। सबसे अच्छा w 1 है, पर जुड़ते gradient की वजह से तीसरे क़दम में ही w उसके पार निकल गया। हर क़दम पर `grad = 0` होता तो तीन क़दम बाद w = 0.488 होता: धीरे-धीरे 1 की तरफ़।"
+  },
+  {
+   "id": "q10",
+   "type": "predict",
+   "concept": "c3",
+   "q": "`nn.Linear(784, 64)` की weight जैसी NumPy table पर। क्या छपेगा?",
+   "code": "import numpy as np\n\nW = np.zeros((64, 784))   # nn.Linear(784, 64).weight जैसी\nx = np.ones((5, 784))     # 5 तस्वीरें\nprint((x @ W.T).shape, W.T.shape)",
+   "answer": "(5, 64) (784, 64)",
+   "why": "`W.T` की shape `(784, 64)` है, यानी p3m1 वाले `W1` जैसी। `(5, 784) @ (784, 64)` से `(5, 64)`: हर तस्वीर के 64 hidden numbers। `nn.Linear` अंदर यही `x @ weight.T` करता है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c2",
+   "q": "एक दोस्त कहता है: 'PyTorch जादुई डिब्बा है; उसके अंदर का गणित हमारे NumPy वाले network से अलग है।' आप numbers से कैसे दिखाएँगे कि ऐसा नहीं है? कौन-से मिलान करेंगे, हर एक में किस बात का ध्यान रखना होगा, और बचे हुए छोटे फ़र्क़ का कारण क्या बताएँगे?",
+   "rubric": [
+    "दोनों तरफ़ एक जैसे शुरुआती weights: NumPy के `W1`, `W2` PyTorch model में भरे, `.T` के साथ, क्योंकि `nn.Linear` weights `(out, in)` रखता है",
+    "एक ही data पर पहला loss मिलाया",
+    "एक batch पर `backward` के बाद एक weight का gradient मिलाया, indices उलटकर (`dW1[i, j]` और `grad[j, i]`), और gradient ताज़ा था, पिछले से जुड़ा हुआ नहीं",
+    "एक क़दम (`- lr × gradient`) के बाद weights मिलाए",
+    "छोटा फ़र्क़ (लगभग 7वें दशमलव पर) float32 बनाम float64 की गोलाई है; float64 में वह लगभग शून्य हो जाता है"
+   ],
+   "model": "मैं दोनों को एक ही शुरुआत देता/देती हूँ: NumPy वाले `W1`, `b1`, `W2`, `b2` PyTorch model में `copy_` से भरता/भरती हूँ। PyTorch weight को `(out, in)` रखता है, इसलिए `W1.T` भरना पड़ता है। फिर तीन मिलान: (1) 2,000 validation तस्वीरों पर पहला loss, दोनों से 2.28 के आसपास और पाँच-छः दशमलव तक बराबर; (2) पहली 100 तस्वीरों पर gradient: `dW1[300, 5]` और PyTorch का `layer1.weight.grad[5, 300]` बराबर, और पूरी table का सबसे बड़ा फ़र्क़ 0.00000001 से भी छोटा; ध्यान रहे कि `backward()` एक ही बार चला हो, वरना gradient दोगुना दिखेगा; (3) learning rate 0.1 से एक क़दम के बाद दोनों के नए weights बराबर। बचा हुआ फ़र्क़ इसलिए है कि PyTorch float32 में गिनता है और NumPy float64 में; model को `.double()` करके दोहराऊँ तो फ़र्क़ लगभग शून्य हो जाता है। तो PyTorch वही forward, वही cross-entropy, वही chain rule और वही update करता है, बस तेज़ और बिना हाथ से gradient लिखे।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c7",
+   "q": "Training loop के अंदर के पाँचों क़दम क्रम से लिखिए, हर एक का काम एक वाक्य में, और बताइए कि `zero_grad` छूटने पर और `step` छूटने पर अलग-अलग क्या होता है और आप उसे कैसे पहचानेंगे।",
+   "rubric": [
+    "पाँचों क़दम सही क्रम में: forward, loss, zero_grad, backward, step",
+    "हर क़दम का काम सही: scores निकालना, loss निकालना, पुराने gradients साफ़ करना, नए gradients निकालना, weights बदलना",
+    "zero_grad छूटा: gradients जुड़ते जाते हैं, क़दम बढ़ते जाते हैं, training बिगड़ती है (loss ऊपर, accuracy नीचे)",
+    "step छूटा: gradients बनते हैं पर weights नहीं बदलते; loss और accuracy training से पहले जैसे रहते हैं, कोई error नहीं",
+    "पहचान: training से पहले और हर चक्कर के बाद loss और accuracy छापना"
+   ],
+   "model": "पहला, forward: `out = model(xb)`, batch के कच्चे scores। दूसरा, loss: `loss = loss_fn(out, yb)`, एक number जो बताता है कि scores सही जवाबों से कितने दूर हैं। तीसरा, `opt.zero_grad()`: पिछले batch के gradients साफ़, क्योंकि PyTorch gradients जोड़ता है। चौथा, `loss.backward()`: हर parameter का नया gradient उसकी `.grad` में। पाँचवाँ, `opt.step()`: हर weight में से learning rate × gradient घटाना। zero_grad छूटे तो हर क़दम में अब तक के सारे gradients का जोड़ लगता है; क़दम बढ़ते जाते हैं, network घाटी के पार निकल जाता है, और मेरे नाप में एक चक्कर बाद accuracy 0.9 की जगह कहीं नीचे रही, और अगले चक्कर में और गिरी। step छूटे तो gradients बनते रहते हैं पर weights वही रहते हैं; loss 2.3 के आसपास और accuracy 0.1 के आसपास वैसे ही रहते हैं, बिना किसी error के। दोनों की पहचान एक ही आदत से होती है: training से पहले और हर चक्कर के बाद loss और accuracy छापना।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "PyTorch training loop के अंदर के पाँच क़दम, क्रम से?",
+   "back": "forward, loss, zero_grad, backward, step।",
+   "concept": "c7"
+  },
+  {
+   "id": "k2",
+   "front": "`nn.Linear(784, 64).weight` की shape क्या है?",
+   "back": "`(64, 784)`: हर row एक neuron; अंदर `x @ weight.T + bias`।",
+   "concept": "c3"
+  },
+  {
+   "id": "k3",
+   "front": "`zero_grad` छोड़ दें तो training क्यों बिगड़ती है?",
+   "back": "हर `backward` का gradient पिछले में जुड़ता है, इसलिए क़दम बढ़ते जाते हैं और weights घाटी के पार निकल जाते हैं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k4",
+   "front": "`nn.CrossEntropyLoss` को कच्चे scores देने चाहिए या probabilities?",
+   "back": "कच्चे scores; softmax वह अंदर खुद लगाता है।",
+   "concept": "c7"
+  },
+  {
+   "id": "k5",
+   "front": "`model.eval()` और `torch.no_grad()` में फ़र्क़ क्या है?",
+   "back": "`eval()` dropout जैसी layers का बर्ताव बदलता है; `no_grad()` gradient का रिकॉर्ड बंद करता है। परख में दोनों।",
+   "concept": "c8"
+  },
+  {
+   "id": "k6",
+   "front": "`nn.CrossEntropyLoss` के labels की dtype क्या होनी चाहिए?",
+   "back": "पूरे numbers, `int64` (PyTorch में `Long`), क्योंकि वे index की तरह इस्तेमाल होते हैं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k7",
+   "front": "Error: `shapes cannot be multiplied (100x1024 and 784x64)`। कौन-से दो numbers बराबर होने थे?",
+   "back": "1024 और 784: हर तस्वीर के numbers और layer के inputs। Model 784 वाला है, data 32 x 32 वाला।",
+   "concept": "c3"
+  },
+  {
+   "id": "k8",
+   "front": "Weights हाथ से बदलने वाली line `with torch.no_grad():` के अंदर क्यों लिखते हैं?",
+   "back": "ताकि यह बदलाव gradient के रिकॉर्ड में न चढ़े; बाहर लिखने पर PyTorch `leaf Variable ... in-place` वाला error देता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k9",
+   "front": "अपनी Dataset class में कौन-से तीन functions होते हैं?",
+   "back": "`__init__`, `__len__` (कितने examples) और `__getitem__(i)` (नंबर i वाला x और y)।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "GPU पर training के लिए किन चीज़ों को `.to(device)` करना है?",
+   "back": "Model को एक बार, और हर batch के `xb` और `yb` को loop के अंदर।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "हमारे छोटे network पर GPU लगभग तेज़ क्यों नहीं हुआ?",
+   "back": "हर batch का हिसाब इतना छोटा है कि data भेजने और काम शुरू करवाने का ख़र्च ही बड़ा पड़ता है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "`state_dict` वाली file से model वापस लाने के लिए पहले क्या चाहिए?",
+   "back": "उसी class का नया model; फिर `load_state_dict(torch.load(path, weights_only=True))`।",
+   "concept": "c9"
+  },
+  {
+   "id": "k13",
+   "front": "SGD का `opt.step()` असल में क्या करता है?",
+   "back": "हर parameter में से `lr ×` उसकी `.grad` घटाता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k14",
+   "front": "`loss.backward()` के बाद किसी weight का gradient कहाँ मिलता है?",
+   "back": "उस parameter की `.grad` में, उसी shape में।",
+   "concept": "c2"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook से, कुछ भी copy किए बिना, Digit Recognizer पर पूरा PyTorch script: float32 tensors, `TensorDataset` और `DataLoader`, `class Net(nn.Module)` और parameters की गिनती, `nn.CrossEntropyLoss` और `SGD`, `evaluate` (`model.eval()` और `torch.no_grad()` के साथ), पाँच क़दमों वाला 5 चक्कर का loop, और `state_dict` सहेजकर नए model में भरना। (अगली बारियों में बदलाव: एक हफ़्ते बाद Devanagari अंकों पर अपनी `Dataset` class के साथ; एक महीने बाद उसमें `device` जोड़कर; तीन महीने बाद s7-s8 वाला NumPy बनाम PyTorch मिलान भी।)",
+  "criteria": [
+   "AI, पुरानी notebooks और यह page बंद; PyTorch (Learn the Basics समेत), NumPy और pandas के official docs चलेंगे",
+   "45 मिनट के अंदर",
+   "Training से पहले validation accuracy लगभग 0.1 छपे",
+   "Loop में पाँचों क़दम सही क्रम में, और `evaluate` में `eval()` और `no_grad()` दोनों",
+   "5 चक्कर बाद validation accuracy 0.93 के आसपास या उससे ऊपर (0.92 से नीचे हो तो कहीं ग़लती है)",
+   "File से भरे गए नए model की accuracy सहेजे गए model से ठीक मिले"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "PyTorch आपके हाथ में",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s21) नियमों के साथ पूरा कीजिए।",
+   "काग़ज़ पर, बिना देखे: training loop, हर क़दम छूटने का नतीजा, और चारों क्रमों का फ़ैसला (step s20)।",
+   "`p3m4-ek-hi` में तीनों मिलान (पहला loss, एक weight का gradient, एक क़दम के बाद के weights) और उनका निष्कर्ष एक text cell में (steps s7 और s8)।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "`p3m4-khali` ऊपर से नीचे बिना error चलती है और rebuild की सारी शर्तें पूरी हैं; काग़ज़ वाला loop और table s11 के अपने नतीजों से मिलते हैं; `p3m4-ek-hi` में तीनों मिलान छपे हैं और text cell में आपने खुद लिखा है कि बचा फ़र्क़ कहाँ से आता है; quiz में 12 में से कम से कम 10 सही। कोई एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा 2 दिन बाद दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मैं PyTorch में training loop लिख रहा/रही हूँ और यह error आया है। हल सीधे मत बताइए। पहले मुझसे पूछिए कि error की आख़िरी line में कौन-से दो numbers या नाम हैं और मेरे code में वे कहाँ से आए होंगे, फिर एक-एक hint दीजिए: [error और cell यहाँ चिपकाइए]",
+  "मुझसे एक-एक करके 5 सवाल पूछिए, हर एक में एक PyTorch training loop जिसमें कोई क़दम छूटा हो या ग़लत जगह हो। हर बार मैं बताऊँगा/बताऊँगी कि क्या होगा: error, चुपचाप कुछ नहीं सीखना, या धीरे-धीरे बिगड़ना। मेरे जवाब के बाद ही सही जवाब और कारण बताइए।",
+  "मैं `model.eval()` और `torch.no_grad()` का फ़र्क़ अपने शब्दों में समझा रहा/रही हूँ। बताइए कि इसमें क्या ग़लत है या क्या छूटा, पर पूरा सही जवाब खुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]",
+  "मेरी यह Dataset class Devanagari की files पढ़ती है। Code ठीक मत कीजिए; सवाल पूछकर मुझे खुद ढूँढने दीजिए कि `__getitem__` क्या लौटा रहा है, उसकी shape और dtype क्या है, और DataLoader उसे batch में कैसे जोड़ता है: [class यहाँ चिपकाइए]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Cell 4 दोबारा चलाकर दो प्रयोगों की तुलना करना; training पिछले सीखे हुए weights से आगे बढ़ती है।",
+   "fix": "हर नई दौड़ से पहले cell 3 चलाइए (नया model और नया optimizer), और पहला loss 2.3 के पास देखकर ही आगे बढ़िए।"
+  },
+  {
+   "trap": "Model नया बनाया पर optimizer पुराना रहा; accuracy 0.1 पर अटकी रहती है, क्योंकि optimizer पुराने model के weights बदल रहा है।",
+   "fix": "Optimizer हमेशा model के ठीक बाद, उसी cell में, `model.parameters()` से बनाइए।"
+  },
+  {
+   "trap": "Model के आख़िर में softmax लगाकर `nn.CrossEntropyLoss` देना; कोई error नहीं, पर loss लगभग 1.46 से नीचे नहीं जाता और सीखना धीमा होता है।",
+   "fix": "Model कच्चे scores लौटाए; probabilities चाहिए तो softmax model के बाहर, सिर्फ़ देखने के लिए।"
+  },
+  {
+   "trap": "NumPy से बने features `float64` में रह जाना: `mat1 and mat2 must have the same dtype`।",
+   "fix": "Features के लिए `torch.tensor(..., dtype=torch.float32)`; labels NumPy के `int64` में ही ठीक हैं।"
+  },
+  {
+   "trap": "परखते समय `model.eval()` भूलना, या परख के बाद training से पहले `model.train()` भूलना।",
+   "fix": "`evaluate` की पहली line `model.eval()` रखिए और training loop में `for epoch` के ठीक नीचे `model.train()`।"
+  },
+  {
+   "trap": "GPU session खुला छोड़ना, या छोटे model पर तेज़ी की उम्मीद में GPU का कोटा जलाना।",
+   "fix": "GPU तभी जब हिसाब बड़ा हो (p3m6 से); काम ख़त्म होते ही **Run → Stop Session**।"
+  }
+ ],
+ "refresh": "PyTorch का गणित नहीं बदलता, पर ये चीज़ें बदलती हैं (यहाँ दिसंबर 2026 तक का हाल है): Kaggle और Colab में लगे PyTorch और Python के versions (Colab के 2026.04 runtime में PyTorch 2.10 और Python 3.12 बताए गए हैं; अपना version cell 1 की `torch.__version__` वाली line से देखिए), error messages के ठीक शब्द, official tutorial के loop में `zero_grad` की जगह, `torch.load` का default (PyTorch 2.6 से `weights_only=True`), GPU का कोटा, और Kaggle-Colab के buttons के नाम। इस module का code PyTorch 2.16 पर चलाकर जाँचा गया है और 2.6 या उससे नए किसी भी version पर चलना चाहिए। कोई line न चले तो [Learn the Basics](res:pytorch-tutorials) देखिए, और [PyTorch docs](res:pytorch-docs) में अपने version वाला page चुनिए।"
+}
