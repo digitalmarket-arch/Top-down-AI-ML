@@ -6,5 +6,8 @@
   "dependencies": {
     "katex": "^0.16.11",
     "ts-fsrs": "^4.5.0"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }

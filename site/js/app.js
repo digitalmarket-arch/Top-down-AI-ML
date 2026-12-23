@@ -55,7 +55,7 @@ function navLink([key, label, ic], withIcon = true) {
   return h('a', { href: '#' + key, 'data-nav': key }, withIcon ? icon(ic, 20) : null, h('span', { class: 'lbl', text: label }), key === 'review' ? h('span', { class: 'count', 'data-count': 'review', hidden: true }) : null);
 }
 function wordmark() {
-  return h('a', { class: 'wordmark', href: '#home', 'aria-label': 'AI साधना: शुरुआत का page' }, 'AI', h('span', { text: 'साधना' }));
+  return h('a', { class: 'wordmark', href: '#home', 'aria-label': 'AI साधना: शुरुआत का page' }, 'AI ', h('span', { text: 'साधना' }));
 }
 
 function buildShell(app) {
