@@ -62,7 +62,10 @@ module.exports = [
       await t.go('#today');
       t.eq(await weekly.count(), 1, 'and it is back at the end of the next week with work in it');
 
-      // A module that is not written yet: when the learner gets there.
+      // A module that is not written yet: when the learner gets there. The index is served as it was before p2m1 was written.
+      const { steps: gone, ...entry } = index.modules.p2m1;
+      await page.route('**/data/index.json', (route) => route.fulfill({ json: { ...index, modules: { ...index.modules, p2m1: { ...entry, ready: false } } } }));
+      await page.reload();
       const [from, to] = await page.evaluate(async () => {
         const [c, core] = await Promise.all([import('./js/course.js'), import('./js/core.js')]);
         const f = c.forecast();
