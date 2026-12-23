@@ -296,34 +296,41 @@ const newDayPlace = {
     const DAY = 24 * 3600e3;
     await page.clock.install({ time: START });
     const where = (sel) => page.evaluate((s) => Math.round(s ? document.querySelector(s).getBoundingClientRect().top : window.scrollY), sel);
+    const near = (a, b) => Math.abs(a - b) <= 2;
     let night = 0;
-    /** Scroll until `sel` stands at `top` (without `sel`: to that scroll position), let the day change, and see where it stands. */
-    const over = async (sel, top) => {
+    // The page is made ready without gliding: a glide still under way would move it on after it is put in its place.
+    const gliding = (on) => page.emulateMedia({ reducedMotion: on ? 'no-preference' : 'reduce' });
+    /**
+     * Scroll until `sel` stands at `top` (without `sel`: to that scroll position), let the day change with gliding on,
+     * and check that it still stands where it did.
+     */
+    const over = async (sel, top, label) => {
       await page.clock.pauseAt(START + night * DAY + 3600e3 * 1.9);
       await page.evaluate(([s, y]) => { document.activeElement.blur(); window.scrollTo({ top: s ? window.scrollY + document.querySelector(s).getBoundingClientRect().top - y : y, behavior: 'instant' }); document.querySelector('#main > *').dataset.mark = '1'; }, [sel, top]);
+      await gliding(true);
       await page.waitForTimeout(100);
+      const before = await where(sel);
+      t.ok(near(before, top), `${label}: the page is at rest where the flow has put it (${before}px, not ${top}px)`);
       await page.clock.fastForward('10:00');
       await page.waitForFunction(() => !document.querySelector('#main > [data-mark]') && document.querySelector('#main .steps, #main .lab canvas'), null, { polling: 100 });
       for (let i = 0; i < 10; i++) { await page.clock.runFor(100); await page.waitForTimeout(40); } // time for a glide, and for the lab
-      const got = await where(sel);
+      const after = await where(sel);
+      t.ok(near(after, before), `${label} (from ${before}px to ${after}px)`);
+      await gliding(false);
       await page.clock.resume();
       night++;
-      return got;
     };
-    const near = (a, b) => Math.abs(a - b) <= 2;
+    await gliding(false);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await t.go('#m-p1m1-steps');
       await page.click('#st-s8 .step-t');
       await page.click('#st-s6 .step-t'); // the last one opened: the view goes there when it is drawn
-      let y = await over('#st-s12', 329);
-      t.ok(near(y, 329), `${width} px: the steps stay where they are, not at the last opened one (step 12 at ${y}px)`);
-      y = await over('#st-s6', -100);
-      t.ok(near(y, -100), `${width} px: also in the middle of the open step (${y}px)`);
+      await over('#st-s12', 329, `${width} px: the steps stay where they are, not at the last opened one`);
+      await over('#st-s6', -100, `${width} px: also in the middle of the open step`);
       await t.go('#lab-first-model');
       await page.waitForSelector('.lab canvas');
-      y = await over('', 400);
-      t.ok(near(y, 400), `${width} px: a lab page stays too, although its lab arrives later (${y}px)`);
+      await over('', 400, `${width} px: a lab page stays too, although its lab arrives later`);
     }
   },
 };
