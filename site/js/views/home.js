@@ -1,6 +1,6 @@
 // Start page: what the course is, the five-step loop, the path, and an honest timeline.
-import { h, clear, dayKey, fmtSpan, fmtMonth, fmtHours, bus, addDays } from '../core.js';
-import { course, STAGES, settings, setSettings, weeklyMinutes, mod } from '../course.js';
+import { h, clear, dayKey, fmtSpan, fmtMonth, fmtHours, bus } from '../core.js';
+import { course, STAGES, settings, setSettings, forecast, remaining, mod } from '../course.js';
 import { uiGet, uiSet } from '../store.js';
 import { mountLab } from '../labs/kit.js';
 
@@ -16,26 +16,27 @@ export function seg(id, label, options, value, onPick) {
 
 export const MIN_OPTS = [[30, '30 मिनट'], [45, '45 मिनट'], [60, '1 घंटा'], [90, '1.5 घंटे'], [120, '2 घंटे']];
 export const DAY_OPTS = [[5, '5 दिन'], [6, '6 दिन'], [7, '7 दिन']];
-export const WEEKEND_OPTS = [[0, 'नहीं'], [2, '2 घंटे'], [3, '3 घंटे'], [5, '5 घंटे']];
+export const WEEKEND_OPTS = [[0, 'नहीं'], [2, '2 घंटे'], [4, '4 घंटे'], [6, '6 घंटे']];
 
-/** Lines of the timeline for a pace. */
+/** Lines of the timeline for a pace: the work still left to each milestone. `text` is what a line shows. */
 export function paceLines(s) {
-  const t = course.index.totals;
-  const perWeek = weeklyMinutes(s);
-  const hrs = (ids) => ids.reduce((a, id) => a + mod(id).hours, 0);
+  const fc = forecast(s);
   const ph = (id) => course.index.phases.find((p) => p.id === id);
-  const upto = (n) => hrs(course.index.phases.filter((p) => p.n <= n).flatMap((p) => p.mods));
-  const wk = (hours) => (hours * 60) / perWeek;
-  const today = dayKey();
-  const row = (label, hours) => ({ label, hours, weeks: wk(hours), by: fmtMonth(addDays(today, Math.ceil(wk(hours) * 7))) });
+  const row = (label, n) => {
+    const upto = course.index.phases.filter((p) => p.n <= n);
+    const ids = upto.flatMap((p) => p.mods);
+    const last = upto.map((p) => fc.phases[p.id]).reduce((x, y) => (y.day > x.day ? y : x));
+    const done = ids.every((id) => !remaining(id));
+    return { label, hours: ids.reduce((sum, id) => sum + mod(id).hours, 0), weeks: last.weeks, by: fmtMonth(last.day), text: done ? 'पूरा हो चुका' : fmtSpan(last.weeks) };
+  };
   return {
-    perWeek,
+    perWeek: fc.perWeek,
     rows: [
-      row(`पहला अपना classifier (Phase ${ph('p1').n} तक)`, upto(1)),
-      row(`Neural network अंदर से (Phase ${ph('p3').n} तक)`, upto(3)),
-      row(`अपना GPT, खाली notebook से (Phase ${ph('p4').n} तक)`, upto(4)),
-      row(`Agency के लिए AI (Phase ${ph('p5').n} तक)`, upto(5)),
-      row('पूरा course, research की गहराई तक', t.hours),
+      row(`पहला अपना classifier (Phase ${ph('p1').n} तक)`, 1),
+      row(`Neural network अंदर से (Phase ${ph('p3').n} तक)`, 3),
+      row(`अपना GPT, खाली notebook से (Phase ${ph('p4').n} तक)`, 4),
+      row(`Agency के लिए AI (Phase ${ph('p5').n} तक)`, 5),
+      row('पूरा course, research की गहराई तक', Infinity),
     ],
   };
 }
@@ -47,8 +48,8 @@ function paceBlock() {
   const draw = () => {
     const p = paceLines(s);
     clear(out);
-    for (const r of p.rows) out.append(h('li', null, h('span', { text: r.label }), h('b', { text: `${fmtSpan(r.weeks)}` })));
-    note.textContent = `इस रफ़्तार से हफ़्ते में लगभग ${fmtHours(Math.round((p.perWeek / 60) * 10) / 10)} नया काम होता है। रोज़ के समय में से करीब 15 मिनट revision और डायरी के हैं; वे इस गिनती में नहीं हैं।`;
+    for (const r of p.rows) out.append(h('li', null, h('span', { text: r.label }), h('b', { text: r.text })));
+    note.textContent = `इस रफ़्तार से modules के काम का समय: हफ़्ते में लगभग ${fmtHours(Math.round((p.perWeek / 60) * 10) / 10)}। रोज़ के 15 मिनट (cards और डायरी) और हफ़्ते में एक बार के 30 मिनट (review) इससे अलग हैं। हर पड़ाव में projects दोबारा बनाने और एक हफ़्ते बाद वाले quiz का समय भी जुड़ा है।`;
   };
   const pick = (k) => (v) => { s[k] = v; uiSet('pace', { minutes: s.minutes, days: s.days, weekend: s.weekend }); draw(); };
   draw();
