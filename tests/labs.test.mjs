@@ -1,0 +1,297 @@
+// Feeds every lab's `model` the inputs of tests/fixtures/labs-reference.json and compares with its outputs.
+// Run: node --test tests/labs.test.mjs
+// The fixture (and the rule behind each number) comes from: python3 tools/build-lab-fixtures.py
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const LABS = new URL('../site/js/labs/', import.meta.url);
+const FIX = JSON.parse(fs.readFileSync(new URL('./fixtures/labs-reference.json', import.meta.url), 'utf8'));
+
+/** Same numbers, up to `tol`. Goes into arrays and objects; `at` says where the difference is. */
+function near(actual, expected, tol = 1e-6, at = 'value') {
+  if (typeof expected === 'number') {
+    assert.equal(typeof actual, 'number', `${at} is a number`);
+    assert.ok(Math.abs(actual - expected) <= tol, `${at}: got ${actual}, expected ${expected}`);
+    return;
+  }
+  if (Array.isArray(expected)) assert.equal(actual?.length, expected.length, `${at}: length`);
+  for (const k of Object.keys(expected)) near(actual?.[k], expected[k], tol, `${at}.${k}`);
+}
+/** Exactly the same whole numbers; the lab may use a typed array. */
+const same = (actual, expected, msg) => assert.deepEqual(Array.from(actual, (v) => (typeof v === 'number' ? v : Array.from(v))), expected, msg);
+const zeros = (n) => Array.from({ length: n }, () => new Array(n).fill(0));
+/** The kit's ctx.rng, so that a check sees the same built-in points as the learner. */
+const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+/** One check per lab: `m` is its `model`, `f` its part of the fixture, `file` the whole lab file. */
+const CHECKS = {
+  'lab-first-model'(m, f, file) {
+    const chars = m.vocab(f.names);
+    assert.deepEqual(chars, f.chars);
+    const pairs = m.pairs(f.names, chars);
+    const start = zeros(chars.length);
+    let W = start;
+    const losses = [];
+    for (let i = 0; i < 400; i++) { const r = m.step(W, pairs, f.lr); losses.push(r.loss); W = r.W; }
+    for (const [n, loss] of f.loss_before_step) near(losses[n], loss, 1e-6, `loss before step ${n}`);
+    assert.deepEqual(start, zeros(chars.length), 'step() leaves the table it was given alone');
+
+    // The built-in names, and what the learner is told about them.
+    const { NAMES } = file;
+    assert.equal(NAMES.length, 200);
+    assert.equal(new Set(NAMES).size, NAMES.length, 'no name twice');
+    for (const n of NAMES) assert.match(n, /^[a-z]{3,10}$/);
+
+    // sample(): follows the table, stops at the end mark, and is cut at the longest length.
+    const only = zeros(4); // . a n u : always writes "anu"
+    only[0][1] = only[1][2] = only[2][3] = only[3][0] = 1000;
+    assert.deepEqual(m.sample(only, f.chars, () => 0.5), { name: 'anu', cut: false });
+    only[3][0] = 0; only[3][1] = 1000; // now it never ends
+    const endless = m.sample(only, f.chars, () => 0.5);
+    assert.equal(endless.cut, true);
+    assert.equal(endless.name, 'anuanuanua');
+  },
+
+  'lab-tokenizer'(m, f) {
+    for (const c of f.utf8) {
+      same(m.utf8(c.text), c.bytes, `bytes of ${c.text}`);
+      same(m.codePoints(c.text), c.codePoints, `code points of ${c.text}`);
+    }
+    for (const c of f.bpe) {
+      const r = m.bpeTrain(m.utf8(c.text), c.merges);
+      same(r.table, c.table, `merges of ${c.text}`);
+      same(r.ids, c.ids, `ids of ${c.text}`);
+      same(r.ids.flatMap((id) => m.bytesOf(id, r.table)), m.utf8(c.text), `the tokens of ${c.text} still hold every byte`);
+    }
+    // Clusters: with the browser's own Intl.Segmenter, and with the fallback for a browser that has none.
+    for (const c of f.graphemes) {
+      assert.equal(m.graphemes(c.text).length, c.count, `clusters of ${c.text}`);
+      assert.equal(m.graphemes(c.text, null).length, c.count, `clusters of ${c.text}, fallback`);
+    }
+    assert.deepEqual(m.graphemes('क्षत्रिय AI', null), ['क्ष', 'त्रि', 'य', ' ', 'A', 'I']);
+    assert.deepEqual(m.graphemes('', null), []);
+
+    // nextPair(): the pair that the next merge takes, and how often it is there.
+    assert.deepEqual(m.nextPair([1, 2, 3, 1, 2]), { pair: [1, 2], count: 2 });
+    assert.deepEqual(m.nextPair([5, 6, 7]), { pair: [5, 6], count: 1 }, 'a tie goes to the first');
+    assert.equal(m.nextPair([5]), null);
+
+    // pieces(): whole characters as text, bytes of a cut character as numbers.
+    assert.deepEqual(m.pieces(m.utf8('त्र')), ['त्र']);
+    assert.deepEqual(m.pieces([...m.utf8('A्'), 224, 164]), ['A्', 224, 164]);
+    assert.deepEqual(m.pieces([141, 224, 164, 183]), [141, 'ष']);
+  },
+
+  'lab-pixels'(m, f) {
+    near(m.stats(f.gray), { mean: f.mean, min: f.min, max: f.max });
+    same(m.threshold(f.gray, f.threshold.t), f.threshold.out);
+
+    // shrink(): every pixel is the average of the square that it covers.
+    same(m.shrink([0, 0, 255, 255, 0, 0, 255, 255, 0, 255, 0, 0, 0, 0, 0, 0], 4, 2), [0, 255, 64, 0]);
+  },
+
+  'lab-overfit'(m, f, file) {
+    f.fits.forEach((fit, i) => {
+      const co = m.polyfit(fit.xs, fit.ys, fit.degree);
+      near(co, fit.coeffs, 1e-6, `fit ${i}: coeffs`);
+      near(m.mse(fit.xs, fit.ys, co), fit.mse, 1e-6, `fit ${i}: mse`);
+      const x = 1.5;
+      near(m.polyval(co, x), fit.coeffs.reduce((sum, a, k) => sum + a * x ** k, 0), 1e-6, `fit ${i}: polyval`);
+    });
+
+    // The built-in points, for the first 20 sets that the learner can meet.
+    for (let set = 0; set < 20; set++) {
+      const { few, many, held } = m.sales(rng(file.FIRST_SET + set));
+      assert.deepEqual([few.xs.length, many.xs.length, held.xs.length], [12, 40, 12]);
+      assert.deepEqual(many.xs.slice(0, 12), few.xs, 'the 40 points are the 12 and 28 more');
+      const small = m.errors(few, held, 11), large = m.errors(many, held, 11);
+      small.forEach((r, i) => { if (i) assert.ok(r.train <= small[i - 1].train + 1e-6, `set ${set}: training error does not rise at degree ${r.degree}`); });
+      near(small[10].train, 0, 1e-6, `set ${set}: degree 11 goes through all 12 points`);
+      assert.ok(large[10].train > 1, `set ${set}: it cannot go through 40`);
+      assert.ok(Math.min(...large.slice(3).map((r) => r.held)) < large[0].held / 1.5, `set ${set}: a straight line is too stiff`);
+
+      // The heading: a curve that goes through all its points is never praised, however small its validation error is.
+      const said = (rows) => { const best = rows.reduce((a, r) => (r.held < a.held ? r : a)); return rows.map((r) => m.state(r, best)); };
+      assert.ok(['wild', 'lucky'].includes(said(small)[10]), `set ${set}: degree 11 learned the 12 points by heart, not ${said(small)[10]}`);
+      assert.equal(said(large)[10], 'good', `set ${set}: with 40 points it did not`);
+      for (const rows of [small, large]) said(rows).forEach((state, i) => {
+        assert.equal(state === 'stiff', i < 3, `set ${set}: degree ${i + 1} is ${state}`);
+        if (state === 'good') assert.ok(rows[i].held <= 1.3 * Math.min(...rows.map((r) => r.held)), `set ${set}: degree ${i + 1} is not among the best`);
+      });
+    }
+    const row = (degree, train, held) => ({ degree, train, held });
+    assert.equal(m.state(row(5, 3.5, 5.2), row(4, 3.7, 5)), 'good');
+    assert.equal(m.state(row(9, 0.1, 5), row(9, 0.1, 5)), 'lucky', 'the smallest validation error, but learned by heart');
+    assert.equal(m.state(row(4, 5, 8), row(7, 4, 5)), 'close', 'below the best degree, and clearly worse than it');
+    assert.equal(m.state(row(9, 2.5, 8), row(4, 4, 5)), 'wild');
+    // What the page says about the first set: validation error falls, then rises; more points bring it down again.
+    const { few, many, held } = m.sales(rng(file.FIRST_SET));
+    const at = m.errors(few, held, 11).map((r) => r.held);
+    const best = at.indexOf(Math.min(...at)) + 1;
+    assert.ok(best >= 3 && best <= 7, `best degree ${best}`);
+    assert.ok(at[0] > 2 * at[best - 1] && at[10] > 2 * at[best - 1], `U shape: ${at}`);
+    assert.ok(m.errors(many, held, 11)[10].held < at[10] / 2);
+  },
+
+  'lab-neuron'(m, f, file) {
+    for (const [z, y] of f.sigmoid) near(m.sigmoid(z), y, 1e-6, `sigmoid(${z})`);
+    f.out.forEach((c, i) => near(m.out(c.w, c.b, c.x), c.y, 1e-6, `case ${i}`));
+    assert.equal(m.sigmoid(-1000), 0);
+    assert.equal(m.sigmoid(1000), 1);
+
+    // The built-in mangoes [yellow, soft, ripe], and what the page says about them.
+    const { MANGOES } = file;
+    const right = (w, b) => MANGOES.filter(([x1, x2, ripe]) => (m.out(w, b, [x1, x2]) >= 0.5) === (ripe === 1)).length;
+    assert.equal(MANGOES.length, 16);
+    assert.equal(right([0.5, 0.5], -5.5), 16, 'both inputs together sort all');
+    assert.equal(right([1, 1], -11), 16, 'everything doubled: the same line');
+    for (let i = -40; i <= 40; i++) for (const w of [1, -1]) {
+      assert.ok(right([w, 0], i / 4) < 16, 'yellow alone does not');
+      assert.ok(right([0, w], i / 4) < 16, 'soft alone does not');
+    }
+  },
+
+  'lab-nn-playground'(m, f, { whyNot }) {
+    near(m.forward(f.net, f.X), { hidden: f.hidden, p: f.p }, 1e-6, 'forward');
+    const r = m.lossGrads(f.net, f.X, f.y);
+    near(r, { loss: f.loss, grads: f.grads }, 1e-6, 'lossGrads');
+    near(m.lossGrads(m.sgdStep(f.net, r.grads, f.lr), f.X, f.y).loss, f.loss_after_one_step, 1e-6, 'loss after one step');
+    near(m.lossGrads(f.net, f.X, f.y), r, 0, 'sgdStep() leaves the net it was given alone');
+
+    // Gradients of the other activations, against a small change of each weight. (In the fixture one
+    // sum is exactly 0, where the slope of ReLU jumps; these points stay clear of it.)
+    const X = [[1.5, 2], [-1, 0.6]];
+    for (const activation of ['relu', 'linear']) {
+      const net = { ...f.net, activation };
+      const { grads } = m.lossGrads(net, X, f.y);
+      const slope = (nudge) => { const l = (e) => { const n = structuredClone(net); nudge(n, e); return m.lossGrads(n, X, f.y).loss; }; return (l(1e-5) - l(-1e-5)) / 2e-5; };
+      for (const j of [0, 1]) {
+        near(grads.W1[j][0], slope((n, e) => { n.W1[j][0] += e; }), 1e-6, `${activation} W1`);
+        near(grads.b1[j], slope((n, e) => { n.b1[j] += e; }), 1e-6, `${activation} b1`);
+        near(grads.W2[j], slope((n, e) => { n.W2[j] += e; }), 1e-6, `${activation} W2`);
+      }
+    }
+    // Very sure and wrong: still a number.
+    assert.ok(Number.isFinite(m.lossGrads({ ...f.net, b2: 1000 }, f.X, f.y).loss));
+
+    // What the page says about the built-in points, with the learner's own settings.
+    const train = (kind, units, activation, lr, start) => {
+      const { X, y } = m.points(kind, rng(1));
+      let net = m.init(units, activation, rng(start));
+      let last;
+      const losses = [];
+      for (let i = 0; i <= 1500; i++) { last = m.lossGrads(net, X, y); losses.push(last.loss); if (i < 1500) net = m.sgdStep(net, last.grads, lr); }
+      return { right: m.right(m.forward(net, X).p, y), of: y.length, loss: last.loss, why: whyNot({ activation, rate: lr, units }, losses) };
+    };
+    for (let start = 1; start <= 3; start++) {
+      assert.ok(train('circle', 2, 'tanh', 1, start).right < 100, 'two lines cannot go round the circle');
+      assert.equal(train('circle', 3, 'tanh', 1, start).right, 100, 'three can');
+      assert.ok(train('circle', 8, 'linear', 1, start).right < 70, 'without an activation: one straight line');
+      assert.equal(train('spiral', 8, 'tanh', 1, start).right, 100, 'eight units learn the spiral');
+      assert.ok(train('spiral', 3, 'tanh', 1, start).right < 95, 'three do not');
+      assert.equal(train('xor', 4, 'tanh', 1, start).right, 100);
+      assert.ok(train('circle', 4, 'tanh', 0.01, start).loss > 5 * train('circle', 4, 'tanh', 1, start).loss, 'a small learning rate is slow');
+    }
+
+    // Why a run ended short. Each of these settings gets all the points at learning rate 1, so only the rate may be blamed.
+    const blames = (why, { long = false, short = false, units = false, weights = false }, msg) => {
+      for (const [part, wanted] of [[/हर कदम बहुत लंबा/, long], [/हर कदम पर weights बहुत थोड़े बदलते हैं/, short], [/Learning rate 1 /, long || short], [/Hidden units बढ़ाकर/, units], [/नए weights से/, weights]]) {
+        assert.equal(part.test(why), wanted, `${msg}: ${part} in “${why}”`);
+      }
+    };
+    for (const [kind, activation, units, lr] of [
+      ['circle', 'relu', 4, 10], ['circle', 'relu', 8, 10], ['spiral', 'tanh', 8, 10], ['xor', 'relu', 6, 10], // stuck, or loss jumping about
+      ['spiral', 'tanh', 8, 0.01], ['circle', 'tanh', 4, 0.01], ['spiral', 'tanh', 8, 0.1], // hardly moved, or still falling
+    ]) {
+      const name = `${kind}, ${activation}, ${units} units, rate ${lr}`, run = train(kind, units, activation, lr, 1);
+      assert.ok(run.right < 100, `${name}: ends short`);
+      assert.equal(train(kind, units, activation, 1, 1).right, 100, `${name}: rate 1 gets them all`);
+      blames(run.why, lr > 1 ? { long: true } : { short: true }, name);
+    }
+    assert.match(train('circle', 4, 'relu', 10, 1).why, /ReLU/, 'units that give 0 for ever are named');
+    assert.doesNotMatch(train('spiral', 8, 'tanh', 10, 1).why, /ReLU/);
+    // At rate 1 the network itself is the reason, whether loss stands still or still falls; 8 units is the most there is.
+    blames(train('circle', 2, 'tanh', 1, 1).why, { units: true, weights: true }, 'two units');
+    blames(train('spiral', 6, 'tanh', 1, 5).why, { units: true, weights: true }, 'loss still falls');
+    blames(train('spiral', 8, 'relu', 1, 1).why, { weights: true }, 'eight units');
+    // Without an activation no rate helps.
+    for (const lr of [0.01, 1, 10]) assert.match(train('circle', 8, 'linear', lr, 1).why, /एक सीधी रेखा/);
+  },
+};
+
+const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
+
+for (const [id, check] of Object.entries(CHECKS)) {
+  test(id, { skip: built.includes(id) ? false : 'not built yet' }, async () => {
+    const file = await import(new URL(`${id}.js`, LABS)); // no DOM here: an import that needs one fails
+    assert.equal(typeof file.mount, 'function', 'exports mount(root, ctx)');
+    check(file.model, FIX[id], file);
+  });
+}
+
+/**
+ * Mounts a lab on a stand-in for the kit, without a browser: elements only hold what they were given and nothing is
+ * drawn. Returns the buttons and sliders by id, `finish()` (runs the animation to its end) and `text(part)` (what the
+ * visible element holding `part` says).
+ */
+function mountPlain(mount) {
+  const all = [], byId = {}, loops = [];
+  const el = (attrs = {}) => {
+    const e = { hidden: false, textContent: '', ...attrs, dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {} };
+    all.push(e);
+    return e;
+  };
+  const control = (id, api) => (byId[id] = api);
+  mount(el(), {
+    h: (tag, attrs) => el({ ...attrs, textContent: attrs?.text ?? '' }),
+    clear: (e) => e,
+    hero: false, reduced: false,
+    caption: (text) => el({ textContent: text }),
+    button: (text, onclick, { id }) => control(id, el({ textContent: text, click: onclick })),
+    slider: ({ id, oninput }) => control(id, { el: el(), move: oninput }),
+    readout: () => ({ el: el(), set() {} }),
+    canvas: () => ({ el: el(), canvas: el(), redraw() {}, size: () => [600, 240], toLocal: () => [0, 0] }),
+    controls: () => el(), readouts: () => el(), tryThis: () => el(),
+    loop(fn) { const l = { running: false, start() { l.running = true; }, stop() { l.running = false; }, fn }; loops.push(l); return l; },
+    rng: () => Math.random,
+  });
+  return {
+    ...byId,
+    finish() { for (const l of loops) for (let i = 0; l.running; i++) { assert.ok(i < 5000, 'the animation ends'); l.fn(50); } },
+    text: (part) => all.find((e) => !e.hidden && e.textContent.includes(part))?.textContent,
+  };
+}
+
+test('lab-first-model: the grey line tells how many names its own run read', async () => {
+  const { mount } = await import(new URL('lab-first-model.js', LABS));
+  const train = (lab) => { lab['lfm-train'].click(); lab.finish(); };
+  // The slider jumps (a click or Home), or passes every value on the way (a drag).
+  for (const way of [[10], [190, 100, 10]]) {
+    const lab = mountPlain(mount);
+    train(lab);
+    for (const v of way) lab['lfm-count'].move(v);
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+    train(lab); // 10 names
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+    lab['lfm-count'].move(200);
+    assert.match(lab.text('पिछली training'), / 10 नामों पर.* loss 1\.15 /);
+    train(lab); // 200 names, then once more from the start with the same names
+    lab['lfm-train'].click();
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+  }
+});
+
+test('draw.js: where a line crosses a square', async () => {
+  const { crossing } = await import(new URL('draw.js', LABS));
+  const sorted = (ends) => ends.sort((a, b) => a[0] - b[0]);
+  near(sorted(crossing([1, 1], -5, 0, 10)), [[0, 5], [5, 0]]);
+  near(sorted(crossing([1, 1], -10, 0, 10)), [[0, 10], [10, 0]], 1e-6, 'corner to corner');
+  near(crossing([1, 0], -4, 0, 10), [[4, 0], [4, 10]], 1e-6, 'upright');
+  assert.equal(crossing([1, 1], 1, 0, 10), null, 'outside');
+  assert.equal(crossing([0, 0], 1, 0, 10), null, 'no weights, no line');
+});
+
+test('every lab file has a check here', () => {
+  assert.deepEqual(built.filter((id) => !CHECKS[id]), []);
+});
