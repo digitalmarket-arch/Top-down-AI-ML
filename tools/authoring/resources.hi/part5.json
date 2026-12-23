@@ -338,7 +338,7 @@
   "level": "intermediate",
   "what": "Andrej Karpathy की GitHub repository, जिसमें GPT को train करने का छोटा और readable (साफ़-साफ़ पढ़ा जा सकने वाला) code है।",
   "use": "Phase 4 में इसे reference implementation की तरह इस्तेमाल कीजिए: अपना GPT खुद लिखने के बाद अपने code को इससे मिलाइए और देखिए कि फ़र्क़ कहाँ है।",
-  "caveat": "यह repository खुद अब नए सीखने वालों को nanochat की ओर भेजती है। फिर भी सबसे सादा reference यही है।",
+  "caveat": "README अब इस repository को पुराना और deprecated कहता है, यानी इसे सिर्फ़ संदर्भ के लिए रखा गया है। README नए सीखने वालों को इसकी जगह nanochat की ओर भेजता है (दिसंबर 2026 तक)। फिर भी अपने code से मिलाने के लिए सबसे सादा reference यही है।",
   "urlConcern": ""
  },
  {

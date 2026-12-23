@@ -532,10 +532,10 @@
 - ध्यान रखें: Kaggle पर एक CSV mirror (rishianand/devanagari-character-set, 92,000 x 1,025) NumPy के काम में सुविधाजनक है, पर उसका licence confirm नहीं हुआ। इसमें सिर्फ़ अलग-अलग अक्षर हैं; संयुक्ताक्षरों से भरे शब्द नहीं।
 
 **[Itihasa (Sanskrit-English translation corpus)](https://huggingface.co/datasets/rahular/itihasa)**, Rahul Aralikatte and co-authors
-- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: S। Modules: p4m4, p4m7, p5m5, p7m8। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: कई भाषाएँ। खर्च: Free (Sanskrit और English की अलग-अलग CSV files हैं, कुल लगभग 42 MB। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p4m4, p4m7, p5m5, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Ramayana और Mahabharata से लिए गए लगभग 93,000 Sanskrit श्लोक और उनके English अनुवाद के जोड़े; तीन splits 75,162 / 6,149 / 11,722 के हैं और licence Apache-2.0 दर्ज है। इसके पीछे peer-reviewed paper है, और यह datasets library से एक ही line में load हो जाता है।
 - कैसे इस्तेमाल करें: यह course का बार-बार लौटने वाला text corpus है: Sanskrit वाला हिस्सा makemore, tokenizer और mini-GPT वाले projects में, और Sanskrit-English जोड़े LoRA translation वाले project में काम आते हैं। पहली बार load करके splits के आकार और कुछ नमूने खुद देख लीजिए।
-- ध्यान रखें: English वाला हिस्सा M. N. Dutt के 19वीं सदी के translations हैं, इसलिए भाषा पुरानी है। अब तक के सबसे अच्छे published models भी सिर्फ़ 7-8 BLEU तक पहुँचे हैं, इसलिए translation से उम्मीद उसी हिसाब से रखिए। OCR और alignment की गड़बड़ियाँ होने की संभावना है।
+- ध्यान रखें: एक line वाला load_dataset अब शायद न चले: इस dataset में पुराने ढंग की loading script है, और datasets library ने version 4.0 से ऐसी scripts का support हटा दिया है। Error आए तो page के Files हिस्से से CSV files सीधे लीजिए, जैसे train.sn.csv (Sanskrit) और train.en.csv (English) (दिसंबर 2026 तक)। English वाला हिस्सा M. N. Dutt के 19वीं सदी के translations हैं, इसलिए भाषा पुरानी है। अब तक के सबसे अच्छे published models भी सिर्फ़ 7-8 BLEU तक पहुँचे हैं, इसलिए translation से उम्मीद उसी हिसाब से रखिए। OCR और alignment की गड़बड़ियाँ होने की संभावना है।
 
 **[Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii)**, Daqing Chen (UCI ML Repository)
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -550,16 +550,16 @@
 - ध्यान रखें: अलग-अलग pages पर features की गिनती 17 या 18 लिखी है। याद से लिखी, बिना जाँची बात: PageValues feature नतीजे के लगभग leak जैसा है; इसलिए इस पर खुलकर चर्चा कीजिए।
 
 **[Regional-TinyStories (Hindi, Marathi, Bengali datasets, models and paper)](https://huggingface.co/TinyStories-Regional)**, Vizuara AI Labs and collaborators
-- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: A। Modules: p4m4, p4m7, p7m2, p7m8। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: कई भाषाएँ। खर्च: Free (Hindi वाला dataset JSON format में है और बड़ा है: page पर दिखाया गया हिस्सा ही 1.7 GB का है, इसलिए शुरुआत छोटे हिस्से से कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p4m4, p4m7, p7m2, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hindi, Marathi और Bengali की छोटी कहानियों के datasets, साथ में छोटे models और एक paper (paper English में है)। हर भाषा में लगभग 2M कहानियाँ हैं, जो synthetic (GPT-4o-mini से बनी) और machine-translated हैं। 5-157M parameters के 20 से ज़्यादा models हैं और tokenizers की तुलना भी की गई है।
 - कैसे इस्तेमाल करें: Hindi वाले from-scratch capstone के लिए training data और recipe। इसका paper आपका पहला पूरा पढ़ा हुआ paper भी बनेगा, क्योंकि वह आपके अपने project जैसा ही काम दिखाता है। T4 पर एक training run में 1-3 घंटे लगते हैं।
-- ध्यान रखें: Dataset page पर licence सिर्फ़ 'Community' लिखा है; अपना model publish करने से पहले इसे जाँच लीजिए। Organisation दो नामों से दिखती है। Hindi synthetic और अनुवादित है, स्वाभाविक रूप से लिखा हुआ text नहीं।
+- ध्यान रखें: यह link organisation के page का है, जो दो नामों से दिखती है। Hindi के लिए 'hindi-generated_4o-mini_2M' नाम वाला dataset खोलिए, जो Regional-TinyStories नाम के नीचे है। Search में उसका licence MIT दिखा, पर पक्का नहीं हो सका; अपना model publish करने से पहले page पर खुद देख लीजिए (दिसंबर 2026 तक)। Hindi synthetic और अनुवादित है, स्वाभाविक रूप से लिखा हुआ text नहीं।
 
 **[Sansar Sanskrit corpus, tokenizer and from-scratch models](https://huggingface.co/datasets/MuseMesh/sansar-sanskrit-corpus)**, Muse Mesh (MuseMesh on Hugging Face)
-- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: A। Modules: p4m4, p4m7, p7m8। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: कई भाषाएँ। खर्च: Free (Corpus free है: लगभग 1.24 GB, Parquet format में, खुले licences पर। पर इनके tokenizer की files और कम से कम 20m, 125m और 350m नाम वाले models CC BY-NC 4.0 पर हैं, यानी कारोबार में इस्तेमाल नहीं कर सकते। अपना model खुलकर इस्तेमाल करना हो तो corpus पर अपना tokenizer train कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p4m4, p4m7, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: खुले licences वाला Sanskrit corpus, जिसमें लगभग 252M शब्द हैं। साथ में 8,000 टुकड़ों (pieces) वाला SentencePiece tokenizer और 27M से 704M parameters तक के base models हैं, जिनकी training का ब्योरा दिया गया है। Text Devanagari में है और documentation English में।
 - कैसे इस्तेमाल करें: Sanskrit वाले from-scratch capstone के लिए data का स्रोत और पहले से किया हुआ उदाहरण। इनका 27M वाला model (RTX 3060 पर 51 मिनट) वह आकार है जिसकी आप नक़ल करें। एक छोटे training run में लगभग 1 घंटा लगता है।
-- ध्यान रखें: छोटा, स्वतंत्र project है; कोई peer review नहीं दिखा। Licence हर config में अलग है (CC BY, CC BY-SA, CC0, Apache, MIT)। Models base models हैं, chat models नहीं। इसका blog post सीधे नहीं देखा गया। आख़िरी update 2026 का है; महीना unconfirmed है।
+- ध्यान रखें: छोटा, स्वतंत्र project है; कोई peer review नहीं दिखा। Corpus का licence हर config में अलग है (CC BY, CC BY-SA, CC0, ODC-By, Apache, MIT)। बनाने वालों के blog के मुताबिक़ लगभग 72% text OCR से आया है, इसलिए ग़लतियाँ मिलेंगी। इसमें Itihasa के श्लोक भी हैं, इसलिए इस पर train करके Itihasa पर test मत कीजिए। इनका tokenizer Devanagari को पहले SLP1 (Roman अक्षरों वाली लिखावट) में बदलता है। Models base models हैं, chat models नहीं (दिसंबर 2026 तक)।
 
 **[AI4Bharat IndicTrans2 and open Indic datasets](https://github.com/AI4Bharat/IndicTrans2)**, AI4Bharat (IIT Madras)
 - भाषा: कई भाषाएँ। खर्च: Free (MIT licence पर है।)। दर्जा: B। Modules: p7m6। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
@@ -601,12 +601,12 @@
 - ध्यान रखें: दिसंबर 2024 के आसपास छपी है, इसलिए इसमें आए models और tools के नाम पुराने पड़ चुके हैं। 2026 के स्वतंत्र reviews नहीं मिल पाए; इसका tier याद में बनी इसकी साख पर टिका है।
 
 **[Attention in transformers, step-by-step (chapter 6)](https://www.youtube.com/watch?v=eMlx5fFNoYc)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Attention को कदम-दर-कदम, visuals के सहारे समझाया गया है। इसमें queries, keys और values, attention patterns और multi-head attention आते हैं। Video लगभग 27 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 4 के उस module में देखिए जहाँ attention का हिसाब आप खुद हाथ से करते हैं। रोक-रोककर देखिए।
 
 **[Building makemore Part 2: MLP](https://www.youtube.com/watch?v=TCH_1BHY58I)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Bengio 2003 के paper की राह पर एक MLP language model बनता है। इसमें embeddings (चीज़ों को numbers के vectors के रूप में रखना), data के train/dev/test splits, सही learning rate ढूँढना, और hyperparameters (training से पहले चुनी जाने वाली settings) आते हैं। Video 1.25 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के embeddings module में इस्तेमाल होता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 5-7 घंटे रखिए।
 
@@ -616,17 +616,17 @@
 - कैसे इस्तेमाल करें: दो जगह काम आता है: Phase 3 के training-dynamics module में और Phase 4 के deep-network module में। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 6-8 घंटे रखिए।
 
 **[Let's build GPT: from scratch, in code, spelled out](https://www.youtube.com/watch?v=kCc8FmEb1nY)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5, p4m6, p4m7, p7m5। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5, p4m6, p4m7, p7m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: इस video में GPT शुरू से, code में, एक-एक कदम करके बनता है। रास्ते में self-attention, multi-head attention, transformer block और positional embeddings आते हैं, और tiny Shakespeare पर अक्षर-दर-अक्षर चलने वाला (character-level) GPT train किया जाता है। Video 2 घंटे का है।
 - कैसे इस्तेमाल करें: यह Phase 4 का केंद्र है। पहले video के साथ हूबहू वही code लिखिए, फिर वही model Sanskrit/Hindi text पर खुद दोबारा बनाइए। Video English में है; छोटे हिस्सों में देखिए। कुल काम के लिए लगभग 12-16 घंटे रखिए।
 
 **[Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m4। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Text को tokens में बदलने का पूरा रास्ता दिखाया गया है: Unicode और UTF-8, शुरू से बनाया गया byte-pair encoding, GPT-2 और GPT-4 के tokenizers, और special tokens। Video 2.2 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के tokenizer module में इस्तेमाल होता है; course में यही काम Devanagari पर किया जाता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 8-12 घंटे रखिए।
 
 **[Let's reproduce GPT-2 (124M)](https://www.youtube.com/watch?v=l8pRSuU81PU)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m8, p7m4। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m8, p7m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: इस video में GPT-2 (124M) को पूरा दोबारा बनाया जाता है। इसमें architecture की बारीकियाँ, weight tying, mixed precision, gradient accumulation, schedulers और evaluation, सब एक-एक करके आते हैं। Video 4 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के scaling module में इस्तेमाल होता है। Video English में है; इसे ध्यान से, छोटे हिस्सों में, पढ़ाई की तरह देखिए और free GPU पर इसका छोटा किया हुआ version चलाइए। कुल काम के लिए लगभग 14-18 घंटे रखिए।
 
@@ -636,7 +636,7 @@
 - कैसे इस्तेमाल करें: Phase 4 का पहला module इसी video पर टिका है; course में यही काम भारतीय नामों पर किया जाता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 6-8 घंटे रखिए।
 
 **[Transformers, the tech behind LLMs (chapter 5)](https://www.youtube.com/watch?v=wjZofJX0v4M)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: LLMs के पीछे की तकनीक, यानी transformer, का परिचय। इसमें tokens, embeddings, unembedding, और temperature वाला softmax समझाए गए हैं। Video लगभग 30 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 4 के attention वाले और transformer वाले, दोनों modules में देखिए। रोक-रोककर देखिए और मुख्य बात अपने शब्दों में लिख लीजिए।
 
@@ -647,10 +647,10 @@
 - ध्यान रखें: ये notebooks अंदर की प्रक्रिया छिपा देती हैं, इसलिए साथ में Raschka के chapters 6-7 या Hugging Face LLM Course पढ़िए। सूची के कुछ models free 15 GB tier में नहीं समाते। SmolLM3 की notebook नहीं मिली।
 
 **[Build a Large Language Model (From Scratch) + companion video course](https://www.manning.com/books/build-a-large-language-model-from-scratch)**, Sebastian Raschka
-- भाषा: English। खर्च: Paid (Code GitHub पर free है। 17 घंटे के videos free हैं या नहीं, यह unconfirmed है। किताब भारत में लगभग ₹3,990-3,999 की है, Flipkart और एक और retailer की listing के अनुसार (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p4m6, p4m9, p5m5, p7m3। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Paid (Code GitHub पर free है। किताब के साथ code लिखकर दिखाने वाले videos की YouTube playlist भी free है। 17 घंटे वाला video course अलग चीज़ है: वह Manning पर paid है। किताब भारत में लगभग ₹3,900-4,200 की है और दाम बदलता रहता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p4m6, p4m9, p5m5, p7m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: LLM को scratch से बनाना सिखाने वाली English किताब (सितंबर 2024), साथ में 17 घंटे का video course (2025)। इसमें tokenization, attention, GPT architecture, pretraining, weights load करना, और classification तथा instructions के लिए fine-tuning आते हैं; सारा code PyTorch में है।
 - कैसे इस्तेमाल करें: Zero to Hero के बाद इस्तेमाल कीजिए। Karpathy के GPT videos के साथ यह किताब लिखित और सिलसिलेवार साथी का काम करती है, और fine-tuning तक पहुँचने का पुल बनती है। पूरा काम करते हुए पढ़ने में 60-80 घंटे का अंदाज़ा रखिए।
-- ध्यान रखें: Python में अच्छी रवानी मानकर चलती है। भारत में महँगी है। Reasoning models पर इसकी अगली किताब अभी early access में है।
+- ध्यान रखें: Python में अच्छी रवानी मानकर चलती है। भारत में महँगी है। Reasoning models पर इसकी अगली किताब 'Build a Reasoning Model (From Scratch)' जून 2026 में छप चुकी है (दिसंबर 2026 तक)।
 
 **[Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)**, Anthropic
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p5m6, p5m8। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
@@ -659,18 +659,18 @@
 - ध्यान रखें: दिसंबर 2024 में एक model vendor ने लिखा है। 2026 के MCP वाले बदलाव इसमें नहीं हैं; उन पर खोज भी नहीं की गई।
 
 **[Building LLMs from scratch](https://www.youtube.com/playlist?list=PLPTV0NXA_ZSgsLAr8YCgCwhPIJNNtexWu)**, Vizuara (Dr Raj Dandekar)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p4m9। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p4m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: 43 lectures की English playlist (instructor भारतीय हैं), जो शुरुआत करने वाले को tokenisation, embeddings, attention, GPT architecture, pretraining और fine-tuning से गुज़ारते हुए ऐसे model तक ले जाती है जिसे वह खुद बनाता, train करता और fine-tune करता है।
 - कैसे इस्तेमाल करें: 'अपना model खुद बनाओ' वाले capstone में इसे धीमे साथी की तरह रखिए: जब Karpathy के videos बहुत तेज़ लगें, तब वही बात यहाँ देखिए, जहाँ whiteboard और code दोनों से समझाया जाता है। लहजा और रफ़्तार Hinglish पसंद करने वाले learner के लिए सहज हैं।
 - ध्यान रखें: इसकी जो तारीफ़ मिली, वह ज़्यादातर promotional या testimonial है; स्वतंत्र समीक्षा कम मिली। बातें लंबी खिंचती हैं और सामग्री Raschka की किताब से काफ़ी मिलती है। Channel paid cohorts भी बेचता है। Hindi version नहीं मिला। कुल समय unconfirmed है (मोटा अंदाज़ा 40-50 घंटे)।
 
 **[Building makemore Part 4: Becoming a Backprop Ninja](https://www.youtube.com/watch?v=q8SA3rM6ckI)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Batch norm और cross-entropy वाले MLP में backpropagation हाथ से निकाला जाता है, एक-एक tensor करके। Video 2 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 में यह optional, गहराई वाला अभ्यास है। Softmax + cross-entropy को हाथ से derive करने वाले milestone में यह मदद करता है। Video English में है; हर step पर रोककर पहले खुद कोशिश कीजिए। कुल काम के लिए लगभग 8-10 घंटे रखिए।
 
 **[Building makemore Part 5: Building a WaveNet](https://www.youtube.com/watch?v=t3YJ5hKiMQ0)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: इसमें hierarchical (पेड़ जैसी बनावट वाला) model, PyTorch के nn.Module जैसे containers, और shapes को debug करना आते हैं। Video 1 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के deep-network module में इस्तेमाल होता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 4-5 घंटे रखिए।
 
@@ -691,7 +691,7 @@
 - कैसे इस्तेमाल करें: Phase 5 के LLM API module में इस्तेमाल कीजिए: API call का code लिखते समय उसी विषय वाला हिस्सा खोलिए। अभ्यास के लिए इसका free tier ठीक रहता है।
 
 **[How might LLMs store facts (chapter 7)](https://www.youtube.com/watch?v=9-Jl0dxWQs8)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p7m5। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p7m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: LLMs facts को कैसे सँजोकर रखते होंगे, इस सवाल पर video: transformer के अंदर के MLP blocks और superposition। Video लगभग 24 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 4 के transformer block वाले module में देखिए। Phase 7 में, जब interpretability (model के अंदर क्या चल रहा है, यह समझना) की बारी आए, तब इसे दोबारा देखिए।
 
@@ -719,7 +719,7 @@
 - ध्यान रखें: Paid cohort की ज़रूरत नहीं है। किताब की क़ीमत और उसमें क्या है, यह नहीं जाँचा गया। यह application evals के लिए है, model benchmarking के लिए नहीं।
 
 **[LLM Visualization](https://bbycroft.net/llm)**, Brendan Bycroft
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6, p7m5। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6, p7m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: अक्षरों को क्रम में लगाने वाले एक बहुत छोटे GPT (लगभग 85,000 parameters) की 3D सैर: embeddings, attention, MLP और softmax एक-एक कदम में दिखते हैं, और हर matrix आँखों के सामने रहती है।
 - कैसे इस्तेमाल करें: Karpathy का 'Let's build GPT' पूरा करने के ठीक बाद खोलिए और हर 3D block को अपने लिखे code के हिस्से से मिलाइए। बाद में अंतराल पर दोहराने के लिए भी यह अच्छा साधन है। 1-2 घंटे रखिए।
 - ध्यान रखें: Transformers से पहले की पहचान न हो तो यह बहुत घना लगता है। Desktop browser पर सबसे अच्छा चलता है।
@@ -731,27 +731,27 @@
 - ध्यान रखें: 2026 का cohort 17 सितंबर को ख़त्म हो चुका है; अपनी रफ़्तार से सीखने वालों को certificate और peer review नहीं मिलता। अगला cohort मई-जून 2027 के आसपास होने की उम्मीद है (confirm नहीं)। काम लायक़ Python आना मानकर चलता है।
 
 **[makemore (code and names dataset)](https://github.com/karpathy/makemore)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m1, p4m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m1, p4m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की makemore repository, जिसमें code के साथ नामों का dataset भी है। इसमें अक्षर-दर-अक्षर चलने वाले (character-level) language models हैं, bigram से लेकर transformer तक।
 - कैसे इस्तेमाल करें: Phase 4 के makemore वाले modules में इस्तेमाल कीजिए: इसका code पढ़िए और अपने लिखे हुए code से मिलाकर देखिए।
 
 **[microgpt](https://karpathy.ai/microgpt.html)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m7। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: लगभग 200 lines के शुद्ध Python में लिखा पूरा GPT, जिसे चलाने के लिए और कुछ install नहीं करना पड़ता: autograd, tokenizer, transformer, training और inference, सब इसी में हैं। यह Andrej Karpathy का code है, फ़रवरी 2026 का।
 - कैसे इस्तेमाल करें: Zero to Hero के बाद इसे checkpoint की तरह कीजिए: हर line के आगे अपनी टिप्पणी लिखिए और उसे बोलकर समझाइए। इससे याद पक्की होती है और यह साबित होता है कि पूरा, चलता हुआ GPT आपको समझ में आता है। पढ़ने-समझने में 5-10 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: यह पढ़ने का code है, course नहीं। इससे सिर्फ़ बहुत छोटे models train होते हैं, और वह भी धीरे।
 
 **[minbpe and 'Let's build the GPT Tokenizer'](https://github.com/karpathy/minbpe)**, Andrej Karpathy (text version published by fast.ai)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m4। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की series का हिस्सा: minbpe का code और 'Let's build the GPT Tokenizer'। इसमें Unicode और UTF-8, खाली notebook से byte-pair encoding, GPT-2 की regex pre-splitting, special tokens और SentencePiece आते हैं, और साथ में क़दम-दर-क़दम करने की exercise है। fast.ai ने अक्टूबर 2025 में इसका लिखित रूप किताब के chapter की तरह प्रकाशित किया।
 - कैसे इस्तेमाल करें: Tokenizer वाले project में इसकी exercise क़दम-दर-क़दम कीजिए: Hindi या Sanskrit text पर अपना tokenizer बनाइए और नापिए कि Devanagari, English के मुक़ाबले कितना compress होती है। इसके लिए लगभग 8-12 घंटे रखिए (अनुमान)।
 - ध्यान रखें: Devanagari के लिए अलग से कोई walkthrough नहीं मिला। Byte-level BPE हर Devanagari character को 3 bytes मानता है; यही अपने-आप में सीख है। इसे AmitXShukla/LLM की akshara वाली तुलना के साथ जोड़कर पढ़िए।
 
 **[nanoGPT](https://github.com/karpathy/nanoGPT)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p4m7, p4m8, p4m10। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m6, p4m7, p4m8, p4m10। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की GitHub repository, जिसमें GPT को train करने का छोटा और readable (साफ़-साफ़ पढ़ा जा सकने वाला) code है।
 - कैसे इस्तेमाल करें: Phase 4 में इसे reference implementation की तरह इस्तेमाल कीजिए: अपना GPT खुद लिखने के बाद अपने code को इससे मिलाइए और देखिए कि फ़र्क़ कहाँ है।
-- ध्यान रखें: यह repository खुद अब नए सीखने वालों को nanochat की ओर भेजती है। फिर भी सबसे सादा reference यही है।
+- ध्यान रखें: README अब इस repository को पुराना और deprecated कहता है, यानी इसे सिर्फ़ संदर्भ के लिए रखा गया है। README नए सीखने वालों को इसकी जगह nanochat की ओर भेजता है (दिसंबर 2026 तक)। फिर भी अपने code से मिलाने के लिए सबसे सादा reference यही है।
 
 **OpenAI API documentation**, OpenAI
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p5m1। Link अभी जाँचा नहीं गया।
@@ -765,23 +765,23 @@
 - कैसे इस्तेमाल करें: Phase 5 के embeddings और RAG modules में इस्तेमाल कीजिए: embeddings, semantic search या reranker का code लिखते समय उसी विषय वाला हिस्सा खोलिए और code खुद type कीजिए।
 
 **[SentencePiece](https://github.com/google/sentencepiece)**, Google
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m4। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google की SentencePiece library, जो subword tokenizer के लिए standard मानी जाती है। इसमें BPE और unigram, दोनों तरीके मिलते हैं।
 - कैसे इस्तेमाल करें: Phase 4 के tokenizer module में इस्तेमाल कीजिए: अपना BPE बना लेने के बाद Devanagari text पर SentencePiece भी चलाइए और दोनों के नतीजे मिलाइए।
 
 **[Stanford CME295: Transformers and Large Language Models](https://cme295.stanford.edu/syllabus/)**, Afshine Amidi and Shervine Amidi (Stanford)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m9, p7m3, p7m6, p7m7। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m9, p7m3, p7m6, p7m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Stanford का course, जिसे Afshine Amidi और Shervine Amidi पढ़ाते हैं; इन दोनों की cheatsheets बहुत इस्तेमाल होती हैं। इसमें Transformers, LLM architectures, mixture of experts और sampling के साथ LLMs की दुनिया की बड़ी तस्वीर भी आती है। साथ में slides, एक cheatsheet और साथ चलने वाली एक textbook मिलती है।
 - कैसे इस्तेमाल करें: Capstone के बाद concepts पक्के करने के लिए: applied काम के साथ-साथ हफ़्ते में एक lecture देखिए। Cheatsheet को revision के लिए इस्तेमाल कीजिए।
-- ध्यान रखें: Lecture पर आधारित है, project-first नहीं। 9 lectures और लगभग 16 घंटे का आँकड़ा दूसरों की posts से लिया गया है; YouTube link नहीं दिखा। Recordings Autumn 2025 की हैं; हो सकता है कोई नया run मौजूद हो।
+- ध्यान रखें: Lecture पर आधारित है, project-first नहीं। 9 lectures और लगभग 16 घंटे का आँकड़ा दूसरों की posts से लिया गया है। Syllabus page पर अब Autumn 2026 का course है और lectures की recordings के links भी उसी page पर हैं (Lecture 9 की recording का link आना बाक़ी दिखा)। 2025 की recordings YouTube पर 'Stanford CME295 Autumn 2025' नाम से खोजिए। दोनों सालों के lecture numbers मेल नहीं खाते: Lecture 6 में 2026 में AI agents हैं, 2025 में LLM reasoning। इसलिए lecture चुनते समय साल ज़रूर देखिए (दिसंबर 2026 तक)।
 
 **[The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/)**, Jay Alammar
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Jay Alammar का लेख, जो transformer के encoder-decoder ढाँचे और self-attention को एक-एक कदम के diagrams से समझाता है। पढ़ने में लगभग 1 घंटा लगता है।
 - कैसे इस्तेमाल करें: Phase 4 के attention और transformer modules में इसे दूसरी व्याख्या की तरह पढ़िए: पहले module की अपनी व्याख्या, फिर वही बात इसके diagrams में देखिए। लेख English में है; हर diagram पर रुककर उसे समझिए।
 
 **[Transformer Explainer](https://poloclub.github.io/transformer-explainer/)**, Georgia Tech Polo Club of Data Science
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m5, p4m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Browser में live चलता हुआ GPT-2, जिसके साथ attention और sampling के controls मिलते हैं।
 - कैसे इस्तेमाल करें: Phase 4 के attention और transformer modules में लगभग 1 घंटा इसके साथ बिताइए: attention और sampling के controls बदलिए, और हर बार पहले अंदाज़ा लिखिए कि नतीजे में क्या बदलेगा।
 
@@ -797,10 +797,10 @@
 - ध्यान रखें: यह लेख ऐसी कंपनी का है जो खुद ऐसे models बेचती है, इसलिए इसे एक पक्ष की बात मानकर पढ़िए।
 
 **[Build Your Own Language Model (Sanskrit and Urdu)](https://github.com/AmitXShukla/LLM)**, Amit Shukla
-- भाषा: English। खर्च: Free (Content CC BY 4.0 और code MIT licence पर है।)। दर्जा: B। Modules: p4m7। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free (Content CC BY 4.0 और code MIT licence पर है।)। दर्जा: B। Modules: p4m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: GitHub पर रखी एक मुफ़्त किताब: लगभग 250 lines का Sanskrit GPT, code-point और akshara tokenization की तुलना करने वाला Devanagari tokenizer, data की सफ़ाई, नए सिरे से बनाया गया modern model और ईमानदार testing।
 - कैसे इस्तेमाल करें: Tokenizer और mini-GPT वाले projects में इसे साथी की तरह पढ़िए (supplement के तौर पर लगभग 5-8 घंटे, अनुमान)। Devanagari की ख़ास दिक़्क़तों, जैसे orphaned vowel signs (अकेली छूट गई मात्राएँ), पर यही एक walkthrough मिला है।
-- ध्यान रखें: हर chapter पर 'Draft' लिखा है और यह एक ही लेखक का 2026 का project है; कोई स्वतंत्र community review नहीं मिला, यानी इसकी साख अभी साबित नहीं है। इसे Karpathy के साथ supplement की तरह इस्तेमाल कीजिए, मुख्य रास्ते की तरह कभी नहीं।
+- ध्यान रखें: ज़्यादातर chapters पर 'Draft' लिखा है और कुछ अभी सिर्फ़ 'Outline' हैं (दिसंबर 2026 तक)। यह एक ही लेखक का 2026 का project है; कोई स्वतंत्र community review नहीं मिला, यानी इसकी साख अभी साबित नहीं है। इसे Karpathy के साथ supplement की तरह इस्तेमाल कीजिए, मुख्य रास्ते की तरह कभी नहीं।
 
 **Hands-On Large Language Models**, Jay Alammar and Maarten Grootendorst
 - भाषा: English। खर्च: Paid (Paid है। Shroff का Indian edition मौजूद है (ISBN 9789355425522), पर उसकी क़ीमत unconfirmed है। Marketplace listings ₹4,460-6,590 के बीच हैं (दिसंबर 2026 तक)।)। दर्जा: B। Modules: p5m2। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
@@ -893,7 +893,7 @@
 ## Research की गहराई (15)
 
 **[Attention Is All You Need](https://arxiv.org/abs/1706.03762)**, Vaswani et al. (2017)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5, p4m6, p7m1, p7m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m5, p4m6, p7m1, p7m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Vaswani और उनके साथियों का 2017 का research paper; यही transformer का मूल paper है।
 - कैसे इस्तेमाल करें: Phase 4 में इसे सिर्फ़ सरसरी नज़र से देखिए (skim)। Phase 7 में इसे three-pass तरीके से, यानी तीन बार में, पूरा पढ़िए; paper English में है।
 
@@ -903,7 +903,7 @@
 - कैसे इस्तेमाल करें: Phase 3 के checkpoint में, अपना पहला paper पढ़ने से पहले इसे पढ़िए और उसी तरीके से वह paper पढ़िए। Phase 7 में यही तरीका फिर काम आता है।
 
 **[A Neural Probabilistic Language Model](https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf)**, Bengio et al. (2003)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Bengio और उनके साथियों का 2003 का research paper: MLP पर बना language model, जो शब्दों के embeddings खुद सीखता है।
 - कैसे इस्तेमाल करें: Phase 4 के embeddings module में पढ़िए। यह पहला paper है जिसे आप code के साथ-साथ पढ़ते हैं: paper का एक हिस्सा पढ़िए, फिर वही चीज़ अपने code में ढूँढिए।
 
@@ -935,7 +935,7 @@
 - कैसे इस्तेमाल करें: Phase 6 के diffusion module में पढ़िए। Paper English में है; उसे छोटे हिस्सों में पढ़िए और जो पढ़ें उसे module में लिखे अपने code से जोड़कर देखिए।
 
 **[Language Models are Unsupervised Multitask Learners (GPT-2)](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)**, Radford et al. (2019)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m8। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p4m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Radford और उनके साथियों का 2019 का research paper, जिसमें GPT-2 का architecture और उसके zero-shot नतीजे दिए गए हैं।
 - कैसे इस्तेमाल करें: Phase 4 के उस module में पढ़िए जिसमें आप GPT-2 को दोबारा बनाते हैं; architecture वाला हिस्सा अपने code से मिलाकर पढ़िए। Paper English में है, इसलिए उसे छोटे हिस्सों में पढ़िए।
 

@@ -482,7 +482,7 @@
   "level": "intermediate",
   "what": "Stanford का course, जिसे Afshine Amidi और Shervine Amidi पढ़ाते हैं; इन दोनों की cheatsheets बहुत इस्तेमाल होती हैं। इसमें Transformers, LLM architectures, mixture of experts और sampling के साथ LLMs की दुनिया की बड़ी तस्वीर भी आती है। साथ में slides, एक cheatsheet और साथ चलने वाली एक textbook मिलती है।",
   "use": "Capstone के बाद concepts पक्के करने के लिए: applied काम के साथ-साथ हफ़्ते में एक lecture देखिए। Cheatsheet को revision के लिए इस्तेमाल कीजिए।",
-  "caveat": "Lecture पर आधारित है, project-first नहीं। 9 lectures और लगभग 16 घंटे का आँकड़ा दूसरों की posts से लिया गया है; YouTube link नहीं दिखा। Recordings Autumn 2025 की हैं; हो सकता है कोई नया run मौजूद हो।",
+  "caveat": "Lecture पर आधारित है, project-first नहीं। 9 lectures और लगभग 16 घंटे का आँकड़ा दूसरों की posts से लिया गया है। Syllabus page पर अब Autumn 2026 का course है और lectures की recordings के links भी उसी page पर हैं (Lecture 9 की recording का link आना बाक़ी दिखा)। 2025 की recordings YouTube पर 'Stanford CME295 Autumn 2025' नाम से खोजिए। दोनों सालों के lecture numbers मेल नहीं खाते: Lecture 6 में 2026 में AI agents हैं, 2025 में LLM reasoning। इसलिए lecture चुनते समय साल ज़रूर देखिए (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -512,13 +512,13 @@
   "kind": "dataset",
   "lang": "multi",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Hindi वाला dataset JSON format में है और बड़ा है: page पर दिखाया गया हिस्सा ही 1.7 GB का है, इसलिए शुरुआत छोटे हिस्से से कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",
   "what": "Hindi, Marathi और Bengali की छोटी कहानियों के datasets, साथ में छोटे models और एक paper (paper English में है)। हर भाषा में लगभग 2M कहानियाँ हैं, जो synthetic (GPT-4o-mini से बनी) और machine-translated हैं। 5-157M parameters के 20 से ज़्यादा models हैं और tokenizers की तुलना भी की गई है।",
   "use": "Hindi वाले from-scratch capstone के लिए training data और recipe। इसका paper आपका पहला पूरा पढ़ा हुआ paper भी बनेगा, क्योंकि वह आपके अपने project जैसा ही काम दिखाता है। T4 पर एक training run में 1-3 घंटे लगते हैं।",
-  "caveat": "Dataset page पर licence सिर्फ़ 'Community' लिखा है; अपना model publish करने से पहले इसे जाँच लीजिए। Organisation दो नामों से दिखती है। Hindi synthetic और अनुवादित है, स्वाभाविक रूप से लिखा हुआ text नहीं।",
+  "caveat": "यह link organisation के page का है, जो दो नामों से दिखती है। Hindi के लिए 'hindi-generated_4o-mini_2M' नाम वाला dataset खोलिए, जो Regional-TinyStories नाम के नीचे है। Search में उसका licence MIT दिखा, पर पक्का नहीं हो सका; अपना model publish करने से पहले page पर खुद देख लीजिए (दिसंबर 2026 तक)। Hindi synthetic और अनुवादित है, स्वाभाविक रूप से लिखा हुआ text नहीं।",
   "urlConcern": ""
  },
  {
@@ -530,13 +530,13 @@
   "kind": "dataset",
   "lang": "multi",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Corpus free है: लगभग 1.24 GB, Parquet format में, खुले licences पर। पर इनके tokenizer की files और कम से कम 20m, 125m और 350m नाम वाले models CC BY-NC 4.0 पर हैं, यानी कारोबार में इस्तेमाल नहीं कर सकते। अपना model खुलकर इस्तेमाल करना हो तो corpus पर अपना tokenizer train कीजिए। Login या मंज़ूरी माँगे जाने का ज़िक्र नहीं मिला (दिसंबर 2026 तक)।",
   "hours": null,
   "tier": "A",
   "level": "intermediate",
   "what": "खुले licences वाला Sanskrit corpus, जिसमें लगभग 252M शब्द हैं। साथ में 8,000 टुकड़ों (pieces) वाला SentencePiece tokenizer और 27M से 704M parameters तक के base models हैं, जिनकी training का ब्योरा दिया गया है। Text Devanagari में है और documentation English में।",
   "use": "Sanskrit वाले from-scratch capstone के लिए data का स्रोत और पहले से किया हुआ उदाहरण। इनका 27M वाला model (RTX 3060 पर 51 मिनट) वह आकार है जिसकी आप नक़ल करें। एक छोटे training run में लगभग 1 घंटा लगता है।",
-  "caveat": "छोटा, स्वतंत्र project है; कोई peer review नहीं दिखा। Licence हर config में अलग है (CC BY, CC BY-SA, CC0, Apache, MIT)। Models base models हैं, chat models नहीं। इसका blog post सीधे नहीं देखा गया। आख़िरी update 2026 का है; महीना unconfirmed है।",
+  "caveat": "छोटा, स्वतंत्र project है; कोई peer review नहीं दिखा। Corpus का licence हर config में अलग है (CC BY, CC BY-SA, CC0, ODC-By, Apache, MIT)। बनाने वालों के blog के मुताबिक़ लगभग 72% text OCR से आया है, इसलिए ग़लतियाँ मिलेंगी। इसमें Itihasa के श्लोक भी हैं, इसलिए इस पर train करके Itihasa पर test मत कीजिए। इनका tokenizer Devanagari को पहले SLP1 (Roman अक्षरों वाली लिखावट) में बदलता है। Models base models हैं, chat models नहीं (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
