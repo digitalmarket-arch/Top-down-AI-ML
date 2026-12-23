@@ -276,11 +276,18 @@ with four changes, each pinned by a test (B14: D08, D16, D17, D18):
   nothing to convert.
 
 A record stays flat (numbers, strings, arrays): `merge` treats an object that holds another object as a map.
-Merging is last-writer-wins on the devices' clocks, so a device whose clock is behind loses a conflict.
+Merging is last-writer-wins on the devices' clocks, so a device whose clock is behind loses a conflict. On one
+device the stamp never goes back: `change` uses the clock, or just after the document's own `u` and the last
+reset when the clock is earlier than those (it ran ahead and was corrected), and `wipeAll` uses a time later than
+every document's `u`. `u` is therefore only for ordering; days and times that mean something (`day`, `t`, the keys
+of quiz attempts and rebuilds) come from the clock itself.
 
 One browser, several tabs: a tab merges what is stored into its memory before every change and before every
 write, and on the `storage` event; at load, and whenever a newer reset marker arrives, records older than the
-reset are dropped (D02).
+reset are dropped (D02). The `ui` object (open tabs, filters, unsent drafts; never synced) is shared by the tabs
+too: a tab writes only the keys it changed, over what is stored at that moment, and writes nothing when it
+changed nothing. When a newer reset marker arrives from another tab, its unsaved keys are dropped and the stored
+object, emptied by the reset, is read again.
 
 Input caps, enforced in the views: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000,
 own card side 600.
@@ -335,8 +342,8 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    (`stable()`); mark it dirty when it differs from the remote copy. Local documents the server lacks are marked
    dirty too, but only from a server snapshot. A listener's first snapshot and its first server snapshot are
    compared document by document; after those, only the documents that `docChanges()` names.
-5. Writes. `store.setRemote({ touch })` marks a document dirty; the set of dirty ids is kept in the `ui` object,
-   so a reload sends them again. A queue sends a dirty document 1,500 ms after its last change (a burst is one
+5. Writes. `store.setRemote({ touch })` marks a document dirty; the set of dirty ids is kept in the `ui` object, one
+   key per document (`dirty:<docId>`, so that two tabs never write over each other's), and a reload sends them again. A queue sends a dirty document 1,500 ms after its last change (a burst is one
    write), one write in flight per document and at most 4 in flight in all (a reset or an import dirties every
    document at once). A write is `col.doc(id).set(copy)` of the whole merged document; a snapshot that arrives
    while a document is dirty is merged in before the write, and a document leaves the dirty set only when its
@@ -379,8 +386,10 @@ a read-only text area with the JSON and a Copy button, with "इस app मे�
 visit. Any other code, and a missing capability: the text area with Copy. Import takes a `.json` file or pasted
 text. `importAll(data)` merges it (newer record wins) and returns the number of documents read; it throws on a
 file that is not a backup of this site. After a reset, records of the backup that are older than the reset are
-re-dated to the time of the import, so a backup made before "erase everything" comes back whole and the reset
-rule does not drop it again; a reset marker inside the backup is ignored (D03). The screen compares
+re-dated to just after the reset (`resetAt() + 1`), so a backup made before "erase everything" comes back whole,
+the reset rule does not drop it again, and work done since the reset is newer and wins. A backup never erases: a
+reset marker inside it is ignored, and so is a document with nothing nested, which is what an erase leaves behind
+in the browser the backup comes from (D03). The screen compares
 `stable(exportAll().docs)` before and after the import and says either how many documents were read or
 "इस backup में कुछ नया नहीं था।"; an import asks for a plain in-page confirmation first.
 

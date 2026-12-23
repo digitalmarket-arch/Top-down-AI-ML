@@ -144,7 +144,7 @@ Rules (ids as in spec B14). The last column names the patch file that holds a te
 |---|---|---|
 | D01 | `merge` writes `u` only where an input has a numeric `u`. Fix this before D02, whose fix calls `merge` on every save | site |
 | D02 | before every change and before every write a tab merges what is stored (the `meta` document first); on the `storage` event it merges and emits `data` with the id, or `'*'` when the reset marker changed; at load every document is pruned by the reset marker. All three parts are needed: without the merge before a change, a tab left open since yesterday still loses the day's minutes | site |
-| D03 | in `importAll`, when a reset exists, records of the backup older than the reset get `u = now`; a `reset` record inside the backup is not revived | site |
+| D03 | in `importAll`, when a reset exists, records of the backup older than the reset get `u = resetAt() + 1` (work done since the reset wins); a `reset` record inside the backup is not revived, and an emptied document inside it is skipped | site |
 | D04 | done minutes of a module are `round(hours * 60 * minDone / minTotal)`; phase, overall and forecast use them | site |
 | D05 | `adopt`, `exportAll` and `importAll` copy | site |
 | D06 | `dayKey` compares the wall clock with 03:00 | site |

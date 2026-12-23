@@ -21,7 +21,7 @@ const pending = new Set();
 export const storage = { ok: true };
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch { storage.ok = false; return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { if (storage.ok) { storage.ok = false; bus.emit('storage-failed'); } } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { if (storage.ok) { storage.ok = false; bus.emit('storage-failed'); } return false; } }
 function lsDel(k) { try { localStorage.removeItem(k); } catch { storage.ok = false; } }
 
 export function loadLocal() {
@@ -43,6 +43,11 @@ export function loadLocal() {
 
 // ---- other tabs of this browser: localStorage is shared, this tab's memory is not ----
 const readStored = (id) => { try { return JSON.parse(lsGet(NS + 'doc:' + id) || 'null'); } catch { return null; } };
+function storedIds() {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(NS + 'doc:')) out.push(k.slice(NS.length + 4)); } } catch { storage.ok = false; }
+  return out;
+}
 /** Fold a copy of a document that another tab saved into this tab's memory. True if that changed anything here. */
 function absorb(id, incoming) {
   if (!isObj(incoming)) return false;
@@ -50,8 +55,10 @@ function absorb(id, incoming) {
   const t0 = resetAt();
   docs.set(id, merge(docs.get(id), incoming));
   const t = resetAt();
-  if (t && t !== t0) for (const k of [...docs.keys()]) docs.set(k, prune(docs.get(k), t)); // the other tab erased everything
-  else if (t) docs.set(id, prune(docs.get(id), t));
+  if (t && t !== t0) { // the other tab erased everything: the drafts this tab remembers go as well
+    for (const k of [...docs.keys()]) docs.set(k, prune(docs.get(k), t));
+    reloadUi();
+  } else if (t) docs.set(id, prune(docs.get(id), t));
   return stable(docs.get(id)) !== before;
 }
 
@@ -91,7 +98,16 @@ export const device = (() => { let v = lsGet(NS + 'device'); if (!v) { v = Math.
 let remote = null; // set by sync.js: { touch(id) }
 export function setRemote(r) { remote = r; }
 
-/** Change a document. `fn(doc, now)` mutates it; every record it touches must get `u = now`. */
+/**
+ * The time stamp of a new change: the clock, but always later than the last erase and than the `times` it replaces.
+ * A clock that ran ahead and was then corrected would otherwise make today's work older than yesterday's, and lose it.
+ */
+const stampAfter = (...times) => Math.max(Date.now(), resetAt() + 1, ...times.map((t) => (t || 0) + 1));
+
+/**
+ * Change a document. `fn(doc, now)` mutates it; every record it touches must get `u = now`. `now` only orders
+ * changes and can be ahead of the clock: for a day or a time the learner sees, use Date.now().
+ */
 export function change(id, fn) {
   // Start from what is saved, not from what this tab remembers: a tab left open since yesterday must not undo today's work.
   if (id !== 'meta') absorb('meta', readStored('meta'));
@@ -99,7 +115,7 @@ export function change(id, fn) {
   const had = docs.has(id);
   const d = doc(id);
   const before = stable(d);
-  const now = Date.now();
+  const now = stampAfter(d.u);
   fn(d, now);
   if (stable(d) === before) { if (!had) docs.delete(id); return; } // nothing changed: no new time stamp, nothing to save or announce
   d.u = now;
@@ -136,13 +152,33 @@ export function stable(x) {
 }
 
 // ---- conveniences kept only in this browser (never synced): open tabs, filters, unsent drafts ----
-let ui = {};
-try { ui = JSON.parse(lsGet(NS + 'ui') || '{}') || {}; } catch { ui = {}; }
-const saveUi = debounce(() => lsSet(NS + 'ui', JSON.stringify(ui)), 300);
+// Every tab has its own copy in memory, so a tab saves only the keys it changed itself: writing the whole object would
+// put this tab's old copy over a draft that another tab has just saved.
+const readUi = () => { try { const v = JSON.parse(lsGet(NS + 'ui') || '{}'); return isObj(v) ? v : {}; } catch { return {}; } };
+let ui = readUi();
+const uiTouched = new Set(); // keys changed here and not saved yet
+function reloadUi() { uiTouched.clear(); ui = readUi(); }
+const saveUi = debounce(() => {
+  if (!uiTouched.size) return;
+  const meta = readStored('meta');
+  if (meta && meta.reset && meta.reset.at > resetAt()) { reloadUi(); return; } // erased in another tab a moment ago: nothing typed before that is written back
+  const out = readUi();
+  for (const k of uiTouched) if (k in ui) out[k] = ui[k]; else delete out[k];
+  if (lsSet(NS + 'ui', JSON.stringify(out))) uiTouched.clear();
+}, 300);
 export const uiGet = (k, dflt) => (k in ui ? ui[k] : dflt);
-export function uiSet(k, v) { if (v === undefined || v === '' || v === null) delete ui[k]; else ui[k] = v; saveUi(); }
-export const uiAll = () => ui;
-export function uiRestore(saved) { if (saved && typeof saved === 'object') { ui = { ...ui, ...saved }; saveUi(); } }
+export function uiSet(k, v) {
+  if (v === undefined || v === '' || v === null) {
+    if (!(k in ui)) return; // nothing to clear here: what is stored under this key is another tab's
+    delete ui[k];
+  } else ui[k] = v;
+  uiTouched.add(k);
+  saveUi();
+}
+/** Everything, for the snapshot taken before the page is replaced by a new version. Saves what was still waiting. */
+export const uiAll = () => { saveUi.flush(); return ui; };
+/** Put a snapshot back. In memory only: uiAll() has saved this tab's changes, the rest may be older than what is stored. */
+export function uiRestore(saved) { if (isObj(saved)) ui = { ...ui, ...saved }; }
 
 // ---- backup ----
 export function exportAll() {
@@ -152,32 +188,30 @@ export function exportAll() {
 }
 export function importAll(data) {
   if (!data || data.app !== 'ai-sadhana' || !isObj(data.docs)) throw new Error('यह AI साधना का backup नहीं लगता।');
-  // Restoring a backup after "erase everything" is a new change: records older than the reset are re-dated to now.
+  // Restoring a backup after "erase everything": records older than the reset are re-dated to just after it.
   // Otherwise the erased (empty, newer) documents win the merge here, and prune() drops the records on every device.
+  // Not to the time of the import: work done since the reset is newer than the backup and must win.
   const t = resetAt();
-  const now = Date.now();
   const redate = (x) => {
     if (!isObj(x)) return x;
     const out = {};
     for (const [k, v] of Object.entries(x)) out[k] = redate(v);
-    if (typeof out.u === 'number' && out.u < t) out.u = now;
+    if (typeof out.u === 'number' && out.u < t) out.u = t + 1;
     return out;
   };
   let n = 0;
   for (let [id, incoming] of Object.entries(data.docs)) {
     if (!/^[a-z0-9-]{1,60}$/.test(id) || !isObj(incoming)) continue;
-    if (id === 'meta') {
-      // Only the button in this browser erases: a marker that came in a file would drop older progress at the next load.
-      const { reset, ...rest } = incoming;
-      // With no map left, this meta would be one record and would replace the settings here as a whole.
-      if (!Object.values(rest).some(isObj)) { n++; continue; }
-      incoming = rest;
-    }
+    n++;
+    // Only the button in this browser erases: a marker that came in a file would drop older progress at the next load.
+    if (id === 'meta') { const { reset, ...rest } = incoming; incoming = rest; }
+    // Nothing nested: a document emptied by an erase in the browser the backup comes from. It holds nothing to restore,
+    // and merge() would take it for one newer record and replace the document here as a whole.
+    if (!Object.values(incoming).some(isObj)) continue;
     const merged = JSON.parse(JSON.stringify(merge(docs.get(id), t ? redate(incoming) : incoming)));
     docs.set(id, merged);
     pending.add(id);
     if (remote) remote.touch(id);
-    n++;
   }
   flush();
   bus.emit('data', '*');
@@ -196,14 +230,16 @@ export function prune(d, t) {
   return out;
 }
 export function wipeAll() {
-  const now = Date.now();
+  for (const id of storedIds()) absorb(id, readStored(id)); // also what another tab saved and this one never read
+  const now = stampAfter(...[...docs.values()].map((d) => d.u));
+  uiTouched.clear();
+  ui = {};
+  lsSet(NS + 'ui', '{}'); // before the marker: a tab that sees the marker reads this object again
   for (const id of [...docs.keys(), 'meta']) {
     docs.set(id, id === 'meta' ? { u: now, reset: { u: now, at: now } } : { u: now });
     pending.add(id);
     if (remote) remote.touch(id);
   }
-  ui = {};
-  saveUi.flush();
   flush.flush();
   bus.emit('data', '*');
 }

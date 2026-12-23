@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world, makeStorage, clock, at, saved } from './shim.mjs';
+import { world, makeStorage, clock, at, saved, closeTab, sleepTab } from './shim.mjs';
 
 const copy = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 /** What sync does for one document: each device takes the merge of both copies. */
@@ -69,19 +69,151 @@ test('a save that was still waiting does not undo an erase made in another tab',
 
 test('a backup never brings an "erase everything" with it', async () => {
   const storage = makeStorage();
-  const here = await world({ storage });
-  here.course.setStep('p1m1', 's1', true);
+  const here = await world({ storage }), other = await world();
+  for (const W of [here, other]) { W.course.setStep('p1m1', 's1', true); W.course.saveEntry({ text: 'diary' }); }
+  const day = here.core.dayKey(), before = here.course.activity(day);
   clock.advance(1000);
-  const other = await world();
   other.store.wipeAll();                                   // the other browser was erased, then used again
   clock.advance(1000);
   other.course.saveOwnCard('c1', 'front', 'back', '');
-  here.store.importAll(copy(other.store.exportAll()));
+  const backup = copy(other.store.exportAll());
+  assert.deepEqual(Object.keys(backup.docs['prog-p1m1']), ['u']); // the file does carry emptied documents
+  assert.equal(here.store.importAll(backup), Object.keys(backup.docs).length);
   clock.runTimers();
   const reloaded = await world({ storage });
   assert.equal(reloaded.store.resetAt(), 0);
   assert.equal(reloaded.course.stepDone('p1m1', 's1'), true);
+  assert.equal(reloaded.course.journalEntries().length, 1);
+  assert.deepEqual(reloaded.course.activity(day), before);
   assert.deepEqual(reloaded.course.ownCards().map((c) => c.id), ['c1']);
+});
+
+test('restoring a backup does not undo work done since the erase', async () => {
+  const storage = makeStorage();
+  const { course, store, core } = await world({ storage });
+  course.setExplain('p1m1', 'q9', 'old text');
+  course.setSettings({ minutes: 30, newCards: 4 });
+  course.setStep('p1m1', 's1', true);
+  const backup = copy(store.exportAll());
+  clock.advance(1000);
+  store.wipeAll();
+  clock.advance(1000);
+  course.setExplain('p1m1', 'q9', 'new text');
+  course.setSettings({ minutes: 90 });
+  course.setStep('p1m1', 's2', true); course.setStep('p1m1', 's3', true);
+  const day = core.dayKey(), since = course.activity(day);
+  clock.advance(1000);
+  store.importAll(backup);
+  clock.runTimers();
+  const { course: c } = await world({ storage });
+  assert.deepEqual([c.explainDraft('p1m1', 'q9'), c.settings().minutes, c.activity(day)], ['new text', 90, since]);
+  assert.deepEqual([c.settings().newCards, c.stepDone('p1m1', 's1')], [4, true]); // and what only the backup has is back
+});
+
+const UI = 'aisadhana:v1:ui';
+const savedUi = (storage) => JSON.parse(storage.getItem(UI) || '{}');
+
+test('a draft typed in one tab survives another tab being hidden, closed or used', async () => {
+  for (const leave of [sleepTab, closeTab, (W) => { W.store.uiSet('tab:p1m1', 'steps'); clock.runTimers(); }, (W) => { W.store.uiSet('draft:diary', ''); closeTab(W); }]) {
+    const storage = makeStorage();
+    const A = await world({ storage }), B = await world({ storage });
+    B.store.uiSet('draft:diary', 'half a page');
+    closeTab(B);
+    leave(A);
+    assert.equal(savedUi(storage)['draft:diary'], 'half a page');
+  }
+});
+
+test('a draft that was sent stays cleared, whatever an older tab remembers', async () => {
+  const storage = makeStorage();
+  storage.setItem(UI, JSON.stringify({ 'draft:diary': 'half a page' }));
+  const A = await world({ storage }), B = await world({ storage });
+  B.store.uiSet('draft:diary', '');
+  closeTab(B);
+  A.store.uiSet('open:p1m1', 's2');
+  closeTab(A);
+  assert.deepEqual(savedUi(storage), { 'open:p1m1': 's2' });
+});
+
+test('an erase in one tab also ends the drafts of the other tabs', async () => {
+  // The other tab is only hidden; or it has a draft waiting and hears of the erase; or it saves before it has heard.
+  const ways = [(A) => sleepTab(A), (A) => { A.hear(); sleepTab(A); }, () => clock.runTimers()];
+  for (const way of ways) for (const waiting of [false, true]) {
+    const storage = makeStorage();
+    const A = await world({ storage }), B = await world({ storage });
+    A.store.uiSet('draft:diary', 'private text');
+    if (!waiting) clock.runTimers();
+    B.store.wipeAll();
+    assert.deepEqual(savedUi(storage), {});                // written at once
+    way(A);
+    assert.deepEqual(savedUi(storage), {});
+    A.hear();
+    assert.equal(A.store.uiGet('draft:diary', ''), '');
+    A.store.uiSet('draft:diary', 'a new start');           // and the tab goes on working
+    closeTab(A);
+    assert.deepEqual(savedUi(storage), { 'draft:diary': 'a new start' });
+  }
+});
+
+test('a snapshot put back after a new version does not overwrite a newer draft', async () => {
+  const storage = makeStorage();
+  const A = await world({ storage }), B = await world({ storage });
+  A.store.uiSet('draft:diary', 'old'); clock.runTimers();
+  A.store.uiSet('open:p1m1', 's2');
+  const snapshot = copy(A.store.uiAll());                  // saves what was waiting
+  assert.deepEqual(savedUi(storage), { 'draft:diary': 'old', 'open:p1m1': 's2' });
+  B.store.uiSet('draft:diary', 'newer'); clock.runTimers();
+  const again = await world({ storage });
+  again.store.uiRestore(snapshot);
+  assert.equal(again.store.uiGet('open:p1m1', ''), 's2');
+  closeTab(again);
+  assert.equal(savedUi(storage)['draft:diary'], 'newer');
+});
+
+test('work done after a fast clock was corrected is kept', async () => {
+  clock.set(at('2027-01-05', '15:00'));                    // three hours ahead
+  const storage = makeStorage();
+  const A = await world({ storage });
+  A.course.setStep('p1m1', 's1', true); clock.runTimers(); // 15 minutes
+  clock.set(at('2027-01-05', '12:00'));
+  A.course.setStep('p1m1', 's2', true);                    // 25 minutes
+  A.course.setStep('p1m1', 's1', false);
+  clock.runTimers();
+  for (const { course } of [A, await world({ storage })]) {
+    assert.deepEqual([course.stepDone('p1m1', 's1'), course.stepDone('p1m1', 's2')], [false, true]);
+    assert.deepEqual(course.activity('2027-01-05'), { min: 25, steps: 1, cards: 0 });
+  }
+});
+
+test('an erase and a corrected clock: what is new stays, what is old goes', async () => {
+  clock.set(at('2027-01-08', '15:00'));                    // two days ahead
+  const storage = makeStorage();
+  const A = await world({ storage });
+  A.course.setStep('p1m1', 's1', true); clock.runTimers();
+  A.store.wipeAll();
+  const now = clock.set(at('2027-01-06', '12:00'));
+  A.course.setSettings({ minutes: 90 });
+  A.course.setStep('p1m1', 's2', true);
+  A.course.saveOwnCard('c1', 'front', 'back', '');
+  A.course.saveEntry({ text: 'diary' });
+  A.course.addQuizAttempt('p1m1', { score: 3, total: 4 });
+  A.course.addRebuild('p1m1', true, '');
+  A.course.setCheckpoint('p1m1', true);
+  clock.runTimers();
+  const { course } = await world({ storage });
+  assert.deepEqual([course.settings().minutes, course.stepDone('p1m1', 's2'), course.ownCards().length, course.journalEntries().length], [90, true, 1, 1]);
+  // Days and times are the clock's, not the stamp's.
+  const [quiz] = course.quizAttempts('p1m1'), [rebuild] = course.rebuilds('p1m1');
+  assert.deepEqual([quiz.t, quiz.day, rebuild.t, rebuild.day], [now, '2027-01-06', now, '2027-01-06']);
+  assert.equal(course.checkpoint('p1m1').day, '2027-01-06');
+  // An erase now removes all of it, although the clock says it is earlier than the last erase; also what another
+  // tab saved and this one never heard of.
+  const B = await world({ storage });
+  B.course.setStep('p0m1', 's1', true); clock.runTimers();
+  A.store.wipeAll();
+  assert.deepEqual([A.course.stepDone('p1m1', 's2'), A.course.ownCards().length, A.course.journalEntries().length, A.course.settings().minutes], [false, 0, 0, 60]);
+  assert.deepEqual(Object.entries(saved(storage)).filter(([id, d]) => id !== 'meta' && Object.keys(d).join() !== 'u'), []);
+  assert.equal((await world({ storage })).course.settings().minutes, 60);
 });
 
 test('a write that fails later is announced once', async () => {
