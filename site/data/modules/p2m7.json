@@ -1,0 +1,771 @@
+{
+ "id": "p2m7",
+ "phase": "p2",
+ "title": "Trees, random forests और boosting",
+ "tagline": "एक पेड़ रटता है, सौ मिलकर सँभाल लेते हैं; client को बताएँगे model किस पर टिका है।",
+ "hours": 12,
+ "kind": "project",
+ "prereq": [
+  "p2m6"
+ ],
+ "outcomes": [
+  "आठ rows की table पर Gini और entropy से tree का पहला सवाल हाथ से निकाल सकेंगे, और उसी तरीके का code असली data पर चलाकर library से मिला सकेंगे।",
+  "बता सकेंगे कि एक पेड़ क्यों हिलता है, सौ पेड़ों का औसत कब काम आता है, और boosting जंगल से कैसे अलग चलता है: एक छोटे प्रयोग के numbers के साथ।",
+  "Tree, forest और boosting को एक ही टोलियों पर, AUC और ₹ दोनों में तौलकर, फ़ासला और फैलाव देखकर ईमानदार फ़ैसला ले सकेंगे।",
+  "Hyperparameters की खोज चला सकेंगे और समझा सकेंगे कि खोज का सबसे ऊँचा number client को क्यों नहीं बताना चाहिए।",
+  "Permutation importance से client को एक पन्ने में बता सकेंगे कि model किन बातों पर टिका है, 'वजह' का दावा किए बिना।"
+ ],
+ "why": "Agency के ज़्यादातर data tables में आता है: leads, orders, invoices। ऐसे data पर पेड़ों वाले models अक्सर सबसे मज़बूत होते हैं, कई बार neural networks से भी आगे; आपका अपना GPT दूसरी तरह के data, यानी भाषा, के लिए है। p2m2 से आप forest चला रहे हैं, पर उसका अंदर का हिसाब बंद था। यहाँ वह खुलेगा: सवाल कैसे चुने जाते हैं, सौ पेड़ क्यों अच्छे हैं, boosting क्या है। और client का सबसे आम सवाल, 'यह model देखता क्या है?', उसका ऐसा जवाब मिलेगा जो बाद में शर्मिंदा न करे। Entropy और 'चूक पर सीखना' Phase 3 में neural network के साथ फिर मिलेंगे।",
+ "project": {
+  "name": "तीन इंजन, एक डिब्बा: और client के लिए एक पन्ना",
+  "brief": "p2m6 के डिब्बे में बारी-बारी tree, forest और boosting लगाकर वही leads चलाएँगे। फिर हर एक को खोलेंगे: आठ rows का पेड़ काग़ज़ पर, 100 पेड़ों का जंगल और boosting अपने code से। उसके बाद settings की खोज, ₹ वाला मुक़ाबला, और एक random column जो बने-बनाए importance chart की पोल खोल देता है। आख़िर में client के लिए एक पन्ना: model किन बातों पर टिका है, और इससे क्या साबित नहीं होता।",
+  "deliverable": "Kaggle notebook `p2m7-trees`, GitHub पर: तीनों models की टोली-दर-टोली तुलना, अपना लिखा `gini`, bagging और boosting, permutation importance की table, ₹ का फ़ैसला, और सबसे ऊपर client वाला एक पन्ना।",
+  "dataset": "वही `bank.csv` ([Bank Marketing](res:bank-marketing), UCI, 4,521 rows, CC BY 4.0) जो p2m1 में Kaggle पर रखी थी, `duration` के बिना। काग़ज़ वाली आठ leads और चार दुकानें बनाई हुई हैं। `bank-full.csv` सिर्फ़ s19 में।",
+  "compute": "Kaggle notebook, बिना GPU के। ज़्यादातर cells कुछ seconds लेती हैं, settings की खोज लगभग एक मिनट। आख़िर तक पूरी notebook का Run All दो से पाँच मिनट ले सकता है; उस बीच Revision कीजिए।",
+  "stretch": "Threshold की बराबरी: s17 में हर model का अपना threshold उसके `cross_val_predict` वाले scores पर ₹ से चुनिए (p2m3 का तरीका), फिर मुक़ाबला दोहराइए। पहले अंदाज़ा: क्या फ़ासला घटेगा? और यह भी लिखिए कि threshold उन्हीं लोगों पर चुनने से ₹ का number क्यों थोड़ा फूला हुआ है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "एक डिब्बा, चार इंजन: tree, forest, boosting और पुराना logistic",
+     "minutes": 35,
+     "res": "bank-marketing",
+     "part": "वही `bank.csv` जो p2m1 में Kaggle पर रखी थी",
+     "tip": "`StopIteration` आए तो dataset notebook से जुड़ा नहीं है। `could not convert string to float` आए तो आपने model को सीधे data दे दिया; उसे `box(...)` के अंदर रखिए। तीसरा अंक आपके यहाँ थोड़ा अलग हो सकता है, क्योंकि library का version अलग हो सकता है; क्रम वही रहना चाहिए।",
+     "detail": "p2m6 का डिब्बा `lead_pipe` याद है: तैयारी और model, दोनों एक Pipeline में। आज तैयारी वही रहेगी, सिर्फ़ आख़िरी हिस्सा बदलेगा, जैसे एक ही गाड़ी में अलग-अलग इंजन। तीसरा इंजन नया है: **gradient boosting**, यानी छोटे पेड़ एक के बाद एक, जिनमें हर नया पेड़ पिछलों की चूक सुधारने के लिए लगता है। यह होता कैसे है, यह s13 में अपने हाथ से देखेंगे; अभी उसे चलता देखिए।\n\n**1. Notebook.** Kaggle पर नई notebook, नाम `p2m7-trees`, GPU के बिना। **Add Input** से अपना `bank-marketing-uci` dataset जोड़िए, फिर वही data cell:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\nimport numpy as np\nimport matplotlib.pyplot as plt\n\npath = next(Path('/kaggle/input').rglob('bank.csv'))\ndf = pd.read_csv(path, sep=';')\nprint(df.shape)\nif df.shape != (4521, 17):\n    print('रुकिए: यह वह file नहीं है जिस पर यह course चलता है')\n```\n\n**2. डिब्बा.** ये सारे टुकड़े आप p2m6 में लिख चुके हैं, इसलिए इस cell को copy कर सकते हैं। आख़िर का `box` वही डिब्बा बनाता है, बस हर बार एक नए model के साथ:\n\n```python\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder, StandardScaler\n\ny = (df['y'] == 'yes').astype(int)\nX = df.drop(columns=['y', 'duration'])\nX_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.2, random_state=42, stratify=y)\nnumber_cols = X.select_dtypes('number').columns.tolist()\ntext_cols = [c for c in X.columns if c not in number_cols]\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n\nnumber_step = SimpleImputer(strategy='median')\nscaled_step = Pipeline([('fill', SimpleImputer(strategy='median')),\n                        ('scale', StandardScaler())])\ntext_step = Pipeline([\n    ('fill', SimpleImputer(strategy='constant', fill_value='unknown')),\n    ('onehot', OneHotEncoder(handle_unknown='ignore', sparse_output=False))])\n\ndef box(model, numbers=number_step, cols=number_cols):\n    prep = ColumnTransformer([('numbers', numbers, cols),\n                              ('texts', text_step, text_cols)])\n    return Pipeline([('prep', prep), ('model', model)])\n```\n\nएक ही बदलाव है: numbers पर अब scaling नहीं है। p2m6 में आपने नापा था कि पेड़ों को उससे फ़र्क़ नहीं पड़ता, और बिना scaling के पेड़ का सवाल `age <= 60.5` पढ़ने लायक़ रहता है। Logistic को अलग से `scaled_step` मिलेगा।\n\n**3. इंजन.** यह cell खुद type कीजिए:\n\n```python\nfrom sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier\nfrom sklearn.tree import DecisionTreeClassifier\n\ndef tree(**rules):\n    return DecisionTreeClassifier(random_state=42, **rules)\n\ndef forest(**rules):\n    return RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1, **rules)\n\ndef boosting(**rules):\n    return HistGradientBoostingClassifier(random_state=42, **rules)\n```\n\n`**rules` का मतलब: brackets में आगे जो भी नियम लिखेंगे, जैसे `tree(max_depth=3)`, वह सीधे model तक पहुँच जाएगा। `n_jobs=-1` यानी computer के सारे processor एक साथ लगाओ; जवाब नहीं बदलता, समय बचता है।\n\n**4. अंदाज़ा, फिर दौड़ (10 मिनट).** p2m3 और p2m6 से आप दो number जानते हैं: logistic का औसत AUC 0.723, forest का 0.746। डायरी में लिखिए कि बिना सीमा वाला अकेला tree और boosting कहाँ बैठेंगे। फिर:\n\n```python\nseen = {}\n\ndef auc(name, pipe):\n    s = cross_val_score(pipe, X_train, y_train, cv=folds, scoring='roc_auc')\n    seen[name] = s\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n\nauc('logistic', box(LogisticRegression(max_iter=1000), scaled_step))\nauc('tree', box(tree()))\nauc('forest', box(forest()))\nauc('boosting', box(boosting()))\n```\n\nचार lines आएँगी, औसत 0.723, 0.584, 0.746 और 0.723। (Boosting का आख़िरी अंक scikit-learn के version से बदलता है: 1.10 पर 0.723, 1.6 पर 0.727। इस module में उसके numbers 1.10 वाले हैं; आपके दो-चार हज़ारवें इधर-उधर हों तो ठीक है, कहानी वही रहती है।) Internet पर आप पढ़ेंगे कि tables पर boosting सबसे आगे रहता है। यहाँ, library की अपनी बनी-बनाई settings के साथ, वह forest से पीछे और logistic के बराबर है। ऐसा क्यों, और उसे ठीक से चलाने पर क्या होता है, यही इस module की कहानी है।\n\nहो गया जब: चारों औसत छपें, और डायरी में आपका अंदाज़ा उनके बगल में लिखा हो।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "कौन जीता? फ़ासला बनाम हिलना",
+     "minutes": 30,
+     "tip": "`NameError: seen` आए तो s1 की `auc` वाली cell नहीं चली। Seeds वाला loop पाँच seeds और पाँच टोलियों के लिए कुल 25 forests बनाता है; एक मिनट तक लग सकता है। p2m3 की चेतावनी यहाँ भी लागू है: पाँच टोलियों का सबसे कम और सबसे ज़्यादा सिर्फ़ वह है जो दिखा, पक्की हद नहीं।",
+     "detail": "औसत देखकर विजेता घोषित करना सबसे आम ग़लती है। p2m3 से आप जानते हैं कि एक ही model पाँच टोलियों में ऊपर-नीचे होता है। तो पहले यह देखिए कि फ़ासला उस हिलने से बड़ा है या छोटा।\n\n**1. एक table (7 मिनट).** **Run All**, फिर:\n\n```python\ntable = pd.DataFrame(seen)\nprint(table.agg(['mean', 'min', 'max']).round(3))\n\ngap = table.sub(table['forest'], axis=0)\nprint(gap.round(3))\nprint((gap > 0).sum())\n```\n\n`table.sub(...)` हर column में से forest वाला column घटाता है, टोली-दर-टोली। Plus यानी उस टोली में वह forest से आगे रहा। आख़िरी छपाई हर model की जीत गिनती है।\n\n**2. दो जोड़ियाँ (10 मिनट).** डायरी में भरिए:\n\n- **Tree और forest:** औसत का फ़ासला कितना? पाँच में से कितनी टोलियों में forest आगे?\n- **Boosting और forest:** वही दो सवाल। फिर `max` में से `min` घटाकर देखिए कि अकेला boosting टोली-दर-टोली कितना हिलता है। फ़ासला बड़ा है या यह हिलना?\n\nपहली जोड़ी में शक की जगह नहीं: पाँचों टोलियों में एक ही दिशा, और हर बार 0.12 से ज़्यादा। दूसरी में औसत का फ़ासला लगभग 0.02 है, जबकि boosting खुद 0.65 से 0.79 तक हिला, और दो टोलियों में वह आगे भी रहा। ईमानदार वाक्य यह है: **'forest औसत में आगे दिखता है; इतने data से पक्का नहीं कह सकते।'**\n\n**3. एक और इत्तेफ़ाक़ (8 मिनट).** Forest के अंदर random चुनाव हैं, और `random_state` वह number है जो तय करता है कि random चुनाव कौन-से हों। Model वही, data वही, टोलियाँ वही; सिर्फ़ यह number बदलिए। पहले अंदाज़ा: 0.746 कितना हिलेगा?\n\n```python\nfor seed in range(5):\n    m = RandomForestClassifier(n_estimators=100, random_state=seed, n_jobs=-1)\n    s = cross_val_score(box(m), X_train, y_train, cv=folds, scoring='roc_auc')\n    print(seed, round(s.mean(), 3))\n```\n\n0.736 से 0.745 के बीच। यानी 42 वाला हमारा 0.746 इन पाँचों से भी ऊपर था: थोड़ी क़िस्मत उसमें भी थी। अब जब कोई कहे 'मेरा नया model 0.005 बेहतर है', तो आप कौन-सा सवाल पूछेंगे?\n\n**4. नियम, पहले से (5 मिनट).** p2m6 के s13 का नियम यहाँ भी लिखिए: 'Client का forest तभी बदलूँगा/बदलूँगी जब दूसरा model पाँच में से कम से कम चार टोलियों में आगे हो।' फ़ैसला s15 और s17 में होगा।\n\nहो गया जब: दोनों जोड़ियों का फ़ासला, जीत की गिनती और एक-एक ईमानदार वाक्य लिखा हो, और पाँच seeds के औसत छपें।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "पहली झलक: forest किन बातों पर चला, और एक वाक्य जो अभी नहीं भेजना",
+     "minutes": 20,
+     "tip": "Chart में नीचे से ऊपर बढ़ता क्रम है: सबसे लंबी पट्टी सबसे ऊपर। `IndexError: list index out of range` आए तो देखिए कि `split('__')` में **दो** underscore साथ-साथ लिखे हैं; एक या तीन लिखने पर नाम ग़लत जगह से टूटता है या टूटता ही नहीं।",
+     "detail": "Client का पहला सवाल AUC नहीं होता। वह पूछता है: 'आपका model देखता क्या है?' Forest के पास इसका एक बना-बनाया जवाब है। पहले **अंदाज़ा**: 15 columns में से कौन-से तीन सबसे ऊपर आएँगे? p2m1 में आपने किन columns में साफ़ फ़र्क़ देखा था?\n\n**Run All**, फिर:\n\n```python\nf = box(forest()).fit(X_train, y_train)\nnames = [n.split('__')[1] for n in f['prep'].get_feature_names_out()]\n\nbuilt_in = pd.Series(f['model'].feature_importances_, index=names)\nprint(len(built_in), round(built_in.sum(), 3))\nprint(built_in.sort_values(ascending=False).head(10).round(3))\n\nbuilt_in.sort_values().tail(10).plot.barh(figsize=(8, 4))\nplt.show()\n```\n\n`split('__')[1]` नाम के आगे लगा `numbers__` या `texts__` हटाता है। `feature_importances_` में one-hot के बाद वाले 50 columns का एक-एक number है, और सब मिलकर 1 बनते हैं। इसका नाम **feature importance** है: model ने किस column का कितना सहारा लिया। हिसाब कैसे हुआ, यह अभी बंद है; s7 में उसका कच्चा माल दिखेगा और s11 में पूरा हिसाब।\n\nसबसे ऊपर तीन नाम आएँगे: `balance`, `age`, `day`। `poutcome_success`, यानी वे लोग जिन्होंने पिछली बार 'हाँ' कहा था, छठे नंबर पर है।\n\n**अब रुकिए (10 मिनट).** डायरी में तीन चीज़ें लिखिए:\n\n1. वह वाक्य जो आप इस chart को देखकर client को भेजते, तारीख़ के साथ। जैसे: 'हमारा model सबसे ज़्यादा ... देखता है।' इसे भेजिए मत, काटिए भी मत। s11 में इसी पर लौटेंगे।\n2. p2m5 में एक अकेले feature, पिछली बार की 'हाँ', ने उम्मीद 10% से 66% कर दी थी। वह यहाँ छठे नंबर पर क्यों? एक अंदाज़ा।\n3. `day` महीने की तारीख़ है। क्या आप मान सकते हैं कि 14 और 15 तारीख़ का फ़र्क़ सच में इतना काम का है?\n\nहो गया जब: `50 1.0` और दस नाम छपें, और तीनों बातें लिखी हों, चाहे दूसरी और तीसरी का जवाब अभी पक्का न हो।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "practice",
+     "title": "आठ leads का पेड़ काग़ज़ पर: पहला सवाल कौन-सा?",
+     "minutes": 40,
+     "res": "statquest",
+     "part": "'Decision and Classification Trees, Clearly Explained' (सिर्फ़ तब, जब औसत वाला क़दम उलझे; पूरा video s6 में है)",
+     "tip": "मिलावट 0.5 से ऊपर आए तो हिसाब में गड़बड़ है: हाँ/नहीं वाले ढेर में 0.5 सबसे बड़ा number है। दो ढेरों का सीधा औसत (आधा-आधा) मत लीजिए; 6 लोगों वाला ढेर 2 लोगों वाले से तीन गुना गिना जाएगा।",
+     "detail": "p2m2 में हमने कहा था कि tree वह सवाल चुनता है जिससे दोनों ढेर 'अंदर से ज़्यादा एक जैसे' हो जाएँ, और 'एक जैसा' नापने का सूत्र यहाँ के लिए छोड़ा था। आज वही सूत्र, आठ leads पर, हाथ से।\n\nएक छोटी agency की आठ पुरानी leads हैं। हर एक के बारे में तीन बातें पता हैं (1 = हाँ, 0 = नहीं), और आख़िर में यह कि उसने काम दिया या नहीं:\n\n```\nlead  old_client  came_back  told_budget | bought\n 1        1           1           0      |   1\n 2        0           1           0      |   1\n 3        1           0           1      |   1\n 4        1           0           1      |   1\n 5        1           0           0      |   0\n 6        0           0           1      |   0\n 7        0           0           1      |   0\n 8        0           0           0      |   0\n```\n\n`old_client`: पहले कभी ग्राहक रहा। `came_back`: website पर दोबारा आया। `told_budget`: form में budget बताया।\n\n**1. पहले अपना अंदाज़ा (3 मिनट).** सूत्र के बिना लिखिए: नई lead से आप पहला सवाल कौन-सा पूछेंगे, और क्यों?\n\n**2. सूत्र (10 मिनट).** इसी page के **गणित** tab में 'Gini impurity' की व्याख्या पढ़िए, मिसाल समेत। दो ही काम हैं: एक ढेर की मिलावट निकालना, और दो ढेरों की मिलावट का उनके आकार के हिसाब से औसत लेना।\n\n**3. हाथ से (20 मिनट).** उसी पन्ने का हाथ वाला काम पूरा कीजिए। हर सवाल के लिए पहले दो ढेर बनाइए और उनके lead number लिखिए; गिनती में ज़्यादातर ग़लतियाँ यहीं होती हैं। जवाब खोलने से पहले सारे हिस्से कर लीजिए।\n\n**4. पेड़ का चित्र (5 मिनट).** काग़ज़ पर पूरा पेड़ बनाइए: हर डिब्बे में सवाल, उसके नीचे कितने 'हाँ' और कितने 'नहीं'। पत्तों पर रुकिए जहाँ कोई मिलावट न बचे।\n\nआख़िर में **Concepts** में [[Gini impurity]] पढ़िए।\n\nहो गया जब: तीनों सवालों की मिलावट, पहला और दूसरा सवाल, और पूरे पेड़ का चित्र काग़ज़ पर हो, और जवाब से मिला लिया गया हो।"
+    },
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "वही आठ leads, दूसरा पैमाना: entropy, और computer से मिलान",
+     "minutes": 40,
+     "res": "mlu-explain",
+     "part": "Decision Trees वाला लेख: सिर्फ़ वह हिस्सा जहाँ training data को ज़रा-सा हिलाया जाता है (अंग्रेज़ी में; चित्र scroll करने पर बनते हैं)",
+     "tip": "एकदम साफ़ ढेर में `log2(0)` माँगने पर calculator error देगा। ऐसे ढेर की entropy सीधे 0 लिखिए: जहाँ सब एक जैसे हैं, वहाँ कोई अनजानापन नहीं। चित्र के डिब्बे में `value = [4, 4]` का क्रम पहले 'नहीं', फिर 'हाँ' है।",
+     "detail": "मिलावट नापने का एक और पैमाना है: **entropy**। उसका सवाल अलग है: 'इस ढेर से किसी एक को उठाऊँ, तो जवाब जानने से पहले मैं कितना अनजान हूँ?' यही शब्द आगे GPT तक आएगा, इसलिए इसे यहाँ आठ leads पर पकड़ लेना काम का है।\n\n**1. अंदाज़ा (2 मिनट).** पैमाना बदलने से पहला सवाल बदलेगा या वही रहेगा?\n\n**2. हाथ से (20 मिनट).** **गणित** tab में 'Entropy और information gain' की व्याख्या पढ़िए और हाथ वाला काम कीजिए। Table वही s4 वाली है। Calculator चाहिए होगा; `log2` का बटन न हो तो वहाँ `ln` से निकालने का तरीका लिखा है।\n\n**3. Computer क्या कहता है (8 मिनट).** **Run All**, फिर:\n\n```python\nfrom sklearn.tree import plot_tree\n\neight = pd.DataFrame({\n    'old_client':  [1, 0, 1, 1, 1, 0, 0, 0],\n    'came_back':   [1, 1, 0, 0, 0, 0, 0, 0],\n    'told_budget': [0, 0, 1, 1, 0, 1, 1, 0],\n    'bought':      [1, 1, 1, 1, 0, 0, 0, 0]})\nquestions = ['old_client', 'came_back', 'told_budget']\n\nfor scale in ['gini', 'entropy']:\n    t = tree(criterion=scale).fit(eight[questions], eight['bought'])\n    plt.figure(figsize=(9, 5))\n    plot_tree(t, feature_names=questions, class_names=['no', 'yes'], filled=True)\n    plt.show()\n```\n\n`criterion` यानी मिलावट का पैमाना। p2m2 में `impurity=False` लिखकर हर डिब्बे का एक number छिपाया था; अब वह `gini = ...` या `entropy = ...` के नाम से सामने है। सबसे ऊपर के डिब्बे, उसके नीचे के डिब्बे और सवालों का क्रम अपने काग़ज़ से मिलाइए। (`came_back <= 0.5` सच हो तो बाएँ, यानी 'दोबारा नहीं आया' बाएँ।)\n\n**4. पढ़िए (6 मिनट).** MLU-Explain के Decision Trees लेख में p2m2 में आप Entropy पर रुके थे। उसका Entropy और information gain वाला हिस्सा वही है जो आपने अभी हाथ से किया; उसे पहचानते हुए आगे scroll कर जाइए। रुकिए वहाँ, जहाँ वे training data को ज़रा-सा हिलाते हैं। एक सवाल: तब पेड़ का क्या होता है? इसी से s24 और s9 निकलते हैं।\n\nआख़िर में **Concepts** में [[Entropy और information gain]] पढ़िए।\n\nहो गया जब: दोनों चित्रों का पहला सवाल आपके काग़ज़ से मिले, तीनों information gain लिखे हों, और data हिलाने पर पेड़ का क्या हुआ, यह एक वाक्य में लिखा हो।"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "StatQuest: पेड़ कैसे बनता है, और उम्र जैसे column पर सवाल कहाँ लगे",
+     "minutes": 30,
+     "res": "statquest",
+     "part": "Site पर videos की सूची में 'Decision and Classification Trees, Clearly Explained' (अंग्रेज़ी में)",
+     "tip": "Hinglish में सुनना हो तो [CampusX की playlist](res:campusx-ml) में page की खोज से `Decision Tree` ढूँढिए: entropy, Gini और information gain समझाने वाला video वहाँ है। वह ज़्यादा लंबा है, इसलिए उसे इसकी जगह लीजिए, इसके साथ नहीं।",
+     "detail": "आपने 0/1 वाले सवालों पर पेड़ बना लिया। पर `age` में 65 और `balance` में दो हज़ार से ज़्यादा अलग numbers हैं। 'उम्र 60.5 से ऊपर?' वाली सीमा कहाँ से आती है?\n\nStatQuest की site पर videos की सूची में **'Decision and Classification Trees, Clearly Explained'** खोलिए। यह लगभग 18 मिनट का है और अंग्रेज़ी में: captions चालू रखिए, और जहाँ हिसाब शुरू हो वहाँ रोककर पहले खुद number निकालिए।\n\nदेखते हुए ढूँढिए:\n\n1. उम्र वाले column पर वे कौन-कौन सी सीमाएँ आज़माते हैं? वे सीमाएँ लोगों की अपनी उम्र ही हैं, या कुछ और?\n2. दो पत्तों को मिलाते समय वे सीधा औसत क्यों नहीं लेते?\n3. आख़िर में वे एक ऐसे पत्ते की बात करते हैं जिसमें बहुत कम लोग पहुँचे। उसमें दिक़्क़त क्या है, और कौन-से दो इलाज बताए जाते हैं?\n\n**रोककर कीजिए:** 20, 30, 50 साल के सिर्फ़ तीन लोग हों, तो आज़माने लायक़ सीमाएँ कितनी होंगी और कौन-सी? Video देखकर लिखिए; अगले step का code यही करेगा।\n\nहो गया जब: तीनों जवाब और तीन लोगों वाली सीमाएँ डायरी में हों।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "असली data का पहला सवाल खुद ढूँढिए, फिर tree से मिलाइए",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Decision Trees' पन्ने का 'Mathematical formulation' हिस्सा, सिर्फ़ Gini वाले सूत्र को पहचानने के लिए (अंग्रेज़ी में)",
+     "tip": "`grid` बनाते समय `f` या `names` न मिले तो s3 की cell नहीं चली। `before:` के आगे 0.204 की जगह 0.987 आए तो `gini` में दूसरा वर्ग `(1 - p)**2` छूट गया है। यह ग़लती चुपचाप होती है: code बिना error चलता है और पहला सवाल भी वही निकलता है, सिर्फ़ numbers बड़े आते हैं। इसलिए सवाल के साथ number भी मिलाइए।",
+     "detail": "अब वही हिसाब 3,616 लोगों और 50 columns पर। काम वही है जो काग़ज़ पर किया: हर column की हर सीमा आज़माओ, और जिससे सबसे कम मिलावट बचे उसे रखो।\n\n**अंदाज़ा:** `duration` हट चुका है। अब पेड़ का पहला सवाल किस column पर होगा? और उससे मिलावट कितनी घटेगी: आधी, चौथाई, या बहुत थोड़ी?\n\n**1. खुद ढूँढिए (15 मिनट).** **Run All**, फिर:\n\n```python\ngrid = pd.DataFrame(f['prep'].transform(X_train), columns=names, index=X_train.index)\n\ndef gini(answers):\n    p = answers.mean()\n    return 1 - p**2 - (1 - p)**2\n\ndef best_cut(column, answers):\n    values = np.sort(column.unique())\n    best = (1, None)\n    for cut in (values[:-1] + values[1:]) / 2:\n        left, right = answers[column <= cut], answers[column > cut]\n        mixed = (len(left) * gini(left) + len(right) * gini(right)) / len(answers)\n        if mixed < best[0]:\n            best = (mixed, cut)\n    return best\n\nfound = pd.DataFrame([best_cut(grid[c], y_train) for c in names],\n                     columns=['mixed', 'cut'], index=names)\nprint('before:', round(gini(y_train), 4))\nprint(found.sort_values('mixed').head(8).round(4))\n```\n\n`grid` वह table है जो model सच में देखता है: 50 columns, सब numbers। `answers.mean()` 'हाँ' वालों का हिस्सा है, क्योंकि जवाब 0 और 1 हैं। `(values[:-1] + values[1:]) / 2` हर दो पड़ोसी values के बीच का number है: वही सीमाएँ जो StatQuest ने उम्र पर आज़माई थीं।\n\n**2. Tree से मिलाइए (7 मिनट).**\n\n```python\ntwo = tree(max_depth=2).fit(grid, y_train)\nplt.figure(figsize=(13, 6))\nplot_tree(two, feature_names=names, class_names=['no', 'yes'], filled=True)\nplt.show()\n```\n\nचित्र में सबसे ऊपर वाले डिब्बे का सवाल आपकी table की पहली line से, और उसमें लिखा `gini` आपके `before` से मिलना चाहिए।\n\n**3. पढ़िए, धीरे (8 मिनट).** पहला सवाल 3,616 में से सिर्फ़ 99 लोगों को अलग करता है, और मिलावट 0.2040 से 0.1876 पर आती है। इतनी-सी? पर उन 99 में 65 'हाँ' हैं। लिखिए:\n\n- शुरू की मिलावट 0.5 क्यों नहीं, 0.204 क्यों है? (इशारा: `y_train.mean()`)\n- आपकी table में `pdays`, `previous` और `poutcome_unknown` तीनों ऊपर के पाँच में हैं। p2m6 से याद कीजिए: ये तीनों एक ही बात कैसे कह रहे हैं?\n\nयही घटी हुई मिलावट वह कच्चा माल है जिससे s3 वाला feature importance बनता है: हर column के नाम पर, पूरे पेड़ में, जितनी मिलावट उसके सवालों ने घटाई, उसका जोड़।\n\nहो गया जब: आपका ढूँढा हुआ पहला सवाल और tree का पहला सवाल एक ही हो, `before` वाला number tree के सबसे ऊपर लिखे `gini` से मिले, और दोनों जवाब लिखे हों।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "पेड़ की लगाम: गहराई, पत्ते का आकार और छँटाई",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Decision Trees' पन्ने के 'Minimal Cost-Complexity Pruning' हिस्से का पहला paragraph (अंग्रेज़ी में)",
+     "tip": "`ccp_alpha=5` लिख देने पर पेड़ में एक ही पत्ता बचेगा और `held out` ठीक 0.5 आएगा: सबको एक ही जवाब। यही number दिखे तो दशमलव देखिए।",
+     "detail": "s1 में अकेले tree को 0.584 मिला, सबसे पीछे। वजह आप जानते हैं: कोई सीमा नहीं, इसलिए वह रट गया। p2m3 में आपने एक लगाम आज़माई थी, `max_depth`। आज तीन लगामें आमने-सामने:\n\n- `max_depth`: ऊपर से नीचे ज़्यादा से ज़्यादा कितने सवाल।\n- `min_samples_leaf`: हर पत्ते में कम से कम इतने लोग; उससे छोटा ढेर बनाने वाला सवाल मना।\n- `ccp_alpha`: पहले पूरा पेड़ उगने दो, फिर वे डालें **काटो** जिनसे मिलावट इतनी भी नहीं घटी कि एक और पत्ते का ख़र्च निकले। इसी को **pruning**, यानी छँटाई, कहते हैं। `ccp_alpha` उस ख़र्च का दाम है: दाम बड़ा, पेड़ छोटा।\n\n**अंदाज़ा:** तीनों में से कौन-सी लगाम इस data पर सबसे अच्छी निकलेगी?\n\n**Run All**, फिर:\n\n```python\nfrom sklearn.model_selection import cross_validate\n\nfor rules in [{}, {'max_depth': 3}, {'max_depth': 6},\n              {'min_samples_leaf': 20}, {'min_samples_leaf': 50}, {'min_samples_leaf': 200},\n              {'ccp_alpha': 0.001}, {'ccp_alpha': 0.005}]:\n    pipe = box(tree(**rules))\n    r = cross_validate(pipe, X_train, y_train, cv=folds,\n                       scoring='roc_auc', return_train_score=True)\n    leaves = pipe.fit(X_train, y_train)['model'].get_n_leaves()\n    print(rules, '| leaves', leaves,\n          '| learned on', round(r['train_score'].mean(), 3),\n          '| held out', round(r['test_score'].mean(), 3))\n```\n\n`{'max_depth': 3}` एक dictionary है, और `tree(**rules)` उसे `tree(max_depth=3)` बना देता है। `held out` बाहर बैठी टोली का AUC है।\n\n**Table में उतारिए**, फिर बिना आगे पढ़े लिखिए:\n\n1. किस line में tree ने सबसे ज़्यादा रटा? पहचान किन दो numbers से हुई?\n2. किस line में लगाम इतनी कस गई कि सीखना ही रुक गया? पत्ते कितने बचे?\n3. सबसे बड़ा `held out` किस line में है? वह बिना लगाम वाले से कितना आगे है, और forest के 0.746 से कितना पीछे?\n\n**मिलान.** बिना लगाम: 469 पत्ते, 1.0 और 0.584। `ccp_alpha=0.005`: 2 पत्ते, यानी एक ही सवाल, 0.577। बीच में 50 लोगों वाले पत्ते 0.674 और हल्की छँटाई 0.680 देती है। गहराई वाली लगाम यहाँ सबसे कमज़ोर निकली (0.606 और 0.626): वह हर डाल को एक ही ऊँचाई पर काटती है, चाहे वहाँ सीखने को कुछ बचा हो या नहीं।\n\n**दो चेतावनियाँ.** 0.674 और 0.680 का फ़र्क़ s2 वाली हिलने की हद के अंदर है, तो 'छँटाई सबसे अच्छी है' मत लिखिए; लिखिए 'लगाम लगाना ज़रूरी है'। और सबसे अच्छी लगाम वाला पेड़ भी forest से काफ़ी पीछे है। फिर अकेला पेड़ किस काम का? वह एक पन्ने पर छप सकता है। कुछ clients के लिए यह 0.07 AUC से बड़ी बात है।\n\nआख़िर में **Concepts** में [[Tree depth और pruning]] पढ़िए।\n\nहो गया जब: आठों lines की table भरी हो, तीनों जवाब मिलान से मिले हों, और एक वाक्य हो कि गहराई की सीमा और पत्ते की सीमा में फ़र्क़ क्या है।"
+    },
+    {
+     "id": "s24",
+     "type": "practice",
+     "title": "सौ पेड़ों का औसत क्यों सँभालता है: पहले काग़ज़ पर",
+     "minutes": 20,
+     "detail": "p2m3 में एक सवाल छोड़ा था: हर पेड़ data के साथ बहुत हिलता है (इसी को वहाँ variance कहा था), तो सौ हिलने वाले पेड़ मिलकर अच्छे क्यों हो जाते हैं? अगले step में आप जंगल खुद उगाएँगे। उससे पहले 20 मिनट काग़ज़ पर, ताकि वहाँ छपने वाले numbers का मतलब दिखे।\n\n**1. पहले अपना अंदाज़ा (2 मिनट).** दो बातें लिखिए। (क) 100 की जगह 1,000 पेड़ लगा दें, तो जवाब का हिलना कितना घटेगा: लगभग दस गुना, थोड़ा-सा, या बिल्कुल नहीं? (ख) अगर सारे पेड़ एक-दूसरे की नक़ल हों, तो?\n\n**2. पढ़िए, क़लम हाथ में लेकर (8 मिनट).** **गणित** tab में 'औसत लेने से हिलना क्यों घटता है' खोलिए। दो पेड़ों की चारों हालतें अपने हाथ से दोबारा लिखिए, फिर सूत्र पर जाइए। उसमें तीन निशान हैं:\n\n- $\\sigma^2$ (सिग्मा square): एक अकेले पेड़ का variance।\n- $B$: पेड़ों की गिनती।\n- $\\rho$ (रो): पेड़ों की चूकें कितनी साथ-साथ चलती हैं। 0 यानी एक-दूसरे से अनजान, 1 यानी नक़ल। यह p2m1 वाला correlation ही है।\n\n**3. हाथ से (8 मिनट).** उसी पन्ने का हाथ वाला काम, छहों हिस्से। सूत्र वाले हिस्सों में दोनों टुकड़े पहले अलग-अलग निकालिए, फिर जोड़िए; असली बात उन्हीं को अलग देखने में है। जवाब उसके बाद खोलिए।\n\n**4. वापस अंदाज़े पर (2 मिनट).** अपने दोनों अंदाज़ों के आगे 'सही' या 'ग़लत' लिखिए। फिर सूत्र का वह टुकड़ा घेर दीजिए जो पेड़ बढ़ाने से नहीं मिटता: s9 का code उसी को असली data पर दिखाएगा।\n\nहो गया जब: छहों हिस्से जवाब से मिला लिए हों, दोनों अंदाज़ों का हिसाब लिखा हो, और सूत्र का एक टुकड़ा घिरा हो।",
+     "tip": "पहले दोनों पेड़ों की चूक का औसत लीजिए, वर्ग उसके बाद। (ख) में जवाब अकेले पेड़ जितना ही आ जाए, तो आपने औसत लेने से पहले ही वर्ग कर लिया। और minus वाली चूक का वर्ग भी plus होता है।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "जंगल हाथ से: 100 पेड़, और उन्हें अलग बनाने के दो तरीके",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Ensembles' पन्ने का 'Random forests and other randomized tree ensembles' हिस्सा (अंग्रेज़ी में)",
+     "tip": "हर `crowd` कुछ seconds लेता है। दूसरे जंगल में `alike` 0.8 के ऊपर आए तो `draw=True` छूट गया है। तीसरे में यही भूल चुपचाप होती है, क्योंकि random columns पेड़ों को वैसे भी अलग कर देते हैं: `alike` 0.15 की जगह 0.20 और 100 पेड़ों का AUC 0.741 की जगह 0.732 आता है। इसलिए वहाँ brackets आँख से जाँचिए। अंदाज़ों का औसत लेने के लिए हर पेड़ का `predict_proba` चाहिए, `predict` नहीं; यहाँ पेड़ बिना सीमा के हैं, इसलिए दोनों लगभग बराबर हैं, पर आदत सही रखिए।",
+     "detail": "s5 के लेख में दिखा था कि data ज़रा हिले तो पेड़ बदल जाता है, और p2m2 के 1785 वाले हिस्से ने दिखाया था कि कई अलग-अलग लोगों का बहुमत अकेले से अच्छा निकलता है। s24 में आपने काग़ज़ पर देखा कि औसत कब सँभालता है और कहाँ रुक जाता है। आज जंगल खुद उगाइए और वही बात असली data पर ढूँढिए।\n\n**1. जंगल का code (12 मिनट).** **Run All**, फिर:\n\n```python\nfrom sklearn.metrics import roc_auc_score\n\nA, V, a, v = train_test_split(X_train, y_train, test_size=0.25,\n                              random_state=42, stratify=y_train)\nprep = box(tree())['prep']\nA_num = prep.fit_transform(A)\nV_num = prep.transform(V)\n\ndef crowd(columns, draw, count=100):\n    rng = np.random.default_rng(42)\n    each = []\n    for i in range(count):\n        pick = np.arange(len(A))\n        if draw:\n            pick = rng.integers(0, len(A), len(A))\n        t = DecisionTreeClassifier(max_features=columns, random_state=i)\n        t.fit(A_num[pick], a.values[pick])\n        each.append(t.predict_proba(V_num)[:, 1])\n    for k in [1, 10, 30, 100]:\n        print(k, 'trees | AUC', round(roc_auc_score(v, np.mean(each[:k], axis=0)), 3))\n    alike = np.corrcoef(each)\n    print('alike:', round((alike.sum() - count) / (count * (count - 1)), 2))\n```\n\n- `rng.integers(0, len(A), len(A))`: 2,712 लोगों में से 2,712 बार पर्ची निकालो, और हर बार पर्ची **वापस थैले में डाल दो**। इसलिए कोई दो-तीन बार आएगा, कोई एक बार भी नहीं। ऐसी सूची को bootstrap sample कहते हैं।\n- `max_features`: हर सवाल चुनते समय कितने random columns देखने की इजाज़त है। `None` यानी सारे 50; `'sqrt'` यानी 50 का वर्गमूल, 7।\n- `alike`: पेड़ों के जवाब आपस में कितने मिलते हैं, यानी हर दो पेड़ों के correlation (p2m1) का औसत। 1 यानी बिल्कुल एक जैसे। यह s24 वाले $\\rho$ का मोटा अंदाज़ा है: वहाँ चूकें मिलाई थीं, यहाँ जवाब।\n\n**2. तीन जंगल (14 मिनट).** एक-एक करके चलाइए, और हर बार पहले अंदाज़ा लिखिए कि 100 पेड़ों का AUC पहले पेड़ से कितना ऊपर जाएगा:\n\n```python\ncrowd(None, draw=False)\n```\n\n```python\ncrowd(None, draw=True)\n```\n\n```python\ncrowd('sqrt', draw=True)\n```\n\nतीनों के 1 पेड़, 100 पेड़ और `alike` एक table में रखिए, फिर मिलाइए। पहला जंगल 0.60 से 0.61 पर अटका: सबको वही लोग, वही columns मिले, तो सौ पेड़ लगभग एक ही पेड़ हैं (`alike` 0.84; जो थोड़ा फ़र्क़ है, वह तब बनता है जब दो सवाल बराबर अच्छे हों और पेड़ इत्तेफ़ाक़ से एक चुन ले)। दूसरे में सिर्फ़ लोगों की सूची बदली: 0.566 से 0.714 (`alike` 0.20)। तीसरे में columns भी random: 0.588 से 0.741 (`alike` 0.15)। (उसमें 30 पेड़ 100 से थोड़ा ऊपर दिखें तो चौंकिए मत: 904 लोगों की एक टोली पर इतना हिलना इत्तेफ़ाक़ है।) **दूसरा तरीका bagging है, तीसरा random forest।**\n\nध्यान दीजिए: अकेला पेड़ तीनों में बुरा है। एक भी पेड़ को बेहतर नहीं बनाया गया; सिर्फ़ उनकी ग़लतियों को अलग-अलग जगह पहुँचाया गया।\n\n**3. Library से मिलान, और ईमानदारी (5 मिनट).**\n\n```python\nauc('bagging', box(forest(max_features=None)))\n```\n\nपाँच टोलियों पर bagging 0.739 है और forest 0.746। `V` की एक टोली पर फ़ासला लगभग 0.03 दिखा था, पाँच पर 0.007। Random columns से फ़ायदा होना एक जाना-माना विचार है, पर **इस data पर** वह फ़ायदा हिलने की हद से छोटा है।\n\nआख़िर में **Concepts** में [[Bagging]] और [[Random forest]] पढ़िए।\n\nहो गया जब: तीनों जंगलों की table भरी हो, और एक वाक्य हो: 'पेड़ बढ़ाने से फ़ायदा तभी तक है जब तक ...'।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "fast.ai Lesson 6: bagging, feature importance और OOB",
+     "minutes": 30,
+     "res": "fastai-lesson6",
+     "part": "bagging से out-of-bag (OOB) error तक का टुकड़ा, और बाद का 'Can you overfit a random forest' chapter (पूरा video नहीं; अंग्रेज़ी में)",
+     "tip": "p1m1 में आपने इसी तरह transcript में खोजकर जगह ढूँढी थी। 0.75x पर देखें तो इस step को दो दिन में बाँट लीजिए।",
+     "detail": "आपने जंगल और Gini दोनों हाथ से बना लिए। अब Jeremy Howard से वही सुनिए: वे भी notebook में जंगल खुद बनाते हैं, और फिर दो नई चीज़ें जोड़ते हैं, जो अगले step में चाहिए।\n\nLesson 6 का video खोलिए। Video की description में chapters हों तो **bagging** वाला चुनिए; न हों तो transcript में `bagging` खोजिए। वहाँ से random forest, feature importance और पेड़ बढ़ाने वाले हिस्सों से होते हुए out-of-bag (OOB) वाला हिस्सा पूरा देखिए। जहाँ वे model को समझने (**model interpretation**) पर पहुँचें, वहाँ रुक जाइए: यह लगभग 15-20 मिनट का टुकड़ा है।\n\nफिर आगे कूदकर सिर्फ़ **Can you overfit a random forest** वाला छोटा chapter देखिए (लगभग 3 मिनट; chapters न दिखें तो transcript में `overfit` खोजिए)। तीसरे सवाल का जवाब वहीं है।\n\nअंग्रेज़ी में है: captions चालू रखिए और हर 5 मिनट पर रोककर एक line लिखिए।\n\nदेखते हुए जवाब ढूँढिए:\n\n1. **OOB:** हर पेड़ को कुछ लोग दिखाए ही नहीं गए। उन लोगों से वे क्या काम लेते हैं, और उसका फ़ायदा क्या है?\n2. **Feature importance:** एक column का number किन चीज़ों को जोड़कर बनता है? इसे s7 के आख़िरी paragraph से मिलाइए।\n3. **पेड़ों की गिनती:** क्या बहुत ज़्यादा पेड़ लगाने से forest रटने लगता है? वे क्या कहते हैं?\n\nशुरू में उनका data Titanic जहाज़ के यात्रियों का है। OOB तक आते-आते वे अपनी किताब का दूसरा data ले चुके होते हैं: नीलामी में बिके bulldozers, जहाँ जवाब हाँ/नहीं नहीं, दाम है। दोनों जगह वे AUC की जगह error देखते हैं, यानी वहाँ छोटा number अच्छा है।\n\nहो गया जब: तीनों जवाब लिखे हों, और OOB को आपने अपने शब्दों में एक वाक्य में बताया हो।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "किस पर टिका है model? एक बेमतलब column सच उगलवाता है",
+     "minutes": 45,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Permutation feature importance' पन्ना, ख़ासकर वह हिस्सा जो इसे impurity वाले importance से मिलाता है (अंग्रेज़ी में)",
+     "tip": "`permutation_importance` वाली cell 160 बार अंदाज़ा निकालती है; आधे मिनट तक रुकिए। `shuffle` में छोटे minus दिखें तो घबराइए मत: फेंटने पर AUC इत्तेफ़ाक़ से ज़रा बढ़ गया, मतलब वही है, 'इस column से फ़र्क़ नहीं पड़ा'। `NaN` दिखे तो `origin` के नाम असली columns से नहीं मिल रहे।",
+     "detail": "s3 में forest ने कहा था कि वह सबसे ज़्यादा `balance`, `age` और `day` देखता है। आज उस chart की जाँच होगी। तरीका: एक ऐसा column मिलाइए जिसके बारे में हमें **पक्का पता है** कि वह बेमतलब है, और देखिए कि chart उसे कहाँ रखता है।\n\n**1. पहले OOB (7 मिनट).** Video में जो देखा, वह एक शब्द से चालू होता है। **Run All**, फिर:\n\n```python\no = box(forest(oob_score=True)).fit(X_train, y_train)\noob = o['model'].oob_decision_function_[:, 1]\nprint(round(roc_auc_score(y_train, oob), 3))\n```\n\nहर इंसान का score यहाँ सिर्फ़ उन पेड़ों से बना है जिन्होंने उसे देखा ही नहीं: सौ में से लगभग 37। 0.727 आया, पाँच टोलियों वाले 0.746 से थोड़ा नीचे। वजह: यहाँ हर इंसान का score लगभग 37 पेड़ों का औसत है, 100 का नहीं, और कम पेड़ों का औसत ज़्यादा हिलता है। पाँच टोलियों पर भी यही दिखता है: 37 पेड़ों का forest 0.736 देता है, 100 का 0.746। (s9 के तीसरे जंगल में 30 पेड़ 100 से ज़रा ऊपर दिखे थे; वह एक ही टोली का इत्तेफ़ाक़ था।)\n\nखुद देखना हो तो `forest(oob_score=True)` की जगह `RandomForestClassifier(n_estimators=270, oob_score=True, random_state=42, n_jobs=-1)` रखकर cell फिर चलाइए। अब हर इंसान को लगभग 100 पेड़ मिलेंगे, और number 0.734 के पास आएगा।\n\n**2. बेमतलब column (5 मिनट).** हर इंसान को 0 और 1 के बीच का एक random 'lucky number' बाँटिए:\n\n```python\nrng = np.random.default_rng(42)\nX_lucky = X_train.copy()\nX_lucky['lucky'] = rng.random(len(X_lucky)).round(3)\n\nA2, V2, a2, v2 = train_test_split(X_lucky, y_train, test_size=0.25,\n                                  random_state=42, stratify=y_train)\ng = box(forest(), cols=number_cols + ['lucky']).fit(A2, a2)\n```\n\n`cols=number_cols + ['lucky']` ज़रूरी है: डिब्बा सिर्फ़ वे columns model तक भेजता है जिनके नाम उसे दिए गए हैं, और अनजाने column को बिना error के बाहर छोड़ देता है। नाम न दें तो नीचे `lucky` का `shuffle` और `plus_minus` दोनों ठीक 0 आएँगे, क्योंकि model ने उसे देखा ही नहीं।\n\n**अंदाज़ा लिखिए:** कुल 16 columns में बने-बनाए importance की सूची में `lucky` का स्थान कौन-सा होगा?\n\n**3. दूसरा पैमाना: फेंटकर देखो (8 मिनट).** एक column की values लोगों के बीच ताश की तरह **फेंट** दीजिए। बाक़ी सब वही। Model अब उस column पर ग़लत जानकारी पा रहा है। AUC बहुत गिरा तो model उस पर टिका था; नहीं गिरा, तो उसके बिना भी काम चल रहा था। इसे **permutation importance** कहते हैं, और इसे उन लोगों पर नापते हैं जिन्हें model ने देखा नहीं।\n\n```python\nfrom sklearn.inspection import permutation_importance\n\norigin = [n.split('__')[1].split('_')[0] for n in g['prep'].get_feature_names_out()]\nbuilt = pd.Series(g['model'].feature_importances_, index=origin).groupby(level=0).sum()\n\nr = permutation_importance(g, V2, v2, scoring='roc_auc', n_repeats=10, random_state=42)\nboth = pd.DataFrame({\n    'built_in': built,\n    'shuffle': pd.Series(r.importances_mean, index=V2.columns),\n    'plus_minus': pd.Series(r.importances_std, index=V2.columns)})\nprint(both.sort_values('built_in', ascending=False).round(3))\n```\n\n`origin` हर 0/1 column को उसके असली column से जोड़ता है: `month_oct` और `month_may` दोनों `month`। `groupby(level=0).sum()` उनके numbers जोड़ देता है। `n_repeats=10`: हर column दस बार फेंटा गया; `plus_minus` उन दस में कितना हिला।\n\n**4. पढ़िए (15 मिनट).** अपने जवाब पहले, मिलान बाद में:\n\n1. `built_in` में `lucky` कौन-से स्थान पर है? उसके नीचे कौन-से असली columns रह गए?\n2. `shuffle` में `lucky` कितना है, और उसका `plus_minus` कितना? इन दोनों को साथ पढ़कर क्या कहेंगे?\n3. `balance` और `contact` के दोनों numbers देखिए। दोनों पैमाने कहाँ उल्टा बोल रहे हैं?\n\n**मिलान.** `lucky` का built-in 0.114 है: `month` और `balance` के बाद तीसरा, `age` और `job` से भी ऊपर। यानी एक random number। फेंटने वाला पैमाना उसे 0.004 देता है, ±0.006 के साथ, यानी शून्य से अलग नहीं। दूसरी तरफ़ `contact` का built-in सिर्फ़ 0.025 था, पर उसे फेंटने पर AUC 0.041 गिरा: `month` (0.052) के बाद सबसे बड़ी गिरावट।\n\n**क्यों?** दो वजहें। पहली: `lucky` और `balance` में सैकड़ों अलग values हैं, `age` में दर्जनों, इसलिए हर ढेर को काटने के लिए ढेर सारी सीमाएँ मिलती हैं; कोई न कोई इत्तेफ़ाक़ से अच्छी लग ही जाती है। दूसरी: built-in हिसाब **training के लोगों** पर बनता है, जहाँ रटना भी 'काम आना' गिना जाता है।\n\n**5. s3 का वाक्य (5 मिनट).** अब अपना वह तारीख़ वाला वाक्य निकालिए, उसे काटिए, और नीचे नया लिखिए। दोनों रहने दीजिए: यह फ़र्क़ आपकी सबसे अच्छी याद बनेगा।\n\nआख़िर में **Concepts** में [[Feature importance]] पढ़िए।\n\nहो गया जब: 16 lines की table छपे, `lucky` का स्थान आपके अंदाज़े के बगल में लिखा हो, और s3 का वाक्य कटकर नया बन चुका हो।"
+    },
+    {
+     "id": "s12",
+     "type": "do",
+     "title": "जुड़वाँ columns, और 'टिका है' बनाम 'वजह है'",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Permutation feature importance' पन्ने का वह हिस्सा जो आपस में जुड़े (correlated) features की बात करता है (अंग्रेज़ी में)",
+     "tip": "एक साथ फेंटने में तीनों columns में **वही** `order` लगना चाहिए, ताकि एक इंसान की तीनों बातें साथ रहें; इसीलिए `order` छोटे loop के बाहर बना है। हर बार number थोड़ा अलग आए तो `rng` में 42 नहीं लिखा।",
+     "detail": "फेंटने वाला पैमाना बेहतर है, पर उसके भी दो जाल हैं। दोनों client के सामने फँसाते हैं।\n\n**1. जाल एक: एक ही बात तीन columns में (12 मिनट).** `pdays`, `previous` और `poutcome`, तीनों किसी न किसी रूप में बताते हैं कि इस इंसान से पहले बात हुई या नहीं। **Run All**, फिर:\n\n```python\nh = box(forest()).fit(A, a)\nstart = roc_auc_score(v, h.predict_proba(V)[:, 1])\n\ndef shuffle_drop(cols):\n    rng = np.random.default_rng(42)\n    drops = []\n    for i in range(10):\n        order = rng.permutation(len(V))\n        W = V.copy()\n        for c in cols:\n            W[c] = V[c].values[order]\n        drops.append(start - roc_auc_score(v, h.predict_proba(W)[:, 1]))\n    return round(np.mean(drops), 3)\n\npast = ['pdays', 'previous', 'poutcome']\nfor c in past:\n    print(c, shuffle_drop([c]))\n```\n\n`rng.permutation(len(V))` लोगों के क्रम की एक फेंटी हुई सूची देता है, जैसे ताश की गड्डी। `W` असली table की copy है, ताकि `V` ख़राब न हो; चुने हुए columns की values उसमें इसी नए क्रम से रख दी जाती हैं। Function ऐसा दस बार करता है और बताता है कि AUC औसतन कितना गिरा।\n\nतीनों का जोड़ calculator पर निकालिए। अब **अंदाज़ा:** तीनों को एक साथ फेंटें, तो गिरावट इस जोड़ से कम होगी, बराबर, या ज़्यादा?\n\n```python\nprint(shuffle_drop(past))\n```\n\nअकेले-अकेले: 0.009, 0.010, 0.025, जोड़ 0.044। एक साथ: **0.087**, लगभग दोगुना। एक को फेंटा तो बाक़ी दो ने वही बात model को बता दी, इसलिए हर एक अकेला 'कम ज़रूरी' दिखा। नियम: जो columns एक ही कहानी कहते हैं, उन्हें **एक समूह** मानकर फेंटिए, और client को समूह का नाम बताइए: 'पिछली बातचीत का इतिहास'।\n\n**2. जाल दो: 'टिका है' का मतलब 'वजह है' नहीं (17 मिनट).** `contact` फेंटने पर AUC साफ़ गिरा था। Client कहता है: 'तो सबको mobile पर call करें, ज़्यादा लोग हाँ कहेंगे?' पहले देखिए:\n\n```python\nprint(y_train.groupby(X_train['contact']).agg(['count', 'mean']).round(3))\nprint(pd.crosstab(X_train['month'], X_train['contact']))\n```\n\n`pd.crosstab` दो columns की हर जोड़ी की गिनती देता है। अब जवाब लिखिए:\n\n1. `cellular` और `telephone` में 'हाँ' का हिस्सा कितना अलग है? `unknown` में कितना?\n2. `unknown` वाले लोग ज़्यादातर किन दो महीनों के हैं?\n\nअब एक **अंदाज़ा:** शायद `contact` सिर्फ़ महीना बता रहा है, और उन दो महीनों में सभी ने कम 'हाँ' कहा। ऐसा हो, तो उन्हीं महीनों के **अंदर** `cellular` और `unknown` का हिस्सा कैसा दिखना चाहिए: बराबर या अलग? लिखिए, फिर चलाइए:\n\n```python\ninside = y_train.groupby([X_train['month'], X_train['contact']]).mean().unstack()\nprint(inside.loc[['may', 'jun']].round(3))\n```\n\n`unstack()` महीनों को rows में और `contact` को columns में फैला देता है।\n\nतीसरा जवाब अब लिखिए: क्या सिर्फ़ महीना इस फ़र्क़ को समझा देता है?\n\n**मिलान.** `cellular` 14.3% और `telephone` 15.2% हैं, लगभग बराबर। अलग सिर्फ़ `unknown` है (4.7%), और वे ज़्यादातर मई-जून की calls हैं। पर बात सिर्फ़ महीने की नहीं: मई के अंदर ही `cellular` के 423 लोगों में से 11.1% ने हाँ कहा, `unknown` के 642 में से 3.7% ने। `unknown` का मतलब है कि तरीका दर्ज नहीं हुआ। ऐसी calls में और क्या अलग था, यह table नहीं बताती, और अंदाज़े को वजह बनाकर client को बताना ठीक नहीं। इसलिए phone का तरीका बदल दें तो क्या होगा, इस पर यह model कुछ नहीं कहता।\n\nModel सिर्फ़ यह बताता है कि **जो दुनिया जैसी थी**, उसमें कौन-सी बातें साथ-साथ चलीं। 'हम यह बदल दें तो क्या होगा' का जवाब प्रयोग देता है: लोगों को random दो समूहों में बाँटिए, एक पर नया तरीका और दूसरे पर पुराना, और दोनों की तुलना कीजिए। Sprint s2 का दो समूहों वाला pilot इसी सोच का था।\n\n**3. एक वाक्य (3 मिनट).** Client के उस सवाल का जवाब दो वाक्यों में लिखिए, जिसमें 'वजह' शब्द 'नहीं' के साथ आए।\n\nहो गया जब: दोनों गिरावटें (जोड़ और एक साथ) लिखी हों, तीनों जवाब हों, और client वाला जवाब लिखा हो।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "Boosting हाथ से: हर नया पेड़ पिछली चूक पर",
+     "minutes": 45,
+     "res": "statquest",
+     "part": "Site पर videos की सूची में 'Gradient Boost Part 1 (of 4): Regression Main Ideas' (सिर्फ़ तब, जब काग़ज़ वाला दौर उलझे; अंग्रेज़ी में, लगभग 16 मिनट)",
+     "tip": "पहले 10-20 दौर में AUC लगभग न हिले तो यह ठीक है: शुरू के पेड़ लगभग वही सवाल दोहराते हैं। `held out` 0.5 से **नीचे** (0.40 के आसपास) अटका रहे तो `miss` उल्टा लिखा है (`sigmoid(zA) - a.values`), और हर पेड़ टीम को ग़लत तरफ़ ले जा रहा है। यह code सीखने के लिए है: असली libraries हर पत्ते का number थोड़ा और होशियारी से निकालती हैं।",
+     "detail": "जंगल में सौ पेड़ एक-दूसरे से अनजान हैं और साथ-साथ वोट देते हैं। Boosting उल्टा सोचता है: पेड़ **एक के बाद एक**, और हर नया पेड़ सिर्फ़ यह सीखता है कि अब तक की टीम कहाँ चूक रही है।\n\n**1. काग़ज़ पर दो दौर (15 मिनट).** **गणित** tab में 'Boosting के दो दौर' का हाथ वाला काम कीजिए: चार दुकानें, उनका विज्ञापन ख़र्च, और महीने की leads। वहाँ जवाब number है, इसलिए चूक सीधा घटाव है। हिस्से (क) से (घ) कीजिए; (ङ) समय बचे तो।\n\n**2. वही चक्कर, हाँ/नहीं वाले data पर (12 मिनट).** हाँ/नहीं के लिए p2m5 की तरकीब लगती है: जोड़ने का काम `z` पर, और `sigmoid` उसे probability बनाता है। **Run All**, फिर:\n\n```python\nfrom sklearn.tree import DecisionTreeRegressor\n\ndef sigmoid(z):\n    return 1 / (1 + np.exp(-z))\n\ndef boost_by_hand(rate, rounds=300):\n    yes = a.mean()\n    zA = np.full(len(A), np.log(yes / (1 - yes)))\n    zV = np.full(len(V), zA[0])\n    for i in range(1, rounds + 1):\n        miss = a.values - sigmoid(zA)\n        t = DecisionTreeRegressor(max_depth=3, random_state=42).fit(A_num, miss)\n        zA = zA + rate * t.predict(A_num)\n        zV = zV + rate * t.predict(V_num)\n        if i in [1, 10, 30, 100, 300]:\n            print(i, '| learned on', round(roc_auc_score(a, zA), 3),\n                  '| held out', round(roc_auc_score(v, zV), 3))\n```\n\n- पहली दो lines: सबके लिए एक ही शुरुआत, 'हाँ' वालों के हिस्से का logit।\n- `miss`: असली जवाब घटा अब तक की probability। 'हाँ' वाले पर plus, 'नहीं' वाले पर minus।\n- `DecisionTreeRegressor`: हाँ/नहीं की जगह number का अंदाज़ा लगाने वाला पेड़। यहाँ वह चूक का अंदाज़ा लगाता है, और सिर्फ़ 3 सवाल गहरा है।\n- `rate`: नए पेड़ की सलाह का कितना हिस्सा मानना है।\n\n**3. पहचानिए (5 मिनट).** p2m5 में log loss की ढलान में `p - y` आया था। यहाँ `miss` क्या है? और `z = z + rate * ...` p2m4 की कौन-सी line जैसा दिखता है? दोनों जवाब लिखकर आगे बढ़िए।\n\n**4. अंदाज़ा, फिर दो रफ़्तारें (8 मिनट).** 300 पेड़ों तक `learned on` और `held out` किधर जाएँगे? और `rate` 1.0 कर दें तो?\n\n```python\nboost_by_hand(0.3)\n```\n\n```python\nboost_by_hand(1.0)\n```\n\n`miss` यानी `y - p`, वही ढलान, उल्टे निशान के साथ। तो हर पेड़ gradient descent का एक क़दम है, बस क़दम weights में नहीं, **सबके अंदाज़ों में** उठता है। इसीलिए नाम **gradient** boosting है, और `rate` सच में learning rate है।\n\nनतीजा: 0.3 पर `held out` 100 पेड़ों पर 0.763 तक चढ़ता है और 300 पर 0.756 रह जाता है, जबकि `learned on` 0.894 तक चढ़ता जाता है। 1.0 पर वही ऊँचाई 30 पेड़ों में आ जाती है, और 300 तक 0.730 पर गिर चुकी होती है। **जंगल में पेड़ बढ़ाना सुरक्षित था; यहाँ हर फ़ालतू पेड़ रटना बढ़ाता है।**\n\nआख़िर में **Concepts** में [[Gradient boosting]] पढ़िए।\n\nहो गया जब: काग़ज़ के दोनों दौर मिलाए जा चुके हों, दोनों रफ़्तारों की table भरी हो, और `miss` का p2m5 से रिश्ता एक वाक्य में लिखा हो।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "असली boosting: छोटे क़दम और पेड़ों की गिनती साथ-साथ",
+     "minutes": 30,
+     "res": "kaggle-intermediate-ml",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'XGBoost' पाठ, exercise नहीं (अंग्रेज़ी में; घरों के दाम वाला data)",
+     "tip": "Loop 60 models बनाता है; एक-दो मिनट रुकिए। Kaggle का पाठ खोलें तो दो बातें: उस course पर 'Legacy' लिखा है (दिसंबर 2026 तक), यानी वह अब सँभाला नहीं जाता; और वहाँ `early_stopping_rounds` को `fit` के अंदर लिखा देखें तो वह पुराना रूप है, आज की XGBoost में वह model बनाते समय लिखा जाता है। पन्ना न खुले तो [scikit-learn की गाइड](res:sklearn-guide) के 'Ensembles' पन्ने का 'Histogram-Based Gradient Boosting' हिस्सा पढ़िए।",
+     "detail": "अब s1 की पहेली: `HistGradientBoostingClassifier`, अपनी बनी-बनाई settings के साथ, forest से पीछे क्यों रहा? आपके पास जवाब का आधा हिस्सा है: क़दम का आकार और पेड़ों की गिनती।\n\n**1. अंदाज़ा, फिर बारह नाप (17 मिनट).** हमारी library में पेड़ों की गिनती का नाम `max_iter` है। बिना कुछ लिखे वह 100 पेड़ और learning rate 0.1 लेती है। नीचे का loop बारह जोड़ियाँ नापता है: 3 learning rates, हर एक के साथ पेड़ों की 4 गिनतियाँ। चलाने से पहले 3 x 4 की खाली table बनाइए और हर row में वहाँ निशान लगाइए जहाँ आप सबसे अच्छा number मानते हैं:\n\n```python\nfor rate in [0.3, 0.1, 0.03]:\n    row = []\n    for n in [10, 30, 100, 300]:\n        pipe = box(boosting(learning_rate=rate, max_iter=n))\n        s = cross_val_score(pipe, X_train, y_train, cv=folds, scoring='roc_auc')\n        row.append(s.mean())\n    print('rate', rate, '| 10, 30, 100, 300 trees:', np.round(row, 3))\n```\n\nTable भरकर हर row के सबसे अच्छे number पर गोला लगाइए: 0.3 में वह कितने पेड़ों पर है, 0.1 में, और 0.03 में? ऊपर से नीचे तीनों गोले साथ देखिए: वे किस तरफ़ खिसकते हैं? और 0.3 वाली row में 300 पेड़ों पर क्या हुआ? फिर एक वाक्य पूरा कीजिए: 'क़दम छोटा करो तो पेड़ ...'।\n\n**मिलान.** गोले 10, 30 और 100 पेड़ों पर आते हैं: क़दम जितना छोटा, उतने ज़्यादा पेड़ चाहिए। (scikit-learn 1.6 पर पहला गोला भी 30 पर आता है; वहाँ 10 और 30 के numbers लगभग बराबर हैं। दिशा वही है।) पूरी table का सबसे अच्छा number 0.735 है (0.03 और 100 पेड़); बनी-बनाई settings पर 0.723 था। यानी वे settings इस छोटी table के लिए ज़रा तेज़ थीं और model रटने लगा था। पर याद रखिए, लगभग 0.01 का यह फ़ासला s2 वाली हिलने की हद से छोटा है।\n\n**2. 'Hist' क्या है (7 मिनट).** s7 में आपने `balance` की हर मुमकिन सीमा आज़माई थी। लाखों rows पर यही सबसे धीमा काम है। यह library पहले हर column की values को ज़्यादा से ज़्यादा 255 पट्टियों में बाँट देती है, histogram की तरह (p2m1), और फिर सीमाएँ सिर्फ़ पट्टियों के बीच ढूँढती है। दो और बातें काम की हैं:\n\n- खाली खाने (NaN) वह खुद सँभाल लेती है: हर सवाल पर सीखती है कि खाली वाले किस तरफ़ जाएँ।\n- 10,000 से ज़्यादा rows हों तो वह अपने-आप थोड़ा data अलग रखकर देखती रहती है, और सुधार रुकते ही पेड़ लगाना बंद कर देती है। इसका नाम **early stopping** है। हमारी table छोटी है, इसलिए यहाँ वह बंद है; s19 में चालू होगी।\n\n**3. फ़र्क़ एक table में (3 मिनट).** डायरी में दो खाने: 'forest' और 'boosting'। हर एक के आगे: पेड़ साथ-साथ या एक के बाद एक; पेड़ गहरे या छोटे; पेड़ बढ़ाते जाएँ तो क्या।\n\n**समय बचे तो (ज़रूरी नहीं, लगभग 12 मिनट):** Kaggle के Intermediate Machine Learning course का **'XGBoost'** पाठ, exercise नहीं। XGBoost gradient boosting की एक और मशहूर library है; विचार वही है। Data घरों के दाम का है और नाप MAE है: छोटा अच्छा। पढ़ते हुए अपनी table सामने रखिए: `n_estimators` और `learning_rate` को साथ में बदलने की उनकी सलाह आपके तीनों गोलों से मिलती है या नहीं?\n\nहो गया जब: 3 x 4 table भरी हो, हर row में एक गोला हो, वाक्य पूरा हो, और दोनों खानों में तीन-तीन जवाब हों।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "सही settings की खोज, और उस पर कितना भरोसा करें",
+     "minutes": 45,
+     "res": "sklearn-guide",
+     "part": "चाहें तो, step पूरा होने के बाद (ज़रूरी नहीं): 'Tuning the hyper-parameters of an estimator' पन्ने का 'Randomized Parameter Optimization' हिस्सा (अंग्रेज़ी में)",
+     "tip": "`Invalid parameter 'learning_rate' for estimator Pipeline` आए तो आगे `model__` छूट गया है। खोज 60 models बनाती है; Kaggle के free CPU पर लगभग एक मिनट मानकर चलिए। ज़्यादा लगे तो `n_iter=6` कीजिए और लिखिए कि कितनी जोड़ियाँ चलीं; तब सबसे अच्छी जोड़ी अलग निकल सकती है।",
+     "detail": "`max_depth`, `learning_rate`, पेड़ों की गिनती: ये numbers model data से नहीं सीखता, आप उसे देते हैं। इनका नाम **hyperparameter** है। (p2m4 में यही शब्द यहाँ के लिए छोड़ा था।) आज इन्हें ढंग से चुनेंगे।\n\n**1. गिनती पहले (7 मिनट).** मान लीजिए आप ये विकल्प आज़माना चाहते हैं: learning rate के 4, पेड़ों की गिनती के 3, और एक पेड़ में ज़्यादा से ज़्यादा पत्तों के 3। **हर** जोड़ी आज़माने को **grid search** कहते हैं। काग़ज़ पर: कुल कितनी जोड़ियाँ? पाँच टोलियों के साथ कितने models बनेंगे? और एक चौथा hyperparameter 5 विकल्पों के साथ जोड़ दें तो? (मिलान [[Grid/random search]] के पन्ने पर है।)\n\n**Random search** सारी जोड़ियाँ नहीं चलाता; उनमें से कुछ random उठाता है। हम सिर्फ़ 12 उठाएँगे। समय उसी हिसाब से घटता है, और अक्सर नतीजा लगभग उतना ही अच्छा रहता है, क्योंकि आम तौर पर दो-एक hyperparameters ही असली फ़र्क़ डालते हैं।\n\n**2. खोज (10 मिनट).** **Run All** (अब इसमें कुछ मिनट लग सकते हैं), फिर:\n\n```python\nfrom sklearn.model_selection import RandomizedSearchCV\n\nspace = {'model__learning_rate': [0.01, 0.03, 0.1, 0.3],\n         'model__max_iter': [50, 100, 200],\n         'model__max_leaf_nodes': [4, 8, 31]}\n\nsearch = RandomizedSearchCV(box(boosting()), space, n_iter=12, cv=folds,\n                            scoring='roc_auc', random_state=42)\nsearch.fit(X_train, y_train)\n\ntried = pd.DataFrame(search.cv_results_)\nprint(tried.pivot_table(index='param_model__learning_rate',\n                        columns='param_model__max_iter',\n                        values='mean_test_score').round(3))\nprint(search.best_params_, round(search.best_score_, 3))\n```\n\n`model__learning_rate` में दो underscore: 'डिब्बे के `model` नाम वाले हिस्से का `learning_rate`'। Table में जहाँ `NaN` है, वह जोड़ी चुनी ही नहीं गई; जहाँ एक से ज़्यादा जोड़ियाँ पड़ीं, वहाँ उनका औसत है।\n\nसबसे अच्छी जोड़ी: learning rate 0.01, 200 पेड़, 31 पत्ते, औसत 0.739। इसे एक अलग cell में नाम दीजिए:\n\n```python\nbest = box(boosting(learning_rate=0.01, max_iter=200, max_leaf_nodes=31))\nauc('searched', best)\n```\n\n**3. वही सवाल, नई टोलियाँ (15 मिनट).** 12 जोड़ियों को **उन्हीं** पाँच टोलियों पर नापा और सबसे ऊपर वाला number उठाया। 12 लोग सिक्का दस-दस बार उछालें, तो सबसे ज़्यादा चित वाले को 'सिक्के का उस्ताद' कहने में जो गड़बड़ है, वही यहाँ है: विजेता में थोड़ी क़िस्मत मिली होती है। इलाज: उसे ऐसी टोलियों पर नापिए जिनसे उसे चुना नहीं गया। **अंदाज़ा:** 0.739 ऊपर जाएगा या नीचे? और forest का 0.746?\n\n```python\nfrom sklearn.model_selection import RepeatedStratifiedKFold\n\nnew_folds = RepeatedStratifiedKFold(n_splits=5, n_repeats=2, random_state=7)\nten = {}\nfor name, pipe in [('forest', box(forest())), ('boosting', box(boosting())), ('searched', best)]:\n    ten[name] = cross_val_score(pipe, X_train, y_train, cv=new_folds, scoring='roc_auc')\n    print(name, '| mean', round(ten[name].mean(), 3),\n          '| min', round(ten[name].min(), 3), '| max', round(ten[name].max(), 3))\nprint((ten['searched'] > ten['forest']).sum(), 'of 10')\n```\n\n`RepeatedStratifiedKFold` लोगों को दो बार नए सिरे से फेंटकर पाँच-पाँच टोलियाँ बनाता है: दस परीक्षाएँ।\n\n**4. फ़ैसला (10 मिनट).** Forest 0.729, खोजा हुआ boosting 0.731, बनी-बनाई settings वाला boosting 0.717; और खोजा हुआ दस में से 6 टोलियों में forest से आगे (scikit-learn 1.6 पर 0.729 और 5 टोलियाँ)। पुरानी टोलियों पर क्रम उल्टा था। लिखिए:\n\n1. Forest बिना किसी खोज के भी 0.746 से 0.729 पर आया। तो पुरानी टोलियाँ सब पर थोड़ी मेहरबान थीं, या यह चुनाव का असर है? आप कैसे कहेंगे?\n2. s2 का नियम लगाइए: पाँच में से चार। दस में से 6 उस कसौटी के हिसाब से काफ़ी है?\n3. एक ईमानदार वाक्य, जिसमें 'बराबर' शब्द आए।\n\nआख़िर में **Concepts** में [[Hyperparameter]] और [[Grid/random search]] पढ़िए।\n\nहो गया जब: गिनती के तीनों जवाब, खोज का नतीजा, नई टोलियों की तीनों lines और फ़ैसले के तीनों जवाब लिखे हों।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: मिलावट के दोनों पैमाने, और सबसे अच्छी सीमा",
+     "minutes": 30,
+     "res": "sklearn-guide",
+     "part": "'Decision Trees' पन्ने का 'Classification criteria' हिस्सा (15 मिनट अटकने के बाद; अंग्रेज़ी में)",
+     "tip": "`NameError: name '____' is not defined` का मतलब कोई blank बचा है। `nan` और `divide by zero` की चेतावनी आए तो साफ़ ढेर वाला मामला नहीं सँभला। बची हुई Gini मिलावट 0.5 से ऊपर, या information gain minus में आए, या मिलावट काग़ज़ से कई गुना छोटी निकले, तो `came_back` वाला सवाल हाथ से दोबारा कीजिए और देखिए कि आपका code किस क़दम पर अलग चला: ढेर, हर ढेर की मिलावट, या दोनों का औसत।",
+     "detail": "s7 में ढूँढने वाला code लिखा हुआ मिला था। अब उसका दिल आप भरेंगे, और इस बार पैमाना बदला जा सकेगा। ऊपर की cells देखे बिना, **Run All** के बाद:\n\n```python\ndef gini2(answers):\n    p = answers.mean()\n    return ____\n\ndef entropy2(answers):\n    p = answers.mean()\n    if p == 0 or p == 1:\n        return ____\n    return ____\n\ndef after_question(column, cut, answers, measure):\n    left = answers[column <= cut]\n    right = ____\n    return (____ * measure(left) + ____ * measure(right)) / len(answers)\n\ndef search_cut(column, answers, measure):\n    values = np.sort(column.unique())\n    cuts = ____\n    scores = [after_question(column, c, answers, measure) for c in cuts]\n    return float(cuts[np.argmin(scores)]), round(float(min(scores)), 4)\n```\n\n`np.log2(...)` चाहिए होगा। `np.argmin` सूची के सबसे छोटे number की जगह देता है। `measure` की जगह function का **नाम** जाता है, बिना brackets के।\n\n**1. काग़ज़ से जाँच (8 मिनट).** Code सही है या नहीं, यह s4 और s5 का आपका काग़ज़ बताएगा:\n\n```python\nfor q in questions:\n    print(q, round(after_question(eight[q], 0.5, eight['bought'], gini2), 4),\n          round(entropy2(eight['bought']) - after_question(eight[q], 0.5, eight['bought'], entropy2), 4))\n```\n\nहर सवाल के आगे पहला number बची हुई Gini मिलावट है, दूसरा information gain। छहों काग़ज़ से मिलने चाहिए।\n\n**2. Library से जाँच (7 मिनट).** अब `age`, `campaign` और `balance` पर, असली leads से:\n\n```python\nfor c in ['age', 'campaign', 'balance']:\n    stump = tree(max_depth=1).fit(X_train[[c]], y_train)\n    print(c, search_cut(X_train[c], y_train, gini2), stump.tree_.threshold[0])\n```\n\n`stump` यानी एक ही सवाल वाला पेड़; `threshold[0]` उसकी सीमा है। आपकी सीमा और उसकी सीमा हर column पर एक होनी चाहिए।\n\n**3. एक बदलाव (5 मिनट).** `gini2` की जगह `entropy2` देकर दोबारा चलाइए। किन columns पर सीमा वही रही, किस पर बदली? जहाँ बदली, वहाँ एक वाक्य: क्या इससे कोई एक पैमाना 'ग़लत' साबित होता है?\n\nहो गया जब: छहों numbers काग़ज़ से मिलें, तीनों सीमाएँ library से मिलें, और entropy वाला नतीजा लिखा हो।"
+    },
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "भरिए: आख़िरी मुक़ाबला, client के ₹ पर",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "`cross_val_predict` का पन्ना (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "`best` न मिले तो s15 की वह छोटी cell नहीं चली जिसमें उसे नाम दिया था। `too many indices for array` आए तो `method` में probability की जगह सीधे जवाब माँगे गए हैं। पहले 720 में ग्राहक 200 के आसपास की जगह 30-40 आएँ, तो सूची का सिरा उल्टा है: सबसे कम score वाले 720 उठ गए।",
+     "detail": "AUC पर forest और खोजा हुआ boosting बराबर निकले। पर client AUC नहीं कमाता। p2m3 के दाम याद हैं: एक बातचीत ₹250, एक ग्राहक ₹2,000 (बनाए हुए दाम), threshold 0.15।\n\n**1. नियम सामने रखिए (3 मिनट).** s2 वाला नियम डायरी से निकालिए। नतीजा देखकर नियम नहीं बदलेगा।\n\n**2. भरिए (12 मिनट).** **Run All** के बाद:\n\n```python\nfrom sklearn.model_selection import cross_val_predict\n\ndef contest(name, pipe):\n    chance = cross_val_predict(pipe, X_train, y_train, cv=____, method=____)[:, 1]\n    chance = pd.Series(chance, index=y_train.index)\n    call = chance >= 0.15\n    gain = ____ * (y_train == 1) * call - ____ * call\n    parts = [int(gain.iloc[held].sum()) for learn, held in folds.split(X_train, y_train)]\n    top = chance.sort_values(ascending=____).index[:720]\n    print(name, parts, '| total', sum(parts), '| calls', int(call.sum()),\n          '| customers in first 720:', int(y_train[top].sum()))\n\ncontest('logistic', box(LogisticRegression(max_iter=1000), scaled_step))\ncontest('one tree', box(tree(min_samples_leaf=50)))\ncontest('forest', box(____))\ncontest('searched', best)\n```\n\n`y_train[top]` उन 720 लोगों के असली जवाब उठाता है जिनके score सबसे ऊपर हैं; 720 यानी सूची का लगभग पाँचवाँ हिस्सा।\n\n**3. जाँच.** Logistic का total 217000 आना चाहिए, जो p2m6 के s13 में आया था। Forest का p2m3 वाला, ₹2,64,000 (p2m6 के 2,65,750 से ज़रा अलग, क्योंकि वहाँ forest को scale किए हुए numbers मिले थे)। दोनों मिलें तो आपके blanks सही हैं।\n\n**4. पढ़िए (15 मिनट).** लिखिए:\n\n1. p2m5 में सवाल छोड़ा था: भारी model सीधे-सादे logistic से इतना बेहतर है कि उसका ख़र्च वसूल हो? Forest बनाम logistic, टोली-दर-टोली। फिर searched बनाम forest। नियम दोनों जगह क्या कहता है?\n2. Searched और forest ने कितने-कितने calls किए? एक ही threshold पर इतना फ़र्क़ क्यों? (इशारा: p2m3 में हमने कहा था कि forest का score पक्की संभावना नहीं, सूची का क्रम है। और 0.15 किस model को देखकर चुना गया था?)\n3. इसलिए बराबरी की तुलना आख़िरी column है: दोनों को उतने ही calls दो, फिर ग्राहक गिनो। वहाँ फ़ासला कितना है?\n4. एक पन्ने पर छपने वाला पेड़ (`one tree`) forest से कितने ₹ पीछे है? किस client को आप फिर भी वही देंगे?\n\n**5. फ़ैसला (3 मिनट).** एक line: कौन-सा model client के पास रहेगा, और किस नियम से।\n\nहो गया जब: दोनों totals मिलें, चारों जवाब लिखे हों, और फ़ैसला आपके पहले लिखे नियम से निकला हो।"
+    },
+    {
+     "id": "s18",
+     "type": "build",
+     "title": "एक पन्ना client के लिए: model किन बातों पर चलता है",
+     "minutes": 25,
+     "tip": "Sprint s2 में मीरा जी के लिए जो पन्ना बनाया था, उसकी भाषा यहाँ भी चलेगी। हिस्सा 2 में अटकें तो सोचिए: client सबसे पहले किस पर शर्त लगाता, पैसे वाले column पर? वहाँ model को क्या मिला?",
+     "detail": "यही इस project का दूसरा आधा है: tree, Gini या permutation बोले बिना बताना कि model क्या देखता है। Notebook के सबसे ऊपर एक Markdown cell में लिखिए, 12-15 lines।\n\n**1. कच्चा माल (4 मिनट).** **Run All** के बाद, नई cell:\n\n```python\nfor c in ['poutcome', 'month', 'contact']:\n    print(y_train.groupby(X_train[c]).agg(['count', 'mean']).round(3))\n```\n\nClient को फेंटने वाला number (0.052) मत दीजिए; उसे वे लोग दिखाइए जो उसके पीछे हैं।\n\n**2. पन्ना, इन पाँच हिस्सों में (16 मिनट).**\n\n1. **किन बातों पर टिका है:** ज़्यादा से ज़्यादा तीन, हर एक के साथ एक तुलना गिनती में। ढाँचा: 'जिन 99 लोगों ने पिछली बार हाँ कहा था, उनमें से 65 ने इस बार भी कहा; बाक़ी सूची में लगभग हर दसवें ने।'\n2. **किन बातों पर नहीं टिका:** एक ऐसी बात जो client को ज़रूरी लगेगी, पर model को उससे मदद नहीं मिली। (s11 की table के नीचे वाले हिस्से से।)\n3. **सावधानी:** `month` ऊपर है, पर कौन-से महीनों में कितने लोगों को call गई थी? जिन महीनों में गिनती 100 से कम है, उनके बारे में क्या कहेंगे?\n4. **क्या नहीं कह रहे:** 'टिका है' और 'वजह है' का फ़र्क़, एक मिसाल के साथ।\n5. **कौन-सा model और क्यों:** s17 का फ़ैसला, सादे शब्दों में। यह भी कि नया, महँगा नाम वाला model आज़माया और उससे पक्का फ़ायदा नहीं दिखा।\n\n**3. दो जाँच (5 मिनट).** पन्ना ज़ोर से पढ़िए। (क) कोई वाक्य 'की वजह से' या 'करने से बढ़ेगा' जैसा दावा तो नहीं कर रहा? (ख) हर number के आगे यह साफ़ है कि वह कितने लोगों में से है?\n\nहो गया जब: पाँचों हिस्से लिखे हों, हर दावे में एक गिनती हो, और दोनों जाँच पूरी हों।"
+    },
+    {
+     "id": "s19",
+     "type": "do",
+     "title": "वही notebook, दस गुना data: क्या बचा, क्या बदला? फिर GitHub",
+     "minutes": 45,
+     "res": "bank-marketing",
+     "part": "उसी zip की `bank-full.csv`",
+     "tip": "`NameError` आए तो ऊपर की cells अभी चली नहीं हैं: Run All पूरा होने दीजिए। `StopIteration` आए तो `bank-full.csv` आपके dataset में नहीं है (p2m1, s1); न चढ़ानी हो तो हिस्सा 2-3 छोड़कर लिख दीजिए कि छोड़ा। पाँचों lines में कुल पाँच मिनट तक लग सकते हैं; इसी बीच client वाले पन्ने की दो नई lines का ढाँचा लिख लीजिए। **मन हो तो XGBoost भी:** `from xgboost import XGBClassifier`, फिर सूची में `box(XGBClassifier(n_estimators=200, learning_rate=0.05, max_depth=4, random_state=42))`। Import न हो तो `!pip install -q xgboost`। बाक़ी settings के नाम [XGBoost की docs](res:xgboost-docs) में हैं (अंग्रेज़ी में)।",
+     "detail": "Internet वाली बात अब परखते हैं। 2022 के एक मशहूर मुक़ाबले (Grinsztajn, Oyallon और Varoquaux, NeurIPS) में 45 tables पर देखा गया कि लगभग 10,000 rows वाले data पर पेड़ों वाले models, boosting और forest दोनों, neural networks से आगे रहे। उसके बाद पहले से सीखे हुए, table वाले neural models भी आए हैं (जैसे TabPFN, 2025) जो छोटी tables पर इससे बेहतर का दावा करते हैं। तो ईमानदार वाक्य यह है: **tables पर पेड़ों वाले models बहुत मज़बूत शुरुआत हैं; कौन जीतेगा, यह आपका data बताएगा।** हमारे 3,616 लोगों ने forest और boosting को बराबर बताया। 40,000 क्या कहेंगे?\n\n**1. अंदाज़े पहले (8 मिनट).** **Run All** दबाइए (पूरी notebook में दो से पाँच मिनट लग सकते हैं) और उसी बीच लिखिए: (क) औसत के क्रम में कौन सबसे ऊपर होगा? (ख) टोली-दर-टोली हिलना घटेगा या बढ़ेगा? (ग) बिना लगाम वाले पेड़ को दस गुना data कितना बचा पाएगा? (घ) पेड़ का पहला सवाल वही रहेगा?\n\n**2. नए लोग (5 मिनट).** p2m3 और p2m6 की तरह:\n\n```python\nbig_path = next(Path('/kaggle/input').rglob('bank-full.csv'))\nbig = pd.read_csv(big_path, sep=';')\nfresh = pd.concat([df, big]).drop_duplicates(keep=False)\nX_fresh, y_fresh = fresh[X.columns], (fresh['y'] == 'yes').astype(int)\nprint(len(big), len(fresh))\n```\n\n**3. वही मुक़ाबला (15 मिनट).**\n\n```python\nfor name, pipe in [('logistic', box(LogisticRegression(max_iter=1000), scaled_step)),\n                   ('tree', box(tree())),\n                   ('forest', box(forest())),\n                   ('boosting', box(boosting())),\n                   ('searched', best)]:\n    s = cross_val_score(pipe, X_fresh, y_fresh, cv=folds, scoring='roc_auc')\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n\ntop_two = box(tree(max_depth=2)).fit(X_fresh, y_fresh)\nplt.figure(figsize=(13, 6))\nplot_tree(top_two['model'], feature_names=names, class_names=['no', 'yes'], filled=True)\nplt.show()\n```\n\nनतीजे मैं नहीं बता रहा; ये आपके हैं। चारों अंदाज़ों के आगे 'सही' या 'ग़लत' number के साथ लिखिए। एक बात का ध्यान रखिए: `searched` की settings छोटी table पर चुनी गई थीं। बड़ी table पर वे पिछड़ें, तो यह boosting की हार है या पुरानी settings की?\n\n**4. GitHub (15 मिनट).** ऊपर वाले पन्ने में दो lines जोड़िए: बड़ी table ने क्या पक्का किया और क्या बदला, और data का स्रोत (Moro, Rita और Cortez, Bank Marketing, UCI Machine Learning Repository, CC BY 4.0)। फिर **Save Version → Save & Run All**। यह पूरी notebook शुरू से दोबारा चलाता है, बड़ी table समेत, इसलिए कई मिनट लगेंगे; उस बीच चारों अंदाज़ों का हिसाब पूरा कीजिए। फिर notebook download करके `ai-sadhana` repo में, message जैसे `Compare tree, forest and boosting on lead data`।\n\nहो गया जब: पाँचों lines छपें, चारों अंदाज़ों का हिसाब लिखा हो, और GitHub पर notebook ऊपर के पन्ने समेत खुले।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s20",
+     "type": "build",
+     "title": "खाली notebook से: पहला सवाल, तीन इंजन, और एक बेमतलब column",
+     "minutes": 50,
+     "res": "sklearn-guide",
+     "part": "`HistGradientBoostingClassifier` और `permutation_importance` के पन्ने (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "खुद जाँचने के तरीके: आधे 'हाँ', आधे 'नहीं' वाले ढेर पर आपका `gini` 0.5 दे; आपकी सीमा और library की सीमा एक हो; `lucky` का फेंटने वाला number शून्य के पास हो (`plus_minus` के अंदर या उसके आसपास); तीनों models पर `cv` में एक ही `folds` गया हो। `lucky` का number **ठीक** 0 आए और उसका `plus_minus` भी ठीक 0, तो वह model तक पहुँचा ही नहीं: डिब्बा सिर्फ़ वे columns आगे भेजता है जिनके नाम उसे दिए गए हैं। किसी एक जगह 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर आगे बढ़िए।",
+     "aiFree": true,
+     "detail": "**बिल्कुल खाली** Kaggle notebook, वही `bank-marketing-uci` dataset, 45 मिनट का timer। s1 की **data cell** और **डिब्बे वाली cell** copy कर सकते हैं (डिब्बा आप p2m6 में खाली से बना चुके हैं); पर उसमें दोनों `random_state` को **7** कीजिए। बाक़ी सब खुद:\n\n1. `gini` function, और यह code कि किसी number वाले column की सबसे अच्छी सीमा कौन-सी है। `age` पर चलाइए।\n2. उसी column पर एक सवाल वाला tree बनाकर अपनी सीमा उसकी सीमा से मिलाइए।\n3. एक ही पाँच टोलियों पर तीन models: `min_samples_leaf` वाली लगाम के साथ tree, 100 पेड़ों का forest, और HistGradientBoosting, जिसकी learning rate और पेड़ों की गिनती आपने चुनी हो। हर एक का औसत, सबसे कम और सबसे ज़्यादा।\n4. Forest बनाम boosting: कितनी टोलियों में कौन आगे, और एक ईमानदार वाक्य।\n5. Train वालों में से एक चौथाई अलग रखिए। `lucky` नाम का random column जोड़कर forest बनाइए, और अलग रखे लोगों पर permutation importance की सूची छापिए।\n6. सूची देखकर client के लिए दो वाक्य: model किस पर टिका है, और इससे क्या **साबित नहीं** होता।\n\nनियम: AI नहीं, पुरानी notebooks नहीं, यह page नहीं (इस सूची और दो cells के सिवा)। scikit-learn और pandas के official docs और `help(...)` चलेगा।\n\n45 मिनट पर रुक जाइए। बाक़ी 5 मिनट में लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके।\n\nहो गया जब: timer बज चुका हो और छहों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Code वाले सवाल का output काग़ज़ पर निकालिए; calculator चलेगा। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s22",
+     "type": "explain",
+     "title": "समझाइए: 'एक ने कहा tree, एक ने XGBoost; मैं किसकी सुनूँ?'",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "Client के पास दो और agencies के proposal हैं। एक कहती है 'हम decision tree देंगे, आप खुद पढ़ सकेंगे'। दूसरी कहती है 'हम सबसे आधुनिक boosting देंगे, वह हमेशा जीतता है'। Client आपसे पूछता है: 'फ़र्क़ क्या है, और आप क्या करेंगे?'\n\nडायरी में, बिना कुछ देखे, 8-10 वाक्यों में जवाब लिखिए। पाँच बातें आनी चाहिए:\n\n1. एक पेड़ जवाब तक कैसे पहुँचता है, और उसकी कमज़ोरी क्या है।\n2. बहुत सारे पेड़ों की राय मिलाने से फ़ायदा कब होता है, और कब नहीं।\n3. एक के बाद एक सुधारने वाला तरीका कैसे अलग है, और उसे कब रोकना पड़ता है।\n4. आप 'हमेशा जीतता है' को कैसे परखेंगे: किस data पर, कितनी बार, और फ़ासला कितना हो तो मानेंगे।\n5. Model किसी बात पर 'टिका है', इसका मतलब उस बात को बदलने से नतीजा बदलेगा, यह क्यों नहीं है।\n\nGini, entropy, bagging, gradient, hyperparameter, AUC: इनमें से कोई शब्द न आए।\n\nफिर वही जवाब दो मिनट में बोलकर phone पर record कीजिए। आख़िर में Concepts से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए।\n\nहो गया जब: पाँचों बातें सही अर्थ में हों, और recording में ऊपर के छह शब्दों में से एक भी न हो।"
+    },
+    {
+     "id": "s23",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस अंदाज़े पर जो सबसे ज़्यादा ग़लत निकला (जैसे `lucky` का स्थान), और एक उस line पर जो rebuild में याद नहीं आई।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Gini impurity",
+   "hi": "ढेर की मिलावट",
+   "oneLine": "एक ढेर में हाँ और नहीं कितने मिले-जुले हैं, इसका 0 से 0.5 के बीच का number।",
+   "explain": "s4 में आपने आठ leads पर यह हिसाब किया। ढेर में 'हाँ' वालों का हिस्सा $p$ हो, तो\n\n$$\\text{Gini} = 1 - p^2 - (1 - p)^2$$\n\nइसे ऐसे पढ़िए: ढेर से एक इंसान उठाइए, वापस रखिए, फिर एक और उठाइए। Gini वह संभावना है कि दोनों के जवाब **अलग** निकलें। सब 'हाँ' हों तो कभी अलग नहीं निकलेंगे: 0। आधे-आधे हों तो आधी बार: 0.5। हाँ/नहीं में इससे बड़ा number नहीं आता।\n\nसवाल चुनने का नियम: हर सवाल data को दो ढेरों में बाँटता है। दोनों की Gini निकालिए और उनका औसत लीजिए, **हर ढेर को उसके लोगों की गिनती से तौलकर**। जिस सवाल के बाद सबसे कम मिलावट बचे, वही पूछा जाएगा।\n\nसिर्फ़ 'कितने जवाब सही हुए' गिनकर क्यों नहीं चुनते? s4 में `old_client` और `came_back` दोनों 8 में से 6 सही देते थे। Gini ने `came_back` चुना, क्योंकि उसने एक ढेर **पूरी तरह** साफ़ कर दिया, जहाँ आगे पूछने को कुछ बचा ही नहीं।\n\nअसली data पर शुरू की मिलावट 0.204 थी, 0.5 नहीं: 88% लोग 'नहीं' हैं, तो ढेर पहले से काफ़ी एक जैसा है।",
+   "analogy": "किराना दुकान में मसूर और चने की दाल मिल गई। दो मुट्ठी से एक-एक दाना उठाइए: दोनों अलग निकलने की संभावना जितनी ज़्यादा, बोरी उतनी मिली हुई। बोरी = ढेर, दाने = लोग, दाल की क़िस्म = हाँ या नहीं, और छलनी = सवाल। अच्छी छलनी वह है जिसके बाद दोनों बर्तनों में मिलाकर सबसे कम मिलावट बचे।",
+   "misconception": "ग़लतफ़हमी: Gini 0.2 का मतलब 20% जवाब ग़लत हैं। नहीं। 10 में से 1 'हाँ' वाले ढेर की Gini 0.18 है, जबकि 'नहीं' कहने पर सिर्फ़ 10% ग़लत होंगे। Gini मिलावट नापता है, ग़लत जवाबों की गिनती नहीं।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Decision Trees' पन्ने का 'Classification criteria' हिस्सा (अंग्रेज़ी में)"
+    },
+    {
+     "res": "statquest",
+     "part": "'Decision and Classification Trees, Clearly Explained' (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Entropy और information gain",
+   "hi": "अनजानापन, और एक सवाल से वह कितना घटा",
+   "oneLine": "Entropy बताती है कि जवाब जानने से पहले आप कितने अनजान हैं; information gain यह कि एक सवाल ने वह अनजानापन कितना घटाया।",
+   "explain": "p2m5 में $-\\ln(p)$ एक घटना की हैरानी थी। **Entropy** ढेर की **औसत** हैरानी है, बस $\\ln$ की जगह $\\log_2$ के साथ:\n\n$$H = -p\\log_2 p - (1-p)\\log_2(1-p)$$\n\n$\\log_2$ से इकाई का मतलब सीधा हो जाता है: **bit**। आधे-आधे ढेर की entropy 1 bit है: जवाब जानने के लिए पूरे एक हाँ/नहीं सवाल जितनी जानकारी चाहिए। साफ़ ढेर की entropy 0 है: जानने को कुछ बचा ही नहीं।\n\n**Information gain** = सवाल से पहले की entropy − सवाल के बाद दोनों ढेरों की entropy का तौला हुआ औसत। s5 में `came_back` ने 0.311 bit दिया, `old_client` ने 0.189, और `told_budget` ने 0: दोनों ढेर आधे-आधे ही रहे, तो सवाल से कुछ पता नहीं चला।\n\nGini और entropy लगभग हमेशा एक जैसा सवाल चुनते हैं। scikit-learn अपने-आप Gini लेता है, जिसमें log नहीं निकालना पड़ता।\n\nतो entropy क्यों सीखी? क्योंकि यही विचार आगे बार-बार आएगा। p3m1 में cross-entropy loss इसी की बहन है, और वही loss GPT को सिखाता है: अगला शब्द कितना हैरान करने वाला था।",
+   "analogy": "'बीस सवाल' वाला खेल: दोस्त ने मन में एक क्रिकेटर सोचा है। 'क्या वह भारत का है?' आधे नाम काट देता है, 'क्या वह विराट कोहली है?' शायद एक ही। बचे हुए नाम = अनजानापन (entropy), एक सवाल से जितने कटे = information gain। अच्छा खिलाड़ी वह सवाल पहले पूछता है जो औसतन सबसे ज़्यादा नाम काटे।",
+   "misconception": "ग़लतफ़हमी: entropy ज़्यादा यानी जानकारी ज़्यादा, इसलिए अच्छी। Entropy वह है जो आप **नहीं जानते**। अच्छा सवाल उसे घटाता है; घटने की मात्रा ही information gain है।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "Decision Trees लेख का Entropy और Information Gain वाला हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Tree depth और pruning",
+   "hi": "पेड़ की गहराई और छँटाई",
+   "oneLine": "पेड़ को रटने से रोकने की लगाम: उगने से पहले सीमा, या उगने के बाद कमज़ोर डालें काटना।",
+   "explain": "बिना लगाम के पेड़ तब तक पूछता है जब तक हर पत्ता साफ़ न हो। s8 में ऐसे पेड़ के 469 पत्ते बने: सीखे हुए लोगों पर AUC 1.0, बाहर वालों पर 0.584। कई पत्तों पर एक-दो लोग थे; वह पत्ता नियम नहीं, किसी एक की कहानी है।\n\nलगाम दो तरह की होती है:\n\n- **पहले से रोकना:** `max_depth` (कितने सवाल गहरा) या `min_samples_leaf` (हर पत्ते में कम से कम कितने लोग)।\n- **बाद में काटना, यानी pruning:** पूरा पेड़ उगाओ, फिर वे डालें हटाओ जिनसे मिलावट मामूली घटी। `ccp_alpha` तय करता है कि 'मामूली' कितना।\n\nहमारे data पर 50 लोगों वाले पत्ते से 0.674 और छँटाई से 0.680 मिला; गहराई की सीमा कमज़ोर रही। वजह: गहराई सब डालों को एक ही जगह काटती है। पत्ते की सीमा वहाँ रोकती है जहाँ लोग कम बचे, और बाक़ी डालों को बढ़ने देती है।\n\nलगाम बहुत कसी (`ccp_alpha=0.005`) तो एक ही सवाल बचा और AUC 0.577: यह underfitting है। सही जगह बीच में है, और वह पाँच टोलियों से मिलती है, train के number से नहीं।",
+   "analogy": "आम के पेड़ की छँटाई: माली पहले से तय कर सकता है कि पेड़ 8 फ़ुट से ऊपर न जाए (`max_depth`), या उगने दे और फिर वे डालें काटे जिन पर फल नहीं आया (pruning)। फल = मिलावट में असली कमी, और 'कितने फल से कम पर काटूँ' = `ccp_alpha`। सब काट दें तो सिर्फ़ ठूँठ बचता है।",
+   "misconception": "ग़लतफ़हमी: गहरा पेड़ ज़्यादा समझदार है, क्योंकि उसने ज़्यादा सवाल पूछे। s8 में बिना लगाम वाला पेड़ (469 पत्ते) बाहर के लोगों पर 13 पत्तों वाले पेड़ से बहुत पीछे था: 0.584 बनाम 0.680। ज़्यादा सवाल का मतलब अक्सर हर सवाल पर कम लोग होता है।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Decision Trees' पन्ने के 'Tips on practical use' और 'Minimal Cost-Complexity Pruning' हिस्से (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Bagging",
+   "hi": "हर पेड़ को अपनी पर्चियाँ, फिर सबका औसत",
+   "oneLine": "एक ही data से कई random सूचियाँ बनाकर हर एक पर अलग model सिखाना, और सबके जवाब का औसत लेना।",
+   "explain": "नाम **b**ootstrap **agg**regat**ing** से बना है: random सूचियाँ (bootstrap) और औसत (aggregating)।\n\n**सूची कैसे बनती है:** 2,712 लोगों के नाम एक थैले में डालिए। एक पर्ची निकालिए, नाम लिखिए, पर्ची वापस डालिए, और यह 2,712 बार कीजिए। कुछ नाम दो-तीन बार आएँगे और लगभग 37% एक बार भी नहीं। हर पेड़ को ऐसी अपनी सूची मिलती है।\n\n**फ़ायदा कहाँ से आता है:** बिना लगाम वाला पेड़ data के इत्तेफ़ाक़ से बहुत हिलता है, यानी उसका variance बड़ा है। अलग सूचियों पर बने पेड़ अलग जगह ग़लत होते हैं, और औसत में वे ग़लतियाँ कटती हैं। s9 में सबको एक जैसा data मिला तो 100 पेड़ 0.61 पर अटके; अपनी-अपनी सूची मिली तो 0.71।\n\n**मुफ़्त की परीक्षा:** जिन 37% लोगों को पेड़ ने नहीं देखा, वे उसके लिए नए हैं। हर इंसान को सिर्फ़ उन्हीं पेड़ों से जवाब दिलवाइए जिन्होंने उसे नहीं देखा, तो अलग validation के बिना भी ईमानदार-सा number मिलता है। यह out-of-bag (OOB) score है; s11 में 0.727 आया था।\n\nBagging variance घटाता है, bias नहीं: एक ही जगह बार-बार चूकने वाले सौ models का औसत भी वहीं चूकेगा।",
+   "analogy": "दस अलग मोहल्लों के दस दर्शक एक match का नतीजा बताते हैं। हर एक ने कुछ overs देखे, कुछ छूटे, कुछ highlights में दो बार दिखे। देखे हुए overs = पेड़ की random सूची, छूटे हुए overs = OOB, और दसों की राय का औसत = bagging। किसी एक की चूक दब जाती है।",
+   "misconception": "ग़लतफ़हमी: हर पेड़ को data का एक अलग टुकड़ा मिलता है, जैसे 100 पेड़ों में 1% हर एक को। नहीं; हर पेड़ को पूरी सूची जितने ही लोग मिलते हैं, पर दोहराकर, इसलिए सूचियाँ आपस में बहुत मिलती हैं।",
+   "deep": [
+    {
+     "res": "fastai-lesson6",
+     "part": "bagging और out-of-bag error वाला हिस्सा (अंग्रेज़ी में)"
+    },
+    {
+     "res": "sklearn-guide",
+     "part": "'Ensembles' पन्ने का 'Bagging meta-estimator' हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Random forest",
+   "hi": "अलग-अलग सोचने वाले पेड़ों का जंगल",
+   "oneLine": "Bagging, और ऊपर से हर सवाल पर सिर्फ़ कुछ random columns देखने की इजाज़त।",
+   "explain": "p2m2 में forest की पहली झलक थी; अब पूरा नुस्ख़ा आपके हाथ से बना है: **random सूची + हर सवाल पर random columns + औसत**।\n\nदूसरी चाल की ज़रूरत क्यों? Bagging के पेड़ अब भी एक-दूसरे से मिलते हैं। अगर `poutcome_success` सबसे तेज़ सवाल है, तो लगभग हर पेड़ उसी से शुरू करेगा, और सबकी ग़लतियाँ भी मिलती-जुलती होंगी। जब हर सवाल पर 50 में से सिर्फ़ 7 random columns दिखें, तो कई पेड़ों को दूसरा रास्ता ढूँढना पड़ता है। s9 में पेड़ों की आपसी समानता 0.20 से 0.15 हुई और `V` पर AUC 0.714 से 0.741। (पाँच टोलियों पर यह फ़ायदा छोटा निकला, 0.739 से 0.746।)\n\nगणित वाले हिस्से का सूत्र यही कहता है: पेड़ बढ़ाने से हिलना एक हद तक घटता है; उसके नीचे जाना हो तो पेड़ों को **कम मिलता-जुलता** बनाना पड़ता है।\n\nइसके तीन व्यावहारिक मतलब:\n\n- पेड़ बढ़ाने से forest आम तौर पर रटता नहीं; एक हद के बाद बस समय लगता है।\n- अंदर के पेड़ बिना लगाम के चल जाते हैं: उनका हिलना औसत सँभाल लेता है।\n- Library की अपनी settings अक्सर ठीक-ठाक चल जाती हैं। नई table पर पहला मज़बूत model यही रखिए।",
+   "analogy": "एक फ़िल्म पर 100 लोगों की राय चाहिए। सब एक ही trailer देखकर आएँ तो 100 राय असल में एक है। हर एक को अलग लोगों से मिलवाइए (random सूची), और हर बातचीत में सिर्फ़ कुछ बातें पूछने दीजिए, जैसे सिर्फ़ संगीत या सिर्फ़ कहानी (random columns)। अब किसी एक चमकदार बात से सब एक साथ नहीं बहकते, और औसत में दम आता है।",
+   "misconception": "ग़लतफ़हमी: random columns छिपाने से हर पेड़ कमज़ोर हुआ, तो जंगल भी कमज़ोर होगा। अकेला पेड़ सच में ज़रा कमज़ोर हो सकता है, पर जंगल की ताक़त पेड़ की ताक़त **और** उनके अलग होने, दोनों से बनती है।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "'The Random Forest Algorithm' लेख (अंग्रेज़ी में)"
+    },
+    {
+     "res": "fastai-lesson6",
+     "part": "random forest वाला हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Gradient boosting",
+   "hi": "चूक पर सीखने वाले छोटे पेड़ों की कतार",
+   "oneLine": "छोटे पेड़ एक के बाद एक, हर नया पेड़ अब तक की टीम की बची हुई चूक सीखता है।",
+   "explain": "s13 का चक्कर चार क़दमों का है:\n\n1. सबके लिए एक ही सादा अंदाज़ा (औसत)।\n2. हर इंसान की **चूक**: असली जवाब − अभी का अंदाज़ा।\n3. एक छोटा पेड़ जो इन चूकों का अंदाज़ा लगाना सीखे।\n4. उसकी सलाह का छोटा हिस्सा (learning rate) अंदाज़े में जोड़ो, और 2 पर लौटो।\n\n'Gradient' इसलिए कि चूक असल में loss की ढलान है, उल्टे निशान के साथ। Log loss में वह $y - p$ है, squared error में सीधा घटाव। हर पेड़ gradient descent का एक क़दम है, जो weights की जगह सीधे अंदाज़ों को खिसकाता है।\n\n**Forest से तीन फ़र्क़:**\n\n- पेड़ साथ-साथ नहीं, कतार में बनते हैं; हर एक पिछलों पर टिका है।\n- पेड़ छोटे होते हैं। Forest हिलने वाले बड़े पेड़ों का औसत लेकर variance घटाता है; boosting सादे पेड़ जोड़-जोड़कर bias घटाता है।\n- पेड़ों की गिनती ख़तरनाक है। s13 में 300 पेड़ों पर सीखे हुए लोगों का AUC 0.894 था और बाहर वालों का गिर रहा था।\n\nTables पर यह अक्सर सबसे मज़बूत परिवार है (XGBoost, LightGBM, scikit-learn का Hist वाला)। पर हमारे 3,616 लोगों पर settings चुनने के बाद भी वह forest के बराबर ही रहा।",
+   "analogy": "शादी के हलवाई का पहला घान: नमक कम, मिर्च ज़्यादा, रंग ठीक। दूसरा कारीगर पूरी सब्ज़ी दोबारा नहीं बनाता; वह सिर्फ़ बची हुई कमी देखता है और आधा चम्मच बदलता है। फिर तीसरा। बची हुई कमी = चूक, कारीगर = छोटा पेड़, आधा चम्मच = learning rate। सौवाँ कारीगर सिर्फ़ आज के चखने वाले की ज़ुबान पर ढाल रहा होता है: वही overfitting है।",
+   "misconception": "ग़लतफ़हमी: boosting में बाद के पेड़ ज़्यादा होशियार होते हैं और आख़िरी पेड़ का जवाब सबसे सही है। अकेला कोई पेड़ काम का नहीं; हर एक सिर्फ़ एक सुधार है, और जवाब सबके जोड़ से बनता है।",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "'Gradient Boost Part 1 (of 4): Regression Main Ideas' (अंग्रेज़ी में)"
+    },
+    {
+     "res": "xgboost-docs",
+     "part": "'Introduction to Boosted Trees' वाला tutorial (अंग्रेज़ी में; गणित भारी है, पहली बार में ऊपर-ऊपर से)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Feature importance",
+   "hi": "Model किस column पर कितना टिका है",
+   "oneLine": "एक number जो बताता है कि model ने किसी column का कितना सहारा लिया; यह दुनिया की वजह नहीं बताता।",
+   "explain": "दो पैमाने, दो अलग सवाल:\n\n**बना-बनाया (`feature_importances_`)** पूछता है: 'पेड़ बनाते समय इस column के सवालों ने कुल कितनी मिलावट घटाई?' यह मुफ़्त मिलता है, पर दो जगह धोखा देता है: ज़्यादा अलग values वाले columns को बढ़ाकर दिखाता है, और training के लोगों पर बनता है, जहाँ रटना भी काम गिना जाता है। s11 में एक random `lucky` number इसमें तीसरे स्थान पर बैठा।\n\n**Permutation importance** पूछता है: 'अनदेखे लोगों में यह column फेंट दें, तो AUC कितना गिरेगा?' `lucky` यहाँ शून्य के पास रहा। यह किसी भी model पर चलता है, सिर्फ़ पेड़ों पर नहीं।\n\nदूसरे की भी सीमाएँ हैं:\n\n- **जुड़वाँ columns** एक-दूसरे को ढक लेते हैं। `pdays`, `previous` और `poutcome` अलग-अलग फेंटने पर कुल 0.044 गिरा, साथ में 0.087।\n- यह **इस model** की बात है। ख़राब model का importance भी ख़राब ख़बर है।\n- **टिका होना वजह होना नहीं है।** `contact` में `cellular` और `telephone` लगभग बराबर थे; अलग सिर्फ़ `unknown` निकला, यानी जहाँ तरीका दर्ज ही नहीं हुआ। Model ने यह निशान पकड़ा। 'Mobile पर call करने से लोग मानते हैं', यह उसने नहीं कहा।\n\nClient को कहने का ढाँचा: 'Model इस column पर टिका है', कभी नहीं 'यह column ग्राहक बनाता है'।",
+   "analogy": "Team में कौन ज़रूरी है? एक तरीका: किसने कितने घंटे meeting में बोला (बना-बनाया importance; ज़्यादा बोलने वाला ऊपर आ जाता है)। दूसरा: एक-एक को छुट्टी पर भेजकर देखो कि काम कितना रुका (फेंटना)। दो लोग एक ही काम जानते हों तो एक की छुट्टी से कुछ नहीं रुकेगा, हालाँकि दोनों साथ चले जाएँ तो सब ठप (जुड़वाँ columns)।",
+   "misconception": "ग़लतफ़हमी: जो column सबसे ऊपर है, उसे बदल देने से नतीजा बदल जाएगा। अस्पताल में 'ICU में भर्ती' मौत का मज़बूत सुराग़ है; मरीज़ को ICU से निकाल देने से वह बचता नहीं। बदलने का असर प्रयोग बताता है, importance नहीं।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Permutation feature importance' पन्ना (अंग्रेज़ी में)"
+    },
+    {
+     "res": "fastai-lesson6",
+     "part": "feature importance वाला हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Hyperparameter",
+   "hi": "सीखने से पहले आपकी दी हुई setting",
+   "oneLine": "वह number या विकल्प जो training से पहले आप तय करते हैं; model उसे data से नहीं सीखता।",
+   "explain": "p2m4 में `w` और `b` parameters थे: gradient descent ने उन्हें data से निकाला। Learning rate **आपने** चुनी थी। यही फ़र्क़ है।\n\nइस module में:\n\n- **Parameters** (data से सीखे): कौन-सा सवाल पहले, सीमा `60.5`, हर पत्ते का जवाब।\n- **Hyperparameters** (आपके दिए): `max_depth`, `min_samples_leaf`, पेड़ों की गिनती, `learning_rate`, `max_features`।\n\nTraining इन्हें खुद क्यों नहीं चुन लेती? क्योंकि training का एक ही लक्ष्य है: दिखाए हुए लोगों पर चूक घटाना। उससे पूछेंगे तो वह हमेशा सबसे गहरा पेड़ और सबसे ज़्यादा दौर माँगेगी; s8 में बिना लगाम वाले पेड़ का train AUC 1.0 था। Hyperparameter का फ़ैसला **अनदेखे** लोगों पर होना चाहिए, यानी validation पर।\n\nकई hyperparameters जोड़ी में चलते हैं। s14 में देखा: learning rate 0.3 से 0.03 की, तो सबसे अच्छा number ज़्यादा पेड़ों पर मिला, 10 की जगह 100 पर। इसलिए एक को पक्का करके दूसरे को सुधारना अक्सर अधूरी तस्वीर देता है।\n\nThreshold 0.15 भी आपका दिया हुआ number है, पर वह model बनने के **बाद** लगता है और ₹ से तय होता है।\n\nआगे GPT में भी यही शब्द मिलेगा: कितनी layers, कितना context, कैसी learning rate।",
+   "analogy": "Pressure cooker: कितनी सीटी, कितनी आँच, कितना पानी, ये आप पहले तय करते हैं (hyperparameters)। दाल का गलना अंदर होता है (training)। ठीक सीटी कितनी है, यह cooker नहीं बताता; पिछली बार का चखना बताता है (validation)।",
+   "misconception": "ग़लतफ़हमी: सही hyperparameters किसी किताब की table में लिखे हैं। किताबें शुरू करने की जगह देती हैं। हमारी छोटी table पर library की अपनी settings भी सबसे अच्छी नहीं निकलीं।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Tuning the hyper-parameters of an estimator' पन्ने का शुरू का हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Grid/random search",
+   "hi": "Settings की ढंग से खोज",
+   "oneLine": "Hyperparameters की जोड़ियाँ cross-validation पर नापकर चुनना: सारी (grid), या random कुछ (random)।",
+   "explain": "दोनों का काम एक: विकल्पों की सूची दो, हर जोड़ी को पाँच टोलियों पर नापो, सबसे अच्छी रखो।\n\n**Grid** हर जोड़ी चलाता है। गिनती गुणा से बढ़ती है: 4 x 3 x 3 = 36 जोड़ियाँ, पाँच टोलियों पर 180 models। एक और hyperparameter 5 विकल्पों के साथ जोड़ें, तो 900।\n\n**Random** उनमें से उतनी ही चलाता है जितनी का समय आपके पास है। एक ख़ूबी और है: grid में learning rate के 4 ही numbers बार-बार आते हैं; random में आप पूरी range दे सकते हैं, और हर कोशिश एक नया number आज़माती है।\n\n**जो सबसे अच्छा निकला, उसका number थोड़ा फूला होता है।** आपने कई में से सबसे ऊँचा चुना, और ऊँचा होने में क़िस्मत का हिस्सा भी था। इसलिए `best_score_` को client का number मत बनाइए। चुनने के बाद ऐसी परीक्षा लीजिए जिसने चुनाव में हिस्सा नहीं लिया। s15 में हमने नई टोलियाँ बनाईं: 0.739 से 0.731। (Forest भी गिरा, 0.746 से 0.729; यानी पुरानी टोलियाँ कुछ मेहरबान भी थीं।) यह भी पूरी तरह नई परीक्षा नहीं है, लोग वही हैं; सबसे साफ़ परीक्षा s19 के ताज़ा लोग हैं।\n\nऔर एक सवाल पहले पूछिए: खोज से क्या मिलेगा? कई बार एक घंटा नए, सच्चे feature पर लगाना, 500 जोड़ियाँ चलाने से ज़्यादा देता है।",
+   "analogy": "नई चाय की दुकान के लिए चीनी, अदरक और उबाल का सही मेल चाहिए। हर मेल बनाकर चखना grid है: बहुत दूध ख़र्च होगा। दस random मेल चखना random search है। मेल = जोड़ी, चखने वाले पाँच ग्राहक = पाँच टोलियाँ। और जो cup उन्हीं पाँच को सबसे अच्छा लगा, उसे मशहूर करने से पहले पाँच नए ग्राहकों को भी पिलाइए।",
+   "misconception": "ग़लतफ़हमी: जितनी ज़्यादा जोड़ियाँ आज़माएँगे, model उतना बेहतर होगा। जोड़ियाँ बढ़ाने से उन पाँच टोलियों पर सबसे ऊँचा number बढ़ता ही जाएगा, चाहे नए लोगों पर कुछ न बदले।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Tuning the hyper-parameters of an estimator' पन्ना: grid और randomized वाले हिस्से (अंग्रेज़ी में)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Gini impurity: सबसे अच्छा सवाल हाथ से",
+   "need": "Tree के अंदर यही एक हिसाब बार-बार चलता है। आठ leads पर इसे खुद कर लेंगे, तो हज़ारों rows वाला पेड़ जादू नहीं रहेगा।",
+   "explain": "एक ढेर में 'हाँ' का हिस्सा $p$ है। मिलावट:\n\n$$\\text{Gini} = 1 - p^2 - (1-p)^2$$\n\n- सब एक जैसे ($p = 1$ या $0$): $1 - 1 - 0 = 0$\n- आधे-आधे ($p = 1/2$): $1 - 1/4 - 1/4 = 0.5$\n- चार में एक 'हाँ' ($p = 1/4$): $1 - 1/16 - 9/16 = 6/16 = 0.375$\n\n**सवाल के बाद:** दो ढेर बनते हैं। दोनों की Gini का औसत, गिनती से तौलकर:\n\n$$\\text{बची मिलावट} = \\frac{n_1}{n}\\,G_1 + \\frac{n_2}{n}\\,G_2$$\n\n**मिसाल:** 10 leads, 5 'हाँ'। एक सवाल से 4 का ढेर बना जिसमें चारों 'नहीं' हैं, और 6 का ढेर जिसमें 5 'हाँ' हैं। पहले की Gini 0। दूसरे की $1 - 25/36 - 1/36 = 10/36 = 0.278$। बची मिलावट: $0.4 \\times 0 + 0.6 \\times 0.278 = 0.167$। शुरू में 0.5 थी, तो सवाल अच्छा था।\n\nसबसे अच्छा सवाल वह है जिसके बाद यह number **सबसे छोटा** हो। फिर हर गंदे ढेर पर यही काम दोबारा।",
+   "res": "statquest",
+   "part": "'Decision and Classification Trees, Clearly Explained' (अंग्रेज़ी में)",
+   "handTask": "```\nlead  old_client  came_back  told_budget | bought\n 1        1           1           0      |   1\n 2        0           1           0      |   1\n 3        1           0           1      |   1\n 4        1           0           1      |   1\n 5        1           0           0      |   0\n 6        0           0           1      |   0\n 7        0           0           1      |   0\n 8        0           0           0      |   0\n```\n\n(क) सवाल से पहले, आठों के ढेर की Gini?\n\n(ख) तीनों सवालों में से हर एक के लिए: दो ढेर बनाइए, हर ढेर में 'हाँ' और 'नहीं' गिनिए, दोनों की Gini निकालिए, फिर बची मिलावट।\n\n(ग) पहला सवाल कौन-सा होगा?\n\n(घ) उस सवाल के बाद जो ढेर साफ़ नहीं हुआ, उस पर बाक़ी दो सवाल आज़माइए। दूसरा सवाल कौन-सा?\n\n(ङ) क्या अब भी कोई गंदा ढेर बचा है? बचा हो तो उसे साफ़ कीजिए और पेड़ पूरा कीजिए।\n\n(च) (ख) के हर सवाल पर रुक जाएँ और हर ढेर को बहुमत का जवाब दें, तो 8 में से कितने सही? क्या यह गिनती अकेले पहला सवाल चुन सकती थी?",
+   "answer": "(क) 4 'हाँ', 4 'नहीं': $1 - 1/4 - 1/4 = 0.5$।\n\n(ख)\n\n- `old_client`: 'हाँ' वाला ढेर leads 1, 3, 4, 5 (3 हाँ, 1 नहीं), Gini 0.375। दूसरा ढेर 2, 6, 7, 8 (1 हाँ, 3 नहीं), Gini 0.375। बची मिलावट **0.375**।\n- `came_back`: 'हाँ' वाला ढेर 1, 2 (दोनों हाँ), Gini 0। दूसरा ढेर 3 से 8 (2 हाँ, 4 नहीं), Gini $1 - 1/9 - 4/9 = 0.444$। बची मिलावट $\\frac{6}{8} \\times 0.444 =$ **0.333**।\n- `told_budget`: 'हाँ' वाला ढेर 3, 4, 6, 7 (2 और 2), दूसरा 1, 2, 5, 8 (2 और 2)। दोनों 0.5। बची मिलावट **0.5**, यानी कुछ नहीं बदला।\n\n(ग) `came_back`: 0.333 सबसे छोटा है।\n\n(घ) गंदा ढेर leads 3 से 8, Gini 0.444।\n\n- `old_client`: 3, 4, 5 (2 हाँ, 1 नहीं), Gini 0.444; और 6, 7, 8 (सब नहीं), Gini 0। बची $0.5 \\times 0.444 =$ **0.222**।\n- `told_budget`: 3, 4, 6, 7 (2 और 2), Gini 0.5; और 5, 8 (सब नहीं), Gini 0। बची $\\frac{4}{6} \\times 0.5 =$ **0.333**।\n\nदूसरा सवाल `old_client`।\n\n(ङ) Leads 3, 4, 5 का ढेर बचा है। `told_budget` उसे साफ़ कर देता है: 3 और 4 'हाँ', 5 'नहीं'। ध्यान दीजिए: जो सवाल शुरू में बिल्कुल बेकार था, वह तीसरे क़दम पर काम आ गया। (और यह भी सोचिए: तीन लोगों के ढेर पर पूछा गया सवाल नियम है या रटना?)\n\n(च) `old_client`: 3 + 3 = 6 सही। `came_back`: 2 + 4 = 6 सही। `told_budget`: 4 सही। पहले दो बराबर हैं, इसलिए सिर्फ़ सही जवाब गिनने से फ़ैसला नहीं होता। Gini ने साफ़ ढेर वाला सवाल पहचान लिया।"
+  },
+  {
+   "id": "m2",
+   "topic": "Entropy और information gain, उन्हीं आठ leads पर",
+   "need": "यह मिलावट का दूसरा पैमाना है, और इसका सूत्र Phase 3 और 4 में cross-entropy बनकर लौटेगा।",
+   "explain": "$$H = -p\\log_2 p - (1-p)\\log_2(1-p)$$\n\n$\\log_2 x$ पूछता है: '2 की कौन-सी घात $x$ बनाती है?' $\\log_2 8 = 3$, $\\log_2 \\frac{1}{4} = -2$। Calculator पर `log2` न हो, तो $\\log_2 x = \\ln x / \\ln 2$, यानी `ln` निकालकर 0.6931 से भाग।\n\nकाम आने वाले चार numbers:\n\n- $\\log_2 \\frac{1}{2} = -1$\n- $\\log_2 \\frac{1}{4} = -2$ और $\\log_2 \\frac{3}{4} = -0.415$\n- $\\log_2 \\frac{1}{3} = -1.585$ और $\\log_2 \\frac{2}{3} = -0.585$\n\n**मिसाल:** 16 leads में से 2 'हाँ', यानी $p = 1/8$। $\\log_2 \\frac{1}{8} = -3$, $\\log_2 \\frac{7}{8} = -0.193$। $H = \\frac{1}{8} \\times 3 + \\frac{7}{8} \\times 0.193 = 0.375 + 0.169 = 0.544$ bit। आधे-आधे ढेर (1 bit) से कम, साफ़ ढेर (0) से ज़्यादा।\n\n**Information gain:**\n\n$$\\text{gain} = H_{\\text{पहले}} - \\left(\\frac{n_1}{n}H_1 + \\frac{n_2}{n}H_2\\right)$$\n\nयहाँ सबसे अच्छा सवाल वह है जिसका gain **सबसे बड़ा** हो।",
+   "res": "mlu-explain",
+   "part": "Decision Trees लेख का Entropy वाला हिस्सा (अंग्रेज़ी में)",
+   "handTask": "Table वही जो ऊपर 'Gini impurity' वाले हाथ के काम में है। ढेर आप बना चुके हैं; सिर्फ़ पैमाना बदलिए।\n\n(क) आठों की entropy?\n\n(ख) इन ढेरों की entropy: (3 हाँ, 1 नहीं), (1 हाँ, 3 नहीं), (2 हाँ, 4 नहीं), (2 और 2), (2 हाँ, 0 नहीं)।\n\n(ग) तीनों सवालों का information gain, तीन दशमलव तक।\n\n(घ) पहला सवाल वही रहा जो Gini ने चुना था?\n\n(ङ) Leads 3 से 8 वाले ढेर पर `old_client` और `told_budget` का gain?",
+   "answer": "(क) $p = 1/2$: $H = 1$ bit।\n\n(ख)\n\n- (3, 1): $\\frac{3}{4} \\times 0.415 + \\frac{1}{4} \\times 2 = 0.311 + 0.5 = 0.811$\n- (1, 3): वही, 0.811। हाँ और नहीं की अदला-बदली से entropy नहीं बदलती।\n- (2, 4): $\\frac{1}{3} \\times 1.585 + \\frac{2}{3} \\times 0.585 = 0.528 + 0.390 = 0.918$\n- (2, 2): 1\n- (2, 0): 0\n\n(ग)\n\n- `old_client`: $1 - (\\frac{1}{2} \\times 0.811 + \\frac{1}{2} \\times 0.811) =$ **0.189**\n- `came_back`: $1 - (\\frac{2}{8} \\times 0 + \\frac{6}{8} \\times 0.918) = 1 - 0.689 =$ **0.311**\n- `told_budget`: $1 - 1 =$ **0**\n\n(घ) हाँ, `came_back`। दोनों पैमानों ने तीनों सवालों को एक ही क्रम में रखा।\n\n(ङ) शुरू की entropy 0.918।\n\n- `old_client`: $0.918 - \\frac{3}{6} \\times 0.918 =$ **0.459**\n- `told_budget`: $0.918 - \\frac{4}{6} \\times 1 =$ **0.252**\n\nदूसरा सवाल भी वही रहा: `old_client`।"
+  },
+  {
+   "id": "m3",
+   "topic": "औसत लेने से हिलना क्यों घटता है, और कहाँ रुक जाता है",
+   "need": "Bagging और random forest की पूरी वजह इसी में है: पेड़ बढ़ाना कब काम आता है, और पेड़ों को अलग बनाना क्यों ज़रूरी है।",
+   "explain": "**Variance** यहाँ चूक के वर्ग का औसत है: अंदाज़ा सही number के आसपास कितना हिलता है। (मान लेते हैं कि अंदाज़े ऊपर और नीचे बराबर चूकते हैं।)\n\n**दो पेड़, आपस में अनजान।** हर एक आधी बार +4 चूकता है, आधी बार −4। अकेले का variance: $4^2 = 16$। दोनों का औसत लें तो चार हालतें, सब बराबर संभावना वाली:\n\n- (+4, +4): औसत +4\n- (+4, −4): औसत 0\n- (−4, +4): औसत 0\n- (−4, −4): औसत −4\n\nवर्गों का औसत: $(16 + 0 + 0 + 16)/4 = 8$। आधा रह गया, और हमने एक भी पेड़ को बेहतर नहीं बनाया। अनजान पेड़ $B$ हों तो variance $\\sigma^2 / B$ रह जाता है, जहाँ $\\sigma^2$ एक पेड़ का variance है।\n\n**पर पेड़ पूरे अनजान नहीं होते।** उन्होंने मिलता-जुलता data देखा है, तो अक्सर साथ चूकते हैं। उनकी चूकों का correlation $\\rho$ हो (0 = अनजान, 1 = जुड़वाँ), तो\n\n$$\\text{औसत का variance} = \\rho\\,\\sigma^2 + \\frac{(1-\\rho)\\,\\sigma^2}{B}$$\n\nदूसरा टुकड़ा पेड़ बढ़ाने से मिटता है। **पहला टुकड़ा नहीं मिटता**, चाहे लाख पेड़ लगाएँ। उसे घटाने का एक ही रास्ता है: $\\rho$ घटाओ, यानी पेड़ों को अलग बनाओ।",
+   "res": "sklearn-guide",
+   "part": "'Ensembles' पन्ने का random forest वाला हिस्सा, जहाँ variance और पेड़ों के अलग होने की बात है (अंग्रेज़ी में)",
+   "handTask": "एक पेड़ आधी बार +6 चूकता है, आधी बार −6।\n\n(क) अकेले पेड़ का variance?\n\n(ख) दो अनजान पेड़ों के औसत का variance, चारों हालतें लिखकर।\n\n(ग) दो पेड़ जो हमेशा **एक साथ** एक ही तरफ़ चूकते हैं: औसत का variance?\n\n(घ) सूत्र से: $\\rho = 0.2$, $B = 100$। फिर $B = 1000$।\n\n(ङ) अब $\\rho = 0.1$, $B = 100$।\n\n(च) आपके पास 100 पेड़ हैं, $\\rho = 0.2$। एक साथी कहता है 'पेड़ दस गुना कर दो', दूसरा कहता है 'पेड़ों को ज़्यादा अलग बनाओ, ताकि $\\rho$ आधा हो जाए'। किसकी सुनेंगे?",
+   "answer": "(क) $6^2 = 36$।\n\n(ख) औसत: +6, 0, 0, −6। वर्ग 36, 0, 0, 36; औसत $72/4 = 18$।\n\n(ग) औसत +6 या −6 ही रहेगा: 36। दूसरे पेड़ से कुछ नहीं मिला। s9 का पहला जंगल लगभग यही होगा।\n\n(घ) $B = 100$: $0.2 \\times 36 + \\frac{0.8 \\times 36}{100} = 7.2 + 0.288 = 7.488$। $B = 1000$: $7.2 + 0.0288 = 7.229$।\n\n(ङ) $0.1 \\times 36 + \\frac{0.9 \\times 36}{100} = 3.6 + 0.324 = 3.924$।\n\n(च) दूसरे की। दस गुना पेड़ 7.488 को सिर्फ़ 7.229 तक लाए; $\\rho$ आधा करने से वही 100 पेड़ 3.924 पर आ गए। Random columns यही दूसरा काम करते हैं।"
+  },
+  {
+   "id": "m4",
+   "topic": "Boosting के दो दौर हाथ से",
+   "need": "'हर पेड़ पिछली चूक पर सीखता है' सुनने में सीधा लगता है। दो दौर हाथ से करने पर दिखेगा कि चूक कैसे घटती है और learning rate क्या रोकती है।",
+   "explain": "यहाँ जवाब number है, और पेड़ सिर्फ़ एक सवाल वाला है (ठूँठ, या stump)। नियम:\n\n1. **शुरुआत:** सबका अंदाज़ा = सबका औसत।\n2. **चूक** = असली − अंदाज़ा।\n3. **ठूँठ:** लोगों को एक सीमा पर दो ढेरों में बाँटो; हर ढेर का जवाब = उस ढेर की चूकों का औसत।\n4. **क़दम:** नया अंदाज़ा = पुराना अंदाज़ा + learning rate x ठूँठ का जवाब।\n5. वापस 2 पर।\n\n**मिसाल:** दो दुकानें, असली leads 10 और 30, learning rate 0.5। औसत 20, चूकें −10 और +10। ठूँठ दोनों को अलग कर देता है: जवाब −10 और +10। नए अंदाज़े: $20 - 5 = 15$ और $20 + 5 = 25$। नई चूकें −5 और +5: आधी रह गईं। अगले दौर में फिर आधी।\n\nLearning rate 1 होती तो एक ही दौर में चूक 0 हो जाती। दो दुकानों पर यह जीत लगती है; असली data में यह उन इत्तेफ़ाक़ों को भी पूरा निगल लेना है जो अगली दुकान पर नहीं दोहराएँगे।\n\nठूँठ की सीमा वह चुनी जाती है जिसके बाद हर ढेर के अंदर चूकें एक-दूसरे के सबसे पास हों: हर चूक की अपने ढेर के औसत से दूरी का वर्ग लो, और सबका जोड़ सबसे छोटा रखो।",
+   "res": "statquest",
+   "part": "'Gradient Boost Part 1 (of 4): Regression Main Ideas' (अंग्रेज़ी में)",
+   "handTask": "चार दुकानें, महीने का विज्ञापन ख़र्च (हज़ार ₹ में) और आई हुई leads:\n\n```\nshop   ad spend   leads\n A        10        20\n B        20        30\n C        30        55\n D        40        95\n```\n\nLearning rate 0.5।\n\n(क) शुरू का अंदाज़ा और चारों चूकें?\n\n(ख) पहला ठूँठ C और D के बीच काटता है (ख़र्च 35)। हर ढेर का जवाब, नए अंदाज़े, और नई चूकें?\n\n(ग) दूसरे ठूँठ के लिए नई चूकें देखिए। सीमा 15, 25 या 35 में से कहाँ लगेगी, ताकि हर ढेर की चूकें एक-दूसरे के पास हों? फिर उसके जवाब और नए अंदाज़े।\n\n(घ) शुरू में, पहले दौर के बाद और दूसरे दौर के बाद, चूकों के वर्ग का औसत (MSE, p2m4) निकालिए।\n\n(ङ) समय बचे तो: सोमवार को नई दुकान आई, ख़र्च 28 हज़ार। दो दौर वाला model कितनी leads बताएगा?",
+   "answer": "(क) औसत $(20 + 30 + 55 + 95)/4 = 50$। चूकें: −30, −20, +5, +45।\n\n(ख) A, B, C का ढेर: $(-30 - 20 + 5)/3 = -15$। D का: +45। आधा-आधा जोड़ने पर: A, B, C का अंदाज़ा $50 - 7.5 = 42.5$, D का $50 + 22.5 = 72.5$। नई चूकें: −22.5, −12.5, +12.5, +22.5।\n\n(ग) सीमा 25: A और B दोनों minus में और पास-पास, C और D दोनों plus में। जवाब −17.5 और +17.5। आधा जोड़ने पर: A और B $42.5 - 8.75 = 33.75$; C $42.5 + 8.75 = 51.25$; D $72.5 + 8.75 = 81.25$।\n\n(जाँच: सीमा 25 पर दूरी के वर्गों का जोड़ $4 \\times 25 = 100$ है; 15 या 35 पर 650।)\n\n(घ) शुरू: $(900 + 400 + 25 + 2025)/4 = 837.5$। पहले दौर के बाद: $(506.25 + 156.25 + 156.25 + 506.25)/4 = 331.25$। दूसरे के बाद चूकें −13.75, −3.75, +3.75, +13.75, और औसत वर्ग **101.56**।\n\n(ङ) 28 पहले ठूँठ में 35 से नीचे (−15) और दूसरे में 25 से ऊपर (+17.5)। $50 + 0.5 \\times (-15) + 0.5 \\times 17.5 = 51.25$। नई दुकान का जवाब सबके ठूँठों के जोड़ से बना, किसी एक से नहीं।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "एक साथी कहता है: 'मैंने forest के सारे numbers खुद चुने हैं।' आप उसकी notebook देखते हैं। इनमें से कौन-सी चीज़ उसने नहीं, training ने तय की?",
+   "options": [
+    "हर पत्ते में कम से कम 10 लोग",
+    "पहले पेड़ का पहला सवाल: 'दूरी 7.5 km से कम?'",
+    "जंगल में 200 पेड़",
+    "Score 0.3 से ऊपर हो तो फ़ोन करना"
+   ],
+   "answer": 1,
+   "why": "सवाल और उसकी सीमा training data से निकलती है, इसलिए वह parameter है। पत्ते का आकार और पेड़ों की गिनती training से पहले दी जाती हैं: hyperparameters। 0.3 वाली threshold भी इंसान का फ़ैसला है, बस वह model बनने के बाद लगती है; वह data से सीखी हुई चीज़ नहीं।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c1",
+   "q": "एक coaching की 20 पुरानी leads हैं: 8 ने दाख़िला लिया, 12 ने नहीं। सवाल 'demo class में आया?' से दो ढेर बने: आने वाले 5, जिनमें सबने दाख़िला लिया; न आने वाले 15, जिनमें 3 ने। इस सवाल के बाद बची हुई Gini मिलावट कितनी है? (दो दशमलव तक)",
+   "answer": 0.24,
+   "tolerance": 0.005,
+   "unit": "",
+   "why": "आने वालों का ढेर साफ़ है: 0। दूसरे में p = 3/15 = 0.2, इसलिए Gini = 1 − 0.04 − 0.64 = 0.32। तौलकर औसत: (5/20) × 0 + (15/20) × 0.32 = 0.24। 0.16 आया हो तो आपने दोनों ढेरों को बराबर गिन लिया; बड़ा ढेर ज़्यादा गिना जाता है।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c2",
+   "q": "चार ढेरों की entropy bits में निकल रही है। चलाए बिना लिखिए कि चारों lines में क्या छपेगा।",
+   "code": "import math\n\ndef entropy(yes, no):\n    total = 0.0\n    for k in (yes, no):\n        if k > 0:\n            p = k / (yes + no)\n            total += p * math.log2(1 / p)\n    return total\n\nprint(entropy(8, 8))\nprint(entropy(500, 500))\nprint(entropy(6, 0))\nprint(entropy(4, 4) - 0.5 * entropy(4, 0) - 0.5 * entropy(0, 4))",
+   "answer": "1.0\n1.0\n0.0\n1.0",
+   "why": "8-8 और 500-500 दोनों आधे-आधे हैं: entropy अनुपात देखती है, गिनती नहीं, इसलिए दोनों 1 bit। एक जैसे लोगों का ढेर 0 है, क्योंकि जानने को कुछ बचा नहीं। आख़िरी line information gain है: ऐसा सवाल जिसने आधे-आधे ढेर को पूरी तरह साफ़ कर दिया, यानी पूरा 1 bit।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "एक clinic चाहता है कि reception वाला एक ही छपे हुए पेड़ से तय करे कि किस मरीज़ को appointment की याद दिलानी है। आपका पेड़ सीखे हुए लोगों पर AUC 0.99 और बाहर वालों पर 0.62 देता है। पहला क़दम?",
+   "options": [
+    "पेड़ को और गहरा करेंगे, ताकि बाहर वाले लोगों की बारीकियाँ भी पकड़ में आएँ",
+    "सीखे हुए लोगों पर 0.99 है, इसलिए पेड़ ठीक है; बाहर वाले 0.62 को इत्तेफ़ाक़ मानेंगे",
+    "200 पेड़ों का जंगल लगा देंगे; reception वाले को वही छापकर देंगे",
+    "हर पत्ते में लोगों की न्यूनतम गिनती बढ़ाकर कई values आज़माएँगे और बाहर बैठी टोलियों पर चुनेंगे"
+   ],
+   "answer": 3,
+   "why": "0.99 और 0.62 का फ़ासला रटने की निशानी है; लगाम चाहिए, और उसका नाप बाहर वाली टोलियाँ तय करेंगी। और गहरा करना फ़ासला बढ़ाएगा। जंगल शायद बेहतर score दे, पर 200 पेड़ एक पन्ने पर नहीं पढ़े जा सकते, और clinic की शर्त यही थी।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "आपके data में एक column इतना तेज़ है कि bagging के 300 में से लगभग हर पेड़ उसी से शुरू होता है। पेड़ 100 से 300 करने पर भी score नहीं हिला। सबसे समझदार अगला क़दम?",
+   "options": [
+    "`max_features` घटाना, ताकि कई सवालों पर वह column दिखे ही नहीं",
+    "पेड़ 3,000 करना, क्योंकि 300 अभी कम हैं",
+    "वह column हटा देना, क्योंकि एक column पर टिकना ग़लत है",
+    "हर पेड़ को वही पूरी सूची देना, ताकि हर एक ज़्यादा सही हो"
+   ],
+   "answer": 0,
+   "why": "पेड़ मिलते-जुलते हैं, इसलिए उनकी चूकें साथ चलती हैं; और पेड़ जोड़ने से वह हिस्सा नहीं घटता। हर सवाल पर कम random columns दिखाने से पेड़ अलग रास्ते लेते हैं। Column हटाना असली जानकारी फेंकना है (leak हो तो बात अलग)। सबको एक ही सूची देने से पेड़ और भी एक जैसे हो जाएँगे।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "concept": "c6",
+   "q": "यह boosting का सबसे छोटा रूप है, जिसमें हर दौर का 'पेड़' चूक को बिल्कुल सही पकड़ लेता है। क्या छपेगा?",
+   "code": "import numpy as np\n\nreal = np.array([0.0, 16.0])\nguess = np.array([8.0, 8.0])\nrate = 0.5\n\nfor i in range(3):\n    miss = real - guess\n    guess = guess + rate * miss\n    print(guess, abs(real - guess).max())",
+   "answer": "[ 4. 12.] 4.0\n[ 2. 14.] 2.0\n[ 1. 15.] 1.0",
+   "why": "हर दौर में चूक का आधा हिस्सा जुड़ता है, इसलिए बची हुई चूक हर बार आधी होती है: 8 से 4, 2, 1। ध्यान दीजिए कि हर बार miss नए guess से निकलता है। उसे loop के बाहर एक ही बार निकालते, तो हर दौर में वही 4 जुड़ता और guess असली number से आगे निकल जाता।"
+  },
+  {
+   "id": "q7",
+   "type": "numeric",
+   "concept": "c9",
+   "q": "Grid search: learning rate के 5 विकल्प, पेड़ों की गिनती के 4, पत्तों के 3। Cross-validation 5 टोलियों का है। खोज में कुल कितने models train होंगे? (सबसे अच्छी जोड़ी को आख़िर में पूरे data पर एक बार और बनाना मत गिनिए।)",
+   "answer": 300,
+   "tolerance": 0,
+   "unit": "models",
+   "why": "जोड़ियाँ 5 × 4 × 3 = 60, और हर जोड़ी 5 टोलियों पर: 300। 60 लिखा हो तो टोलियाँ भूल गए। 12 (5 + 4 + 3) लिखा हो तो आपने हर setting को अलग-अलग आज़माया, जोड़ियों में नहीं।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक e-commerce client की table में `customer_id` ग़लती से features में रह गया। Forest के बने-बनाए importance में वह दूसरे स्थान पर है; अनदेखे लोगों पर फेंटने वाला importance उसे 0.001 ± 0.003 देता है। सही निष्कर्ष?",
+   "options": [
+    "Id में कोई छिपा हुआ pattern है; उसे रखना चाहिए और client को बताना चाहिए",
+    "दोनों पैमाने टकरा रहे हैं, इसलिए दोनों बेकार हैं",
+    "Forest ने id से training के लोगों को रटा; नए लोगों पर उससे मदद नहीं मिलती, उसे हटाइए",
+    "फेंटने वाला पैमाना टूटा हुआ है, क्योंकि असली importance इतना छोटा नहीं हो सकता"
+   ],
+   "answer": 2,
+   "why": "Id में लगभग हर इंसान की अलग value है, इसलिए पेड़ को काटने के लिए ढेर सारी सीमाएँ मिलती हैं और training पर मिलावट घटती दिखती है। अनदेखे लोगों पर उसे फेंटने से कुछ नहीं बिगड़ा, यानी वह सहारा असली नहीं। यह `lucky` वाला ही मामला है। पैमाने टकरा नहीं रहे: वे दो अलग सवालों के जवाब हैं।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "Real-estate model में `carpet_area` और `built_up_area` दोनों हैं, और दोनों लगभग साथ-साथ चलते हैं। अलग-अलग फेंटने पर AUC सिर्फ़ 0.004 और 0.005 गिरा। Client कहता है: 'तो मकान का आकार मायने नहीं रखता?' आप पहले क्या करेंगे?",
+   "options": [
+    "मान लेंगे: दोनों numbers लगभग शून्य हैं",
+    "दोनों को एक साथ फेंटकर देखेंगे कि तब कितना गिरता है",
+    "बना-बनाया importance दिखा देंगे, क्योंकि वह इन पर ज़्यादा number देगा",
+    "दोनों columns हटा देंगे, क्योंकि वे ऊपर नहीं आए"
+   ],
+   "answer": 1,
+   "why": "एक को फेंटा तो दूसरे ने वही बात model को बता दी, इसलिए दोनों अकेले कम ज़रूरी दिखे। साथ फेंटने पर ही पता चलेगा कि 'आकार' पर model कितना टिका है; हमारे `pdays`, `previous` और `poutcome` के साथ यही हुआ था। बिना जाँचे हाँ कहना या हटाना, दोनों जल्दबाज़ी है।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "60 settings आज़माने के बाद सबसे अच्छी का AUC 0.781 है। पुराना model उन्हीं टोलियों पर 0.774 देता है, और हर model टोली-दर-टोली लगभग 0.05 हिलता है। Client को क्या बताएँगे?",
+   "options": [
+    "दोनों को ऐसी टोलियों या लोगों पर मिलाऊँगा जिनसे चुनाव नहीं हुआ; तब तक 'लगभग बराबर' कहूँगा",
+    "नया model 0.7% ज़्यादा ग्राहक लाएगा",
+    "0.781 पक्का है, क्योंकि वह 60 settings की परीक्षा पास करके आया है",
+    "और 600 settings चलाऊँगा; जो सबसे ऊपर आए वही सच है"
+   ],
+   "answer": 0,
+   "why": "60 में से सबसे ऊँचा चुनने पर उसमें क़िस्मत का हिस्सा होता है, और 0.007 का फ़ासला वैसे भी हिलने से बहुत छोटा है। AUC का फ़ासला ग्राहकों का प्रतिशत नहीं है। और ज़्यादा settings चलाने से सबसे ऊँचा number बढ़ता ही है, चाहे असली सुधार न हो।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "एक साथी forest में पेड़ 100 से 2,000 करता है और कुछ नहीं बिगड़ता। फिर वही काम boosting में करता है (learning rate वही), और नए लोगों पर score गिर जाता है। उसे समझाइए कि एक ही बदलाव के दो नतीजे क्यों।",
+   "rubric": [
+    "Forest में पेड़ एक-दूसरे से अलग, साथ-साथ बनते हैं, और जवाब औसत है",
+    "औसत में और पेड़ जोड़ने से हिलना घटता है या वहीं ठहर जाता है; अकेले पेड़ ज़्यादा नहीं रटते",
+    "Boosting में हर नया पेड़ बची हुई चूक सीखता है, और जवाब जोड़ है",
+    "असली pattern ख़त्म होने के बाद बची चूक में ज़्यादातर इत्तेफ़ाक़ होता है; बाद के पेड़ वही सीखते हैं",
+    "इलाज: learning rate और पेड़ों की गिनती साथ में चुनना, या validation देखकर रुक जाना (early stopping)"
+   ],
+   "model": "Forest में दो हज़ार लोग अलग-अलग कमरों में बैठकर अंदाज़ा लगाते हैं और हम औसत लेते हैं। नया आदमी आने से औसत बस थोड़ा और ठहरता है; कोई पुरानों की ग़लती पर काम नहीं कर रहा। एक हद के बाद फ़ायदा भी रुक जाता है, पर नुक़सान नहीं होता। Boosting में लोग कतार में हैं। हर अगला सिर्फ़ यह देखता है कि अब तक की टीम train वाले लोगों पर कहाँ चूकी, और उसे सुधारता है; जवाब सबके सुधारों का जोड़ है। शुरू के पेड़ असली बात पकड़ते हैं। उसके बाद जो चूक बचती है वह ज़्यादातर उन्हीं लोगों का इत्तेफ़ाक़ है, और हर फ़ालतू पेड़ उसे भी सीख लेता है। मेरे data पर 300 पेड़ों तक train का AUC 0.89 तक चढ़ता रहा, जबकि बाहर वालों का 100 के बाद गिरने लगा। इसलिए boosting में पेड़ों की गिनती learning rate के साथ चुनो, या बाहर के लोगों पर सुधार रुकते ही रुक जाओ।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c7",
+   "q": "एक gym के model में `trainer_assigned` (निजी trainer मिला या नहीं) सबसे ऊपर है: trainer वाले सदस्य कम छोड़ते हैं। मालिक कहता है: 'सबको trainer दे देता हूँ, कोई नहीं छोड़ेगा।' आप क्या कहेंगे, और क्या करवाएँगे?",
+   "rubric": [
+    "Importance का मतलब: model इस column पर टिका है; यह नहीं कि यह वजह है",
+    "दूसरी वजह का ठोस अंदाज़ा: जैसे trainer वही लेते हैं जो पहले से गंभीर हैं या ज़्यादा पैसे दे रहे हैं",
+    "Importance को अनदेखे लोगों पर फेंटकर, और मिलते-जुलते columns को साथ फेंटकर जाँचना",
+    "असर जानने का रास्ता: कुछ सदस्यों को random चुनकर trainer देना और बाक़ियों से मिलाना",
+    "Model का सही इस्तेमाल अब भी है: किस पर पहले ध्यान दें, यह सूची"
+   ],
+   "model": "मैं कहूँगा कि model यह बता रहा है कि trainer वाले और बिना trainer वाले सदस्य अलग तरह से चलते हैं, यह नहीं कि trainer ने उन्हें रोका। हो सकता है trainer वही लेते हों जो पहले से गंभीर हैं और ज़्यादा पैसे दे चुके हैं; वे trainer के बिना भी रुकते। पहले मैं देखूँगा कि यह सहारा असली है: अनदेखे सदस्यों पर इस column को फेंटूँगा, और package की क़ीमत जैसे मिलते-जुलते columns के साथ भी। फिर भी वजह साबित नहीं होगी। उसके लिए छोटा प्रयोग: 200 नए सदस्यों में से 100 को random चुनकर एक महीना trainer दीजिए, बाक़ी को नहीं, और तीन महीने बाद दोनों में छोड़ने वालों की गिनती मिलाइए। फ़र्क़ trainer के ख़र्च से बड़ा निकले तो सबको दीजिए। तब तक model का काम यह है कि किन सदस्यों से पहले बात करनी है, उनकी सूची दे।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Gini 0 और Gini 0.5, हाँ/नहीं वाले ढेर में क्या बताते हैं?",
+   "back": "0: सब एक जैसे। 0.5: ठीक आधे-आधे, सबसे ज़्यादा मिलावट।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "सवाल के बाद दो ढेरों की मिलावट कैसे जोड़ते हैं?",
+   "back": "औसत, हर ढेर को उसके लोगों की गिनती से तौलकर।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "Tree 'कितने जवाब सही' गिनकर सवाल क्यों नहीं चुनता?",
+   "back": "दो सवाल बराबर सही दे सकते हैं, जबकि एक ने कोई ढेर पूरा साफ़ कर दिया हो। Gini यह फ़र्क़ देखता है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k4",
+   "front": "आधे-आधे ढेर की entropy कितनी, और साफ़ ढेर की?",
+   "back": "1 bit और 0।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "Information gain किसे घटाकर निकलता है?",
+   "back": "पहले की entropy − बाद के ढेरों की entropy का तौला हुआ औसत।",
+   "concept": "c2"
+  },
+  {
+   "id": "k6",
+   "front": "`max_depth` और `min_samples_leaf` में फ़र्क़?",
+   "back": "पहला हर डाल को एक गहराई पर रोकता है; दूसरा वहाँ रोकता है जहाँ लोग कम बचें।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "Bagging में एक पेड़ को लगभग कितने प्रतिशत लोग दिखते ही नहीं? वे किस काम आते हैं?",
+   "back": "लगभग 37%। उन पर OOB score निकलता है, यानी मुफ़्त की परीक्षा।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "Forest हर सवाल पर कुछ columns क्यों छिपाता है?",
+   "back": "ताकि पेड़ कम मिलते-जुलते हों; साथ चूकने वाले पेड़ों का औसत लेने से फ़ायदा रुक जाता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "Boosting में नया पेड़ किस चीज़ का अंदाज़ा लगाना सीखता है?",
+   "back": "अब तक की टीम की बची हुई चूक (असली − अंदाज़ा)।",
+   "concept": "c6"
+  },
+  {
+   "id": "k10",
+   "front": "Boosting की learning rate आधी कर दी। दूसरी कौन-सी setting देखनी पड़ेगी, और किस तरफ़?",
+   "back": "पेड़ों की गिनती: आम तौर पर ज़्यादा चाहिए।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "Random column बने-बनाए importance में ऊपर क्यों आ जाता है?",
+   "back": "उसमें काटने के लिए बहुत सारी सीमाएँ हैं, और हिसाब training के लोगों पर बनता है।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "Client: 'यह column सबसे ऊपर है, इसे बदल दें?' आपका जवाब?",
+   "back": "Model इस पर टिका है, यह वजह साबित नहीं करता। असर जानना हो तो random प्रयोग।",
+   "concept": "c7"
+  },
+  {
+   "id": "k13",
+   "front": "Parameter और hyperparameter की पहचान एक सवाल से?",
+   "back": "किसने तय किया? Training ने: parameter। आपने, training से पहले: hyperparameter।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "खोज का `best_score_` client को क्यों नहीं बताते?",
+   "back": "कई में से सबसे ऊँचा चुना गया है, इसलिए उसमें क़िस्मत का हिस्सा है। नई परीक्षा का number बताइए।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook में `bank.csv` से, `random_state=7` पर: `gini` और सबसे अच्छी सीमा ढूँढने वाला code, एक सवाल वाले tree से उसका मिलान, एक ही पाँच टोलियों पर tree, forest और boosting की तुलना (औसत और फैलाव), `lucky` column के साथ permutation importance, और client के लिए दो ईमानदार वाक्य। Data cell और डिब्बे वाली cell copy हो सकती हैं।",
+  "criteria": [
+   "AI, पुरानी notebooks और इस page के बिना; सिर्फ़ data cell, डिब्बे वाली cell, और official docs",
+   "45 मिनट के अंदर",
+   "`gini` आधे-आधे ढेर पर 0.5 दे, और आपकी निकाली सीमा library की सीमा से मिले",
+   "तीनों models एक ही टोलियों पर, और विजेता की घोषणा फैलाव देखकर",
+   "Permutation importance उन लोगों पर, जिन्हें model ने नहीं देखा",
+   "Client के वाक्यों में 'टिका है' हो, 'वजह है' नहीं"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "पहला सवाल, और आख़िरी दावा",
+  "tasks": [
+   "Step s20 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "काग़ज़ पर, AI के बिना, 20 मिनट: अपनी agency या किसी जान-पहचान वाले के काम से आठ leads की एक छोटी table बनाइए (तीन हाँ/नहीं वाले सवाल और नतीजा; numbers बनाए हुए चलेंगे)। Gini से पहला सवाल निकालिए और दो सवाल गहरा पेड़ बनाइए। फिर एक line: इस पेड़ पर आठ leads के भरोसे फ़ैसला क्यों नहीं लेना चाहिए।"
+  ],
+  "pass": "Rebuild की छह में से कम से कम 5 चीज़ें पूरी हों, और सीमा ढूँढने वाला code बिना पुरानी notebook देखे लिखा गया हो। Quiz के 12 में से कम से कम 9 सही हों (explain वाले तब सही गिनिए जब rubric के कम से कम 3 बिंदु जवाब में हों)। अपनी आठ leads को `DataFrame` में डालकर tree से मिलाइए: पहला सवाल वही आए, या उसकी मिलावट ठीक आपके चुने सवाल के बराबर हो (बराबरी पर tree कोई भी एक चुन सकता है)।"
+ },
+ "tutorPrompts": [
+  "मैं decision tree का पहला सवाल हाथ से चुनना सीख रहा/रही हूँ। मुझे 8 rows की एक छोटी table दीजिए (तीन हाँ/नहीं वाले columns और एक जवाब)। मैं Gini निकालकर पहला सवाल बताऊँगा/बताऊँगी। ग़लत होऊँ तो सही जवाब मत दीजिए; पूछिए कि मैंने किस ढेर में किन rows को रखा।",
+  "मेरे दो models के पाँच-पाँच AUC ये हैं: [यहाँ लिखिए]। मेरा निष्कर्ष यह है: [यहाँ लिखिए]। मुझसे एक-एक करके तीन सवाल पूछिए, जिनसे पता चले कि मेरा निष्कर्ष data से बड़ा दावा तो नहीं कर रहा। निष्कर्ष खुद मत लिखिए।",
+  "मैं boosting को अपने शब्दों में समझाऊँगा/समझाऊँगी, चार दुकानों की मिसाल से। हर वाक्य के बाद बस इतना बताइए: सही, अधूरा या ग़लत। आख़िर में एक ऐसा सवाल पूछिए जिसका जवाब forest और boosting में अलग हो।",
+  "आप मेरे client हैं। मैंने बताया है कि model `month` और पिछली बातचीत के इतिहास पर सबसे ज़्यादा टिका है। मुझसे पाँच मुश्किल सवाल पूछिए, जिनमें कम से कम दो 'तो हम यह बदल दें?' वाले हों। जहाँ मैं वजह का दावा कर बैठूँ, वहाँ टोकिए।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "औसत में 0.005 आगे निकला model देखकर उसे विजेता कह देना।",
+   "fix": "टोली-दर-टोली फ़र्क़ निकालिए, जीत गिनिए, और एक बार `random_state` बदलकर देखिए कि number खुद कितना हिलता है।"
+  },
+  {
+   "trap": "`feature_importances_` का chart सीधे client की slide में डाल देना।",
+   "fix": "एक random column मिलाकर देखिए कि वह कहाँ बैठता है। फिर अनदेखे लोगों पर permutation importance, और मिलते-जुलते columns साथ में।"
+  },
+  {
+   "trap": "Boosting में सिर्फ़ पेड़ बढ़ाते जाना, क्योंकि forest में इससे नुक़सान नहीं हुआ था।",
+   "fix": "Learning rate और पेड़ों की गिनती को जोड़ी में चुनिए, और नज़र `held out` पर रखिए, `learned on` पर नहीं।"
+  },
+  {
+   "trap": "Pipeline वाली खोज में `learning_rate` लिखना और error देखकर डिब्बा छोड़ देना।",
+   "fix": "डिब्बे के हिस्से का नाम और दो underscore: `model__learning_rate`। डिब्बा छोड़ेंगे तो तैयारी टोलियों के बाहर चली जाएगी।"
+  },
+  {
+   "trap": "दो models को एक ही threshold पर ₹ में तौलना और हारे हुए को कमज़ोर कहना।",
+   "fix": "हर model का score अपने पैमाने पर होता है। बराबर calls पर ग्राहक गिनिए, या हर एक का threshold validation पर अलग चुनिए।"
+  },
+  {
+   "trap": "Notebook की भारी cells रोज़ चलने देना और 45 मिनट में से 10 इंतज़ार में गँवाना।",
+   "fix": "Run All दबाकर उसी दिन की Revision कीजिए। खोज का नतीजा `best` नाम की अलग cell में है, इसलिए समय न हो तो खोज वाली cell को उस दिन छोड़ सकते हैं।"
+  }
+ ],
+ "refresh": "इस module का code pandas 2.2.3 के साथ scikit-learn 1.6.1 पर, और pandas 3.0.5 के साथ scikit-learn 1.10.0 पर चलाया गया है। `bank-full.csv` वाला हिस्सा असली file पर नहीं, उसी ढाँचे की बनाई हुई table पर चला है, इसलिए s19 में कोई नतीजा नहीं छापा। Kaggle पर version अलग हो सकता है (दिसंबर 2026 तक); `sklearn.__version__` छापकर देखिए। 2-3 हज़ारवें का फ़र्क़ आए तो घबराइए मत, क्रम और फैलाव मिलाइए। Kaggle का Intermediate Machine Learning course 'Legacy' है; उसके XGBoost पाठ का `fit(early_stopping_rounds=...)` पुराना रूप है। Tables वाले neural models (TabPFN जैसे) तेज़ी से बदल रहे हैं: s19 का वाक्य client को कहने से पहले नई ख़बर देख लीजिए।"
+}
