@@ -110,8 +110,10 @@ export function mount(root, ctx) {
     losses.push(r.loss);
     ahead = r.W;
   }
-  function reset() {
+  /** Start again from an empty table, with `n` names. A finished run is kept first, with the count it read. */
+  function reset(n = count) {
     if (losses && stepsDone() === STEPS) before = { losses, count };
+    count = n;
     pairs = model.pairs(NAMES.slice(0, count), chars);
     W = chars.map(() => chars.map(() => 0));
     losses = [];
@@ -265,7 +267,7 @@ export function mount(root, ctx) {
     const list = h('p', { class: 'lab-caption' });
     const listTitle = h('summary');
     const fillList = () => { listTitle.textContent = `Model ने जो ${count} नाम पढ़े, उन्हें देखिए`; list.textContent = NAMES.slice(0, count).map((name) => show({ name })).join(', '); };
-    const howMany = ctx.slider({ id: 'lfm-count', label: 'Model कितने नाम पढ़े:', min: 10, max: NAMES.length, step: 10, value: count, oninput: (v) => { loop.stop(); count = v; reset(); fillList(); paint(); } });
+    const howMany = ctx.slider({ id: 'lfm-count', label: 'Model कितने नाम पढ़े:', min: 10, max: NAMES.length, step: 10, value: count, oninput: (v) => { loop.stop(); reset(v); fillList(); paint(); } });
     fillList();
     root.append(ctx.controls(howMany.el), h('details', null, listTitle, list), ctx.tryThis([
       'Train करने से पहले “नए नाम बनाइए” तीन-चार बार दबाइए। क्या एक भी नाम पढ़ने लायक बनता है?',

@@ -101,6 +101,58 @@ for (const [id, check] of Object.entries(CHECKS)) {
   });
 }
 
+/**
+ * Mounts a lab on a stand-in for the kit, without a browser: elements only hold what they were given and nothing is
+ * drawn. Returns the buttons and sliders by id, `finish()` (runs the animation to its end) and `text(part)` (what the
+ * visible element holding `part` says).
+ */
+function mountPlain(mount) {
+  const all = [], byId = {}, loops = [];
+  const el = (attrs = {}) => {
+    const e = { hidden: false, textContent: '', ...attrs, dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {} };
+    all.push(e);
+    return e;
+  };
+  const control = (id, api) => (byId[id] = api);
+  mount(el(), {
+    h: (tag, attrs) => el({ ...attrs, textContent: attrs?.text ?? '' }),
+    clear: (e) => e,
+    hero: false, reduced: false,
+    caption: (text) => el({ textContent: text }),
+    button: (text, onclick, { id }) => control(id, el({ textContent: text, click: onclick })),
+    slider: ({ id, oninput }) => control(id, { el: el(), move: oninput }),
+    readout: () => ({ el: el(), set() {} }),
+    canvas: () => ({ el: el(), canvas: el(), redraw() {}, size: () => [600, 240], toLocal: () => [0, 0] }),
+    controls: () => el(), readouts: () => el(), tryThis: () => el(),
+    loop(fn) { const l = { running: false, start() { l.running = true; }, stop() { l.running = false; }, fn }; loops.push(l); return l; },
+    rng: () => Math.random,
+  });
+  return {
+    ...byId,
+    finish() { for (const l of loops) for (let i = 0; l.running; i++) { assert.ok(i < 5000, 'the animation ends'); l.fn(50); } },
+    text: (part) => all.find((e) => !e.hidden && e.textContent.includes(part))?.textContent,
+  };
+}
+
+test('lab-first-model: the grey line tells how many names its own run read', async () => {
+  const { mount } = await import(new URL('lab-first-model.js', LABS));
+  const train = (lab) => { lab['lfm-train'].click(); lab.finish(); };
+  // The slider jumps (a click or Home), or passes every value on the way (a drag).
+  for (const way of [[10], [190, 100, 10]]) {
+    const lab = mountPlain(mount);
+    train(lab);
+    for (const v of way) lab['lfm-count'].move(v);
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+    train(lab); // 10 names
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+    lab['lfm-count'].move(200);
+    assert.match(lab.text('पिछली training'), / 10 नामों पर.* loss 1\.15 /);
+    train(lab); // 200 names, then once more from the start with the same names
+    lab['lfm-train'].click();
+    assert.match(lab.text('पिछली training'), /200 नामों पर.* loss 1\.97 /);
+  }
+});
+
 test('every lab file has a check here', () => {
   assert.deepEqual(built.filter((id) => !CHECKS[id]), []);
 });
