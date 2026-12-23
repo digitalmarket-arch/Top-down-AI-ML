@@ -15,6 +15,26 @@ const js = (body) => ({ status: 200, contentType: 'text/javascript', body });
 const visible = (page, sel) => page.locator(`${sel}:visible`);
 const hindiDate = (day) => new Intl.DateTimeFormat('hi-IN-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(day));
 
+/** Contrast of the example text in an empty search box against the box, in the light and the dark theme. */
+async function placeholderContrast(page, sel) {
+  const out = {};
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    out[colorScheme] = await page.locator(sel).evaluate((el) => {
+      const rgb = (css) => css.match(/[\d.]+/g).map(Number);
+      const lum = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const hint = getComputedStyle(el, '::placeholder');
+      const back = rgb(getComputedStyle(el).backgroundColor);
+      if (back.length === 4 || rgb(hint.color).length === 4 || hint.opacity !== '1') return 0; // see-through: not measured here
+      const [a, b] = [lum(rgb(hint.color)), lum(back)].sort((x, y) => y - x);
+      return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+    });
+  }
+  await page.emulateMedia({ colorScheme: null });
+  return out;
+}
+const readable = (c) => c.light >= 4.5 && c.dark >= 4.5;
+
 const library = {
   name: 'library',
   async run(page, t) {
@@ -28,6 +48,27 @@ const library = {
     t.ok((await page.locator('#rs-n').innerText()).includes(String(list.length)), 'the count names the total');
     t.eq(list.filter((r) => 'urlConcern' in r || 'note' in r).map((r) => r.id), [], 'no note for authors is in resources.json');
 
+    let hint = await placeholderContrast(page, '#rs-q');
+    t.ok(readable(hint), `the example text in the search box has a contrast of 4.5 in both themes, measured ${JSON.stringify(hint)}`);
+
+    // Closed, an entry says what it is, and its link; the rest is one press away.
+    const flat = (x) => x.replace(/\s+/g, ' ').trim();
+    const closed = new Map(await page.$$eval('.res', (els) => els.map((el) => [el.dataset.id, el.innerText.replace(/\s+/g, ' ')])));
+    t.eq(list.filter((r) => ![r.title, r.by, r.what, r.search].every((x) => closed.get(r.id).includes(flat(x)))).map((r) => r.id), [], 'a closed entry shows its title, author, description and search phrase');
+    t.eq(list.filter((r) => [r.use, r.caveat].some((x) => x && closed.get(r.id).includes(flat(x))) || closed.get(r.id).includes('Modules:')).map((r) => r.id), [], 'a closed entry keeps how to use it, the caveat and the modules folded away');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const heights = (await page.$$eval('.res', (els) => els.map((el) => el.offsetHeight))).sort((a, b) => a - b);
+    const median = heights[heights.length >> 1];
+    t.ok(median <= 844 * 0.6, `on a phone the usual entry takes at most 60% of the screen, median height ${median}`);
+    await t.shot('library-resources-phone');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const one = page.locator('.res').first();
+    await one.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    t.ok(await one.getByText('कैसे इस्तेमाल करें').isVisible(), 'the keyboard opens the rest of an entry');
+    t.eq(await page.locator('.res details[open]').count(), 1, 'and only of that entry');
+    await page.$$eval('.res details', (els) => { for (const el of els) el.open = true; });
+
     const shown = await page.$$eval('.res', (els) => els.map((el) => ({ id: el.dataset.id, text: el.innerText.replace(/\s+/g, ' '), links: [...el.querySelectorAll('a[target="_blank"]')].map((a) => a.getAttribute('href')), copies: [...el.querySelectorAll('button')].filter((b) => b.textContent === 'Copy').length })));
     const byId = new Map(shown.map((s) => [s.id, s]));
     const wrong = { link: [], search: [], state: [], text: [] };
@@ -38,9 +79,9 @@ const library = {
       if (!r.search || s.copies !== 1 || !s.text.includes(`${lead} ${r.search}`.replace(/\s+/g, ' '))) wrong.search.push(r.id);
       const state = r.checked ? `Link का पता जाँचा गया: ${hindiDate(r.checked)}` : r.seen ? 'Search में दिखा था; link का पता अभी जाँचा नहीं गया' : 'Link अभी जाँचा नहीं गया';
       if (!s.text.includes(state)) wrong.state.push(r.id);
-      if (![r.title, r.by, r.what, r.use, r.caveat].every((x) => s.text.includes(x.replace(/\s+/g, ' ').trim()))) wrong.text.push(r.id);
+      if (![r.title, r.by, r.what, r.use, r.caveat, r.cost === 'free' ? '' : r.costNote].every((x) => s.text.includes(flat(x))) || !s.text.includes(`Modules: ${r.mods.join(', ')}`)) wrong.text.push(r.id);
     }
-    t.eq(wrong, { link: [], search: [], state: [], text: [] }, 'each entry shows its texts, its link or none, its search phrase with Copy, and what is known about the link');
+    t.eq(wrong, { link: [], search: [], state: [], text: [] }, 'each opened entry shows all its texts, its link or none, its search phrase with Copy, and what is known about the link');
     t.ok(list.some((r) => !r.url) && list.some((r) => r.checked) && list.some((r) => r.seen && !r.checked) && list.some((r) => !r.seen && !r.checked), 'the file has an example of each case');
     await t.shot('library-resources');
 
@@ -90,6 +131,8 @@ const library = {
     // ---- glossary ----
     await t.go('#glossary');
     t.eq(await visible(page, '.gloss li').count(), index.glossary.length, 'every term is listed');
+    hint = await placeholderContrast(page, '#gl-q');
+    t.ok(readable(hint), `the example text in the glossary's search box, measured ${JSON.stringify(hint)}`);
     await page.fill('#gl-q', 'gradient');
     const hits = await visible(page, '.gloss li').allInnerTexts();
     t.ok(hits.length > 0 && hits.every((x) => /gradient/i.test(x)), 'the text filter leaves only entries with the word');

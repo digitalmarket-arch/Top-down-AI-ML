@@ -417,7 +417,7 @@ Components (child classes and state attributes the CSS styles):
   (styled as a full-width button; `.l` letter); `.why[data-ok="1"|"0"]` (`.verdict`); `.ans-row` (`input`); `.rubric` (`li`, `.check`); `.score` (`b`); `.attempts`.
 - Revision: `.queues` (`> div`, `h3`, `.big`, `p`); `.flash` (`.prog`, `.card`, `.from`, `.front`, `.back`); `.rate` (four `button`s with `small`; `button[data-g="1"]` red border, `[data-g="3"]`
   teal border); `.cardlist` (`li`, `.b`); `.duelist` (`li`).
-- Lists: `.filters` (`.field`, `.field.grow`); `.res` (`h3`, `.by`, `.tags`, `p`, `p.cav`, `.act`); `.tier[data-t="S"]`; `.gloss` (`li`, `b`, `.hi`, `p`, `.where`); `.alpha` (`a`); `.gloss-letter`;
+- Lists: `.filters` (`.field`, `.field.grow`); `.res` (`h3`, `.by`, `.tags`, `p`, `p.cav`, `details` > `summary`, `.act`, `.src`); `.tier[data-t="S"]`; `.gloss` (`li`, `b`, `.hi`, `p`, `.where`); `.alpha` (`a`); `.gloss-letter`;
   `.labgrid` (`a`, `b`, `p`); `.entries` (`li`, `.when`, `.txt`, `.err` with `dt`, `dd`); `.article` (`.md`); `.sources`; `.hits` (`li`, `.k`, `a`, `p`).
 - Dialogs: `.scrim` (fixed overlay, centres its child); `.dialog` (`h2`); `.sheet` (`.nav a`).
 - Tutor: `.tutor`; `.prompts` (`li`: text + action); `.chat`; `.msg.me`, `.msg.ai`; `.contract`.

@@ -500,12 +500,14 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 
 - `resources(el)`: awaits `loadResources()`. Filters (`.filters`): text `#rs-q`, category (11), language, cost,
   tier, and "सिर्फ़ मेरे अभी के module के"। State in the `ui` key `resf`. Each `.res`: title, author, chips
-  (language, cost, tier, hours), `what`, `use`, `caveat`, the modules that use it, and the link. With an empty
-  `url`: the `search` phrase with a Copy button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link का
-  पता जाँचा गया: <date>"; otherwise with `seen`: "Search में दिखा था; link का पता अभी जाँचा नहीं गया"; otherwise
-  "Link अभी जाँचा नहीं गया"। `docs/resources.md` uses the same three steps. Every resource with a link also shows,
-  small, "न खुले तो यह खोजिए:" with its `search` phrase and a Copy button. Entries with `draft: true` say that the
-  description is still in English. The count of shown and total entries is always visible.
+  (language, cost, tier, hours), `what`, and the link. `use`, `caveat`, `costNote` (when not free) and the modules
+  that use it are in a native `<details>` per entry, "और पढ़िए", closed at first: with every text open one entry
+  fills a phone screen and the list cannot be scanned. With an empty `url`: the `search` phrase with a Copy
+  button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link का पता जाँचा गया: <date>"; otherwise with `seen`:
+  "Search में दिखा था; link का पता अभी जाँचा नहीं गया"; otherwise "Link अभी जाँचा नहीं गया"। `docs/resources.md` uses the same
+  three steps. Every resource with a link also shows, small, "न खुले तो यह खोजिए:" with its `search` phrase and a
+  Copy button. Entries with `draft: true` say that the description is still in English. The count of shown and
+  total entries is always visible.
 - `glossary(el)`: text filter `#gl-q` over term, Hindi gloss and one-line meaning; grouped by first letter; the
   letter bar scrolls with `scrollIntoView` (a hash would be a route). An entry links to `#m-<m>-concepts`;
   entries of unwritten modules show the term, the module and "अभी लिखा नहीं गया"।
