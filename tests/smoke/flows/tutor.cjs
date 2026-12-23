@@ -275,7 +275,8 @@ rejected('cut-off', fails({ code: 'boom', text: 'नम' }), async (page, t) => 
   },
 }, {
   name: 'tutor-double-click',
-  claude: host(STREAM),
+  // An answer that never begins: with STREAM a slow machine could write the first text before the click on Stop.
+  claude: host("return new Promise((yes, no) => opts.signal.addEventListener('abort', () => no({ code: 'cancelled', message: 'x' })));"),
   async run(page, t) {
     await t.go(TAB);
     await page.fill('#tu-input', Q);
