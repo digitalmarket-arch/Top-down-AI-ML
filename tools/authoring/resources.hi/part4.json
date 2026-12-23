@@ -608,7 +608,7 @@
   "level": "intermediate",
   "what": "PyTorch का official documentation: एक ऐसा reference जिसमें PyTorch के हर function और हर module का ब्योरा मिलता है।",
   "use": "Phase 3 से आगे इसे look-up reference की तरह रखिए: जब किसी function या module पर शक हो, उसका page खोलकर देखिए।",
-  "caveat": "",
+  "caveat": "यह link PyTorch 2.16 के docs का है (दिसंबर 2026 तक)। आपके पास इससे नया version हो, तो page पर अपना version चुनकर पढ़िए।",
   "urlConcern": ""
  },
  {

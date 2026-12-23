@@ -43,9 +43,8 @@
 - कैसे इस्तेमाल करें: Course के शुरुआती दौर में इससे एक ऐसा project बन सकता है जो हौसला बढ़ाए: आपके अपने documents पर चलने वाला RAG chatbot। बाद में LLM apps वाले पड़ाव पर इस playlist पर दोबारा लौटिए। इसके लिए सिर्फ़ बुनियादी Python चाहिए; ML की theory ज़रूरी नहीं।
 - ध्यान रखें: Playlist LangChain v0.3 के दौर के APIs पर बनी है; मानकर चलिए कि आज के releases पर कुछ code टूटेगा। गिनती में फ़र्क़ है: 18 numbered lessons बनाम एक tracker के 21 videos। शुरू होने की तारीख़ unconfirmed है।
 
-**PyTorch playlist (PyTorch for Beginners)**, CampusX (Nitish Singh)
-- भाषा: Hinglish। खर्च: Free। दर्जा: A। Modules: p3m4। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: CampusX PyTorch playlist Nitish Singh
+**[PyTorch playlist (PyTorch for Beginners)](https://www.youtube.com/playlist?list=PLKnIA16_Rmvboy8bmDCjwNHgTaYH2puK7)**, CampusX (Nitish Singh)
+- भाषा: Hinglish। खर्च: Free। दर्जा: A। Modules: p3m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hinglish में PyTorch की शुरुआत कराने वाली playlist। शुरुआत tensors और autograd से होती है; फिर training pipeline, nn module, Dataset और DataLoader आते हैं, उसके बाद ANN बनाना, GPU पर training और Optuna से tuning, और आख़िर में CNN, transfer learning, RNN और LSTM।
 - कैसे इस्तेमाल करें: PyTorch में दाख़िल होने का Hinglish रास्ता यही है। 'training pipeline' और 'Building an ANN' वाले videos को अपने पहले deep learning project की तरह कीजिए, फिर tensors और autograd वाले videos पर लौटिए, ताकि समझ आए कि जो code चला, वह अंदर से क्या कर रहा था।
 - ध्यान रखें: Videos की गिनती (लगभग 15 topics दिखे) और recording का साल (अंदाज़न 2025) unconfirmed हैं। कुल समय भी unconfirmed है; मोटा अंदाज़ा 15-20 घंटे का है। Attention या transformer का implementation इसमें नहीं है।
@@ -195,17 +194,17 @@
 ## Machine learning और deep learning की रीढ़ (39)
 
 **[A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m5, p3m8, p4m3, p4m10, p6m7, p7m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m5, p3m8, p4m3, p4m10, p6m7, p7m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy का लेख: training को debug करने का एक अनुशासित तरीका। इसके कदम हैं: data को जाँचना, एक batch पर overfit करना, regularise करना, फिर tune करना।
 - कैसे इस्तेमाल करें: Phase 3 के training module में पढ़िए, और उसके बाद हर नए project से पहले इसे दोबारा पढ़िए। लेख English में है; पढ़ने में लगभग आधा घंटा लगता है।
 
 **[Backpropagation calculus (chapter 4)](https://www.youtube.com/watch?v=tIeHLnjs5U8)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Chain rule को एक neural network पर लागू करके दिखाया गया है, formulas के साथ। Video लगभग 12 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 3 के backprop module में, काग़ज़ पर की जाने वाली derivation के साथ-साथ देखिए: video रोकिए और हर step खुद लिखकर मिलाइए।
 
 **[Backpropagation, intuitively (chapter 3)](https://www.youtube.com/watch?v=Ilg3gGewQ5U)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Backpropagation असल में क्या कर रहा है, यह बिना formulas के, intuition के स्तर पर समझाया गया है। Video लगभग 15 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 3 के backprop module में, हाथ से derivation करने से पहले देखिए, ताकि formulas से पहले पूरी तस्वीर दिमाग़ में हो।
 
@@ -236,7 +235,7 @@
 - ध्यान रखें: सिर्फ़ intuition देता है; code या exercises नहीं हैं। 2026 का कोई नया numbered chapter नहीं मिला। Hindi audio track या subtitles हैं या नहीं, इसकी जाँच नहीं हुई।
 
 **[Neural Networks: Zero to Hero](https://karpathy.ai/zero-to-hero.html)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m3, p4m1, p4m8। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m3, p4m1, p4m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की English video series, जिसमें neural networks को बिल्कुल शुरू से, खुद code लिखकर बनाया जाता है। इसमें backpropagation (micrograd), एक-एक अक्षर पर चलने वाले language models (makemore), MLPs, batch norm, GPT को scratch से बनाना और tokenizer आते हैं; इसके आगे की कड़ी 'Let's reproduce GPT-2 (124M)' है।
 - कैसे इस्तेमाल करें: यही वह हिस्सा है जहाँ आप अपना model खुद बनाते हैं और हर line समझते हैं; fast.ai Part 1 और Python के बाद शुरू कीजिए। सारा code खुद दोबारा type कीजिए, फिर अपने text पर एक GPT train कीजिए (जैसे Devanagari में Sanskrit)। Video 19 घंटे से कुछ ज़्यादा का है; ठीक से करने में 80-120 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है। Videos की मौजूदा सूची confirm नहीं हो सकी।
@@ -264,8 +263,8 @@
 - कैसे इस्तेमाल करें: यह आपकी पढ़ाई की top-down रीढ़ है। Lessons 1-2 को अपने पहले असली project की तरह कीजिए (अपना classifier बनाइए और उसे deploy कीजिए); Lessons 3-8 तब कीजिए जब बुनियादी Python आ जाए। Video लगभग 14 घंटे का है; exercises के साथ 60-100 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: Recording 2022 की है और दोबारा नहीं बनी। Course मानकर चलता है कि थोड़ी coding पहले से आती है। Lesson 1 में ddgs वाला सुधार और कभी-कभी numpy का 2 से नीचे का version लगाना पड़ता है। यह fastai का wrapper सिखाता है, इसलिए सीधा PyTorch बाद में आता है। LLM के दौर की सामग्री कम है। fastbook का free online text confirm नहीं हो सका।
 
-**[PyTorch Tutorials: Learn the Basics](https://pytorch.org/tutorials/beginner/basics/intro.html)**, PyTorch
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m4, p3m5, p3m6, p3m7, p6m4। Link अभी जाँचा नहीं गया।
+**[PyTorch Tutorials: Learn the Basics](https://docs.pytorch.org/tutorials/beginner/basics/intro.html)**, PyTorch
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m4, p3m5, p3m6, p3m7, p6m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: PyTorch का official शुरुआती tutorial, जो बुनियादी चीज़ें सिखाता है: tensors, datasets और dataloaders, model बनाना, autograd (gradients का अपने-आप निकलना), optimisation loop, और बने हुए model को save करना।
 - कैसे इस्तेमाल करें: Phase 3 के PyTorch foundations module में इस्तेमाल होता है। यह official है और हमेशा current रहता है। पूरा करने में लगभग 6-8 घंटे लगते हैं; हर हिस्से का code खुद चलाइए।
 
@@ -275,16 +274,15 @@
 - कैसे इस्तेमाल करें: Phase 2 में यह आपका reference है: जो भी algorithm या metric इस्तेमाल करें, उसका हिस्सा यहाँ खोलकर पढ़िए।
 
 **[The spelled-out intro to neural networks and backpropagation: building micrograd](https://www.youtube.com/watch?v=VMj-3S1tku0)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2, p3m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m2, p3m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy scratch से एक scalar autograd engine (ऐसा code जो gradients खुद निकालता है) और एक छोटा MLP बनाते हैं। Code के ज़रिए backpropagation की यह सबसे साफ़ व्याख्या है। Video 2.5 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 3 के backprop/micrograd module में इस्तेमाल होता है। पहले video के साथ-साथ खुद code लिखिए (code-along), फिर खाली page से शुरू करके सब कुछ खुद दोबारा बनाइए। Video English में है; रोक-रोककर देखिए। कुल काम के लिए लगभग 8-10 घंटे रखिए।
 
-**Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)**, Samson Zhang
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m1। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: Samson Zhang Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)
+**[Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)](https://www.youtube.com/watch?v=w8yWXqWQYmU)**, Samson Zhang
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।
 - कैसे इस्तेमाल करें: NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।
-- ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
+- ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। Link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
 
 **[fastai documentation](https://docs.fast.ai/)**, fast.ai
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -329,7 +327,7 @@
 - ध्यान रखें: पढ़ाई नीचे से ऊपर (bottom-up) है, इसलिए शुरुआत के तौर पर यह project-first तरीके से टकराता है। लगभग 94 घंटे लंबा है। Free audit अगस्त 2025 में हटा दिया गया। इसमें कौन-सी libraries इस्तेमाल होती हैं, यह confirm नहीं हो सका।
 
 **[micrograd](https://github.com/karpathy/micrograd)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Andrej Karpathy की micrograd repository। यह एक बहुत छोटा autograd engine है, जो लगभग 150 lines में पूरा हो जाता है।
 - कैसे इस्तेमाल करें: Phase 3 के micrograd module में, अपना engine खुद दोबारा बना लेने के बाद ही इसे खोलिए और अपने code से मिलाइए।
 
@@ -344,10 +342,11 @@
 - क्या है: fast.ai के course का छठा lesson, लगभग 1.7 घंटे का video। इसमें decision trees और random forests बिल्कुल बुनियाद से समझाए गए हैं; साथ में feature importance और bagging भी आते हैं, और gradient boosting का मोटा-मोटा परिचय मिलता है।
 - कैसे इस्तेमाल करें: Phase 2 के trees वाले module में इसे छोटे हिस्सों में रोक-रोककर देखिए (video English में है) और जो दिखाया जाए उसे खुद करके देखिए। Video देखने और खुद काम करने में कुल लगभग 6 घंटे रखिए।
 
-**[PyTorch documentation](https://pytorch.org/docs/stable/index.html)**, PyTorch
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m4, p3m8, p4m1, p6m1, p6m2, p7m4। Link अभी जाँचा नहीं गया।
+**[PyTorch documentation](https://docs.pytorch.org/docs/2.16/index.html)**, PyTorch
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m4, p3m8, p4m1, p6m1, p6m2, p7m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: PyTorch का official documentation: एक ऐसा reference जिसमें PyTorch के हर function और हर module का ब्योरा मिलता है।
 - कैसे इस्तेमाल करें: Phase 3 से आगे इसे look-up reference की तरह रखिए: जब किसी function या module पर शक हो, उसका page खोलकर देखिए।
+- ध्यान रखें: यह link PyTorch 2.16 के docs का है (दिसंबर 2026 तक)। आपके पास इससे नया version हो, तो page पर अपना version चुनकर पढ़िए।
 
 **[StatQuest (videos) + The StatQuest Illustrated Guide to Neural Networks and AI](https://statquest.org)**, Josh Starmer
 - भाषा: English। खर्च: कुछ हिस्सा paid (Videos free हैं। इसी नाम वाली किताब का PDF Gumroad पर USD 25 में है, यानी मोटे तौर पर ₹2,100-2,250 (अंदाज़न, दिसंबर 2026 तक)।)। दर्जा: A। Modules: p2m3, p2m4, p2m5, p2m7, p2m8, p3m1, p3m2, p3m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -373,11 +372,11 @@
 - कैसे इस्तेमाल करें: पहले project के ठीक बाद इसे concepts के साथी की तरह पढ़िए, StatQuest के मुफ़्त videos के साथ-साथ (पढ़ने में लगभग 15-20 घंटे)। अपने पहले Anki cards इसी से बनाइए।
 - ध्यान रखें: Stock seller के हिसाब से बदलता रहता है (एक listing unavailable थी)। इसका कोई मुफ़्त क़ानूनी online version नहीं है; वही विषय YouTube videos में मुफ़्त मिलते हैं। Neural networks पर एक अलग guide भी है, जिसका भारत का दाम जाँचा नहीं गया।
 
-**[Understanding Deep Learning](https://github.com/udlbook/udlbook)**, Simon J.D. Prince (MIT Press)
-- भाषा: English। खर्च: Free (PDF और Python notebooks free हैं। छपी हुई किताब paid है; India में उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p3m5, p4m3, p6m1, p6m4, p6m5, p7m7। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+**[Understanding Deep Learning](https://udlbook.github.io/udlbook/)**, Simon J.D. Prince (MIT Press)
+- भाषा: English। खर्च: Free (PDF और Python notebooks free हैं। छपी हुई किताब paid है; India में उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p3m5, p4m3, p6m1, p6m4, p6m5, p7m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Modern deep learning की theory समझाने वाली textbook, जिसके चित्र इसकी बड़ी ताक़त हैं। इसमें loss functions, optimisation, CNNs, transformers और diffusion जैसे विषय हैं, और साथ में Python notebooks मिलती हैं। किताब MIT Press की है और इसका PDF खुले licence के साथ मिलता है।
 - कैसे इस्तेमाल करें: Advanced चरण में इसे theory की reference की तरह रखिए। जब भी आप कोई चीज़ scratch से बना लें, उसके बाद उसी विषय का chapter पढ़िए, ताकि maths पक्का हो जाए। पूरी किताब 80 घंटे से ज़्यादा की है, इसलिए चुनकर पढ़िए।
-- ध्यान रखें: Maths भारी है। जब तक आप खुद models न बना लें और calculus व linear algebra न दोहरा लें, यह किताब ठीक नहीं बैठेगी। किताब दिसंबर 2023 में छपी; PDF उसके बाद update हुआ है, पर ताज़ा तारीख़ unconfirmed है।
+- ध्यान रखें: Maths भारी है। जब तक आप खुद models न बना लें और calculus व linear algebra न दोहरा लें, यह किताब ठीक नहीं बैठेगी। किताब दिसंबर 2023 में छपी; PDF उसके बाद भी update होता रहा है: किताब की site पर 9 फ़रवरी 2026 वाला version है (दिसंबर 2026 तक)।
 
 **[Deep Learning with Python, Third Edition](https://www.manning.com/books/deep-learning-with-python-third-edition)**, Francois Chollet, Matthew Watson (Manning)
 - भाषा: English। खर्च: Paid (Paid है; India में क़ीमत unconfirmed है। Free online edition का कोई प्रमाण नहीं मिला (दिसंबर 2026 तक)।)। दर्जा: B। Modules: वैकल्पिक। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
@@ -471,7 +470,7 @@
 - ध्यान रखें: Linear algebra या KL divergence पर कोई ख़ास video खोज में confirm नहीं हुआ; channel की Probability और Mathematics वाली playlists में खुद ढूँढिए। यह कोई बँधा हुआ course नहीं है।
 
 **[The Matrix Calculus You Need For Deep Learning](https://explained.ai/matrix-calculus/)**, Terence Parr and Jeremy Howard
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m2, p7m1। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m2, p7m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Terence Parr और Jeremy Howard का 2018 का लेख, जो deep learning में लगने वाला matrix calculus सिखाता है। इसमें scalar derivative के rules, gradients, Jacobians, element-wise operations और vector chain rule आते हैं, और यह भी कि एक neuron की activation का और loss का gradient कैसे निकलता है। यह सिर्फ़ Calculus 1 आना मानकर चलता है।
 - कैसे इस्तेमाल करें: micrograd (scalar backprop) के बाद और MLP का vectorised backprop लिखने से पहले पढ़िए: यह scalar chain rule से matrix रूप तक का पुल है। बाद के advanced चरण में इस पर लौटिए। 6-10 घंटे मानिए।
 - ध्यान रखें: जो mathematician नहीं है, उसके लिए यह घना पाठ है; कई बैठकों में, काग़ज़-क़लम लेकर हल करते हुए पढ़ना होगा। लेखक खुद कहते हैं कि practical deep learning शुरू करने से पहले इसकी ज़रूरत नहीं।
@@ -612,7 +611,7 @@
 - कैसे इस्तेमाल करें: Phase 4 के embeddings module में इस्तेमाल होता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 5-7 घंटे रखिए।
 
 **[Building makemore Part 3: Activations & Gradients, BatchNorm](https://www.youtube.com/watch?v=P6sfmUTpUmc)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m5, p4m3। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m5, p4m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: यह video गहरे networks की training को अंदर से जाँचना सिखाता है: weights की शुरुआती values (initialisation), activations और gradients के statistics, batch normalisation, और गहरे networks की सेहत दिखाने वाले diagnostic plots। Video 2 घंटे का है।
 - कैसे इस्तेमाल करें: दो जगह काम आता है: Phase 3 के training-dynamics module में और Phase 4 के deep-network module में। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 6-8 घंटे रखिए।
 
@@ -632,7 +631,7 @@
 - कैसे इस्तेमाल करें: Phase 4 के scaling module में इस्तेमाल होता है। Video English में है; इसे ध्यान से, छोटे हिस्सों में, पढ़ाई की तरह देखिए और free GPU पर इसका छोटा किया हुआ version चलाइए। कुल काम के लिए लगभग 14-18 घंटे रखिए।
 
 **[The spelled-out intro to language modeling: building makemore](https://www.youtube.com/watch?v=PaCmpygFfXo)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m4, p4m1। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m4, p4m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Character-level bigram language model, यानी ऐसा model जो एक अक्षर देखकर अगले अक्षर का अंदाज़ा लगाता है, दो तरीकों से बनता है: पहले गिनती से, फिर gradient descent से। साथ में negative log-likelihood और sampling आते हैं। Video 2 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 का पहला module इसी video पर टिका है; course में यही काम भारतीय नामों पर किया जाता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 6-8 घंटे रखिए।
 
@@ -703,10 +702,10 @@
 - ध्यान रखें: Framework वाली units जल्दी पुरानी पड़ती हैं; हर unit को उस library के ताज़ा docs से मिलाकर देखिए। 2026 में content के किसी तारीख़ वाले update की सूचना नहीं मिली।
 
 **[Hugging Face LLM Course (formerly NLP Course)](https://huggingface.co/learn/llm-course/chapter1/1)**, Hugging Face
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p4m9, p5m2, p5m5। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p4m9, p5m2, p5m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hugging Face का official course, जिसे पहले NLP Course कहा जाता था; 2025 में इसका नाम बदला और इसे बढ़ाया गया (chapters 11-12)। इसमें आप Transformers library, tokenizers और datasets के साथ काम करना, और models को fine-tune करना सीखते हैं। नए chapters LLMs की fine-tuning (chat templates, LoRA, evaluation) और reasoning models पर हैं।
 - कैसे इस्तेमाल करें: अपना GPT scratch से बना लेने के बाद, applied-LLM वाले चरण में लीजिए। Colab या Kaggle पर एक open model को अपने data पर fine-tune कीजिए और उसे publish कीजिए। अनुमान से 30-50 घंटे लगेंगे।
-- ध्यान रखें: Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है।
+- ध्यान रखें: Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है। Chapter 1 का कुछ code पुराने version का है: Transformers v5 से summarization, translation और question-answering वाले pipelines हटा दिए गए हैं, इसलिए ये examples error देते हैं। इन्हें चलाना हो तो पुराना version लगाइए: pip install "transformers<5" (दिसंबर 2026 तक)।
 
 **[Intro to Large Language Models (1 hour talk)](https://www.youtube.com/watch?v=zjkBMFhNj_g)**, Andrej Karpathy
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1, p4m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -832,12 +831,12 @@
 ## Vision और image generation (11)
 
 **[But what is a convolution?](https://www.youtube.com/watch?v=KuXjwB4LzSA)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m6। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Convolution को एक खिसकते हुए weighted sum (तौलकर किया गया जोड़) की तरह समझाया गया है, image kernels के उदाहरणों के साथ। Video लगभग 24 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 3 के CNN module में देखिए, ताकि convolution का मतलब तस्वीर पर खिसकते kernel के रूप में साफ़ हो।
 
 **[CNN Explainer](https://poloclub.github.io/cnn-explainer/)**, Georgia Tech Polo Club of Data Science
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m6। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक छोटे CNN की interactive सैर, जिसमें convolution, ReLU, pooling और softmax एक-एक करके दिखते हैं।
 - कैसे इस्तेमाल करें: Phase 3 के CNN module में लगभग 1 घंटा इसके साथ बिताइए: हर कदम (convolution, ReLU, pooling, softmax) पर रुकिए और अपने शब्दों में लिखिए कि वह कदम क्या करता है।
 
@@ -865,7 +864,7 @@
 - ध्यान रखें: Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।
 
 **[PyTorch Image Models (timm)](https://github.com/huggingface/pytorch-image-models)**, Ross Wightman / Hugging Face
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m7, p6m1, p6m7। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m7, p6m1, p6m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Ross Wightman और Hugging Face की code repository, जिसका छोटा नाम timm है। इसमें vision के pretrained backbones मिलते हैं, यानी तस्वीरों पर पहले से train किए हुए models।
 - कैसे इस्तेमाल करें: Phase 3 में transfer learning करते समय और Phase 6 के backbones वाले काम में इसे इस्तेमाल कीजिए: जो pretrained backbone चाहिए, उसे यहीं से लीजिए।
 
@@ -886,10 +885,10 @@
 - कैसे इस्तेमाल करें: Phase 6 के detection module में इससे अपना एक छोटा custom dataset label कीजिए।
 
 **[Stanford CS231n: Deep Learning for Computer Vision (Spring 2025)](https://cs231n.stanford.edu/2025/index.html)**, Fei-Fei Li, Ehsan Adeli and others / Stanford
-- भाषा: English। खर्च: Free। दर्जा: B। Modules: p3m6, p6m1, p6m2, p6m3, p6m4। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free (Slides course की site पर free हैं। 2025 की recordings, course page के मुताबिक़, Canvas पर हैं, जो सिर्फ़ Stanford के enrolled students के लिए है (दिसंबर 2026 तक)।)। दर्जा: B। Modules: p3m6, p6m1, p6m2, p6m3, p6m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Stanford का computer vision course (Spring 2025), जिसमें कुल 18 lectures हैं। इनमें ये विषय आते हैं: image classification, CNNs, training, detection, transformers, diffusion और vision-language models। Video लगभग 25 घंटे का है; assignments भी करें तो समय इससे कहीं ज़्यादा लगता है।
 - कैसे इस्तेमाल करें: Advanced vision track में लीजिए। या सिर्फ़ चुने हुए lectures देखिए, ताकि CNNs और diffusion दूसरी बार, ज़्यादा कड़ाई से समझ में आएँ।
-- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। Lectures के 2025 के आख़िर में public होने की ख़बर है, और public YouTube playlist की बात blogs से पता चली है; Stanford के किसी official page से इसकी पुष्टि नहीं हो सकी।
+- ध्यान रखें: University स्तर का maths और Python आना मानकर चलता है। YouTube पर 2025 के lectures की playlist search में दिखती है, पर वह Stanford के अपने channel की है या नहीं, यह confirm नहीं हो सका। यह link 2025 वाले course का है; उसी site पर Spring 2026 का नया schedule और slides भी हैं (दिसंबर 2026 तक)।
 
 ## Research की गहराई (15)
 
@@ -898,9 +897,8 @@
 - क्या है: Vaswani और उनके साथियों का 2017 का research paper; यही transformer का मूल paper है।
 - कैसे इस्तेमाल करें: Phase 4 में इसे सिर्फ़ सरसरी नज़र से देखिए (skim)। Phase 7 में इसे three-pass तरीके से, यानी तीन बार में, पूरा पढ़िए; paper English में है।
 
-**How to Read a Paper**, S. Keshav
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m8, p4m2, p7m1, p7m2, p7m8। Link अभी जाँचा नहीं गया।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: S. Keshav How to Read a Paper
+**[How to Read a Paper](https://dl.acm.org/doi/10.1145/1273445.1273458)**, S. Keshav
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p3m8, p4m2, p7m1, p7m2, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: S. Keshav का paper, जो research papers पढ़ने का three-pass तरीका सिखाता है, यानी एक ही paper को तीन बार में पढ़ना। पढ़ने में लगभग 18 मिनट (0.3 घंटे) लगते हैं।
 - कैसे इस्तेमाल करें: Phase 3 के checkpoint में, अपना पहला paper पढ़ने से पहले इसे पढ़िए और उसी तरीके से वह paper पढ़िए। Phase 7 में यही तरीका फिर काम आता है।
 
@@ -927,7 +925,7 @@
 - ध्यान रखें: पक्का PyTorch और undergraduate स्तर का maths चाहिए। खोज में सिर्फ़ पुराने repo mirrors (ARENA_3.0) दिखे; मौजूदा repo ARENA की official site से ढूँढिए। ARENA की सामग्री और Neel Nanda की guide अलग-अलग जगह हैं; यहाँ link एक ही का है, दूसरे को नाम से खोजिए।
 
 **[Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385)**, He et al. (2015)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m7, p3m8। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m7, p3m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: He और उनके साथियों का 2015 में आया research paper। इसका मुख्य विषय residual connections हैं।
 - कैसे इस्तेमाल करें: Phase 3 के transfer-learning module में इस्तेमाल कीजिए, और Phase 3 के checkpoint में इसे paper पढ़ने के अभ्यास के तौर पर पढ़िए। Paper English में है; उसे छोटे हिस्सों में पढ़िए।
 
@@ -1090,7 +1088,7 @@
 - ध्यान रखें: Memory limit साफ़ नहीं है (sources लगभग 1 GB से 2.7 GB बताते हैं), इसलिए बड़े models इसमें नहीं आएँगे। Limits बिना सूचना के बदल सकती हैं; sleep की सीमा भी पहले 24 घंटे थी और अब 12 घंटे है।
 
 **[Streamlit documentation](https://docs.streamlit.io/)**, Streamlit
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p5m7, p5m8। Link अभी जाँचा नहीं गया।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: s3, p5m7, p5m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Streamlit के official docs। इनमें बताया गया है कि सिर्फ़ Python लिखकर data और AI के सादे apps कैसे बनाए जाते हैं।
 - कैसे इस्तेमाल करें: Phase 5 के deployment module में इस्तेमाल कीजिए: अपना app बनाते समय जो हिस्सा चाहिए उसे यहाँ खोजिए और code खुद type कीजिए।
 
