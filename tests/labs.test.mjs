@@ -24,11 +24,28 @@ const zeros = (n) => Array.from({ length: n }, () => new Array(n).fill(0));
 /** The kit's ctx.rng, so that a check sees the same built-in points as the learner. */
 const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
+/** The letter प as lab-pixels reads it, 16 rows of 16 numbers, in the font of the page and in the one that stood in for it here. */
+const PA = {
+  'Anek Devanagari': `00000000000000000000000000000000 00abbbbbbbbbbbbbbbbbbbbbbbbb8e00 00d8ffffffffffffffffffffffffd300 00304fffffa63c3c3c3cdaffdc3c3400
+    000019ffff8b00000000cfffd1000000 000019ffff8b00000000cfffd1000000 000019ffff8b00000000cfffd1000000 000018ffff9000000000cfffd1000000
+    000009feffc300000013f0ffd1000000 000000ceffffa65e6dd6f7ffd1000000 0000004efdffffffffbbcfffd1000000 0000000042b1dad49310cfffd1000000
+    00000000000000000000cfffd1000000 00000000000000000000cfffd1000000 00000000000000000000a5cba7000000 00000000000000000000000000000000`,
+  fallback: `00000000000000000000000000000000 00009fcfcfcfcfcfcfcfcfcfcf870000 0000c4ffffffffffffffffffffa60000 000056cdffc5707070a3ffec70490000
+    000000a5ff980000005cffdd00000000 000000a5ff980000005cffdd00000000 000000a5ff980000005cffdd00000000 000000a5ff990000005cffdd00000000
+    00000093ffd10d000eadffdd00000000 00000037fdffefcbf2ffffdd00000000 000000005ef4ffffffffffdd00000000 000000000015607b6573ffdd00000000
+    0000000000000000005cffdd00000000 0000000000000000005cffdd00000000 0000000000000000005cffdd00000000 00000000000000000006100e00000000`,
+};
+
 /** One check per lab: `m` is its `model`, `f` its part of the fixture, `file` the whole lab file. */
 /** The number that a page writes as `words` is `value`, rounded to the decimals that it shows. */
 const wrote = (words, value, msg) => {
   const v = Number(words.replace(/[,₹%]/g, '').replace('−', '-')), nd = (words.split('.')[1] || '').length;
   assert.ok(words !== '' && Math.abs(v - value) <= 0.5 * 10 ** -nd + 1e-9, `${words} should be ${value}: ${msg}`);
+};
+/** The same for a number that carries “≈” where it was rounded to 0 or 1: it must be near, and not it. */
+const wroteNear = (words, value, msg) => {
+  wrote(words.replace('≈', ''), value, msg);
+  if (words.startsWith('≈')) assert.ok(Number(words.replace('≈', '').replace('−', '-')) !== value || Math.abs(value) === 1, msg);
 };
 /** The groups of `re` in `text`; the test fails if it does not match. */
 const read = (text, re, msg) => { const g = text.match(re); assert.ok(g, `${re} not found: ${msg}`); return g.slice(1); };
@@ -698,6 +715,334 @@ const CHECKS = {
     const mixed = tellElbow({ ...best, 5: stuck[5] }, best);
     assert.match(mixed, /k = 5 .*ख़राब शुरुआत/);
     assert.doesNotMatch(mixed, /के बाद/);
+  },
+
+  'lab-backprop'(m, f, { STEP, num, steps, reached, tellStep, meaning, tellProbe, tellSlope, TANH, isStart }) {
+    assert.equal(STEP, 0.01);
+    for (const name of ['chain', 'neuron']) {
+      const graph = m.GRAPHS[name], values = m.forward(graph, f[name].in);
+      near(values, { ...f[name].in, ...f[name].forward }, 1e-6, `${name}: values`);
+      near(m.backward(graph, values), f[name].grad, 1e-6, `${name}: gradients`);
+      assert.deepEqual(Object.keys(values).sort(), Object.keys(f[name].grad).sort(), `${name}: a value and a gradient for every box`);
+      assert.deepEqual(graph.start, f[name].in, `${name}: opens with the numbers of the fixture`);
+    }
+    // Every gradient against a small change of its input, over many inputs; a box that feeds two others adds both ways up.
+    const rand = rng(5);
+    for (const graph of Object.values(m.GRAPHS)) for (let i = 0; i < 200; i++) {
+      const inputs = Object.fromEntries(graph.inputs.map((id) => [id, 4 * rand() - 2]));
+      const grads = m.backward(graph, m.forward(graph, inputs));
+      for (const id of graph.inputs) {
+        const at = (e) => m.forward(graph, { ...inputs, [id]: inputs[id] + e })[graph.out];
+        near(grads[id], (at(1e-5) - at(-1e-5)) / 2e-5, 1e-6, `d${graph.out}/d${id}`);
+      }
+    }
+    const twice = { inputs: ['a'], out: 's', nodes: [{ id: 'b', op: 'add', from: ['a', 'a'] }, { id: 's', op: 'add', from: ['b', 'a'] }] };
+    assert.deepEqual(m.backward(twice, m.forward(twice, { a: 5 })), { a: 3, b: 1, s: 1 });
+
+    // Numbers as the page writes them: exact in the first graph, and never a plain 0 or 1 for what is only near it.
+    assert.deepEqual([-6, 0, -0, 1087.125, -0.5, 1 / 3, 0.0004, -0.0004, 1e-14, 0.99999, -0.99999, 0.1 + 0.2].map(num), ['−6', '0', '0', '1,087.125', '−0.5', '0.333', '≈0', '≈0', '≈0', '≈1', '≈−1', '0.3']);
+
+    // The steps: every box with an operation once forward; then the last box, and each arrow once backward.
+    const order = (graph) => steps(graph).map((s) => (s.pass === 'back' ? `${s.id}<${s.from}` : s.pass === 'seed' ? `${s.id}=1` : s.id));
+    assert.deepEqual(order(m.GRAPHS.chain), ['e', 'd', 'L', 'L=1', 'd<L', 'f<L', 'e<d', 'c<d', 'a<e', 'b<e']);
+    assert.deepEqual(order(m.GRAPHS.neuron), ['n', 'o', 'o=1', 'n<o', 'x1<n', 'w1<n', 'x2<n', 'w2<n', 'b<n']);
+
+    // Every sentence at every step, over many inputs: its numbers are read back and multiplied here.
+    const N = '(≈?−?[\\d,.]*\\d)', back = (words) => Number(words.replace(/[≈,]/g, '').replace('−', '-'));
+    /** A change of a box as the page writes it, with its sign. */
+    const moved = (words, value, msg) => {
+      if (words === '0') return near(value, 0, 1e-12, msg);
+      if (words === '≈0') return near(value, 0, 0.000005, msg);
+      assert.equal(words[0], value > 0 ? '+' : '−', msg);
+      return near(Number(words.slice(1).replace(/,/g, '')), Math.abs(value), 0.0000051, msg);
+    };
+    let differ = 0;
+    const many = (graph) => [graph.start, ...Array.from({ length: 60 }, () => Object.fromEntries(graph.inputs.map((id) => { const [lo, hi] = graph.range(id); return [id, Math.round(2 * (lo + (hi - lo) * rand())) / 2]; })))];
+    for (const [name, graph] of Object.entries(m.GRAPHS)) for (const inputs of many(graph)) {
+      const values = m.forward(graph, inputs), grads = m.backward(graph, values), all = steps(graph);
+      for (let at = 0; at <= all.length; at++) {
+        const said = tellStep(graph, inputs, at), msg = `${name} ${JSON.stringify(inputs)}, step ${at}: ${JSON.stringify(said)}`;
+        assert.doesNotMatch(JSON.stringify(said), /NaN|undefined|Infinity|[^\w]-\d|\+ −|× −/, msg);
+        const step = all[at - 1], known = reached(graph, at);
+        assert.equal(known.values.size, graph.inputs.length + Math.min(at, graph.nodes.length), msg);
+        assert.equal(known.grads.size, Math.max(0, at - graph.nodes.length), msg);
+        if (!step) { assert.equal(said.parts, null, msg); continue; }
+        if (step.pass === 'forward') {
+          assert.match(said.title, new RegExp(`^Forward pass, कदम\\s${at}/${graph.nodes.length}: ${step.id} `), msg);
+          near(back(read(said.sum, new RegExp(`= ${N}$`), msg)[0]), values[step.id], 0.0011, msg);
+          continue;
+        }
+        assert.match(said.title, new RegExp(`^Backward pass, कदम\\s${at - graph.nodes.length}/${all.length - graph.nodes.length}: ${step.id} `), msg);
+        if (step.pass === 'seed') { assert.equal(grads[step.id], 1); continue; }
+        // upstream × local = the gradient that goes on, and why the local one is what it is.
+        const [up, local, out] = said.parts, node = graph.nodes.find((n) => n.id === step.from);
+        assert.ok(up.why.includes(`${step.from} का gradient`) && out.why.includes(`${step.id} का gradient`), msg);
+        wroteNear(up.text, grads[step.from], msg);
+        wroteNear(out.text, grads[step.id], msg);
+        const k = node.from.indexOf(step.id), partner = node.op === 'mul' ? node.from[1 - k] : node.op === 'neuron' && k < 4 ? node.from[k ^ 1] : null;
+        if (partner) { wroteNear(local.text, values[partner], msg); assert.ok(local.why.includes(`${partner} का value`), msg); }
+        else if (node.op === 'tanh') { near(grads.n, 1 - values.o ** 2, 1e-9, msg); wroteNear(local.text, grads.n, msg); assert.ok(local.why.includes('1 − o²'), msg); }
+        else { assert.equal(local.text, '1', msg); assert.match(local.why, /जोड़ में हमेशा 1/, msg); }
+      }
+      for (const id of [...graph.inputs, ...graph.nodes.map((n) => n.id)]) {
+        const text = meaning(id, grads[id], graph.out), g = grads[id], msg = `${name} ${id} ${g}: ${text}`;
+        assert.ok(text.startsWith(`${id} थोड़ा बढ़े, तो ${graph.out} `), msg);
+        if (Math.abs(g) < 0.0005) assert.match(text, g === 0 ? /नहीं बदलेगा/ : /लगभग नहीं बदलेगा/, msg);
+        else {
+          const [way, by] = read(text, /(बढ़ेगा|घटेगा): .*0\.01 .* ([\d.,]+) (?:बढ़ेगा|घटेगा)/, msg);
+          assert.equal(way === 'बढ़ेगा', g > 0, msg);
+          near(Number(by.replace(/,/g, '')), 0.01 * Math.abs(g), 0.0000051, msg);
+        }
+      }
+      // The push by 0.01: what really happened against what the gradient had promised.
+      for (const id of graph.inputs) {
+        const p = tellProbe(graph, inputs, id, true), msg = `${name} ${JSON.stringify(inputs)}, ${id}: ${JSON.stringify(p)}`;
+        near([p.real, p.promise], [m.forward(graph, { ...inputs, [id]: inputs[id] + 0.01 })[graph.out] - values[graph.out], 0.01 * grads[id]], 1e-9, msg);
+        assert.doesNotMatch(p.sum + p.line, /NaN|undefined|-\d/, msg);
+        if (name === 'chain') { near(p.real, p.promise, 1e-9, 'only products and sums: the promise is kept exactly'); assert.match(p.line, /ठीक बराबर/, msg); }
+        else {
+          assert.equal(/ठीक बराबर/.test(p.line), grads[id] === 0, msg);
+          const [real, promise] = [/सच में बदला: (.+)/, /कहा था: .* = (.+)$/].map((re) => read(p.sum, re, msg)[0]);
+          differ += real !== promise;
+          if (/ज़रा-सा फ़र्क/.test(p.line)) assert.notEqual(real, promise, `a difference is only named where it shows: ${msg}`);
+          else assert.equal(real, promise, msg);
+        }
+        // Each number stands behind its own words: what L really did, and what the gradient had said.
+        const [real, g, promise] = read(p.sum, /^[a-z]\d? को 0\.01 बढ़ाया\n[Lo] सच में बदला: (\S+)\nGradient ने कहा था: 0\.01 × (\S+) = (\S+)$/, msg);
+        moved(real, p.real, msg);
+        moved(promise, p.promise, msg);
+        wroteNear(g.replace(/[()]/g, ''), grads[id], msg);
+        assert.doesNotMatch(tellProbe(graph, inputs, id, false).sum, /Gradient ने कहा/, 'no promise from a gradient that is not there yet');
+      }
+    }
+    assert.ok(differ > 20, `places where the two numbers differ on the page: ${differ}`);
+    // What tanh is: always between −1 and 1, and the flatter the further from 0.
+    assert.match(TANH, /−1 और 1 के बीच.* 0 से जितना दूर जाएँ, उसकी रेखा उतनी सपाट/);
+    const slopes = [0, 1, 2, 3, 5, 8].map((n) => m.backward(m.GRAPHS.neuron, m.forward(m.GRAPHS.neuron, { x1: 0, w1: 0, x2: 0, w2: 0, b: n })).n);
+    assert.ok(slopes[0] === 1 && slopes.every((v, i) => !i || v < slopes[i - 1]) && slopes.at(-1) < 1e-5, `${slopes}`);
+    // What tanh lets through: called flat only where it is.
+    const neuron = m.GRAPHS.neuron;
+    for (let b = -10; b <= 10; b += 0.5) {
+      const values = m.forward(neuron, { ...neuron.start, b }), through = 1 - values.o ** 2, text = tellSlope(values);
+      assert.equal(/vanishing gradient/.test(text), through < 0.01, `n ${values.n}: ${text}`);
+      wroteNear(read(text, new RegExp(`n = ${N}`), text)[0], values.n, text);
+      const seen = tellStep(neuron, { ...neuron.start, b }, 4).parts;
+      assert.equal(seen[2].text === '≈0', through < 0.0005, 'a tiny gradient is not written as 0');
+      assert.notEqual(seen[2].text, '0');
+    }
+
+    // “इसे आज़माइए”. 1: at the start all four inputs keep their promise, and the numbers differ.
+    const chain = m.GRAPHS.chain;
+    assert.deepEqual(chain.inputs.map((id) => tellProbe(chain, chain.start, id, true).real.toFixed(4)), ['0.0600', '-0.0400', '-0.0200', '0.0400']);
+    // 2: b = 10 instead of 6.88: next to nothing arrives at w1, with the same x1.
+    const w1 = (b) => m.backward(neuron, m.forward(neuron, { ...neuron.start, b })).w1;
+    assert.ok(w1(neuron.start.b) > 0.999 && Math.abs(w1(10)) < 0.005, `${w1(neuron.start.b)}, ${w1(10)}`);
+    assert.match(tellSlope(m.forward(neuron, { ...neuron.start, b: 10 })), /vanishing gradient/);
+    // 3: with f = 0 only f itself still has a gradient.
+    const zero = m.backward(chain, m.forward(chain, { ...chain.start, f: 0 }));
+    assert.deepEqual(chain.inputs.map((id) => zero[id] || 0), [0, 0, 0, 4]);
+
+    assert.ok(isStart(chain, { ...chain.start }, 0));
+    assert.ok(!isStart(chain, { ...chain.start }, 1) && !isStart(chain, { ...chain.start, a: 3 }, 0));
+  },
+
+  'lab-optimizers'(m, f, file) {
+    const { NAMES, START, STEPS, LIMIT, RATE, BETA, B1, B2, EPS, VIEW, tellRace, tellOne, tellSum, lossText } = file;
+    near(m.grad(f.start), f.grad_at_start);
+    near(m.sgd(f.start, m.grad(f.start), f.sgd.lr), f.sgd.after1);
+    let s = m.begin(f.start);
+    for (const p of f.momentum.after) { s = m.momentum(s, m.grad(s.p), f.momentum.lr, f.momentum.beta); near(s.p, p, 1e-6, 'momentum'); }
+    s = m.begin(f.start);
+    for (const p of f.adam.after) { s = m.adam(s, m.grad(s.p), f.adam.lr, f.adam.b1, f.adam.b2, f.adam.eps); near(s.p, p, 1e-6, 'adam'); }
+    assert.deepEqual(f.start, [1, 1], 'nothing changes the place it was given');
+    for (const p of [[-2, 1], [0.3, -0.7]]) near(m.grad(p), [0, 1].map((i) => { const at = (e) => m.loss(p.map((v, j) => v + (i === j ? e : 0))); return (at(1e-5) - at(-1e-5)) / 2e-5; }), 1e-6, 'the gradient is the slope of the loss');
+    assert.deepEqual([BETA, B1, B2, EPS], [0.9, 0.9, 0.999, 1e-8]);
+
+    // Loss as the page writes it: never a plain 0, and small numbers keep two digits.
+    assert.deepEqual([12, 1000.4, 0.8999, 0.0331, 0.00113, 0.0000094].map(lossText), ['12.00', '1,000', '0.90', '0.033', '0.0011', '0.0000094']);
+
+    const RATES = Array.from({ length: Math.round((RATE.max - RATE.min) / RATE.step) + 1 }, (_, i) => Math.round(100 * (RATE.min + i * RATE.step)) / 100);
+    const crossed = (track) => track.filter((v, i) => i && v.p[1] * track[i - 1].p[1] < 0).length;
+    const N = '(−?[\\d,.]*\\d)', back = (words) => Number(words.replace(/,/g, '').replace('−', '-'));
+    // Every rate of the slider and every step: who is ahead, who has run away, how each one went, and the sum of its next step.
+    for (const rate of RATES) for (let n = 0; n <= STEPS; n++) {
+      const race = m.race(rate, n), said = tellRace(race, rate, n);
+      const name = `rate ${rate}, step ${n}`, alive = Object.entries(race).filter(([, t]) => t.at(-1).loss <= LIMIT);
+      assert.ok(race.adam.length === n + 1, `${name}: Adam never stops`);
+      assert.doesNotMatch(said.title + said.line, /NaN|undefined|Infinity|-\d/, name);
+      for (const [key, track] of Object.entries(race)) {
+        const end = track.at(-1), out = end.loss > LIMIT, msg = `${name}: ${tellOne(key, track)}`;
+        assert.ok(out || track.length === n + 1, `${msg}: stops only when it has run away`);
+        assert.ok(track.slice(0, -1).every((v) => v.loss <= LIMIT), msg);
+        assert.equal(said.line.includes(`${NAMES[key]} कदम ${track.length - 1} पर बेक़ाबू`), out, `${name}: ${said.line}`);
+        if (!n) continue;
+        const text = tellOne(key, track);
+        assert.doesNotMatch(text, /NaN|undefined|Infinity|-\d/, msg);
+        assert.equal(/बेक़ाबू/.test(text), out, msg);
+        const [from, to] = read(text, new RegExp(`Loss ${N} से ${N}`), msg);
+        assert.deepEqual([from, to], [lossText(12), lossText(end.loss)], msg);
+        if (out) { assert.ok(text.includes(`${track.length - 1} कदम`), msg); continue; }
+        assert.equal(Number(text.match(/घाटी को (\d+) बार/)?.[1] ?? 0), crossed(track), msg);
+        const far = Math.max(...track.map((v) => v.p[0]));
+        assert.equal(/आगे निकल/.test(text), far > 0.05, msg);
+        if (far > 0.05) wrote(read(text, new RegExp(`सही जगह से ${N} आगे निकल`), msg)[0], far, msg);
+        wrote(read(text, new RegExp(`अब लंबाई में ${N} दूर`), msg)[0], Math.abs(end.p[0]), msg);
+        assert.equal(/चित्र से बाहर/.test(text), end.p[0] < VIEW.x[0] || end.p[0] > VIEW.x[1] || Math.abs(end.p[1]) > VIEW.y[1], msg);
+
+        // The next step written out: every number of every line is read back and is the one that its words name.
+        const sum = tellSum(key, end, rate), next = m.next[key](end, rate), g = m.grad(end.p), t = end.t + 1;
+        assert.doesNotMatch(sum, /NaN|undefined|Infinity|-\d/, sum);
+        const mean = key === 'adam' && g.map((v, i) => (B1 * end.m[i] + (1 - B1) * v) / (1 - B1 ** t)), size = key === 'adam' && g.map((v, i) => Math.sqrt((B2 * end.v[i] + (1 - B2) * v * v) / (1 - B2 ** t)));
+        const speed = key === 'momentum' && g.map((v, i) => BETA * end.v[i] + v), axes = ['x', 'y'];
+        const lines = [['Gradient: x में #, y में #', ...g]];
+        if (key === 'momentum') axes.forEach((axis, i) => lines.push([`रफ़्तार, ${axis} में: # × # + # = #`, BETA, end.v[i], g[i], speed[i]]));
+        if (key === 'adam') lines.push(['चलता औसत: x में #, y में #', ...mean], ['आम आकार: x में #, y में #', ...size]);
+        axes.forEach((axis, i) => (key === 'adam' ? lines.push([`नया ${axis} = # − # × # ÷ # = #`, end.p[i], rate, mean[i], size[i], end.p[i] - (rate * mean[i]) / (size[i] + EPS)])
+          : lines.push([`नया ${axis} = # − # × # = #`, end.p[i], rate, (key === 'momentum' ? speed : g)[i], end.p[i] - rate * (key === 'momentum' ? speed : g)[i]])));
+        const written = sum.split('\n');
+        assert.deepEqual(written.map((l) => l.replace(new RegExp(`\\(${N}\\)|${N}`, 'g'), '#')), lines.map(([words]) => words), sum);
+        written.forEach((l, k) => [...l.matchAll(new RegExp(N, 'g'))].forEach(([words], j) => {
+          const v = lines[k][j + 1];
+          near(back(words), v, Math.abs(v) < 0.01 ? 0.05 * Math.abs(v) + 1e-12 : 0.00051, `${sum}\nline ${k + 1}, number ${j + 1}`);
+        }));
+        axes.forEach((axis, i) => near(lines.at(i - 2).at(-1), next.p[i], 1e-9, 'and the sum leads to where the next step ends'));
+      }
+      if (!n) { assert.match(said.title, /एक ही जगह/); continue; }
+      const least = Math.min(...alive.map(([, t]) => t.at(-1).loss)), first = alive.filter(([, t]) => lossText(t.at(-1).loss) === lossText(least)).map(([k]) => NAMES[k]);
+      assert.ok(said.title.startsWith(`${n} कदम बाद सबसे कम loss: ${first.join(' और ')}`), `${name}: ${said.title}`);
+      assert.doesNotMatch(said.title + said.line, /बेहतर|सबसे अच्छा/, 'no one is called better');
+      assert.equal(/जीतने वाला बदल/.test(said.line), n === STEPS, name);
+    }
+
+    // What the learner is to see.
+    const end = (rate, key) => m.race(rate, STEPS)[key].at(-1), ahead = (rate) => Object.keys(NAMES).reduce((a, k) => (end(rate, k).loss < end(rate, a).loss ? k : a));
+    assert.equal(new Set(RATES.map(ahead)).size, 3, 'each of the three is ahead at some rate');
+    const own = Object.keys(NAMES).map((k) => RATES.reduce((a, r) => (end(r, k).loss < end(a, k).loss ? r : a)));
+    assert.equal(new Set(own).size, 3, `the best rate of each differs: ${own}`);
+    // Adam's first steps are as long in one direction as in the other, SGD's follow the slope.
+    const [a0, a1] = m.race(RATE.value, 1).adam, [s0, s1] = m.race(RATE.value, 1).sgd;
+    near(a1.p.map((v, i) => Math.abs(v - a0.p[i])), [RATE.value, RATE.value], 1e-6, 'Adam');
+    for (const rate of RATES) m.race(rate, STEPS).adam.forEach((s, i, all) => s.p.forEach((v, k) => assert.ok(!i || Math.abs(v - all[i - 1].p[k]) <= rate * (1 + 1e-6), 'and its later steps are not longer')));
+    near(m.race(0.2, 1).momentum[1].p, m.race(0.2, 1).sgd[1].p, 1e-12, 'the first step of momentum is that of SGD');
+    near(Math.abs((s1.p[1] - s0.p[1]) / (s1.p[0] - s0.p[0])), 10, 1e-6, 'SGD: ten times as far down the steep side');
+    // Why momentum helps, and what it costs. Along the valley its speed builds up; across it old speed and new gradient often
+    // point against each other. Up to 0.09 it swings more than SGD; at 0.10 and 0.11 its swings die down, and those of SGD do not.
+    const swings = (track) => track.slice(1).reduce((a, s, i) => a + Math.abs(s.p[1] - track[i].p[1]), 0);
+    const opening = m.race(RATE.value, STEPS).momentum, against = (axis) => opening.slice(1, -1).filter((s) => s.v[axis] * m.grad(s.p)[axis] < 0).length;
+    assert.ok(opening.slice(1, 6).every((s, i) => s.v[0] < 0 && Math.abs(s.v[0]) > Math.abs(opening[i].v[0])), 'the speed along the valley grows');
+    assert.ok(against(1) >= 15, `across the valley speed and gradient are opposed at ${against(1)} of ${STEPS - 1} steps`);
+    for (const rate of RATES.filter((v) => v <= 0.09)) assert.ok(swings(m.race(rate, STEPS).momentum) > swings(m.race(rate, STEPS).sgd), `rate ${rate}: momentum swings more`);
+    assert.equal(ahead(0.01), 'momentum');
+    const widest = (track, from, to) => Math.max(...track.slice(from, to).map((s) => Math.abs(s.p[1])));
+    for (const rate of [0.1, 0.11]) {
+      const calmer = [0, 8, 16, 24, 32].map((i) => widest(m.race(rate, STEPS).momentum, i, i + 9));
+      assert.ok(calmer.every((v, i) => !i || v < calmer[i - 1]) && calmer[4] < 0.3, `rate ${rate}: the swings of momentum die down: ${calmer}`);
+    }
+    near(widest(m.race(0.1, STEPS).sgd, 30, 41), 1, 1e-6, 'SGD at 0.10 jumps as far as ever');
+
+    // “इसे आज़माइए” 1: at 0.09 SGD jumps across at every step; at 0.01 never, and most of the length is left.
+    assert.equal(crossed(m.race(0.09, STEPS).sgd), STEPS);
+    assert.equal(crossed(m.race(0.01, STEPS).sgd), 0);
+    assert.ok(end(0.01, 'sgd').p[0] < 0.6 * START[0]);
+    // 2: at 0.10 SGD does not get lower than its first jump, at 0.11 it runs away alone, at 0.20 momentum too.
+    assert.ok(end(0.1, 'sgd').loss > 9.9 && end(0.1, 'sgd').loss < 10.1);
+    assert.match(tellOne('sgd', m.race(0.1, STEPS).sgd), /न नीचे उतरता है, न ऊपर चढ़ता है/);
+    const away = (rate) => Object.keys(NAMES).filter((k) => end(rate, k).loss > LIMIT);
+    assert.deepEqual([0.1, 0.11, 0.18, 0.2].map(away), [[], ['sgd'], ['sgd'], ['sgd', 'momentum']]);
+    // 3: three rates, three winners.
+    assert.deepEqual([0.02, 0.05, 0.12].map(ahead), ['momentum', 'sgd', 'adam']);
+    assert.equal(START.length, 2);
+  },
+
+  'lab-conv'(m, f, file) {
+    const { KERNELS, N, MAP, num, weight, kindOf, tellPlace, tellSum, tellScale } = file;
+    for (const c of f.cases) {
+      const img = [...c.img], kernel = c.kernel.map((row) => [...row]);
+      near(m.conv2d(img, c.w, c.h, kernel), c.out, 1e-9, c.name);
+      assert.deepEqual([img, kernel], [c.img, c.kernel], 'nothing it was given has changed');
+    }
+    assert.deepEqual([N, MAP], [16, 14]);
+    assert.deepEqual([-765, 28.3333, 0, 1e-13, -0.01, 127.5, 1 / 9, 1275].map(num), ['−765', '28.3', '0', '0', '≈0', '127.5', '0.1', '1,275']);
+    assert.deepEqual([1 / 9, -1, 0, 5].map(weight), ['1/9', '−1', '0', '5']);
+
+    const put = (fn) => Array.from({ length: N * N }, (_, i) => fn(Math.floor(i / N), i % N));
+    const conv = (img, key) => m.conv2d(img, N, N, KERNELS[key].kernel), at = (map, r, c) => map[r * MAP + c];
+    // A pattern gives the same answer wherever it stands.
+    const dot = (r0, c0) => put((r, c) => (r >= r0 && r < r0 + 3 && c >= c0 && c < c0 + 2 ? 200 : 0));
+    for (const key of Object.keys(KERNELS)) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) assert.equal(at(conv(dot(2, 3), key), r, c), at(conv(dot(7, 8), key), r + 5, c + 5), key);
+
+    // Every sentence over many places: chance, flat, and those that weigh the same on both sides.
+    const r = rng(19), pick = () => [0, 0, 255, 255, 128, Math.floor(r() * 256)][Math.floor(r() * 6)];
+    const patches = [Array(9).fill(0), Array(9).fill(255), Array(9).fill(90), [255, 0, 255, 255, 0, 255, 255, 0, 255], [9, 9, 9, 0, 0, 0, 9, 9, 9], [0, 50, 0, 50, 50, 50, 0, 50, 0]];
+    for (let i = 0; i < 400; i++) patches.push(Array.from({ length: 9 }, pick));
+    const own = [[2, 0, 0], [0, -3, 0], [0, 0, 1]], empty = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const kernels = [...Object.entries(KERNELS).map(([key, k]) => [key, k.kernel]), ['own', own], ['own', empty]];
+    const seen = {};
+    for (const [key, kernel] of kernels) {
+      assert.equal(kindOf(kernel), key);
+      for (const p of patches) {
+        const v = m.conv2d(p, 3, 3, kernel)[0], text = tellPlace(kernel, p), msg = `${key} ${p}: ${text}`;
+        assert.doesNotMatch(text, /NaN|undefined|-\d/, msg);
+        (seen[key] ??= new Set()).add(text.replace(/[\d.,]+/g, '#'));
+        // The sum as it is written: nine products, and their total.
+        const sum = tellSum(kernel, p), [terms, total] = sum.split(' = ');
+        assert.equal(total, num(v), sum);
+        assert.deepEqual(terms.split(' + ').map((t) => t.replace(/[()]/g, '')), p.map((x, i) => num(x * kernel[Math.floor(i / 3)][i % 3])), sum);
+        if (p.every((x) => x === p[0])) { assert.match(text, p[0] ? /एक जैसे/ : /काले/, msg); if (p[0] && key !== 'own') assert.ok(text.includes(num(v)), msg); continue; }
+        const sign = Math.sign(Math.round(v * 1e6) / 1e6);
+        if (key === 'vertical' || key === 'horizontal') {
+          const side = (one) => p.reduce((a, x, i) => a + ((key === 'vertical' ? i % 3 : Math.floor(i / 3)) === one ? x : 0), 0);
+          // The side and its sum, the brighter side and the direction: each word with its own number.
+          const words = key === 'vertical' ? { first: 'दाएँ column', then: 'बाएँ column', sides: ['दायाँ', 'बायाँ'], bright: 'उजला' } : { first: 'निचली पंक्ति', then: 'ऊपरी पंक्ति', sides: ['निचली', 'ऊपरी'], bright: 'उजली' };
+          assert.ok(text.startsWith(`${words.first} के pixels का जोड़ ${num(side(2))} है, ${words.then} का ${num(side(0))}। `), msg);
+          assert.equal(sign, Math.sign(side(2) - side(0)), msg);
+          if (sign) assert.ok(text.endsWith(`। ${sign > 0 ? words.sides[0] : words.sides[1]} ज़्यादा ${words.bright} है, इसलिए योग 0 से ${sign > 0 ? 'ऊपर' : 'नीचे'} है।`), msg);
+          else assert.match(text, /। दोनों बराबर हैं, इसलिए योग 0 है। बीच वाल/, msg);
+        } else if (key === 'blur') assert.equal(read(text, /औसत है: ([\d.,]+)/, msg)[0], num(v), msg);
+        else if (key === 'same') assert.equal(read(text, /वही है: ([\d.,]+)/, msg)[0], num(p[4]), msg);
+        else if (key === 'sharpen') {
+          const mean = (p[1] + p[3] + p[5] + p[7]) / 4;
+          assert.equal(read(text, /औसत ([\d.,]+)/, msg)[0], num(mean), msg);
+          assert.equal(/उजला है/.test(text), p[4] > mean, msg);
+          assert.equal(/अँधेरा है/.test(text), p[4] < mean, msg);
+          assert.ok(Math.abs(v - mean) >= Math.abs(p[4] - mean), msg);
+        } else assert.match(text, sign > 0 ? /0 से ऊपर/ : sign < 0 ? /0 से नीचे/ : /ठीक 0/, msg);
+      }
+    }
+    assert.ok(seen.vertical.size >= 5 && seen.sharpen.size >= 5, 'every kind of place was met');
+    // What the two colours mean follows from the kernel and from the numbers that are really there.
+    // Yellow stands for a sum above 0 (the smoke flow looks at the paint), so its words are those of the patch that gives one.
+    const [night, day] = ['अँधेरा', 'उजाला'];
+    for (const [key, first, then] of [['vertical', 'बाईं तरफ़', 'दाईं तरफ़'], ['horizontal', 'ऊपर', 'नीचे']]) {
+      const lit = Array.from({ length: 9 }, (_, i) => ((key === 'vertical' ? i % 3 : Math.floor(i / 3)) === 2 ? 255 : 0)); // dark first, then light
+      assert.ok(m.conv2d(lit, 3, 3, KERNELS[key].kernel)[0] > 0 && m.conv2d([...lit].reverse(), 3, 3, KERNELS[key].kernel)[0] < 0, key);
+      assert.ok(tellScale(key, -765, 765).startsWith(`पीला यानी ${first} ${night} और ${then} ${day}। नीला यानी ${first} ${day} और ${then} ${night}। `), tellScale(key, -765, 765));
+    }
+    for (const key of ['blur', 'sharpen', 'same', 'own']) assert.ok(tellScale(key, -9, 9).startsWith('पीला यानी योग 0 से ऊपर। नीला यानी योग 0 से नीचे। '), key);
+    assert.match(tellScale('blur', 0, 255), /नीला कहीं नहीं/);
+    assert.match(tellScale('own', -255, 0), /पीला कहीं नहीं/);
+    assert.match(tellScale('own', 0, 0), /हर जगह 0/);
+    assert.doesNotMatch(tellScale('sharpen', -400, 900), /कहीं नहीं/);
+
+    // “इसे आज़माइए” 1: on the left edge of a standing line the answer is above 0, on the right edge below.
+    const stem = put((_, c) => (c >= 8 && c < 11 ? 255 : 0)), across = conv(stem, 'vertical').slice(5 * MAP, 6 * MAP);
+    assert.deepEqual(across.map(Math.sign), [0, 0, 0, 0, 0, 0, 1, 1, -0, -1, -1, 0, 0, 0].map((v) => v || 0));
+    // 2: on the right edge of the long standing line of प the kernel for lying lines gives exactly 0 all around the middle of its
+    // height, where the other one is far below 0. On its left edge the bowl joins: not 0 there, and the item says so.
+    for (const [font, rows] of Object.entries(PA)) {
+      const pa = [...rows.replace(/\s/g, '').matchAll(/../g)].map(([v]) => parseInt(v, 16)), edge = pa.slice(13 * N, 14 * N).findLastIndex((v) => v > 0);
+      assert.equal(pa.length, N * N);
+      for (let r = 5; r <= 9; r++) for (const c of [edge - 1, edge]) {
+        assert.equal(at(conv(pa, 'horizontal'), r, c), 0, `${font}: row ${r}, column ${c}`);
+        assert.ok(at(conv(pa, 'vertical'), r, c) < -300, `${font}: row ${r}, column ${c}`);
+        assert.match(tellPlace(KERNELS.horizontal.kernel, m.patch(pa, N, r, c)), /दोनों बराबर हैं, इसलिए योग 0 है/);
+      }
+      assert.ok(at(conv(pa, 'horizontal'), 7, edge - 3) > 100, `${font}: the left edge`);
+    }
+    // 3: on a long line at the top the kernel for standing lines answers at its two ends alone.
+    const bar = put((r0, c) => (r0 >= 1 && r0 < 3 && c >= 1 && c < 15 ? 255 : 0)), row = conv(bar, 'vertical').slice(0, MAP);
+    assert.deepEqual(row, [510, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -510]);
+    assert.ok(conv(bar, 'horizontal').slice(MAP * 2, MAP * 2 + MAP).every((v) => v < 0), 'the other one answers all along it');
   },
 };
 

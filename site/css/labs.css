@@ -174,3 +174,66 @@ ul.lab-caption { padding-left: 1.3em; }
 .lab-groups thead th { font-family: var(--font-body); }
 .lab-groups tbody th span { display: inline-flex; align-items: center; gap: 7px; font: 700 15px/1.5 var(--font-body); color: var(--ink); }
 .lab-groups tbody th i { padding-top: 3px; font-style: normal; } /* the digits of this font sit high in their line */
+/* lab-backprop: a graph of boxes, from top to bottom on a phone and from left to right where there is room */
+.lab-bp { container-type: inline-size; }
+.lab-bp > div { display: grid; gap: 14px 28px; }
+.lab-bp .lab-side { gap: 10px; }
+.lab-graphbox { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lab-graph { --wide: 0; position: relative; display: grid; gap: 18px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lab-graph[data-graph="neuron"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 6px; }
+.lab-graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: var(--ink-2); stroke: var(--ink-2); stroke-width: 1.5; }
+.lab-graph > svg .on { fill: var(--ink); stroke: var(--ink); stroke-width: 3; }
+.lab-graph > :is(div, button) { position: relative; display: grid; grid-template-rows: auto auto 1fr; gap: 0; min-width: 0; padding: 3px 0 0; border: 1.5px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); text-align: center; grid-column: var(--tc); grid-row: var(--tr); overflow: hidden; }
+.lab-graph > button { border-color: var(--ink-2); }
+.lab-graph > button[aria-pressed="true"] { border: 3px solid var(--ink); padding-top: 1.5px; }
+.lab-graph > [data-on="true"] { background: var(--genda-soft); }
+@container (max-width: 699.9px) { .lab-graph[data-graph="neuron"] > div:nth-last-child(2) { margin-right: 16px; } } /* room for the arrow from b */
+.lab-graph b { font: 700 14.5px/1.35 var(--font-body); white-space: nowrap; }
+.lab-graph span { font: 700 16px/1.35 var(--font-mono); white-space: nowrap; }
+.lab-graph i { min-height: 21px; font: 700 14.5px/21px var(--font-mono); background: var(--code-bg); white-space: nowrap; }
+.lab-graph i:not(:empty) { background: var(--mor); color: var(--surface); }
+.lab-pass { display: flex; align-items: flex-start; gap: 8px; min-height: 82px; padding: 8px 12px; background: var(--code-bg); }
+.lab-pass p { margin: 0; font: 500 15px/1.6 var(--font-mono); white-space: pre-wrap; }
+.lab-pass > span { flex: 1 1 0; min-width: 0; }
+.lab-pass b { display: block; font: 700 19px/1.4 var(--font-mono); white-space: nowrap; }
+.lab-pass small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.lab-pass em { font: 700 19px/1.4 var(--font-mono); color: var(--ink-2); }
+.lab-legend i:is([data-kind="value"], [data-kind="grad"])::before { display: none; }
+.lab-legend i[data-kind="value"]::after { left: 0; top: 0; width: 24px; height: 12px; border: 1.5px solid var(--ink-2); background: var(--surface); }
+.lab-legend i[data-kind="grad"]::after { left: 0; top: 0; width: 26px; height: 14px; background: var(--mor); }
+.lab-legend i[data-kind="walked"]::before { top: 5px; border-top: 3px solid var(--ink); }
+.lab-legend i[data-kind="walked"]::after { left: auto; right: -2px; top: 1px; width: 0; height: 0; border: solid transparent; border-width: 5.5px 0 5.5px 9px; border-left-color: var(--ink); background: none; }
+.lab .lab-back { width: 100%; }
+.lab-back thead th { font-family: var(--font-body); }
+.lab .lab-back :is(th, td) { padding: 3px clamp(3px, 1.6vw, 8px); }
+.lab-graphbox .lab-legend { gap: 4px 14px; }
+.lab-back th:first-child { text-align: left; white-space: nowrap; }
+.lab-back tr.on { background: var(--genda-soft); }
+@container (min-width: 700px) {
+  .lab-bp > div { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; }
+  .lab-bp .lab-graphbox { grid-area: 1 / 1 / span 2; }
+  .lab-graph { --wide: 1; }
+  .lab-graph > :is(div, button) { grid-column: var(--wc); grid-row: var(--wr); }
+  .lab-graph[data-graph="chain"] { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(6, 34px); gap: 8px 34px; }
+  .lab-graph[data-graph="chain"] > :is(div, button) { align-self: center; }
+  .lab-graph[data-graph="neuron"] { grid-template-columns: 100px minmax(0, 1fr) 130px; grid-template-rows: repeat(10, 31px); gap: 6px 48px; }
+}
+/* lab-optimizers: the marks of the three walkers, and how each one went */
+.lab-legend svg, .lab-ways svg { flex: none; }
+.lab-ways { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lab-ways li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+.lab-ways svg { margin-top: 4px; }
+.lab-ways b { display: block; font-size: 15.5px; line-height: 1.5; }
+.lab-ways span { display: block; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+/* lab-conv: the two colours of the feature map on both sides of 0, and the nine products, each a button for its number of the kernel */
+.lab-scale { display: flex; align-items: center; gap: 8px; font: 600 13.5px/1.4 var(--font-mono); color: var(--ink-2); }
+.lab-scale i { flex: 1; height: 12px; border: 1px solid var(--ink-2); background: linear-gradient(to right, var(--neel), color-mix(in srgb, var(--neel) 12%, var(--surface))); }
+.lab-scale i ~ i { background: linear-gradient(to left, var(--genda), color-mix(in srgb, var(--genda) 12%, var(--surface))); }
+.lab .lab-kern { width: 100%; max-width: 380px; table-layout: fixed; }
+.lab-kern caption { padding-bottom: 6px; text-align: left; font: 600 14.5px/1.5 var(--font-body); color: var(--ink-2); }
+.lab .lab-kern td { padding: 0; }
+.lab-kern button { display: block; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--ink-2); font: 500 13.5px/1.45 var(--font-mono); text-align: center; white-space: nowrap; cursor: pointer; }
+.lab-kern b { font-size: 16.5px; color: var(--ink); }
+.lab-kern b + span { display: block; }
+.lab-kern button[aria-pressed="true"] { background: var(--genda-soft); box-shadow: inset 0 0 0 2px var(--ink); }
+@media (max-width: 350px) { .lab-kern button { font-size: 12px; } .lab-kern b { font-size: 14px; } }

@@ -24,7 +24,7 @@ export const model = {
 };
 
 /** The letter drawn large in the page font, white on black with a margin of one pixel, and read back as N × N numbers. */
-function readLetter(letter, family) {
+export function readLetter(letter, family) {
   const size = N * 16;
   const g = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d', { willReadFrequently: true });
   const box = (px) => {
@@ -39,7 +39,7 @@ function readLetter(letter, family) {
   return model.shrink(Array.from({ length: size * size }, (_, i) => data[i * 4 + 3]), size, N);
 }
 
-const grey = (v) => `rgb(${v}, ${v}, ${v})`;
+export const grey = (v) => `rgb(${v}, ${v}, ${v})`;
 const inkOn = (v) => (v < 118 ? '#fff' : '#000'); // at least 4.5 to 1 on every grey
 
 export function mount(root, ctx) {

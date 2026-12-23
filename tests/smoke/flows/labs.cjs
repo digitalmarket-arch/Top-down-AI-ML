@@ -606,4 +606,313 @@ const kmeans = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, loading];
+const backprop = {
+  name: 'labs-backprop',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-backprop');
+    await page.locator('#lbp-next').waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const boxes = () => page.locator('.lab-graph > :is(div, button)').evaluateAll((els) => els.map((el) => [...el.children].slice(1).map((c) => c.textContent).join(' ').trim()).join(' | '));
+    const parts = () => page.locator('.lab-pass b').allTextContents();
+    const off = (sel) => page.locator(sel).getAttribute('aria-disabled');
+
+    // By keyboard, forward and backward, one step at a time.
+    t.eq([await boxes(), await off('#lbp-push'), await page.locator('#lbp-back').isVisible()], ['2 | −3 | ? | 10 | ? | −2 | ?', 'true', false], 'opens with the inputs alone');
+    await page.focus('#lbp-next');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+    t.eq(await boxes(), '2 | −3 | −6 | 10 | 4 | −2 | −8', 'all the values');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    t.eq([await title(), await parts()], ['Backward pass, कदम\u00a03/7: f का gradient', ['1', '4', '4']], 'upstream times local');
+    t.eq(await boxes(), '2 | −3 | −6 | 10 | 4 −2 | −2 4 | −8 1', 'only the boxes that were reached have a gradient');
+    t.ok((await hidden(page))[0].includes('f थोड़ा बढ़े, तो L बढ़ेगा'), 'each step is read out');
+    // A push before its gradient is there promises nothing; the promise follows with the gradient.
+    await page.click('#lbp-push');
+    const check = page.locator('.lab .lab-out');
+    t.eq(await check.textContent(), 'a को 0.01 बढ़ाया\nL सच में बदला: +0.06', 'what really happened');
+    await page.click('#lbp-end');
+    t.eq([await boxes(), await off('#lbp-next')], ['2 6 | −3 −4 | −6 −2 | 10 −2 | 4 −2 | −2 4 | −8 1', 'true'], 'at the end');
+    t.ok((await check.textContent()).endsWith('Gradient ने कहा था: 0.01 × 6 = +0.06'), await check.textContent());
+    t.eq(await page.locator('.lab-back tbody tr').last().innerText(), 'e → b\t−2\t2\t−4', 'the table has every sum');
+
+    // The graph, its slider and the button fit on a phone together; so do the steps and the graph.
+    const room = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, steps: box('.lab-graph').bottom - box('#lbp-next').top, tries: box('#lbp-push').bottom - box('.lab-graph').top };
+    });
+    t.ok(room.steps <= room.room && room.tries <= room.room, `390 x 664: ${JSON.stringify(room)}`);
+
+    // f = 0: only f itself keeps a gradient. The numbers follow the slider at once, and the old check is gone.
+    await page.click('#lbp-box-f');
+    await slide(page, '#lbp-value', 0);
+    t.eq([await boxes(), await readouts(page)], ['2 0 | −3 0 | −6 0 | 10 0 | 4 0 | 0 4 | 0 1', ['0', '4', '0']], 'f = 0');
+    t.ok(!await check.isVisible(), 'the old check is gone');
+    await page.click('#lbp-end');
+    t.eq(await boxes(), '2 | −3 | ? | 10 | ? | 0 | ?', 'from the first step again, with the changed input');
+    await page.click('#lbp-back');
+    t.eq([await boxes(), await page.locator('#lbp-back').isVisible(), await page.evaluate(() => document.activeElement.id)], ['2 | −3 | ? | 10 | ? | −2 | ?', false, 'lbp-next'], 'back to the start');
+
+    // The neuron, and what is left of its gradients far out.
+    const tanh = page.getByText('tanh किसी भी number को −1 और 1 के बीच ले आता है');
+    t.eq(await tanh.count(), 0, 'no word on tanh beside the graph that has none');
+    await page.click('#lbp-graph-neuron');
+    t.ok(await tanh.isVisible(), 'what tanh is, before the first step');
+    await page.click('#lbp-end');
+    t.ok(await tanh.isVisible(), 'and for whoever goes to the end at once');
+    t.ok((await boxes()).startsWith('2 −1.5 | −3 1 | 0 0.5 | 1 0 | 6.881 0.5 | 0.881 0.5'), await boxes());
+    await page.click('#lbp-box-b');
+    t.ok((await page.locator('label[for="lbp-value"]').textContent()).includes('6.881'), 'the slider says the number itself');
+    await slide(page, '#lbp-value', 10);
+    t.ok((await boxes()).startsWith('2 −0.004 | −3 0.003 |'), await boxes());
+    t.ok((await lab(page).innerText()).includes('vanishing gradient'), 'and it is named');
+    t.ok(await tanh.isVisible(), 'with what tanh is still beside it');
+    await slide(page, '#lbp-value', -10);
+    t.ok((await boxes()).includes('≈0'), `near 0, not 0: ${await boxes()}`);
+    await page.click('#lbp-graph-chain');
+    t.eq(await boxes(), '2 | −3 | ? | 10 | ? | −2 | ?', 'the other graph has kept its place');
+
+    // Arrows from top to bottom on a phone, from left to right on a wide page; no box covers another.
+    for (const width of [320, 390, 1280]) for (const graph of ['chain', 'neuron']) {
+      await page.setViewportSize({ width, height: 664 });
+      await page.click(`#lbp-graph-${graph}`);
+      await page.waitForTimeout(100);
+      const seen = await page.locator('.lab-graph > :is(div, button)').evaluateAll((els) => {
+        const r = els.map((el) => el.getBoundingClientRect());
+        const cut = els.filter((el) => [...el.children].some((c) => c.scrollWidth > c.clientWidth + 1)).length;
+        const over = r.some((p, i) => r.some((q, j) => i < j && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1));
+        return { cut, over, down: r.at(-1).top > r[0].bottom && r.at(-1).left < r[0].right };
+      });
+      t.eq(seen, { cut: 0, over: false, down: width < 700 }, `${graph} at ${width} px`);
+      t.eq(await page.locator('.lab-graph path').count(), 6, `${graph} at ${width} px: its arrows`);
+    }
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+  },
+};
+
+const optimizers = {
+  name: 'labs-optimizers',
+  viewport: { width: 390, height: 664 },
+  init: COUNT_FRAMES,
+  async run(page, t) {
+    await t.go('#lab-optimizers');
+    await page.locator('#lop-run').waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const back = page.locator('#lop-back');
+    t.eq([await readouts(page), await back.isVisible()], [['12.00', '12.00', '12.00', '+0.18', '−1.8'], false], 'one place for all three');
+
+    // One step by the keyboard; the slider moves the same race at once.
+    await page.focus('#lop-step');
+    await page.keyboard.press('Enter');
+    t.eq(await title(), '1 कदम बाद सबसे कम loss: SGD और Momentum', 'their first step is the same');
+    t.ok((await page.locator('.lab-out').textContent()).startsWith('Gradient: x में −1.82, y में −16\n'), 'the sum of the next step');
+    t.ok(await back.isVisible(), 'a way back');
+
+    // The run moves by itself, stops at the button and at 40 steps, and then stands still.
+    await page.click('#lop-run');
+    await page.waitForFunction(() => document.querySelector('.lab h3').textContent.startsWith('3 कदम'));
+    await page.click('#lop-run');
+    const stopped = await title(), before = await frames(page);
+    await page.waitForTimeout(500);
+    t.eq([await title(), await frames(page)], [stopped, before], 'stopped by the button');
+    await page.click('#lop-run');
+    await page.waitForFunction(() => document.querySelector('.lab h3').textContent.startsWith('40 कदम'));
+    t.eq([await title(), (await readouts(page)).slice(0, 3)], ['40 कदम बाद सबसे कम loss: SGD', ['0.0011', '0.035', '0.093']], 'after 40 steps');
+    t.eq(await page.locator('.lab-watch > :has(+ .lab-readouts)').textContent(), 'अभी का loss (जितना कम, उतना अच्छा)', 'what the three numbers are stands right above them');
+    t.ok((await hidden(page))[0].includes('SGD: loss 0.0011, Momentum: loss 0.035, Adam: loss 0.093'), 'the end is read out');
+    const still = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq(await frames(page), still, 'no frames after the end');
+
+    // Picture, numbers, slider and button are on a phone screen together.
+    const fit = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, need: box('#lop-run').bottom - box('.lab canvas').top };
+    });
+    t.ok(fit.need <= fit.room, `390 x 664: ${JSON.stringify(fit)}`);
+
+    // The slider changes who is ahead; the one that runs away stops alone.
+    await slide(page, '#lop-rate', 0.02);
+    t.eq(await title(), '40 कदम बाद सबसे कम loss: Momentum', 'at 0.02');
+    await slide(page, '#lop-rate', 0.12);
+    t.eq([await title(), (await readouts(page))[0]], ['40 कदम बाद सबसे कम loss: Adam', 'बेक़ाबू'], 'at 0.12');
+    t.ok((await page.locator('.lab-out').textContent()).includes('रुक चुका है'), 'no next step for the one that ran away');
+    await page.click('#lop-whose-adam');
+    t.ok((await page.locator('.lab-out').textContent()).includes('आम आकार'), 'the sum of Adam');
+    await back.click();
+    t.eq([(await readouts(page)).slice(0, 3), await back.isVisible(), await page.evaluate(() => document.activeElement.id)], [['12.00', '12.00', '12.00'], false, 'lop-run'], 'back to the start');
+
+    // With reduced motion the race is there at once; leaving while it runs stops it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#labs');
+    await t.go('#lab-optimizers');
+    await page.click('#lop-run');
+    t.ok((await title()).startsWith('40 कदम'), 'without motion');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await t.go('#labs');
+    await t.go('#lab-optimizers');
+    await page.click('#lop-run');
+    await page.waitForTimeout(400);
+    await t.go('#labs');
+    await page.waitForTimeout(300);
+    const left = await frames(page);
+    await page.waitForTimeout(500);
+    t.eq(await frames(page), left, 'nothing runs on after leaving');
+  },
+};
+
+// The font of the page, cut down to the one letter प (Anek Devanagari 600, SIL Open Font License): these tests have no network.
+const PAGE_FONT = `@font-face { font-family: 'Anek Devanagari'; font-weight: 100 800; unicode-range: U+92A; src: url(data:font/woff2;base64,d09GMgABAAAAAANUABAAAAAABowAAAL3AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhQbgQocNAZgP1NUQVRAADwRCAqBOIErCwgAATYCJAMMBCAFhFgHIAwHG2UFyAQeeL3q/UwWcJZA5cmSB6u661nRlaj5/++nboAT+KED/UrRu/8tKaqOV5GNInnDUaRGEg1npJv3oWIeiArD2lIEYMrELpDAjq4BxqRQgZyTV1KDn1Ydj8JZq4634NzbMtqPH3Jr8a+hsvs6gaTtGhnFvEcd7sdcHruPyxhhSFjYJYBTwpbH7YXzuwqvZAGSFmljooiygtodnLlE7dydpLdFakDPLy2RGqAWnweLRqJECJvwLGZp5HM4Kre4Jo9jKEZBBq9/bwSD13pdNL/msvyfOBVM7QLDMdgeNT6BiY7O0TaJCe1op6C5LJHtj4gqtPw24WALwMFqddqi+cpGQQkA6HMYJO2cH9w5qnv0/aZ9NJJCp8PiDpoF6EfSDqEEFXQwyQ2SN1+3srI0suo1tDCaZDzVxHyy8ZSpxoYmUyzqzHtt6qwnL71Rb1J39arxkutCYyzNunbB/r/9e6995/YFPb0TEDz6OWDvjBk8max5c37O+Wlbk2lgdsDgy4HXZgdee3m/mre627HO1XSnZcFwnba9u3Pu3l+Xrh8/ay6L5aeHQ/I3N1mkfDOUDC5+Ctz73ZR9Xnk//K/dn3V/zlvHG2x3RSwDlQQssFz9Z92Ht9bxKRI2uRp5EfvFDgTlI7oro6yG/Vjqq9o4TNkQaotsNHavElF3TBAhJEzCnK+Yhhx2t8t0rx7OMjB9wugMmxOHPIPQg/zumMAYV8wBS0yhqsddVsYAw/TRQi/VqPTRRRYD9KKlHnEto3SOFBVKB9jl5qOMMsgISYQTzghtDNPFIKMjXRgjzl7CZG7eQTjl5FFCJv2o9JCDyjgty2QLHbRwdQ/VmqxDZVjKrwP0oxBJGBFEEH3VTyaXYmrIa6JkbVWygzF6qSJfb2VMrRRnM8Agkyl8NP6pEEUEUUSiUEMnKorEVRUMM0A3Km3dnJmMRZCNTf8RFAKi6eygi7r5GK2E0cYAfYSTSw81TGYQdSzKRoE9cCx024hiU7hP6ObvlpcDAAAA) format('woff2'); }`;
+
+/** “इसे आज़माइए” 2 of lab-conv as a learner does it: at every place that counts as the right edge of the long standing line of प,
+ *  around the middle of its height, the kernel for standing lines answers strongly and the one for lying lines with 0. */
+async function blindToStanding(page, t, font) {
+  const text = await page.locator('.lab-try li').nth(1).textContent();
+  t.ok(text.includes('खड़ी रेखा के दाएँ किनारे पर, बीच की ऊँचाई पर'), `the item names the place that is tried here: ${text}`);
+  const edge = await page.evaluate(async () => { // the last column of the line, below the bowl
+    const { readLetter } = await import('./js/labs/lab-pixels.js');
+    return readLetter('प', getComputedStyle(document.documentElement).getPropertyValue('--font-body')).slice(13 * 16, 14 * 16).findLastIndex((v) => v > 0);
+  });
+  const grip = page.locator('#lcv-window'), seen = [], wanted = [];
+  await page.click('#lcv-letter-प');
+  for (const kernel of ['vertical', 'horizontal']) {
+    await page.click(`#lcv-kernel-${kernel}`);
+    for (const row of [6, 7, 8, 9]) for (const column of [edge - 1, edge]) {
+      const at = Number(await grip.getAttribute('aria-valuenow')) - 1, [down, right] = [row - Math.floor(at / 14), column - (at % 14)];
+      await grip.focus();
+      for (let i = 0; i < Math.abs(down); i++) await page.keyboard.press(down > 0 ? 'ArrowDown' : 'ArrowUp');
+      for (let i = 0; i < Math.abs(right); i++) await page.keyboard.press(right > 0 ? 'ArrowRight' : 'ArrowLeft');
+      const now = (await readouts(page))[0], why = await page.locator('.lab-kern + .lab-stack + .lab-out + .lab-caption').textContent();
+      seen.push([kernel, row, column, kernel === 'vertical' ? Number(now.replace('−', '-')) < -300 && why.includes('बायाँ ज़्यादा उजला है') : now === '0' && why.includes('दोनों बराबर हैं')]);
+      wanted.push([kernel, row, column, true]);
+    }
+  }
+  t.eq(seen, wanted, `${font}: the right edge of the line`);
+}
+
+const conv = {
+  name: 'labs-conv',
+  viewport: { width: 390, height: 664 },
+  init: COUNT_FRAMES,
+  async run(page, t) {
+    await t.go('#lab-conv');
+    const grip = page.locator('#lcv-window'), back = page.locator('#lcv-back');
+    await grip.waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const at = async () => Number(await grip.getAttribute('aria-valuenow'));
+    const sum = () => page.locator('.lab-kern + .lab-stack + .lab-out').textContent();
+    t.eq([await title(), await back.isVisible()], ['Kernel: खड़ी रेखा ढूँढने वाला', false], 'opens');
+    t.eq((await touch(page)), { canvas: 'auto', handles: true }, 'a finger beside the window scrolls the page');
+    const [now, , most] = await readouts(page);
+    t.eq(now, most, 'at the strongest answer');
+    t.ok((await sum()).endsWith(`= ${now}`), await sum());
+
+    // Yellow is above 0, blue below: the paint of two cells of the feature map, at the largest and at the smallest sum.
+    const paint = (place) => page.evaluate((i) => {
+      const el = document.querySelector('.lab canvas'), w = el.clientWidth, gap = Math.max(12, w * 0.04), s = Math.min((w - gap - 2) / 32, (el.clientHeight - 28) / 16), k = el.width / w; // as in draw()
+      const [r, g, b] = el.getContext('2d').getImageData(Math.round(((w - 32 * s - gap) / 2 + 16 * s + gap + (1.5 + (i % 14)) * s) * k), Math.round((26 + (1.5 + Math.floor(i / 14)) * s) * k), 1, 1).data;
+      const named = (name) => { const d = document.createElement('i'); d.style.color = `var(${name})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+      return { [named('--genda')]: 'yellow', [named('--neel')]: 'blue' }[`rgb(${r}, ${g}, ${b})`] ?? `rgb(${r}, ${g}, ${b})`;
+    }, place);
+    const lowest = await page.evaluate(async () => {
+      const [{ readLetter }, { model, KERNELS }] = await Promise.all([import('./js/labs/lab-pixels.js'), import('./js/labs/lab-conv.js')]);
+      const map = model.conv2d(readLetter('प', getComputedStyle(document.documentElement).getPropertyValue('--font-body')), 16, 16, KERNELS.vertical.kernel);
+      return map.indexOf(Math.min(...map));
+    });
+    t.eq([await paint(await at() - 1), await paint(lowest)], ['yellow', 'blue'], 'the two colours');
+
+    // Arrow keys, a drag, and a tap on the feature map move the window; the edges hold it.
+    const from = await at();
+    await grip.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    t.eq(await at(), from + 15, 'one place to the right, one down');
+    t.ok(await back.isVisible(), 'a way back');
+    t.ok((await hidden(page))[0].startsWith(await grip.getAttribute('aria-valuetext').then((s) => s.split(',').slice(0, 2).join(','))), 'the place is read out');
+    const cell = await page.evaluate(() => { const c = document.querySelector('.lab canvas'); return (c.clientWidth - Math.max(12, c.clientWidth * 0.04) - 2) / 32; });
+    await drag(page, '#lcv-window', 2 * cell, -1 * cell);
+    t.eq(await at(), from + 15 + 2 - 14, 'dragged two places right and one up');
+    for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowLeft');
+    for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowUp');
+    t.eq(await at(), 1, 'the first place');
+    const box = await page.locator('.lab canvas').boundingBox();
+    await page.mouse.click(box.x + box.width - 1.5 * cell - 2, box.y + 26 + 14.5 * cell);
+    t.eq(await at(), 196, 'a tap on the last cell of the feature map');
+
+    // The nine numbers: another preset, one number changed by keyboard, and changed back.
+    await page.click('#lcv-kernel-same');
+    t.eq([await title(), (await page.locator('.lab-kern b').allTextContents()).join(' ')], ['Kernel: जैसा है वैसा', '× 0 × 0 × 0 × 0 × 1 × 0 × 0 × 0 × 0'], 'a preset');
+    await page.click('#lcv-cell-4');
+    await page.focus('#lcv-value');
+    await page.keyboard.press('ArrowRight');
+    t.eq([await title(), await page.locator('#lcv-kernel-same').getAttribute('aria-pressed'), (await readouts(page))[2]], ['Kernel: आपका बनाया हुआ', 'false', '510'], 'an own kernel');
+    await page.keyboard.press('ArrowLeft');
+    t.eq(await title(), 'Kernel: जैसा है वैसा', 'the same nine numbers again');
+    await page.click('#lcv-kernel-blur');
+    t.eq(await page.locator('label[for="lcv-value"] output').textContent(), '1/9', 'a ninth is written as one');
+    await back.click();
+    t.eq([await at(), await title(), await back.isVisible(), await page.evaluate(() => document.activeElement.id)], [from, 'Kernel: खड़ी रेखा ढूँढने वाला', false, 'lcv-slide'], 'back to the start');
+
+    // The slide: from the first place, stopped and taken up again, to the last; then nothing moves.
+    const run = page.locator('#lcv-slide');
+    await run.click();
+    await page.waitForFunction(() => { const v = +document.querySelector('#lcv-window').getAttribute('aria-valuenow'); return v > 3 && v < 100; });
+    await run.click();
+    const stopped = await at(), still = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq([await at(), await frames(page), await run.textContent()], [stopped, still, 'Window सरकाइए'], 'stopped');
+    await run.click();
+    t.ok(await at() >= stopped, 'goes on from there');
+    await page.waitForFunction(() => document.querySelector('#lcv-window').getAttribute('aria-valuenow') === '196' && document.querySelector('#lcv-slide').textContent !== 'रोकिए', null, { timeout: 20000 });
+    const ended = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq(await frames(page), ended, 'no frames after the end');
+
+    // “इसे आज़माइए” with the letters as they are really read here.
+    const seen = await page.evaluate(async () => {
+      const [{ readLetter }, { model, KERNELS }] = await Promise.all([import('./js/labs/lab-pixels.js'), import('./js/labs/lab-conv.js')]);
+      const map = (letter, key) => model.conv2d(readLetter(letter, getComputedStyle(document.documentElement).getPropertyValue('--font-body')), 16, 16, KERNELS[key].kernel);
+      const row = (list, r) => list.slice(r * 14, r * 14 + 14);
+      const stem = row(map('प', 'vertical'), 6), up = stem.lastIndexOf(Math.max(...stem.slice(7))), down = stem.lastIndexOf(Math.min(...stem));
+      const line = map('ट', 'vertical').slice(0, 14), lying = map('ट', 'horizontal').slice(0, 14);
+      return { left: stem[up] > 300, right: stem[down] < -300 && down > up, ends: line[0] > 0 && line[13] < 0, middle: Math.max(...line.slice(3, 7).map(Math.abs)), lying: Math.min(...lying.slice(3, 7)) > 200 };
+    });
+    t.eq(seen, { left: true, right: true, ends: true, middle: 0, lying: true }, 'the first and the third experiment');
+    await blindToStanding(page, t, 'the font that is here');
+
+    // The picture, its numbers, the nine products and the slider are on a phone screen together; nothing is cut at 320.
+    const fit = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, need: box('#lcv-value').bottom - box('.lab canvas').top };
+    });
+    t.ok(fit.need <= fit.room, `390 x 664: ${JSON.stringify(fit)}`);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.click('#lcv-kernel-blur');
+    t.eq(await page.locator('.lab-kern button').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length), 0, 'the products fit');
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+
+    // With reduced motion a press is one place, and it starts again after the last.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#labs');
+    await t.go('#lab-conv');
+    const first = await at();
+    await page.click('#lcv-slide');
+    t.eq([await run.textContent(), await at()], ['अगली जगह', first + 1], 'without motion');
+  },
+};
+
+const convFont = {
+  name: 'labs-conv-font',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/css', body: PAGE_FONT }));
+    await t.go('#home');
+    await page.waitForFunction(() => document.fonts.load("600 100px 'Anek Devanagari'", 'प').then((fonts) => fonts.length > 0));
+    await t.go('#lab-conv');
+    await page.locator('#lcv-window').waitFor();
+    await blindToStanding(page, t, 'the font of the page');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, conv, convFont, loading];
