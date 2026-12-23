@@ -169,4 +169,98 @@ const older = {
   },
 };
 
-module.exports = [write, older];
+// Changes that arrive while the learner types, and what a card made from a long entry says.
+const LONG = 'बहुत लंबी वजह। '.repeat(60); // 900 characters
+const meanwhile = {
+  name: 'journal-meanwhile',
+  viewport: { width: 390, height: 844 },
+  state: {
+    'aisadhana:v1:doc:journal-2026-12': { u: 1, entries: { a: entry('2026-12-04', { text: 'पुरानी entry' }), b: entry('2026-12-03', { kind: 'error', text: 'छोटी ग़लती', cause: LONG }) } },
+    'aisadhana:v1:ui': { jform: 'weekly' },
+  },
+  async run(page, t) {
+    const elsewhere = (text) => page.evaluate((x) => import('./js/course.js').then((c) => { c.saveEntry({ text: x }); }), text);
+    const seen = (text) => page.locator('#main .entries li', { hasText: text }).count();
+    const weekly = page.getByRole('button', { name: 'हफ़्ते का review', exact: true });
+
+    // The kind asked for from elsewhere survives a reload with nothing typed (X8).
+    await t.go('#journal');
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.locator('#jn-text').waitFor();
+    t.eq(await weekly.getAttribute('aria-pressed'), 'true', 'after a reload the form still has the kind it was opened with');
+
+    // A change that comes while a box of the list has the focus (X7).
+    const a = page.locator('li[data-id="a"]');
+    await press(a, 'बदलिए');
+    await a.locator('textarea').fill('पुरानी entry, नया अंत');
+    await elsewhere('दूसरे device से');
+    t.eq(await seen('दूसरे device से'), 0, 'the list is not redrawn under the fingers');
+    await page.locator('h1').click();
+    await page.locator('#main .entries li', { hasText: 'दूसरे device से' }).waitFor();
+    t.eq(await a.locator('textarea').inputValue(), 'पुरानी entry, नया अंत', 'it is drawn when the focus leaves the box, and the edit is still open');
+    await a.locator('textarea').focus();
+    await elsewhere('एक और');
+    await press(a, 'बदलाव सहेजिए');
+    t.eq([await a.locator('.txt').textContent(), await seen('एक और')], ['पुरानी entry, नया अंत', 1], 'a press on a button that ends the typing is not lost');
+
+    // A card from a long entry (X9).
+    const b = page.locator('li[data-id="b"]');
+    await press(b, 'इसे card बनाइए');
+    const form = b.locator('.form');
+    t.eq((await page.getByLabel('पीछे').inputValue()).length, 600, 'the back holds the first 600 characters');
+    t.ok((await form.innerText()).includes('600/600'), `the form shows the count: ${await form.innerText()}`);
+    t.ok((await form.innerText()).includes('कट गया'), 'and says that the text was cut');
+    t.eq(await form.getByText('/600').count(), 1, 'only for the side that is full');
+    await t.shot('journal-card-cut');
+    await page.getByLabel('पीछे').fill('छोटा जवाब');
+    t.eq(await form.getByText('/600').isVisible(), false, 'once it is short the count is gone');
+    await t.go('#roadmap');
+    await t.go('#journal');
+    t.eq(await weekly.getAttribute('aria-pressed'), 'false', 'the next visit starts with the daily note');
+  },
+};
+
+// Two tabs: what one of them never touched must not overwrite what is being written in the other.
+const tabs = {
+  name: 'journal-tabs',
+  state: { 'aisadhana:v1:doc:journal-2026-12': { u: 1, entries: { a: entry('2026-12-24', { text: 'पुरानी entry' }) } } },
+  async run(page, t) {
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 10, 0)); // a Saturday: Today offers the weekly review
+    await t.go('#today');
+    const other = await page.context().newPage(); // opened before anything is written
+    await other.goto(page.url());
+    await other.getByRole('link', { name: 'Review लिखिए' }).waitFor();
+
+    await t.go('#journal');
+    await page.fill('#jn-text', 'आज का आधा note');
+    await press(page.locator('li[data-id="a"]'), 'बदलिए');
+    await page.fill('#je-a-text', 'पुरानी entry, आधा बदलाव');
+    await page.waitForTimeout(400);
+
+    const back = async (what) => {
+      await page.reload();
+      await page.locator('#jn-text').waitFor();
+      await press(page, 'रोज़ की डायरी');
+      t.eq([await page.inputValue('#jn-text'), await page.inputValue('#je-a-text')], ['आज का आधा note', 'पुरानी entry, आधा बदलाव'], `the unsent text is still there after the other tab has ${what}`);
+    };
+    await other.getByRole('link', { name: 'Review लिखिए' }).click();
+    await other.getByLabel('इस हफ़्ते क्या बना').waitFor();
+    await other.waitForTimeout(400);
+    await back('opened the weekly review');
+    await other.evaluate(() => { location.hash = '#today'; });
+    await other.locator('.plan').waitFor();
+    await other.waitForTimeout(400);
+    await back('left the diary');
+
+    await other.evaluate(() => { location.hash = '#journal'; });
+    await other.locator('#jn-text').waitFor();
+    await press(other, 'हफ़्ते का review');
+    await other.fill('#jn-text', 'हफ़्ते की बात');
+    await other.click('#jn-save');
+    await other.waitForTimeout(400);
+    await back('written and saved a review');
+  },
+};
+
+module.exports = [write, older, meanwhile, tabs];

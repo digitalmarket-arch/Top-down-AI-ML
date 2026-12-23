@@ -3,9 +3,10 @@ import { h, clear, bus, $, fmtDate, fmtWeekday, fmtMonth, toast, uid } from '../
 import { course, mod, order, journalEntries, saveEntry, deleteEntry, saveOwnCard } from '../course.js';
 import { uiGet, uiSet } from '../store.js';
 import { confirmDialog } from '../ui/dialog.js';
+import { redrawer } from '../ui/redraw.js';
 
 const ENTRY_CAP = 4000; // characters in one entry, all its boxes together
-const CARD_CAP = 600;   // characters on one side of a card
+export const CARD_CAP = 600; // characters on one side of a card
 
 // Every kind is stored in the same fields. A field: [stored as, label in the form, short label in the list].
 const KINDS = {
@@ -22,7 +23,7 @@ const KINDS = {
 };
 const kindOf = (e) => KINDS[e.kind] || KINDS.note;
 /** The first `n` characters, without half of a character pair at the end. */
-const cut = (s, n) => s.slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
+export const cut = (s, n) => s.slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
 
 /**
  * The boxes of one kind, filled from `vals` and writing back into it. Together they hold one entry's cap; an entry
@@ -52,6 +53,26 @@ function entryBoxes(kind, vals, prefix, onChange) {
   return { missing, read, els: [kind.fields.map(([, label], i) => h('label', { class: 'field', for: areas[i].id }, h('span', { text: label }), areas[i])), count] };
 }
 
+const SIDES = { front: ['सामने', 'सवाल (एक ही बात पूछिए)'], back: ['पीछे', 'जवाब (छोटा)'] };
+/**
+ * One side of an own card: { area, els }. Near the cap it shows the count. `full` is the text the side was filled
+ * from; while the box holds only the first part of it, the count also says that the rest was cut off.
+ */
+export function cardSide(side, id, value, onInput, full = '') {
+  const [label, hint] = SIDES[side];
+  const start = cut(full, CARD_CAP);
+  const count = h('p', { class: 'small muted num', id: id + '-n', style: { margin: 0 } });
+  const area = h('textarea', { id, rows: '2', maxlength: String(CARD_CAP), 'aria-describedby': count.id, placeholder: hint, value, oninput: () => { say(); onInput(area.value); } });
+  const say = () => {
+    const n = area.value.length;
+    const lost = full.length > CARD_CAP && area.value === start;
+    count.hidden = n < CARD_CAP * 0.9 && !lost;
+    count.textContent = count.hidden ? '' : `${n}/${CARD_CAP} characters।${lost ? ' Entry इससे लंबी थी, इसलिए आगे का हिस्सा यहाँ कट गया। इसे छोटा करके लिखिए।' : ' Card के एक हिस्से में इससे ज़्यादा नहीं आता।'}`;
+  };
+  say();
+  return { area, els: [h('label', { class: 'field', for: id }, h('span', { text: label }), area), count] };
+}
+
 function modulePicker(id, vals, onChange) {
   return h('label', { class: 'field', for: id }, h('span', { text: 'Module (ज़रूरी नहीं)' }),
     h('select', { id, value: vals.mod || '', onchange: (e) => { vals.mod = e.target.value; onChange(); } },
@@ -60,32 +81,40 @@ function modulePicker(id, vals, onChange) {
 }
 
 export function journal(el) {
-  // Unsent text: { kind, note: {…}, error: {…}, weekly: {…}, open: { <entry id>: {…} } }. Each kind has its own
-  // draft, so changing the kind loses nothing; `open` holds the entries whose edit or card form is open.
-  const draft = { kind: 'note', open: {}, ...uiGet('draft:jn', {}) };
-  const asked = uiGet('jform');
-  if (KINDS[asked]) draft.kind = asked;
-  uiSet('jform', ''); // for this visit only
+  // Unsent text: { note: {…}, error: {…}, weekly: {…}, open: { <entry id>: {…} } }. Each kind has its own draft, so
+  // changing the kind loses nothing; `open` holds the entries whose edit or card form is open. Each part has its own
+  // ui key and is written only when it changes here: another tab may hold a text that this one has never seen.
+  const draft = Object.fromEntries([...Object.keys(KINDS), 'open'].map((part) => [part, { ...uiGet('draft:jn:' + part, {}) }]));
   const known = new Set(journalEntries().map((e) => e.id));
   for (const id of Object.keys(draft.open)) if (!known.has(id)) delete draft.open[id]; // deleted on another device meanwhile
-  const keep = () => {
-    const written = Object.entries(KINDS).some(([name, k]) => draft[name] && k.fields.some(([key]) => draft[name][key]));
-    uiSet('draft:jn', written || Object.keys(draft.open).length ? draft : '');
-  };
+  const typed = (name) => KINDS[name].fields.some(([key]) => draft[name][key]);
+  const keep = (name) => uiSet('draft:jn:' + name, typed(name) ? draft[name] : '');
+  const keepOpen = () => uiSet('draft:jn:open', Object.keys(draft.open).length ? draft.open : '');
+
+  // The kind: the one asked for from elsewhere, else the one of the last visit, else one with unsent text. It is kept
+  // at once, since a reload must not lose it. Leaving the page with nothing written in it ends it.
+  let kindNow = 'note';
+  const setKind = (name) => { kindNow = name; uiSet('jkind', name === 'note' ? '' : name); };
+  const asked = uiGet('jform');
+  uiSet('jform', ''); // for this visit only
+  if (KINDS[asked]) setKind(asked);
+  else kindNow = KINDS[uiGet('jkind')] ? uiGet('jkind') : Object.keys(KINDS).find(typed) || 'note';
   const filter = { kind: '', mod: '' };
   const form = h('div', { class: 'form' });
   const list = h('section', { class: 'sec' });
 
   const drawForm = () => {
-    const kind = KINDS[draft.kind];
-    const vals = (draft[draft.kind] ||= {});
-    const boxes = entryBoxes(kind, vals, 'jn', keep);
+    const name = kindNow;
+    const kind = KINDS[name];
+    const vals = draft[name];
+    const kept = () => keep(name);
+    const boxes = entryBoxes(kind, vals, 'jn', kept);
     const save = () => {
       if (boxes.missing()) return;
-      const made = { kind: draft.kind, mod: vals.mod || '', ...boxes.read() };
+      const made = { kind: name, mod: vals.mod || '', ...boxes.read() };
       // The draft goes first: saving redraws, and what is still in it would come back into the box (V1).
-      delete draft[draft.kind];
-      keep();
+      draft[name] = {};
+      kept();
       filter.kind = filter.mod = ''; // the new entry must be seen
       saveEntry(made);
       drawForm();
@@ -94,27 +123,26 @@ export function journal(el) {
       toast('डायरी में सहेज लिया।');
     };
     clear(form).append(
-      h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === draft.kind), text: k.name, onclick: () => {
-        draft.kind = key;
-        keep();
+      h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'क्या लिखना है' }, Object.entries(KINDS).map(([key, k]) => h('button', { type: 'button', id: 'jn-k-' + key, 'aria-pressed': String(key === name), text: k.name, onclick: () => {
+        setKind(key);
         drawForm();
         $('#jn-k-' + key).focus();
       } })))),
       h('p', { class: 'muted', style: { margin: 0 }, text: kind.hint }),
       ...boxes.els.flat(),
-      modulePicker('jn-mod', vals, keep),
+      modulePicker('jn-mod', vals, kept),
       h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'jn-save', text: 'डायरी में सहेजिए', onclick: save })));
   };
 
   // ---------- one entry: as text, with its edit form, or with its card form ----------
-  const close = (e) => { delete draft.open[e.id]; keep(); };
+  const close = (e) => { delete draft.open[e.id]; keepOpen(); };
   const focusOn = (id) => { const x = document.getElementById(id); if (x) x.focus({ preventScroll: true }); };
 
   const editForm = (e) => {
     const vals = draft.open[e.id];
-    const boxes = entryBoxes(kindOf(e), vals, 'je-' + e.id, keep);
+    const boxes = entryBoxes(kindOf(e), vals, 'je-' + e.id, keepOpen);
     const leave = () => { drawList(); focusOn('jb-edit-' + e.id); };
-    return h('div', { class: 'form' }, boxes.els, modulePicker(`je-${e.id}-mod`, vals, keep),
+    return h('div', { class: 'form' }, boxes.els, modulePicker(`je-${e.id}-mod`, vals, keepOpen),
       h('div', { class: 'row' },
         h('button', { class: 'btn small primary', type: 'button', text: 'बदलाव सहेजिए', onclick: () => {
           if (boxes.missing()) return;
@@ -126,16 +154,14 @@ export function journal(el) {
         h('button', { class: 'btn small quiet', type: 'button', text: 'रहने दीजिए', onclick: () => { close(e); leave(); } })));
   };
 
+  const sides = (e) => ({ front: e.text, back: e.cause || e.fix });
   const cardForm = (e) => {
     const vals = draft.open[e.id];
-    const side = (key, label, hint) => {
-      const area = h('textarea', { id: `jc-${e.id}-${key}`, rows: '2', maxlength: String(CARD_CAP), placeholder: hint, value: vals[key], oninput: () => { vals[key] = area.value; keep(); } });
-      return h('label', { class: 'field', for: area.id }, h('span', { text: label }), area);
-    };
+    const side = (key, full) => cardSide(key, `jc-${e.id}-${key}`, vals[key], (v) => { vals[key] = v; keepOpen(); }, full).els;
     const leave = () => { close(e); drawList(); focusOn('jb-card-' + e.id); };
     return h('div', { class: 'form' },
       h('p', { class: 'small muted', style: { margin: 0 }, text: 'सामने वाली बात को सवाल में बदलिए और जवाब छोटा रखिए। एक card में एक ही बात।' }),
-      side('front', 'सामने', 'सवाल (एक ही बात पूछिए)'), side('back', 'पीछे', 'जवाब (छोटा)'),
+      side('front', sides(e).front), side('back', sides(e).back),
       h('div', { class: 'row' },
         h('button', { class: 'btn small primary', type: 'button', text: 'Card सहेजिए', onclick: () => {
           const [front, back] = [vals.front, vals.back].map((s) => cut(s, CARD_CAP).trim());
@@ -167,7 +193,7 @@ export function journal(el) {
       open && open.as === 'edit' ? editForm(e) : [
         kind.fields.length === 1 ? h('p', { class: 'txt', text: e.text }) : h('dl', { class: 'err' }, parts.map(([key, , short]) => [h('dt', { text: short }), h('dd', { text: e[key] })])),
         open ? cardForm(e) : h('div', { class: 'row' },
-          e.kind === 'error' ? button('card', 'इसे card बनाइए', () => show('card', { front: cut(e.text, CARD_CAP), back: cut(e.cause || e.fix, CARD_CAP) }, `jc-${e.id}-front`)) : null,
+          e.kind === 'error' ? button('card', 'इसे card बनाइए', () => show('card', { front: cut(sides(e).front, CARD_CAP), back: cut(sides(e).back, CARD_CAP) }, `jc-${e.id}-front`)) : null,
           button('edit', 'बदलिए', () => show('edit', { text: e.text, cause: e.cause, fix: e.fix, mod: e.mod }, `je-${e.id}-text`)),
           button('del', 'हटाइए', () => remove(e)))]);
   };
@@ -204,11 +230,7 @@ export function journal(el) {
       h('p', { class: 'lede', text: 'रोज़ की तीन lines, ग़लतियों का हिसाब और हफ़्ते का review। अपने शब्दों में लिखी बात ज़्यादा देर याद रहती है।' })),
     form, list));
   // A change from another tab or device. The form is never touched, nor the list while something in it is being typed.
-  return bus.on('data', (id) => {
-    if (id !== '*' && !id.startsWith('journal-')) return;
-    const at = document.activeElement;
-    if (at && at.tagName === 'TEXTAREA' && list.contains(at)) return;
-    drawList();
-    if (at && at.id && !at.isConnected) focusOn(at.id);
-  });
+  const redraw = redrawer(list, drawList);
+  const off = bus.on('data', (id) => { if (id === '*' || id.startsWith('journal-')) redraw.ask(); });
+  return () => { off(); redraw.stop(); if (!typed(kindNow)) setKind('note'); };
 }

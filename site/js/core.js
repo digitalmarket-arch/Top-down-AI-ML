@@ -138,10 +138,15 @@ export function relDay(key, today = dayKey()) {
   if (d > 1) return `${d} दिन बाद`;
   return `${-d} दिन पहले`;
 }
+/** For cards and rebuilds: a coming day as relDay says it, a day that has passed as the days it has been waiting. */
+export function dueLabel(key, today = dayKey()) {
+  const late = diffDays(key, today);
+  return late > 0 ? `${late} दिन से बाक़ी` : relDay(key, today);
+}
 export function fmtSpan(weeks) {
   const months = weeks / 4.345;
-  if (months < 1.5) return `लगभग ${Math.max(1, Math.round(weeks))} हफ़्ते`;
-  if (months < 18) return `लगभग ${Math.round(months)} महीने`;
+  if (months < 1.5) { const n = Math.max(1, Math.round(weeks)); return `लगभग ${n} ${n === 1 ? 'हफ़्ता' : 'हफ़्ते'}`; }
+  if (months < 18) return `लगभग ${Math.round(months)} महीने`; // never one: from 1.5 on, that is 2
   const y = months / 12;
   return `लगभग ${y.toFixed(1).replace(/\.0$/, '')} साल`;
 }
