@@ -104,3 +104,6 @@
 .lab-stack { display: flex; flex-direction: column; gap: 10px; }
 .lab-stack .lab-slider { flex: none; }
 .lab-out { margin: 0; }
+.lab-legend i[data-kind="thick"]::before { top: 5px; border-top: 3px solid var(--ink); }
+.lab-legend i[data-kind="thin"]::before { border-top: 1.5px dashed var(--ink); }
+.lab-legend i[data-kind="thick"]::after, .lab-legend i[data-kind="thin"]::after { display: none; }

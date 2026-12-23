@@ -145,11 +145,13 @@ const CHECKS = {
     near(m.lossGrads(m.sgdStep(f.net, r.grads, f.lr), f.X, f.y).loss, f.loss_after_one_step, 1e-6, 'loss after one step');
     near(m.lossGrads(f.net, f.X, f.y), r, 0, 'sgdStep() leaves the net it was given alone');
 
-    // Gradients of the other activations, against a small change of each weight.
+    // Gradients of the other activations, against a small change of each weight. (In the fixture one
+    // sum is exactly 0, where the slope of ReLU jumps; these points stay clear of it.)
+    const X = [[1.5, 2], [-1, 0.6]];
     for (const activation of ['relu', 'linear']) {
       const net = { ...f.net, activation };
-      const { grads } = m.lossGrads(net, f.X, f.y);
-      const slope = (nudge) => { const l = (e) => { const n = structuredClone(net); nudge(n, e); return m.lossGrads(n, f.X, f.y).loss; }; return (l(1e-5) - l(-1e-5)) / 2e-5; };
+      const { grads } = m.lossGrads(net, X, f.y);
+      const slope = (nudge) => { const l = (e) => { const n = structuredClone(net); nudge(n, e); return m.lossGrads(n, X, f.y).loss; }; return (l(1e-5) - l(-1e-5)) / 2e-5; };
       for (const j of [0, 1]) {
         near(grads.W1[j][0], slope((n, e) => { n.W1[j][0] += e; }), 1e-6, `${activation} W1`);
         near(grads.b1[j], slope((n, e) => { n.b1[j] += e; }), 1e-6, `${activation} b1`);
