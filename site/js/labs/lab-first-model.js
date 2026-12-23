@@ -154,9 +154,16 @@ export function mount(root, ctx) {
     if (loop.running) loop.stop();
     else if (stepsDone() === STEPS) reset();
     else loop.start();
+    said.textContent = '';
     paint();
   }, { primary: true, id: 'lfm-train' });
-  const again = ctx.button('नए नाम बनाइए', () => { seed++; if (stepsDone() === 0) keep(); paint(); }, { id: 'lfm-names' });
+  const again = ctx.button('नए नाम बनाइए', () => {
+    seed++;
+    if (stepsDone() === 0) keep();
+    paint();
+    if (!loop.running) said.textContent = `नए नाम: ${writeAll(slots).map(show).join(', ')}`; // during training they change all the time
+  }, { id: 'lfm-names' });
+  const said = h('span', { class: 'sr', role: 'status' }); // the new names, for a screen reader
   const loss = ctx.readout('Loss');
   const steps = ctx.readout('Training के कदम');
   const amount = ctx.readout('अक्षरों की जोड़ियाँ');
@@ -257,7 +264,9 @@ export function mount(root, ctx) {
   }
 
   reset();
-  root.append(title, caption, names, ctx.controls(go, again), ctx.readouts(...[loss, steps, ...(ctx.hero ? [] : [amount])].map((r) => r.el)), chart.el, ghost,
+  root.append(title, caption, names,
+    ctx.caption(`${LONGEST} अक्षरों पर नाम “…” लगाकर काट दिया जाता है, और ${SHORTEST} से कम अक्षर वाले नाम छोड़ दिए जाते हैं।`),
+    ctx.controls(go, again, said), ctx.readouts(...[loss, steps, ...(ctx.hero ? [] : [amount])].map((r) => r.el)), chart.el, ghost,
     ctx.caption('Loss जितना कम, अगले अक्षर का अंदाज़ा उतना सही। एक कदम यानी सारे नाम एक बार पढ़कर model को थोड़ा सुधारना।' + (ctx.hero ? '' : ' एक जोड़ी यानी एक अक्षर और उसके ठीक बाद वाला अक्षर, जैसे r और a।')),
     h('table', { class: 'lab-steps' },
       h('thead', null, h('tr', null, ['कदम', 'Loss', 'Model के नाम'].map((t) => h('th', { scope: 'col', text: t })))), tbody));
@@ -267,7 +276,7 @@ export function mount(root, ctx) {
     const list = h('p', { class: 'lab-caption' });
     const listTitle = h('summary');
     const fillList = () => { listTitle.textContent = `Model ने जो ${count} नाम पढ़े, उन्हें देखिए`; list.textContent = NAMES.slice(0, count).map((name) => show({ name })).join(', '); };
-    const howMany = ctx.slider({ id: 'lfm-count', label: 'Model कितने नाम पढ़े:', min: 10, max: NAMES.length, step: 10, value: count, oninput: (v) => { loop.stop(); reset(v); fillList(); paint(); } });
+    const howMany = ctx.slider({ id: 'lfm-count', label: 'Model कितने नाम पढ़े:', min: 10, max: NAMES.length, step: 10, value: count, oninput: (v) => { loop.stop(); reset(v); fillList(); said.textContent = ''; paint(); } });
     fillList();
     root.append(ctx.controls(howMany.el), h('details', null, listTitle, list), ctx.tryThis([
       'Train करने से पहले “नए नाम बनाइए” तीन-चार बार दबाइए। क्या एक भी नाम पढ़ने लायक बनता है?',

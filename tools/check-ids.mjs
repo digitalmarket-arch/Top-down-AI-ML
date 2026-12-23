@@ -33,14 +33,21 @@ function readList(file) {
   return new Map(Object.entries(list));
 }
 
-// Every id of one module with its text. What else is wrong with a module is the business of validate.mjs.
-function moduleIds(id, m) {
+// Every id of one module with its text. What else is wrong with a module is the business of validate.mjs, but in a
+// list that is no list its ids would be missed: that is an error here.
+function moduleIds(file) {
+  const m = readObject(file);
+  const id = path.basename(file, '.json');
   const ids = new Map([[id, oneLine(m.title)]]);
-  const add = (items, text) => { for (const x of items || []) if (x?.id) ids.set(`${id}/${x.id}`, oneLine(text(x))); };
-  for (const st of m.stages || []) add(st?.steps, (s) => s.title);
-  add(m.concepts, (c) => c.term);
-  add(m.cards, (c) => c.front);
-  add(m.quiz, (q) => (q.code ? `${q.q} ${q.code}` : q.q)); // many predict questions share one prompt and differ in the code
+  const listOf = (of, name) => {
+    if (of?.[name] && !Array.isArray(of[name])) throw new Error(`ERROR ${file}: "${name}" must be a list`);
+    return of?.[name] || [];
+  };
+  const add = (items, text) => { for (const x of items) if (x?.id) ids.set(`${id}/${x.id}`, oneLine(text(x))); };
+  for (const st of listOf(m, 'stages')) add(listOf(st, 'steps'), (s) => s.title);
+  add(listOf(m, 'concepts'), (c) => c.term);
+  add(listOf(m, 'cards'), (c) => c.front);
+  add(listOf(m, 'quiz'), (q) => (q.code ? `${q.q} ${q.code}` : q.q)); // many predict questions share one prompt and differ in the code
   return ids;
 }
 
@@ -65,10 +72,7 @@ const attempt = (fn, fallback) => { try { return fn(); } catch (e) { errors.push
 const list = attempt(() => readList(listFile), new Map());
 const names = attempt(() => fs.readdirSync(dir), []).filter((f) => f.endsWith('.json'));
 const now = new Map();
-for (const f of names) {
-  const m = attempt(() => readObject(path.join(dir, f)), null);
-  if (m) for (const [id, text] of moduleIds(path.basename(f, '.json'), m)) now.set(id, text);
-}
+for (const f of names) for (const [id, text] of attempt(() => moduleIds(path.join(dir, f)), [])) now.set(id, text);
 if (errors.length) fail(errors);
 
 // A module without its file is one problem, not one per id.

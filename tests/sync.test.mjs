@@ -492,6 +492,17 @@ test('waiting writes go out when the page is hidden', async () => {
   assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
 });
 
+test('waiting writes go out on pagehide too', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(500);
+  assert.equal(fake.writes.length, 0);
+  closeTab(w);                               // "pagehide" alone, without "visibilitychange"
+  assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
+});
+
 test('dirty documents survive a reload', async () => {
   const fake = makeFake();
   fake.delay(5000);
@@ -531,6 +542,86 @@ test('two tabs keep their unsent documents side by side', async () => {
   assert.deepEqual([writesTo(fake, 'prog-p1m1').length, writesTo(fake, 'prog-p0m1').length, next.said(), kept()], [1, 1, DONE, []]);
 });
 
+/** Two tabs of one browser with sync running in both, everything saved. */
+async function twoTabs(fake) {
+  const one = await device(fake);
+  one.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  one.store.change('prog-p1m2', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await one.start();
+  await pass(3000);
+  const two = await device(fake.device(), { storage: one.storage }); // every tab has its own connection
+  await two.start();
+  await pass(3000);
+  one.hear(); two.hear();
+  assert.deepEqual([one.said(), two.said()], [DONE, DONE]);
+  fake.writes.length = 0;
+  return { one, two };
+}
+/** The tab is gone without a word (a crash): what it had stored is there, what it still wanted to send never goes. */
+const crash = (fake, w, stored) => { clock.advance(300); assert.ok(stored(w)); clock.dropTimers(); };
+
+test('a change of a tab that dies before its write is sent by the other tab', async () => {
+  const fake = makeFake();
+  const { one, two } = await twoTabs(fake);
+  one.store.change('prog-p1m1', (d, now) => { d.steps.s2 = { u: now, d: 1 }; });
+  crash(fake, one, (w) => JSON.parse(w.storage.getItem('aisadhana:v1:doc:prog-p1m1')).steps.s2);
+  two.hear();
+  assert.deepEqual([two.course.stepDone('p1m1', 's2'), two.said()], [true, ['saving', null]]); // the account does not have it
+  await pass(10000);
+  assert.deepEqual([Object.keys(fake.remoteGet('prog-p1m1').steps), two.said()], [['s1', 's2'], DONE]);
+});
+
+test('an erase of a tab that dies before its writes is sent by the other tab', async () => {
+  const fake = makeFake();
+  const { one, two } = await twoTabs(fake);
+  one.store.wipeAll();
+  crash(fake, one, (w) => JSON.parse(w.storage.getItem('aisadhana:v1:doc:meta')).reset);
+  two.hear();
+  assert.deepEqual(two.said(), ['saving', null]);
+  await pass(10000);
+  assert.ok(fake.remoteGet('meta').reset.at);
+  for (const id of ['prog-p1m1', 'prog-p1m2']) assert.equal(fake.remoteGet(id).steps?.s1, undefined, id);
+  assert.deepEqual(two.said(), DONE);
+});
+
+test('a change that the other tab sends itself is not sent twice', async () => {
+  const fake = makeFake();
+  const { one, two } = await twoTabs(fake);
+  fake.slowWrites(1000);
+  one.store.change('prog-p1m1', (d, now) => { d.steps.s2 = { u: now, d: 1 }; });
+  await pass(250);
+  two.hear();
+  await pass(60000);
+  assert.deepEqual([fake.writes.length, one.said(), two.said()], [1, DONE, DONE]);
+});
+
+test('a change that came from the server causes no write in any tab', async () => {
+  const fake = makeFake();
+  const { one, two } = await twoTabs(fake);
+  const phone = fake.remoteGet('prog-p1m1');
+  fake.remoteSet('prog-p1m1', { u: clock.now, steps: { ...phone.steps, s9: { u: clock.now, d: 1 } } });
+  await pass(250);
+  one.hear(); two.hear();
+  assert.deepEqual([one.said(), two.said()], [DONE, DONE]);
+  await pass(60000);
+  assert.deepEqual([two.course.stepDone('p1m1', 's9'), fake.writes, one.said(), two.said()], [true, [], DONE, DONE]);
+});
+
+test('a change from another tab waits for the server like any other', async () => {
+  const fake = makeFake();
+  fake.delay(5000);
+  const one = await device(fake);
+  const two = await device(fake, { storage: one.storage });
+  await two.start();
+  one.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; }); // sync is not running in this tab
+  await pass(300);
+  two.hear();
+  await pass(4000);
+  assert.deepEqual(fake.writes, []);
+  await pass(8000);
+  assert.deepEqual([writesTo(fake, 'prog-p1m1').length, two.said()], [1, DONE]);
+});
+
 test('an erase keeps the list of what is still to be sent', async () => {
   const fake = makeFake();
   fake.delay(60000);
@@ -560,6 +651,89 @@ test('a document over the size cap is not sent', async () => {
   w.store.change('journal-2026-12', (d, now) => { for (const id of Object.keys(d.entries).slice(5)) d.entries[id] = { u: now, del: 1 }; });
   await pass(3000);
   assert.deepEqual([writesTo(fake, 'journal-2026-12').length, w.said()], [1, DONE]);
+});
+
+/** Fills the diary of the month until the database would refuse it. */
+const overfill = (w) => w.store.change('journal-2026-12', (d, now) => { d.entries = {}; for (let i = 0; i < 30; i++) d.entries['e' + i] = { u: now, t: now, day: '2026-12-23', kind: 'diary', text: 'डायरी '.repeat(650) }; });
+const TOO_BIG = ['error', 'too-big'];
+
+test('a document that was too big is no problem once an erase elsewhere has emptied it', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  await A.start(); await B.start();
+  overfill(A);
+  await pass(3000);
+  assert.deepEqual(A.said(), TOO_BIG);
+  await pass(1000);
+  B.store.wipeAll();
+  await pass(5000);
+  assert.deepEqual([A.course.journalEntries(), A.said()], [[], DONE]);
+});
+
+test('a document that was too big is no problem once another device or another tab has made it smaller', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  const tab = await device(fake, { storage: w.storage }); // sync is not running in this one
+  await w.start();
+  const small = (d, now) => { for (const id of Object.keys(d.entries).slice(5)) d.entries[id] = { u: now, del: 1 }; };
+  overfill(w);
+  await pass(3000);
+  assert.deepEqual(w.said(), TOO_BIG);
+  const shorter = JSON.parse(JSON.stringify(w.store.peek('journal-2026-12')));
+  small(shorter, clock.now);
+  fake.remoteSet('journal-2026-12', shorter);
+  await breathe();
+  assert.equal(w.sync.problem(), null, 'at once, not only after a write');
+  await pass(3000);
+  assert.deepEqual(w.said(), DONE);
+
+  overfill(w);
+  await pass(3000);
+  assert.deepEqual(w.said(), TOO_BIG);
+  tab.hear();
+  tab.store.change('journal-2026-12', small);
+  await pass(300);
+  w.hear();
+  assert.equal(w.sync.problem(), null);
+  await pass(10000);
+  assert.deepEqual([Object.values(fake.remoteGet('journal-2026-12').entries).filter((e) => !e.del).length, w.said()], [5, DONE]);
+});
+
+test('retry() says whether a try started, and measures a document that was too big', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const fake = makeFake();
+  const w = await device(fake);
+  assert.equal(w.sync.retry(), false, 'no database');
+  fake.delay(20000);
+  await w.start();
+  await pass(12000);
+  assert.deepEqual([w.said(), w.sync.retry()], [['error', 'unreachable'], false], 'the platform is connecting: there is nothing to start');
+  await pass(10000);
+
+  overfill(w);
+  await pass(3000);
+  assert.deepEqual([w.said(), w.sync.retry()], [TOO_BIG, false], 'still too big');
+  await pass(3000);
+  assert.deepEqual([w.said(), writesTo(fake, 'journal-2026-12').length], [TOO_BIG, 0]);
+  const d = w.store.peek('journal-2026-12'); // smaller without a word from the store
+  for (const id of Object.keys(d.entries).slice(5)) delete d.entries[id];
+  assert.equal(w.sync.retry(), true);
+  assert.equal(w.sync.problem(), null);
+  await pass(1000);
+  assert.deepEqual([w.said(), writesTo(fake, 'journal-2026-12').length], [DONE, 1]);
+
+  fake.failNextWrite(1, 'quota_exceeded');
+  w.store.change('prog-p1m1', (x, now) => { x.steps = { s1: { u: now, d: 1 } }; });
+  await pass(3000);
+  assert.deepEqual([w.said(), w.sync.retry()], [['error', 'full'], true]);
+  await pass(1000);
+  fake.failNextWrite(1, 'invalid_argument');
+  w.store.change('prog-p1m1', (x, now) => { x.steps.s2 = { u: now, d: 1 }; });
+  await pass(3000);
+  assert.deepEqual([w.said(), w.sync.retry()], [['error', 'stopped'], false], 'a refused document is not sent again');
+  fake.delay(0);
+  fake.endListener({ code: 'revoked' });
+  assert.equal(w.sync.retry(), true, 'a new listener');
 });
 
 test('every change of the status is announced, and nothing else', async () => {

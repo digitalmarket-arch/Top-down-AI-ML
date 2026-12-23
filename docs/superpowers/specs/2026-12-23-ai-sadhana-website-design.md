@@ -308,7 +308,7 @@ caps.js   cap(name, ms = 60000) → Promise<capability | null>     null when the
 sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for cap, setTimeout, clearTimeout, online
           status()  → 'local' | 'saving' | 'synced' | 'error'
           problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId> }
-          retry()   → void
+          retry()   → boolean     false when the call has started nothing
 ```
 
 1. `initSync()` runs after the first render. `db = await cap('db')`, `user = await cap('user')`, then
@@ -345,12 +345,15 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
      `capability_removed`: status `local`. `revoked`, `invalid_argument`, `transform_error`: `stopped`, with no
      automatic retry.
    - `retry()` opens a new listener at once when none is alive. While one is alive it opens none (the platform
-     keeps trying by itself) and only sends the waiting writes again if a server snapshot has been seen.
+     keeps trying by itself) and only sends the waiting writes again if a server snapshot has been seen. It
+     returns whether it has started anything, so that no page announces a try that does not happen.
 4. `meta` is merged first. Reset rule: `t = max(local resetAt, remote meta.reset.at)`; `prune(doc, t)` on both
    copies. Then per document: `merged = merge(local, remote)`; `adopt(id, merged)` when it differs from the local copy
    (`stable()`); mark it dirty when it differs from the remote copy. Local documents the server lacks are marked
    dirty too, but only from a server snapshot. A listener's first snapshot and its first server snapshot are
-   compared document by document; after those, only the documents that `docChanges()` names.
+   compared document by document; after those, only the documents that `docChanges()` names. A change that comes
+   from another tab of the same browser is compared too, once the server has answered: that tab sends it itself,
+   and this one sends it 5 s later when it has not (a phone may have killed that tab).
 5. Writes. `store.setRemote({ touch })` marks a document dirty; the set of dirty ids is kept in the `ui` object, one
    key per document (`dirty:<docId>`, so that two tabs never write over each other's), and a reload sends them again. A queue sends a dirty document 1,500 ms after its last change (a burst is one
    write), one write in flight per document and at most 4 in flight in all (a reset or an import dirties every
@@ -389,26 +392,31 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
 8. Before a write the document is measured as it will be sent:
    `new TextEncoder().encode(JSON.stringify(doc)).length`. Over 250,000 bytes it is not sent (the database's
    limit is 262,144 bytes and 32 levels of nesting): `too-big` with its id. Its data stays in the browser and
-   the other documents keep syncing.
+   the other documents keep syncing. It is measured again whenever it changes, also from another tab or by an
+   erase, and with `retry()`; so Settings shows no button for it: a new try would find the same size.
 
 **Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`, called
 straight from the button's click (the capability is fetched when the view opens, not in the click), with the
-button disabled until the promise settles: one prompt can be open at a time. It resolves `{ status: 'saved' }`
+button disabled until the promise settles: one prompt can be open at a time. The running save belongs to the
+visit, not to one drawing of the page: a learner who leaves Settings and comes back finds the button still
+disabled, and the outcome is shown in the Settings page that is open then, or at its next opening. It resolves `{ status: 'saved' }`
 when the learner accepted and the file went to the browser or the app, which is not proof that it was stored:
 "Backup की file save के लिए दे दी गई है। देख लीजिए कि वह आपके Downloads में है।" It rejects with
 `{ code, message }`. `declined` (the learner said no): nothing more. `rate_limited`: "थोड़ी देर बाद फिर
 कोशिश कीजिए।" `host_unavailable` (the app around the page cannot save files; today some Claude Android apps):
 a read-only text area with the JSON and a Copy button, with "इस app में file save नहीं हो सकती। Text copy कर
 लीजिए, या यही page laptop के browser में खोलकर backup लीजिए।", and the download is not offered again in this
-visit. Any other code, and a missing capability: the text area with Copy. Import takes a `.json` file or pasted
+visit. Any other code, and a missing capability: the text area with Copy, and "यहाँ file नहीं बन सकी। Backup का
+text नीचे है; उसे copy कर लीजिए।" Import takes a `.json` file or pasted
 text. `importAll(data)` merges it (newer record wins) and returns the number of documents read; it throws on a
-file that is not a backup of this site. After a reset, records of the backup that are older than the reset are
+file that is not a backup of this site. It reads the stored `meta` first, so that it knows of an erase that
+another tab made a moment earlier. After a reset, records of the backup that are older than the reset are
 re-dated to just after the reset (`resetAt() + 1`), so a backup made before "erase everything" comes back whole,
 the reset rule does not drop it again, and work done since the reset is newer and wins. A backup never erases: a
 reset marker inside it is ignored, and so is a document with nothing nested, which is what an erase leaves behind
 in the browser the backup comes from (D03). The screen compares
-`stable(exportAll().docs)` before and after the import and says either how many documents were read or
-"इस backup में कुछ नया नहीं था।"; an import asks for a plain in-page confirmation first.
+`stable(exportAll().docs)` before and after the import and says either how many documents were read ("Backup वापस आ
+गया। आपके data के 2 हिस्से पढ़े गए।") or "इस backup में कुछ नया नहीं था।"; an import asks for a plain in-page confirmation first.
 An import and an erase are written at once and `storage.wrote` says whether the browser kept them. When it did not
 and the account does not have them either (`status()` is `local` or `error`), the page says so next to the button
 instead of reporting success.

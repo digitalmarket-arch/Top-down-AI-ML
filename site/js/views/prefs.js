@@ -19,6 +19,12 @@ const SYNC_MEANS = { local: 'यह प्रगति किसी दूसर
 
 const NOT_A_BACKUP = 'यह AI साधना का backup नहीं लगता।';
 let noFiles = false; // the app around the page has said that it cannot save files: not offered again in this visit
+/**
+ * The backup file on its way. The question of the host can stay open while the learner leaves Settings and comes back,
+ * so this belongs to the visit and not to one drawing of the page. `outcome`: how it ended, until a page has shown it;
+ * `draw`: draws the state in the Settings page that is open now.
+ */
+const saving = { on: false, outcome: '', draw: null };
 
 /** A document in the learner's words, for "<name> इतना बड़ा हो गया है": so every name is masculine singular. */
 function docName(id) {
@@ -73,13 +79,14 @@ function settingsPart() {
     oninput: () => { if (start.value && start.validity.valid) set('start', start.value); },
     onblur: () => { start.value = settings().start || dayKey(); } });
   const cards = h('select', { id: 'pf-cards', style: { 'max-width': '240px' }, onchange: () => set('newCards', Number(cards.value)) },
-    Array.from({ length: MAX_NEW_CARDS + 1 }, (_, n) => h('option', { value: String(n), text: n ? `${n} cards` : 'नए cards नहीं' })));
+    Array.from({ length: MAX_NEW_CARDS + 1 }, (_, n) => h('option', { value: String(n), text: n ? `${n} ${n === 1 ? 'card' : 'cards'}` : 'नए cards नहीं' })));
 
   const lines = h('ul', { class: 'pace-out' });
   const perWeek = hint('');
   const drawPace = () => {
     const p = paceLines(settings());
-    clear(lines).append(...p.rows.map((r) => h('li', null, h('span', { text: r.label }), h('b', { text: r.text }))));
+    clear(lines).append(...p.rows.map((r) => h('li', null, h('span', { text: r.label }),
+      h('div', { class: 'pace-when' }, h('b', { text: r.text }), r.weeks ? h('small', { text: r.by }) : null))));
     perWeek.textContent = `इस रफ़्तार से modules के काम का समय: हफ़्ते में लगभग ${fmtHours(Math.round((p.perWeek / 60) * 10) / 10)}। रोज़ के 15 मिनट (cards और डायरी) और हफ़्ते का 30 मिनट का review इससे अलग हैं।`;
   };
   const draw = () => {
@@ -114,7 +121,9 @@ function syncPart() {
   const box = h('div', { class: 'sync', id: 'pf-sync' }, h('i'), words);
   const line = speaker('pf-sync-problem');
   const means = h('p', { class: 'small muted', style: BELOW });
-  const again = h('button', { class: 'btn small', style: BELOW, type: 'button', id: 'pf-retry', text: 'दोबारा कोशिश कीजिए', onclick: () => { retry(); toast('दोबारा कोशिश हो रही है।'); } });
+  const again = h('button', { class: 'btn small', style: BELOW, type: 'button', id: 'pf-retry', text: 'दोबारा कोशिश कीजिए', onclick: () => {
+    if (retry()) toast('दोबारा कोशिश हो रही है।'); else toast('अभी यहाँ से नई कोशिश नहीं हो सकती। थोड़ी देर बाद page दोबारा खोलकर देखिए।', 5000);
+  } });
   const draw = () => {
     const s = status();
     const none = lost();
@@ -122,9 +131,10 @@ function syncPart() {
     words.textContent = none ? 'अभी कहीं भी सहेजा नहीं जा रहा' : SYNC_NOW[s];
     means.textContent = none ? 'यह browser data सहेजने नहीं दे रहा, इसलिए page बंद होते ही इस बार का काम चला जाएगा। बंद करने से पहले backup ले लीजिए।' : SYNC_MEANS[s];
     means.hidden = !means.textContent;
-    say(line, problemText(s === 'error' && !none ? problem() : null), 'bad');
+    const p = s === 'error' ? problem() : null;
+    say(line, problemText(none ? null : p), 'bad');
     const focused = document.activeElement === again;
-    again.hidden = s !== 'error';
+    again.hidden = s !== 'error' || (p && p.kind === 'too-big'); // sync.js measures by itself: a new try would find the same size
     if (focused && again.hidden) words.focus({ preventScroll: true });
   };
   draw();
@@ -138,6 +148,7 @@ function backupPart() {
 
   const said = speaker('pf-export-said');
   const slot = h('div');
+  let pressed = false; // the save was started on this drawing of the page: only then is its focus to be looked after
   const showText = () => {
     const area = h('textarea', { id: 'pf-text-out', readonly: true, rows: '6', class: 'mono', value: JSON.stringify(exportAll()) });
     const copy = h('button', { class: 'btn small', type: 'button', id: 'pf-copy', text: 'Copy', onclick: async () => {
@@ -153,34 +164,41 @@ function backupPart() {
   };
 
   const save = async () => {
+    pressed = true;
     say(said, '');
     clear(slot);
-    button.disabled = true; // one question can be open at a time
+    Object.assign(saving, { on: true, outcome: '' });
+    draw();
+    let outcome = 'saved';
     try {
       // Normally the host has answered long ago, and save() runs inside the click, as the host wants it.
       const files = downloads === undefined ? await cap('downloads', 2000) : downloads;
-      if (!files) { showText(); return; }
-      await files.save({ filename: `ai-sadhana-backup-${dayKey()}.json`, data: JSON.stringify(exportAll()) });
-      say(said, 'Backup की file save के लिए दे दी गई है। देख लीजिए कि वह आपके Downloads में है।');
-    } catch (e) {
-      const code = e && e.code;
-      if (code === 'declined') return;
-      if (code === 'rate_limited') { say(said, 'थोड़ी देर बाद फिर कोशिश कीजिए।'); return; }
+      if (files) await files.save({ filename: `ai-sadhana-backup-${dayKey()}.json`, data: JSON.stringify(exportAll()) });
+      else outcome = 'no file';
+    } catch (e) { outcome = (e && e.code) || 'no file'; }
+    if (outcome === 'host_unavailable') noFiles = true;
+    Object.assign(saving, { on: false, outcome });
+    if (saving.draw) saving.draw();
+  };
+  const draw = () => {
+    button.disabled = saving.on; // one question can be open at a time
+    button.hidden = noFiles;
+    show.hidden = !noFiles;
+    const { outcome } = saving;
+    if (!outcome) return;
+    saving.outcome = '';
+    let to = button;
+    if (outcome === 'saved') say(said, 'Backup की file save के लिए दे दी गई है। देख लीजिए कि वह आपके Downloads में है।');
+    else if (outcome === 'rate_limited') say(said, 'थोड़ी देर बाद फिर कोशिश कीजिए।');
+    else if (outcome !== 'declined') {
       const copy = showText();
-      if (code !== 'host_unavailable') return;
-      noFiles = true;
-      say(said, 'इस app में file save नहीं हो सकती। Text copy कर लीजिए, या यही page laptop के browser में खोलकर backup लीजिए।');
-      offer();
-      copy.focus({ preventScroll: true });
-    } finally {
-      button.disabled = false;
-      if (document.activeElement === document.body && !button.hidden) button.focus({ preventScroll: true }); // a disabled button drops the focus
+      say(said, noFiles ? 'इस app में file save नहीं हो सकती। Text copy कर लीजिए, या यही page laptop के browser में खोलकर backup लीजिए।' : 'यहाँ file नहीं बन सकी। Backup का text नीचे है; उसे copy कर लीजिए।');
+      if (noFiles) to = copy;
     }
+    if (pressed && [document.body, button].includes(document.activeElement)) to.focus({ preventScroll: true }); // the disabled button drops the focus
   };
   const button = h('button', { class: 'btn primary', type: 'button', id: 'pf-export', text: 'Backup लीजिए', onclick: save });
   const show = h('button', { class: 'btn', type: 'button', id: 'pf-show', text: 'Backup का text दिखाइए', onclick: showText });
-  const offer = () => { button.hidden = noFiles; show.hidden = !noFiles; };
-  offer();
 
   const result = speaker('pf-import-said');
   const box = h('textarea', { id: 'pf-text-in', rows: '4', class: 'mono', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' });
@@ -204,7 +222,7 @@ function backupPart() {
       answer(result, 'Backup पढ़ लिया गया है, पर यह browser उसे सहेज नहीं पाया। वह सिर्फ़ इस खुले page में है और page बंद होते ही चला जाएगा। अपना backup सँभालकर रखिए।', 'bad');
       return false;
     }
-    answer(result, stable(exportAll().docs) === before ? 'इस backup में कुछ नया नहीं था।' : `Backup वापस आ गया। पढ़े गए documents: ${n}।`);
+    answer(result, stable(exportAll().docs) === before ? 'इस backup में कुछ नया नहीं था।' : `Backup वापस आ गया। आपके data ${n === 1 ? 'का 1 हिस्सा पढ़ा गया' : `के ${n} हिस्से पढ़े गए`}।`);
     return true;
   };
   const file = h('input', { type: 'file', id: 'pf-file', class: 'sr', accept: '.json,application/json', tabindex: '-1', 'aria-label': 'Backup की file', onchange: async () => {
@@ -240,7 +258,7 @@ function backupPart() {
     toast('सब मिटा दिया गया। अब आप नई शुरुआत कर सकते हैं।', 5000);
   };
 
-  return { els: [
+  return { draw, els: [
     section('Backup लीजिए',
       para('Backup आपकी सारी प्रगति की एक file है: steps, quiz, cards, डायरी और settings। महीने में एक बार, और Claude account बदलने से पहले ज़रूर लीजिए।'),
       h('div', null, h('div', { class: 'row' }, button, show), said, slot)),
@@ -266,16 +284,19 @@ function about() {
 export function prefs(el) {
   const own = settingsPart();
   const sync = syncPart();
+  const backup = backupPart();
   const lede = h('p', { class: 'lede' });
   const drawSync = () => {
     sync.draw();
-    lede.textContent = `रफ़्तार, theme और आपकी प्रगति की सुरक्षा। ${lost() ? 'अभी कोई बदलाव सहेजा नहीं जा रहा; वजह नीचे "आपका काम कहाँ सहेजा जा रहा है" में लिखी है।' : 'हर बदलाव उसी समय सहेज लिया जाता है।'}`;
+    lede.textContent = `रफ़्तार, theme और आपकी प्रगति की सुरक्षा। हर बदलाव तुरंत लागू हो जाता है${lost() ? ', पर अभी सहेजा नहीं जा रहा; वजह नीचे "आपका काम कहाँ सहेजा जा रहा है" में लिखी है' : ''}।`;
   };
   drawSync();
   clear(el).append(h('div', { class: 'page' },
     h('div', { class: 'head' }, h('div', { class: 'fill' }), h('h1', { text: 'Settings' }),
       lede),
-    own.els, sync.els, backupPart().els, about()));
+    own.els, sync.els, backup.els, about()));
+  saving.draw = backup.draw;
+  backup.draw();
 
   const progress = debounce(own.drawPace, 200); // the first sync of a device brings its documents one by one
   const off = [
@@ -283,5 +304,5 @@ export function prefs(el) {
     bus.on('sync', drawSync),
     bus.on('storage-failed', drawSync),
   ];
-  return () => off.forEach((stop) => stop());
+  return () => { off.forEach((stop) => stop()); saving.draw = null; };
 }

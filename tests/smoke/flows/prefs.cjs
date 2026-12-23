@@ -1,13 +1,17 @@
 // Settings: pace, cards, theme, the sync status, backup and import, erase everything, and the facts at the end (B6.7, B4).
 const lines = (page) => page.locator('#main .pace-out b').allTextContents();
+const months = (page) => page.locator('#main .pace-out li').evaluateAll((els) => els.map((li) => li.querySelector('small')?.textContent ?? null));
 const pressed = (page, group) => page.locator(`[aria-labelledby="${group}-l"] button[aria-pressed="true"]`).allTextContents();
 const focused = (page) => page.evaluate(() => document.activeElement.id);
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const theme = (page) => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 const done = async (t, mod, step) => !!(((await t.store('prog-' + mod)) || {}).steps || {})[step]?.d;
+const NO_FILE = 'यहाँ file नहीं बन सकी। Backup का text नीचे है; उसे copy कर लीजिए।';
 const state = {
   'aisadhana:v1:doc:prog-p1m1': { u: 1000, steps: { s1: { u: 1000, d: 1, t: 1000, day: '2026-12-20' } } },
 };
+const backup = (docs) => JSON.stringify({ app: 'ai-sadhana', v: 1, at: '2026-12-23T06:00:00.000Z', docs });
+const step = (u) => ({ u, steps: { s1: { u, d: 1, t: u, day: '2026-12-20' } } });
 /** Paste into the import box, press the button and, when the question comes, say yes. */
 async function paste(page, text, { asks = true } = {}) {
   await page.fill('#pf-text-in', text);
@@ -42,9 +46,15 @@ const main = {
     await page.click('#pf-min-120');
     await page.click('#pf-days-7');
 
+    const sooner = await months(page);
+    t.eq(sooner.length, 5, 'five months');
+
     // Start date: only a whole date is stored; an emptied box shows the stored one again.
     await page.fill('#pf-start', '2027-06-01');
     t.eq((await t.store('meta')).settings.start.v, '2027-06-01', 'the start date is stored');
+    const later = await months(page);
+    t.ok(later.length === 5 && later.every((x) => / 20\d\d$/.test(x)), `every duration has its month and year: ${later}`);
+    t.ok(later.every((x, i) => x !== sooner[i]), 'and a later start moves all of them');
     await page.fill('#pf-start', '');
     await page.locator('#pf-start').blur();
     t.eq([await page.inputValue('#pf-start'), (await t.store('meta')).settings.start.v], ['2027-06-01', '2027-06-01'], 'an empty date is not stored');
@@ -55,6 +65,7 @@ const main = {
     // New cards.
     t.eq(await page.inputValue('#pf-cards'), '6', 'six new cards a day at first');
     t.eq(await page.locator('#pf-cards option').count(), 21, 'from 0 to 20');
+    t.eq((await page.locator('#pf-cards option').allTextContents()).slice(0, 3), ['नए cards नहीं', '1 card', '2 cards'], 'one card is no plural');
     await page.selectOption('#pf-cards', '0');
     t.eq((await t.store('meta')).settings.newCards.v, 0, 'no new cards is a number too');
 
@@ -78,6 +89,8 @@ const main = {
     const out = page.locator('#pf-text-out');
     await out.waitFor();
     t.ok(await out.evaluate((x) => x.readOnly), 'the text area is read-only');
+    t.eq(await page.locator('#pf-export-said').textContent(), NO_FILE, 'and the page says why there is a text and no file');
+    t.eq(await focused(page), 'pf-export', 'the focus stays on the button');
     const text = await out.inputValue();
     t.ok(text.includes('"app":"ai-sadhana"'), 'it holds the backup');
     t.eq(JSON.parse(text).docs['prog-p1m1'].steps.s1.d, 1, 'with the ticked step');
@@ -129,7 +142,10 @@ const main = {
     t.ok(/यह backup \d{1,2} \S+ \d{4} का है।/.test(await page.getByRole('dialog').textContent()), 'the question says from which day the backup is');
     await page.click('#cd-ok');
     await said.locator('p').waitFor();
-    t.ok((await said.textContent()).includes(`पढ़े गए documents: ${Object.keys(JSON.parse(text).docs).length}`), 'the message counts the documents');
+    t.eq(Object.keys(JSON.parse(text).docs).sort(), ['meta', 'prog-p1m1'], 'the backup holds two documents');
+    t.eq(await said.textContent(), 'Backup वापस आ गया। आपके data के 2 हिस्से पढ़े गए।', 'the message counts them in words a learner knows');
+    await paste(page, backup({ 'prog-p1m2': step(Date.now()) }));
+    t.eq(await said.textContent(), 'Backup वापस आ गया। आपके data का 1 हिस्सा पढ़ा गया।', 'also when it is one');
     t.ok(await done(t, 'p1m1', 's1'), 'the step is ticked again');
     t.eq([await pressed(page, 'pf-min'), await theme(page)], [['2 घंटे'], 'light'], 'and the settings are back');
 
@@ -199,9 +215,10 @@ const files = {
     await answer('unavailable');
     await press();
     t.ok((await out.inputValue()).includes('"app":"ai-sadhana"'), 'any other refusal: the text');
+    t.eq(await said.textContent(), NO_FILE, 'and a line that says why');
     await answer(undefined);
     await press();
-    t.eq(await out.count(), 1, 'also one without a code');
+    t.eq([await out.count(), await said.textContent()], [1, NO_FILE], 'also one without a code');
     await answer('declined');
     await press();
     t.eq(await out.count(), 0, 'the next try takes the old text away');
@@ -226,6 +243,49 @@ const files = {
   },
 };
 
+// The question of the host is still open when the learner leaves Settings.
+const running = {
+  name: 'prefs-files-late',
+  state,
+  claude: `
+    window.__saves = 0;
+    window.claude = { use: async (n) => (n !== 'downloads' ? null : { save: () => { window.__saves++; return new Promise((ok, no) => { window.__end = (code) => (code ? no({ code }) : ok({ status: 'saved' })); }); } }) };`,
+  async run(page, t) {
+    const said = page.locator('#pf-export-said');
+    const button = page.locator('#pf-export');
+    const end = (code) => page.evaluate((c) => window.__end(c), code);
+    await t.go('#prefs');
+    await button.click();
+    await t.go('#roadmap');
+    await t.go('#prefs');
+    t.ok(await button.isDisabled(), 'back in Settings, the button still waits');
+    await page.locator('#pf-text-in').focus();
+    await end();
+    await page.waitForFunction(() => !document.querySelector('#pf-export').disabled);
+    t.ok((await said.textContent()).startsWith('Backup की file save के लिए दे दी गई है।'), 'the page that is open now says how it ended');
+    t.eq(await focused(page), 'pf-text-in', 'and leaves the focus where it is');
+
+    // It ends while another page is open: Settings says so when it is opened again, once.
+    await button.click();
+    await t.go('#roadmap');
+    await end('rate_limited');
+    await t.go('#prefs');
+    t.eq([await button.isDisabled(), await said.textContent()], [false, 'थोड़ी देर बाद फिर कोशिश कीजिए।'], 'an answer that came meanwhile is not lost');
+    await t.go('#roadmap');
+    await t.go('#prefs');
+    t.eq(await said.textContent(), '', 'nor repeated');
+
+    await button.click();
+    await t.go('#roadmap');
+    await t.go('#prefs');
+    await end('host_unavailable');
+    await page.locator('#pf-text-out').waitFor();
+    t.ok((await said.textContent()).startsWith('इस app में file save नहीं हो सकती।'), 'a late "no files here" is shown');
+    t.eq([await button.isVisible(), await page.locator('#pf-show').isVisible()], [false, true], 'and the text is offered in its place');
+    t.eq(await page.evaluate(() => window.__saves), 3, 'the host was asked once for every press');
+  },
+};
+
 // sync.js with its state in the hands of the test.
 const STUB = `
   import { bus } from './core.js';
@@ -235,7 +295,8 @@ const STUB = `
   export const initSync = () => {};
   export const status = () => now.s;
   export const problem = () => now.p;
-  export const retry = () => { window.__retries++; };`;
+  window.__starts = true;
+  export const retry = () => { window.__retries++; return window.__starts; };`;
 const sync = {
   name: 'prefs-sync',
   state,
@@ -270,15 +331,22 @@ const sync = {
       [{ kind: 'too-big', doc: 'act-2026' }, big('रोज़ के काम का 2026 वाला हिसाब')],
     ]) {
       await set('error', p);
-      t.eq(await seen(), ['error', 'Sync रुका है', text, true], `error, ${p.kind} ${p.doc || ''}`);
+      t.eq(await seen(), ['error', 'Sync रुका है', text, p.kind !== 'too-big'], `error, ${p.kind} ${p.doc || ''}`);
     }
     t.eq([await page.inputValue('#pf-text-in'), await focused(page)], ['{"app":', 'pf-text-in'], 'the half-typed text and the focus have stayed');
     await t.shot('prefs-sync-error');
 
     // Retry, by keyboard: the button goes away under the focus when it has worked.
+    await set('error', { kind: 'unreachable' });
     await retry.focus();
     await page.keyboard.press('Enter');
     t.eq(await page.evaluate(() => window.__retries), 1, 'the button calls retry()');
+    const toasts = page.locator('#toasts');
+    t.ok((await toasts.textContent()).includes('दोबारा कोशिश हो रही है।'), 'and says that a try has started');
+    await page.waitForFunction(() => !document.querySelector('#toasts').childElementCount);
+    await page.evaluate(() => { window.__starts = false; });
+    await page.keyboard.press('Enter');
+    t.eq(await toasts.textContent(), 'अभी यहाँ से नई कोशिश नहीं हो सकती। थोड़ी देर बाद page दोबारा खोलकर देखिए।', 'but not when none has');
     await set('error', { kind: 'unreachable' });
     t.eq(await focused(page), 'pf-retry', 'the focus stays on the button while it is there');
     await set('saving');
@@ -292,8 +360,6 @@ const sync = {
   },
 };
 
-const backup = (docs) => JSON.stringify({ app: 'ai-sadhana', v: 1, at: '2026-12-23T06:00:00.000Z', docs });
-const step = (u) => ({ u, steps: { s1: { u, d: 1, t: u, day: '2026-12-20' } } });
 async function erase(page) {
   await page.click('#pf-reset');
   await page.fill('#cd-word', 'मिटाओ');
@@ -319,7 +385,7 @@ const blocked = {
     await page.evaluate(() => window.__sync('error', { kind: 'unreachable' }));
     t.ok(!(await page.locator('#main').textContent()).includes('सुरक्षित है'), 'and no line says that the work is safe in it');
     const lede = page.locator('#main .lede');
-    t.ok(!(await lede.textContent()).includes('सहेज लिया जाता है'), 'nor does the first line');
+    t.ok(/तुरंत लागू हो जाता है, पर अभी सहेजा नहीं जा रहा/.test(await lede.textContent()), 'nor does the first line');
 
     // Import and erase work in the open page only, and say so where the learner is looking.
     const said = page.locator('#pf-import-said');
@@ -342,7 +408,7 @@ const blocked = {
     // With the account behind it nothing is lost.
     await page.evaluate(() => window.__sync('synced'));
     t.eq(await page.locator('#pf-sync-now').textContent(), 'सहेजा गया', 'unless the account has it');
-    t.ok((await lede.textContent()).includes('सहेज लिया जाता है'), 'the first line is true again');
+    t.ok((await lede.textContent()).endsWith('हर बदलाव तुरंत लागू हो जाता है।'), 'the first line is true again, and promises nothing about storing');
     await paste(page, text);
     t.ok((await said.textContent()).startsWith('Backup वापस आ गया।'), 'an import is safe there');
     await erase(page);
@@ -417,4 +483,4 @@ const phone = {
   },
 };
 
-module.exports = [main, small, files, sync, blocked, full, damaged, phone];
+module.exports = [main, small, files, running, sync, blocked, full, damaged, phone];

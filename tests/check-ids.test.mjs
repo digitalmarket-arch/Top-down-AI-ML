@@ -189,6 +189,24 @@ test('a module file that is not a JSON object fails with its name', (t) => {
   }
 });
 
+test('a list of the wrong shape inside a module fails with the name of the file', (t) => {
+  const w = setup(t);
+  const before = w.readList();
+  const good = fs.readFileSync(w.file, 'utf8');
+  for (const [name, change] of [
+    ['cards', (m) => { m.cards = {}; }], ['quiz', (m) => { m.quiz = 'q1'; }], ['concepts', (m) => { m.concepts = 5; }],
+    ['stages', (m) => { m.stages = {}; }], ['steps', (m) => { m.stages[0].steps = {}; }],
+  ]) {
+    fs.writeFileSync(w.file, good);
+    w.edit(change);
+    const r = w.check('--write');
+    assert.equal(r.code, 1, name);
+    assert.match(r.out, new RegExp(`ERROR .*p1m1\\.json: "${name}" must be a list`));
+    assert.doesNotMatch(r.out, /\n +at /);
+    assert.equal(w.readList(), before);
+  }
+});
+
 test('a mistyped option or folder fails instead of passing quietly', (t) => {
   const w = setup(t);
   assert.equal(w.check('--wirte').code, 1);
