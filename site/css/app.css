@@ -110,7 +110,15 @@ code, .md code { font-family: var(--font-mono); font-size: 0.84em; background: v
 .tok-n { color: var(--kumkum); }
 .tok-blank { background: var(--genda-soft); box-shadow: 0 2px 0 var(--genda); border-radius: 2px; }
 .katex { font-size: 1.04em; }
-.katex-display { margin: 0.7em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+/* A formula that is wider than its place scrolls sideways. A soft shade at an edge says that it goes on there: the two
+   shades stand still, and the covers over them, in the colour of the ground, move with the formula and end at its ends. */
+.katex-display { --shade: color-mix(in srgb, var(--ink) 28%, transparent); margin: 0.7em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0;
+  background:
+    linear-gradient(to right, var(--ground, var(--paper)) 40%, transparent) left / 56px 100% no-repeat local,
+    linear-gradient(to left, var(--ground, var(--paper)) 40%, transparent) right / 56px 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 22px 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 22px 100% no-repeat scroll; }
+.flash .card, .msg.ai { --ground: var(--surface); }
 button.term { display: inline; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--genda); text-decoration-thickness: 0.3em; text-underline-offset: -0.12em; text-decoration-skip-ink: none; }
 button.term:hover { text-decoration-color: var(--neel-soft); }
 a.reslink { font-weight: 600; }
@@ -157,9 +165,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .chip.warn { border-color: var(--genda); color: var(--ink); background: var(--genda-soft); }
 .chip.solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .panel { background: var(--surface); border: 1px solid var(--line); padding: clamp(16px, 2.6vw, 26px); }
-.note { border-left: 4px solid var(--genda); background: var(--genda-soft); padding: 12px 16px; font-size: 16.5px; line-height: 1.65; }
-.note.info { border-color: var(--neel); background: var(--neel-soft); }
-.note.bad { border-color: var(--kumkum); background: var(--kumkum-soft); }
+.note { --ground: var(--genda-soft); border-left: 4px solid var(--genda); background: var(--ground); padding: 12px 16px; font-size: 16.5px; line-height: 1.65; }
+.note.info { --ground: var(--neel-soft); border-color: var(--neel); }
+.note.bad { --ground: var(--kumkum-soft); border-color: var(--kumkum); }
 .note > :last-child { margin-bottom: 0; }
 .empty { padding: 26px 0; color: var(--ink-2); max-width: 56ch; }
 .meter { height: 8px; background: var(--line); position: relative; overflow: hidden; }
