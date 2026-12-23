@@ -358,6 +358,80 @@ const CHECKS = {
     // “इसे आज़माइए”: the longer dish wins by the dot product, the other one by the cosine.
     assert.ok(m.dot(a, [8, 8]) > m.dot(a, [3, 1]) && m.cosine(a, [8, 8]) < m.cosine(a, [3, 1]));
   },
+
+  'lab-kmeans'(m, f, { CUSTOMERS, GOOD, BAD, tell, tellElbow }) {
+    let C = f.start;
+    f.iterations.forEach((it, i) => {
+      const labels = m.assign(f.points, C);
+      same(labels, it.labels, `labels ${i}`);
+      const next = m.update(f.points, labels, C);
+      near(next, it.centroids, 1e-6, `centroids ${i}`);
+      near(m.inertia(f.points, labels, next), it.inertia, 1e-6, `inertia ${i}`);
+      C = next;
+    });
+    assert.deepEqual(f.start, [[1, 1], [1.5, 2]], 'update() leaves the centroids it was given alone');
+    // Ties go to the lower index; an empty cluster keeps its centroid.
+    same(m.assign([[1, 0], [2, 0]], [[0, 0], [2, 0], [2, 0]]), [0, 1]);
+    assert.deepEqual(m.update([[1, 1], [3, 1]], [0, 0], [[0, 0], [9, 9]]), [[2, 1], [9, 9]]);
+
+    assert.ok(CUSTOMERS.length >= 40 && CUSTOMERS.length <= 60);
+    assert.equal(new Set(CUSTOMERS.map(String)).size, CUSTOMERS.length, 'no customer hides another');
+    const best = {}, stuck = {};
+    const rand = rng(3);
+    for (let k = 2; k <= 6; k++) {
+      assert.deepEqual([GOOD[k].length, BAD[k].length], [k, k]);
+      const good = m.finish(CUSTOMERS, GOOD[k]), bad = m.finish(CUSTOMERS, BAD[k]);
+      best[k] = good.inertia;
+      stuck[k] = bad.inertia;
+      assert.ok(good.rounds >= 3 && bad.rounds >= 2, `k ${k}: there is something to watch`);
+      assert.ok(bad.inertia > 1.3 * good.inertia, `k ${k}: the bad start ends worse, ${bad.inertia} against ${good.inertia}`);
+      assert.deepEqual(m.assign(CUSTOMERS, bad.centroids), bad.labels, `k ${k}: and really stops there`);
+      for (const end of [good, bad]) assert.equal(new Set(end.labels).size, k, `k ${k}: no centre ends without customers`);
+      // “हमें इससे छोटा inertia नहीं मिला”
+      for (let i = 0; i < 300; i++) {
+        const own = m.finish(CUSTOMERS, Array.from({ length: k }, () => [20 * rand(), 20 * rand()]));
+        assert.ok(own.inertia >= good.inertia - 1e-6, `k ${k}: a random start found ${own.inertia}`);
+      }
+      if (k > 2) assert.ok(best[k] < best[k - 1], `k ${k}: a larger k looks better`);
+    }
+
+    // The sentences, along every half step of many runs.
+    const phases = new Set();
+    for (let k = 2; k <= 6; k++) for (const start of [GOOD[k], BAD[k], ...Array.from({ length: 30 }, () => Array.from({ length: k }, () => [20 * rand(), 20 * rand()]))]) {
+      let s = m.begin(start);
+      assert.match(tell(s, best[k]).title, new RegExp(`${k} केंद्र`));
+      for (let i = 0; s.phase !== 'done'; i++) {
+        assert.ok(i < 100, 'it ends');
+        const before = s;
+        s = m.half(CUSTOMERS, s);
+        phases.add(s.phase);
+        const { title, line } = tell(s, best[k]), msg = `k ${k}, ${s.phase}: ${title} ${line}`;
+        assert.doesNotMatch(title + line, /NaN|undefined|Infinity/, msg);
+        assert.ok(before.inertia === null || s.inertia <= before.inertia + 1e-9, `${msg}: inertia never rises`);
+        const empty = start.flatMap((_, j) => (s.labels.includes(j) ? [] : [j + 1]));
+        assert.equal(/एक भी ग्राहक नहीं/.test(line), empty.length > 0, msg);
+        for (const j of empty) assert.ok(line.includes(String(j)), msg);
+        if (s.phase === 'assigned' && before.labels) assert.ok(title.startsWith(`${s.changed} ग्राहक`) && s.changed > 0, msg);
+        if (s.phase === 'done') {
+          const near = s.inertia <= 1.05 * best[k];
+          assert.equal(/पूरा/.test(title), near, msg);
+          assert.equal(/दूसरी शुरुआत से/.test(line), !near, msg);
+          assert.ok(line.includes(Math.round(s.inertia).toLocaleString('en-IN')), msg);
+          assert.equal(/इससे छोटा inertia नहीं मिला/.test(line), Math.round(s.inertia) <= Math.round(best[k]), msg);
+        }
+      }
+    }
+    assert.deepEqual([...phases].sort(), ['assigned', 'done', 'updated']);
+
+    // The bend, only from runs that were made, and not from a bad one.
+    assert.match(tellElbow({}, best), /अभी कोई/);
+    assert.match(tellElbow({ 2: best[2], 4: best[4] }, best), /k = 2, 4/);
+    assert.doesNotMatch(tellElbow({ 2: best[2], 4: best[4] }, best), /elbow/);
+    assert.match(tellElbow(best, best), /k = 4 के बाद/);
+    const mixed = tellElbow({ ...best, 5: stuck[5] }, best);
+    assert.match(mixed, /k = 5 .*ख़राब शुरुआत/);
+    assert.doesNotMatch(mixed, /के बाद/);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));

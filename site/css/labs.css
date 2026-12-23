@@ -145,3 +145,7 @@ ul.lab-caption { padding-left: 1.3em; }
 .lab-legend i[data-kind="blue"]::before { top: 4px; border-top: 7px solid var(--neel); }
 .lab-legend i[data-kind="gold"]::before { top: 4px; height: 7px; border: solid var(--ink); border-width: 1.5px 0; background: var(--genda); }
 .lab-legend i[data-kind="blue"]::after, .lab-legend i[data-kind="gold"]::after { display: none; }
+/* lab-kmeans: the mark and the number of every group */
+.lab-groups thead th { font-family: var(--font-body); }
+.lab-groups tbody th span { display: inline-flex; align-items: center; gap: 7px; font: 700 15px/1.5 var(--font-body); color: var(--ink); }
+.lab-groups tbody th i { padding-top: 3px; font-style: normal; } /* the digits of this font sit high in their line */
