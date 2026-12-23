@@ -37,19 +37,19 @@ const scan = (size, theme) => ({
 });
 
 /** Start a walk: remember the controls of the page that a keyboard must reach. */
-const begin = (page) => page.evaluate(() => {
+const begin = (page, back) => page.evaluate((atEnd) => {
   const stops = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
   const shown = (el) => el.tabIndex >= 0 && el.checkVisibility({ visibilityProperty: true });
   window.__walk = { all: [...document.querySelectorAll(stops)].filter((el) => el.closest('#main') && shown(el)), met: new Set() };
-  // Tab goes on from where the focus was last, so put that place before everything.
+  // Tab goes on from where the focus was last, so put that place before everything, or behind it.
   const first = document.createElement('i');
   first.tabIndex = -1;
-  document.body.prepend(first);
+  if (atEnd) document.body.append(first); else document.body.prepend(first);
   first.focus();
   first.remove();
-});
+}, back);
 /** What is wrong with the place where the focus stands now ('' if nothing), or null when it has left the page. */
-const look = (page) => page.evaluate(() => {
+const look = (page) => page.evaluate(async () => {
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const name = `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''} "${(el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}"`;
@@ -63,7 +63,10 @@ const look = (page) => page.evaluate(() => {
   document.body.append(probe);
   const neel = getComputedStyle(probe).color;
   probe.remove();
-  const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2) || (typed && cs.borderTopColor === neel);
+  const ringed = () => (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2) || (typed && cs.borderTopColor === neel);
+  // Even with reduced motion a colour needs a frame to change.
+  if (!ringed()) await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
+  const ring = ringed() || (el.type === 'date' && !el.matches(':focus')); // on its calendar button the browser draws the ring
   // The middle of each line of the control must be what one sees there: not under a bar, not outside the window.
   const covered = [...el.getClientRects()].filter((r) => r.width > 1 && r.height > 1 && r.height < innerHeight / 2).some((r) => {
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -82,7 +85,7 @@ const walk = (size) => ({
       await t.go(route);
       const wrong = [];
       for (const key of ['Tab', 'Shift+Tab']) {
-        await begin(page);
+        await begin(page, key !== 'Tab');
         for (let i = 0; i < 900; i++) {
           await page.keyboard.press(key);
           const saw = await look(page);
