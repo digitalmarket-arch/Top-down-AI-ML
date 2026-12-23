@@ -24,7 +24,7 @@ export function roadmap(el) {
           const m = mod(id);
           const pr = progress(id);
           return h('li', null, h('a', { class: 'mod', href: '#m-' + id, 'data-s': pr.status },
-            h('span', { class: 'id' }, h('span', { text: id }), h('span', null, m.kind !== 'project' ? h('span', { class: 'kind', text: KIND[m.kind] + '  ' }) : null, `${m.hours} घं`)),
+            h('span', { class: 'id' }, h('span', { text: id }), h('span', null, m.kind !== 'project' ? h('span', { class: 'kind', text: KIND[m.kind] }) : null, `${m.hours} घं`)),
             h('b', { text: m.title }),
             pr.status === 'doing' ? h('span', { class: 'small muted', text: `${pr.done}/${pr.total} steps` }) : null,
             m.ready ? null : h('span', { class: 'small muted pending', text: 'content जुड़ रहा है' })));

@@ -54,7 +54,7 @@ export function today(el) {
     for (const st of steps) {
       const m = mod(st.mid);
       const done = stepDone(st.mid, st.sid);
-      const cb = h('input', { type: 'checkbox', class: 'check', id: `td-${st.mid}-${st.sid}`, checked: done, 'aria-label': `${st.title}: हो गया`, onchange: (e) => { setStep(st.mid, st.sid, e.target.checked); if (e.target.checked) toast('Step पूरा। अगला step नीचे जुड़ गया।'); } });
+      const cb = h('input', { type: 'checkbox', class: 'check', id: `td-${st.mid}-${st.sid}`, checked: done, 'aria-label': `${st.title}: हो गया`, onchange: (e) => { setStep(st.mid, st.sid, e.target.checked); if (e.target.checked) toast('Step पूरा हुआ।'); } });
       items.push(h('li', { 'data-done': done ? '1' : '0' }, h('div', { class: 't', text: short ? '10 मिनट' : fmtMin(st.minutes) }), h('div', null,
         h('h3', { text: st.title }),
         h('p', null, `${m.title}`, h('br'), h('span', { class: 'small', text: `${STAGES[st.stage].name} (${st.stage + 1}/5), ${STEP_TYPE[st.type] || st.type}${short ? `। पूरा step ${fmtMin(st.minutes)} का है; आज बस शुरू कीजिए, बाक़ी कल वहीं से।` : ''}` })),

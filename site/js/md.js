@@ -80,6 +80,7 @@ function openTerm(btn, key) {
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
   setTimeout(() => { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', onKey, true); }, 0);
+  window.addEventListener('hashchange', closePop, { once: true });
 }
 
 const INLINE = /(`[^`\n]+`)|(\$\$[\s\S]+?\$\$)|(\$(?!\s)[^$\n]+?\$)|(\[\[[^\]|\n]+(?:\|[^\]\n]+)?\]\])|(\[[^\]\n]+\]\(res:[a-z0-9-]+\))|(\*\*(?=\S)[\s\S]+?\*\*)|\b(p[0-7]m\d{1,2}|sprint s[1-3])\b/g;

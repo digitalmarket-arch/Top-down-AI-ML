@@ -89,9 +89,10 @@ export function home(el) {
   const ix = course.index;
   const t = ix.totals;
   const started = settings().onboarded;
-  const labSlot = h('div', { class: 'hero-lab' });
+  const lab = ix.labs.find((l) => l.id === 'lab-first-model');
+  const labSlot = lab && lab.ready ? h('div', { class: 'hero-lab' }) : null;
   const page = h('div', { class: 'page' },
-    h('section', { class: 'hero' },
+    h('section', { class: labSlot ? 'hero' : 'hero solo' },
       h('div', null,
         h('h1', null, h('span', { text: 'पहले बनाइए,' }), h('span', { text: 'फिर समझिए।' })),
         h('p', { class: 'lede' }, 'AI साधना एक top-down course है। हर module में आप पहले एक ', h('b', { text: 'चलता हुआ model' }), ' बनाते हैं, फिर उसे खोलकर समझते हैं, और आख़िर में खाली notebook से खुद दोबारा बनाते हैं। शून्य से शुरू, अपने GPT तक, और उसके आगे।'),
@@ -133,8 +134,7 @@ export function home(el) {
 
     h('p', { class: 'small muted', style: { 'margin-top': '48px' }, text: t.ready < t.modules ? `अभी ${t.modules} में से ${t.ready} modules का पूरा content इस site पर है; बाक़ी जुड़ रहे हैं। पिछला update: ${ix.built}` : `पिछला update: ${ix.built}` }));
   clear(el).append(page);
-  const lab = ix.labs.find((l) => l.id === 'lab-first-model');
   let stop = null;
-  if (lab && lab.ready) mountLab('lab-first-model', labSlot, { hero: true, ready: lab.ready }).then((s) => { stop = s; }).catch(() => {});
+  if (labSlot) mountLab('lab-first-model', labSlot, { hero: true, ready: lab.ready }).then((s) => { stop = s; }).catch(() => {});
   return () => { if (stop) stop(); };
 }

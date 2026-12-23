@@ -225,7 +225,7 @@ export async function moduleView(el, route) {
     const cp = checkpoint(id);
     const tdy = dayKey();
     const note = h('input', { type: 'text', id: 'rb-note', placeholder: 'कहाँ अटके, क्या देखना पड़ा (एक line)', value: uiGet('draft:rb:' + id, ''), oninput: (e) => uiSet('draft:rb:' + id, e.target.value) });
-    const add = (ok) => { const text = note.value.trim(); note.value = ''; uiSet('draft:rb:' + id, ''); addRebuild(id, ok, text); toast(ok ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।'); };
+    const add = (ok) => { const text = note.value.trim(); note.value = ''; uiSet('draft:rb:' + id, ''); addRebuild(id, ok, text); toast(!ok ? 'दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।' : rebuildDue(id) ? 'Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।' : 'Rebuild दर्ज हुआ।'); };
     body.append(
       h('div', { class: 'overview' },
         h('div', null,

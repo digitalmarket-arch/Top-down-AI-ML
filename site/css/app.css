@@ -130,7 +130,7 @@ a.modlink { font-family: var(--font-mono); font-size: 0.86em; white-space: nowra
 input[type="text"], input[type="number"], input[type="date"], input[type="search"], select, textarea { width: 100%; padding: 10px 12px; border: 2px solid var(--line); border-radius: 4px; background: var(--surface); line-height: 1.5; }
 textarea { min-height: 110px; resize: vertical; }
 input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: none; }
-.seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
+.seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
 .seg button { padding: 7px 14px; border: 0; background: transparent; font-weight: 600; font-size: 15.5px; line-height: 1.5; border-right: 1px solid var(--line); }
 .seg button:last-child { border-right: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
@@ -152,7 +152,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 /* ---------- home ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(24px, 4vw, 56px); align-items: start; position: relative; padding-top: 26px; }
 .hero::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--gut)); right: calc(-1 * var(--gut)); height: 12px; background: var(--ink); }
-.hero h1 { font-weight: 800; font-size: clamp(40px, 6.6vw, 82px); line-height: 1.16; font-stretch: 118%; letter-spacing: -0.02em; }
+.hero h1 { font-weight: 800; font-size: clamp(40px, 6.6vw, 82px); line-height: 1.16; font-stretch: 118%; letter-spacing: -0.02em; padding-top: 0.2em; }
+.hero.solo { grid-template-columns: 1fr; }
+@media (min-width: 1041px) { .hero:not(.solo) h1 { font-size: clamp(44px, 4.4vw, 82px); } }
 .hero h1 span { display: block; }
 .hero .lede { margin: 18px 0 22px; max-width: 34em; font-size: clamp(18px, 1.5vw, 20.5px); line-height: 1.7; color: var(--ink-2); }
 .hero .lede b { color: var(--ink); font-weight: 650; }
@@ -190,7 +192,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .mod[data-s="doing"] { border-top-color: var(--genda); }
 .mod[data-s="done"] { border-top-color: var(--mor); }
 .mod[data-s="done"] .id span:first-child::after { content: " ✓"; color: var(--mor); font-weight: 700; }
-.mod .kind { color: var(--neel); font-family: var(--font-body); font-weight: 600; }
+.mod .kind { color: var(--neel); font-family: var(--font-body); font-weight: 600; margin-right: 8px; }
 .mod .pending { font-family: var(--font-body); }
 @media (max-width: 760px) { .phase { grid-template-columns: 1fr; } .mods { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
 
@@ -259,7 +261,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .step-b .tip { margin-top: 12px; max-width: 70ch; }
 .aifree { color: var(--kumkum); font-weight: 650; }
 .concept { border-top: 1px solid var(--line); padding: 18px 0 22px; }
-.concept:first-child { border-top: 4px solid var(--ink); }
+.concept:first-of-type { border-top: 4px solid var(--ink); }
 @media (max-width: 900px) { .concept { scroll-margin-top: 58px; } }
 .concept h3 { font-weight: 750; font-size: 23px; line-height: 1.4; }
 .concept h3 small { font-weight: 500; font-size: 16px; color: var(--ink-2); margin-left: 8px; }

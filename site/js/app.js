@@ -134,8 +134,11 @@ async function render(restoreY) {
       h('div', { class: 'note bad' }, h('p', { text: 'Course की file load नहीं हुई। Internet जाँचकर दोबारा कोशिश कीजिए।' }), h('p', { class: 'small muted', text: String(e && e.message ? e.message : e) })),
       h('p', null, h('button', { class: 'btn', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: () => render() }))));
   }
-  if (typeof restoreY === 'number') window.scrollTo(0, restoreY);
-  else if (!sameView && !route.at) window.scrollTo(0, 0); // `at` names a concept: the view has scrolled to it
+  const to = (top) => window.scrollTo({ top, left: 0, behavior: 'instant' });
+  if (typeof restoreY === 'number') to(restoreY);
+  else if (route.at) { /* a named concept: the view has scrolled to it */ }
+  else if (!sameView) to(0);
+  else { const strip = main.querySelector('.mtabs'); if (strip && strip.getBoundingClientRect().top < 0) strip.scrollIntoView({ block: 'start', behavior: 'instant' }); }
 }
 export const rerender = () => render(window.scrollY);
 
