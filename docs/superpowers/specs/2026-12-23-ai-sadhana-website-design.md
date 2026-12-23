@@ -480,21 +480,29 @@ gradeNumeric(item, text)   → boolean          |parseNumber(text) - item.answer
 normOutput(text)           → string           \r\n to \n; trailing spaces off every line; blank lines off both ends
 gradePredict(item, text)   → boolean          normOutput(text) === normOutput(item.answer)
 gradeExplain(item, ticked) → boolean          ticked.length >= ceil(0.6 * item.rubric.length)
+scaleWord(text)            → 'thousand' | 'lakh' | 'crore' | 'million' | ''    the word (either script) that multiplies the number, or `80k`
+plain(text)                → string           mini-markdown and LaTeX as plain text, for the diary entry of a missed question
 optionOrder(n, attempt)    → number[]         identity for attempt 0; after that a seeded shuffle of 0..n-1 that is
                                               never the identity when n > 1
 ```
 
 - Intro (`.quiz-intro`): number of questions; "पहले बिना notes और बिना AI के"; earlier attempts with day and
-  score; a banner when `quizDue(mid)` is due today or earlier. `#qz-start` begins an attempt.
+  score; a banner when `quizDue(mid)` is due today or earlier. `#qz-start` begins an attempt. When saved data
+  changes under the open intro (sync), the button stays the same element; the banner and the earlier attempts
+  stand below it, so that they cannot push it away.
 - Questions (`.q[data-q=<id>]`) appear one below another, each answered and checked on its own. `mcq`: click an
   option, it locks, right and wrong are marked, `why` appears. `numeric` and `predict`: input and `जाँचिए`.
   `explain`: a text area (draft saved with `setExplain`), then `Model जवाब देखिए` shows the rubric as checkboxes
-  and the model answer; the learner ticks what their answer covered. No answer, `why`, rubric or model text is
+  and the model answer; the learner ticks what their answer covered. A number typed with a scale word (`1.5 लाख`,
+  `2 crore`, `80k`) is asked for again in digits, unless the question's unit is that word. No answer, `why`, rubric or model text is
   in the DOM before its question is checked.
 - From the second attempt on, `mcq` options are shown in `optionOrder(4, attempt)`.
+- While an opened explanation has no tick, `#qz-unticked` beside `#qz-finish` names it; the button works all the same.
 - `#qz-finish` unlocks when every question is checked: score (`.score`), the missed questions with a link to
   their concept, a button that writes one error-log entry per missed question (`saveEntry`, kind `error`), and
-  `फिर से कीजिए`. Under 70% it names the concepts to read again before the repeat.
+  `फिर से कीजिए`. A missed explanation shows the learner's text, the points left out and the model answer. That the
+  error log was written is said in the row of the button, not in a toast. Under 70% it names the concepts to read
+  again before the repeat. With every answer right, `#qz-next` links to the steps still open, or to `#today`.
   Every question carries `concept`, the id of the concept to read again (`tools/validate.mjs` asks for it).
 - Finishing calls `addQuizAttempt(mid, { score, total, wrong: [question ids] })` and ticks the module's `quiz`
   step (`setStep`). The attempt object is flat (an array is fine, a nested object is not) and has no key `u` or
@@ -581,7 +589,9 @@ Searches the index and resources only: module ids, titles, taglines and project 
 modules; glossary terms with their Hindi gloss; resources (title, author, `what`); labs. Both sides go through
 `norm()`; every word of the query must occur; ranking: an exact module id, then title starts with the query,
 title contains it, other fields. Groups in `.hits`, at most 20 per group with a count of the rest. Empty
-query: a line on what can be searched; nothing found: "कुछ नहीं मिला"। The matching is one pure function,
+query: a line on what can be searched; nothing found: "कुछ नहीं मिला।" in the status line `#sr-n`, with a hint below.
+The page opens with the focus in `#sr-q` and the saved words selected. A glossary hit of a written module links to
+its concept (B6.9). The matching is one pure function,
 `find(query, { index, resources }) → [{ key, total, hits: [{ title, sub, href }] }]`.
 
 **B6.9 Changes to existing views.**
@@ -667,21 +677,28 @@ Labs are built with the phase that first needs them: six for the first release.
 - A call rejects with `{ code, message, text?, reason? }`, and the page never sends a call again by itself:
   - `cancelled` (the Stop button): `e.text` stays as the reply; no error line.
   - `not_granted`, `sampling_disabled`, `not_declared`, `capability_disabled`, `capability_removed`: the chat
-    is removed for this visit and the line about pasting the prompts shows; the learner is not asked again.
+    is removed for this visit and the line about pasting the prompts shows; the learner is not asked again. The
+    question stands under that line as plain text with a Copy button (`#tu-question`); `e.text` is dropped.
   - `rate_limited` with `e.reason === 'usage_limit'`: "आपके Claude plan की सीमा अभी पूरी हो गई है। थोड़ी देर बाद
     पूछिए; तब तक नीचे के prompts अपने AI assistant में चिपका सकते हैं।", and sending stays enabled. Any other
     `rate_limited`: "बहुत जल्दी-जल्दी सवाल हो गए। एक मिनट रुकिए।", and sending is disabled for 60 seconds.
   - `session_expired`: "Claude में दोबारा sign in कीजिए।"
   - `refused`: what was shown of the reply is removed (`e.text` is absent), and the line reads "गुरु इस सवाल का
     जवाब नहीं दे पाए; सवाल बदलकर पूछिए।"
-  - `prompt_too_large`: the kept conversation is cut to its last 6 messages, and the line reads "बातचीत लंबी हो
-    गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।"
+  - `prompt_too_large`: the longer part of the call is to blame. If that is the question (always so without earlier
+    messages), nothing is removed and the line reads "सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर
+    पूछिए।" If it is the conversation that was sent along, the kept one is cut to its last 6 messages, or to none when
+    it has no more than 6, and the line reads "बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।"
   - any other code: "गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।"; `e.text`, if there is one, stays and
     is marked "अधूरा"।
 - The conversation lives in memory only, as `session.tutor = { mid, turns }` (B6.9; `turns` is a list of
-  `{ role: 'user' | 'assistant', content }`, the `history` that `buildMessages` takes), and the page says so. It
-  survives a tab change and a new published version; it is gone when the page is closed or another module's
-  tutor is used. Each reply has `Copy` and `डायरी में जोड़िए`.
+  `{ role: 'user' | 'assistant', content, cut? }`, the `history` that `buildMessages` takes), and the page says so.
+  `cut: true` is on a reply that broke off: it is marked "अधूरा", also after a redraw; it is never sent. The
+  conversation survives a tab change and a new published version; it is gone when the page is closed or another
+  module's tutor is used. Each reply has `Copy` and `डायरी में जोड़िए`.
+- Leaving the tab or the page while an answer is arriving stops the call; a line next to the Stop button says so
+  beforehand. Text that had arrived joins `turns` with its question, marked `cut`; without any text the question goes
+  back into `#tu-input`. On return one line says, once, why the answer stopped.
 - Two pure functions carry the rules: `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
   `buildMessages(m, history, question) → messages`.
 - In a checkpoint module the tab shows only: "यह checkpoint बिना AI के है। गुरु यहाँ बंद है; अटकें तो अपनी
