@@ -114,7 +114,8 @@ const resources = raw.map((r) => {
   base.cat = r.cat;
   base.tier = base.tier || r.tier;
   base.mods = resUse[r.id] || [];
-  Object.assign(base, fixes[r.id] || {});
+  const { note, ...fix } = fixes[r.id] || {};   // the note is for authors; it stays out of the published file
+  Object.assign(base, fix);
   if (!/^https:\/\//.test(base.url || '')) base.url = '';
   return base;
 });

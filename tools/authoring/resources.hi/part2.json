@@ -228,9 +228,9 @@
   "hours": null,
   "tier": "A",
   "level": "beginner",
-  "what": "Khan Academy का official Hindi रूप, जिसमें वही mastery system है जो मूल site पर है। यहाँ Class 1 से 10 तक का maths, Class 6 से 10 का foundation/bridge course और Class 12 का course (13 units, जिनमें vectors और 3D geometry भी हैं) मिलता है। Interface Devanagari में है, और अक्सर English terms भी साथ में लिखे रहते हैं।",
+  "what": "Khan Academy का official Hindi रूप, जिसमें वही mastery system है जो मूल site पर है। यहाँ Class 1 से 10 तक का maths, Class 6 से 10 का foundation/bridge course, और Class 11 और 12 के courses (Class 12 में vectors और 3D geometry भी हैं) मिलते हैं। Interface Devanagari में है, और अक्सर English terms भी साथ में लिखे रहते हैं।",
   "use": "Diagnostic के बाद स्कूल के maths की कमियाँ Hindi में भरने के लिए। Class 10 की algebra, statistics और probability वाली units कीजिए, और fractions, ratios व integers के लिए foundation course। जितनी ज़रूरत हो उतना ही कीजिए; 5-15 घंटे मानिए।",
-  "caveat": "Hindi में Class 11 का course confirm नहीं हुआ। हर lesson का video Hindi में मिलता है या नहीं, यह verify नहीं हुआ। कुछ courses पर 'Old' का label लगा है। आख़िरी update की तारीख़ unconfirmed है।",
+  "caveat": "Class 11 का Hindi course ('गणित कक्षा 11') search में दिखा; उसे खोलकर नहीं देखा गया। हर lesson का video Hindi में मिलता है या नहीं, यह verify नहीं हुआ। कुछ courses पर 'Old' का label लगा है। आख़िरी update की तारीख़ unconfirmed है।",
   "urlConcern": ""
  },
  {

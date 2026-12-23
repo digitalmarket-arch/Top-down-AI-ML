@@ -140,8 +140,8 @@
   "level": "beginner",
   "what": "3Blue1Brown के मुख्य videos, जिनके मूल English रूप के साथ official Hindi audio जुड़ा है; ये बात को चित्रों के सहारे समझाते हैं। इनमें Essence of Linear Algebra, neural networks वाले chapters (neural network क्या है, gradient descent), और transformers तथा attention वाले chapters आते हैं।",
   "use": "हर चीज़ खुद बनाने के ठीक बाद उसकी तस्वीर मन में बैठाने के लिए Hindi में देखिए: पहला network बनाने के बाद neural network वाले chapters (लगभग 3-4 घंटे), जब vectors सामने आएँ तब linear algebra (लगभग 3 घंटे), और GPT बनाने से पहले transformer और attention वाले chapters।",
-  "caveat": "कितने videos में Hindi audio है, इस पर sources में फ़र्क़ है (40 बनाम 82)। यह भी साफ़ नहीं कि किन videos में Hindi track है और आवाज़ इंसान की है या AI की। Hindi के maths शब्द English terms से ज़्यादा कठिन लग सकते हैं। Video शुरू करने से पहले जाँच लीजिए कि उसमें Hindi audio है। Link एक channel page का है, सीधी playlist का नहीं।",
-  "urlConcern": "URL is a channel page ('3Blue1Brown - Hindi') standing in for the 'Hindi Audio Translations' playlist named in the title. Web search shows that this channel exists and describes itself as the Hindi version of 3Blue1Brown, but did not confirm that it is official; it also shows a 'Hindi Audio Translations' playlist (listed with 40 videos) on the main 3Blue1Brown channel, without returning that playlist's direct URL. Left unchanged. The main channel's playlists tab is https://www.youtube.com/@3blue1brown/playlists. Checked by web search only (2026-12-23); YouTube could not be opened from this environment."
+  "caveat": "कितने videos में Hindi audio है, इस पर sources में फ़र्क़ है (40 बनाम 82), और आवाज़ इंसान की है या AI की, यह साफ़ नहीं है। Hindi के maths शब्द English terms से ज़्यादा कठिन लग सकते हैं। Link 3Blue1Brown के channel के playlists page का है; वहाँ 'Hindi Audio Translations' नाम की playlist खोलिए। Hindi में सुनने के लिए video के player में Settings (गियर का निशान) खोलकर Audio या Audio track में Hindi चुनिए; phone पर यह Settings के अंदर Additional settings में मिल सकता है। Hindi न दिखे तो शायद उस video में Hindi audio नहीं है।",
+  "urlConcern": "The source url is the separate channel '3Blue1Brown - Hindi', which is not confirmed as official. The record in tools/authoring/resource-fixes.json uses the main channel's playlists page instead (https://www.youtube.com/@3blue1brown/playlists), where web search shows the 'Hindi Audio Translations' playlist. Checked by web search only (2026-12-23); YouTube could not be opened from this environment."
  },
  {
   "id": "google-mlcc-hindi",
@@ -462,7 +462,7 @@
   "hours": null,
   "tier": "B",
   "level": "beginner",
-  "what": "Python के अभ्यास का track, English में: 17 concepts और 146 exercises, जिनकी जाँच automated tests और analysis से होती है। दूसरों के solutions देख सकते हैं और चाहें तो volunteer mentors से feedback ले सकते हैं।",
+  "what": "Python के अभ्यास का track, English में: concepts में बँटी 100 से ज़्यादा exercises, जिनकी जाँच automated tests और analysis से होती है। दूसरों के solutions देख सकते हैं और चाहें तो volunteer mentors से feedback ले सकते हैं।",
   "use": "Kaggle की बुनियादी पढ़ाई पूरी होने के बाद अभ्यास के लिए: हफ़्ते में 2-3 exercises कीजिए। कुछ exercises पर mentoring माँगिए, ताकि आपके code को कोई इंसान पढ़कर राय दे; अकेले सीखने वाले को यह वैसे नहीं मिलता। काम के हिस्से के लिए 20-30 घंटे मानिए।",
   "caveat": "Mentor का जवाब आने में लगने वाला समय घटता-बढ़ता है। Browser का editor ठीक है, पर exercises मानकर चलती हैं कि बुनियादी syntax आता है; इसलिए यह पहले हफ़्ते का tool नहीं है।",
   "urlConcern": ""
@@ -566,7 +566,7 @@
   "kind": "code",
   "lang": "english",
   "cost": "freemium",
-  "costNote": "Code free है। README के अनुसार पूरा run किराये के GPUs पर लगभग US$48 का है (क़रीब ₹4,500), और spot instance पर लगभग US$15 (दिसंबर 2026 तक)। पुराने लेख US$100 बताते हैं। पैसे लगाने से पहले ताज़ा ख़र्च खुद देखिए।",
+  "costNote": "Code free है। README के अनुसार पूरा run किराये के GPUs पर लगभग USD 48 का है (क़रीब ₹4,500), और spot instance पर लगभग USD 15 (दिसंबर 2026 तक)। पुराने लेख USD 100 बताते हैं। पैसे लगाने से पहले ताज़ा ख़र्च खुद देखिए।",
   "hours": null,
   "tier": "B",
   "level": "advanced",
