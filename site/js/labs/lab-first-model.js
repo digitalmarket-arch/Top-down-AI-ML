@@ -34,7 +34,7 @@ const STEPS = 300;   // after this the loss hardly moves
 const RATE = 12;
 const RUN_MS = 9000; // how long the training is spread out, so that the change can be watched
 // Letters picked by chance can spell a swear word (Hindi or English). Such a draw is thrown away.
-const RUDE = /rand|chut|chod|lund|laud|lavd|gand|gaand|bhos|haram|kutt|kuti|suar|hijd|tatti|fuck|shit|sex|porn|rape|slut|cunt|dick|nigg/;
+export const RUDE = /rand|chut|chod|lund|laud|lavd|gand|gaand|bhos|haram|kutt|kuti|suar|hijd|tatti|fuck|shit|sex|porn|rape|slut|cunt|dick|nigg/;
 
 /** One row of W as chances that add up to 1. */
 function softmax(row) {

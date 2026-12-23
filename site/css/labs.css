@@ -174,3 +174,18 @@ ul.lab-caption { padding-left: 1.3em; }
 .lab-groups thead th { font-family: var(--font-body); }
 .lab-groups tbody th span { display: inline-flex; align-items: center; gap: 7px; font: 700 15px/1.5 var(--font-body); color: var(--ink); }
 .lab-groups tbody th i { padding-top: 3px; font-style: normal; } /* the digits of this font sit high in their line */
+/* lab-bigram: the row to look at, the name that is being drawn, the ten names, the pairs of a typed name */
+.lab-pick { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.lab-pick > :is(select, input) { max-width: 320px; min-height: 44px; padding-block: 6px; font-size: 16px; color: var(--ink); }
+.lab-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.lab-name { flex: 1 0 118px; margin: 0; padding-top: 3px; border-top: 4px solid var(--ink); font: 700 26px/1.4 var(--font-display); overflow-wrap: anywhere; }
+.lab-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px 14px; }
+.lab-trio .lab-readout { min-width: 0; overflow-wrap: anywhere; }
+.lab .lab-ten { grid-template-columns: repeat(auto-fill, minmax(max(104px, 18%), 1fr)); gap: 4px 12px; font-size: 18px; }
+.lab-pairs :is(th, td) { padding-inline: clamp(4px, 1.4vw, 8px); white-space: nowrap; }
+.lab-pairs thead th, .lab-pairs tbody th { font-family: var(--font-body); }
+.lab-legend i[data-kind="heat"]::before { display: none; }
+.lab-legend i[data-kind="heat"]::after { left: 0; top: 1px; width: 28px; height: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--neel) 16%, transparent), var(--neel)); }
+.lab-legend i[data-kind="row"]::before { display: none; }
+.lab-legend i[data-kind="row"]::after { left: 0; top: 1px; width: 28px; height: 12px; border: 2px solid var(--ink); background: none; }
+.lab-back { align-self: flex-start; } /* a button on its own in a column */

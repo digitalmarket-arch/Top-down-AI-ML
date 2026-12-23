@@ -699,6 +699,125 @@ const CHECKS = {
     assert.match(mixed, /k = 5 .*ख़राब शुरुआत/);
     assert.doesNotMatch(mixed, /के बाद/);
   },
+
+  'lab-bigram'(m, f, { START, LONGEST, SMOOTHEST, NAMES, tellRow, tellSum, tellNll, tellWord, tellDraw, tellTen }) {
+    const small = m.table(f.names);
+    assert.deepEqual([small.chars, small.counts], [f.chars, f.counts]);
+    near(m.probs(small.counts), f.probs);
+    near(m.nll(f.names, small.chars, m.probs(small.counts)), f.nll);
+    near(m.probs(small.counts, 1), f.smooth1.probs);
+    near(m.nll(f.names, small.chars, m.probs(small.counts, 1)), f.smooth1.nll);
+    assert.equal(m.nll(['nana', 'uu'], small.chars, m.probs(small.counts)), Infinity, 'a pair that never came');
+    assert.deepEqual(m.probs([[0, 0], [1, 3]]), [[0, 0], [0.25, 0.75]], 'a row without a count is no NaN');
+
+    // The built-in names.
+    const { chars, counts } = m.table(NAMES), at = (c) => chars.indexOf(c), names = new Set(NAMES);
+    assert.equal(counts.flat().reduce((a, b) => a + b), NAMES.join('').length + NAMES.length);
+    const levels = Array.from({ length: SMOOTHEST + 1 }, (_, s) => m.probs(counts, s));
+    const nlls = levels.map((p) => m.nll(NAMES, chars, p));
+    nlls.forEach((v, s) => { if (s) assert.ok(v > nlls[s - 1], `smoothing ${s} makes the real names more surprising`); });
+    for (const p of levels) for (const row of p) near(row.reduce((a, b) => a + b), 1);
+
+    // Every row in words: what is said to come most often does, and every number is a real count.
+    const next = (c) => (c === 'अंत' || c === 'नाम का अंत' ? 0 : at(c));
+    chars.forEach((c, row) => {
+      const { title, line } = tellRow(chars, counts, row), msg = `${title} | ${line}`, own = counts[row];
+      const all = own.reduce((a, b) => a + b), top = Math.max(...own), first = own.flatMap((n, i) => (n === top ? [i] : []));
+      const [of, times] = read(title, /(\d+) में से (\d+)/, msg);
+      assert.deepEqual([Number(of), Number(times)], [all, top], msg);
+      const said = row ? read(title, /^\S के बाद (?:सबसे ज़्यादा |हर बार )?(.*?)(?: बराबर आते हैं| आता है| आया):/, msg)[0] : read(title, /सबसे ज़्यादा (.*) से शुरू/, msg)[0];
+      assert.deepEqual(said.split(/, | और /).map(next).sort((a, b) => a - b), first, msg);
+      const listed = [...line.matchAll(/(अंत|[a-z]) (\d+)(?=[,।])/g)].map(([, a, n]) => [next(a), Number(n)]);
+      assert.deepEqual(listed.sort((a, b) => a[0] - b[0]), own.flatMap((n, i) => (n ? [[i, n]] : [])), msg);
+      const missing = own.filter((n, i) => !n && i).length;
+      assert.equal(Number((line.match(/बाकी (\d+) अक्षर/) || [0, 0])[1]), missing, msg);
+      if (row) assert.equal(/कोई नाम ख़त्म नहीं/.test(line), !own[0], msg);
+      // The sum under the picture, with and without smoothing.
+      for (const s of [0, 1, SMOOTHEST]) {
+        const text = tellSum(chars, counts, row, s);
+        const [pct] = read(text, /= ([\d.]+)%$/, text);
+        wrote(pct, 100 * m.probs(counts, s)[row][first[0]], text);
+        assert.equal(text.includes(`+ ${s}`), s > 0, text);
+      }
+    });
+
+    // Drawing. Without smoothing no name ever holds a pair that the real names do not have.
+    const pairs = (name, cut) => { const t = [...`.${name}${cut ? '' : '.'}`].map(at); return t.slice(1).map((y, i) => counts[t[i]][y]); };
+    const run = (s, n) => Array.from({ length: n }, (_, i) => m.name(levels[s], chars, rng(i)));
+    let cuts = 0;
+    for (const { name, cut } of run(0, 500)) {
+      assert.ok(pairs(name, cut).every((n) => n > 0), name);
+      assert.ok(name.length >= 1 && name.length <= LONGEST, name);
+      if (cut) { cuts++; assert.equal(name.length, LONGEST); }
+    }
+    assert.ok(cuts > 0 && cuts < 100, `${cuts} of 500 were cut`);
+    // “सिर्फ़ पिछला अक्षर”: what was before the last letter changes nothing.
+    for (const u of [0.1, 0.4, 0.7, 0.95]) assert.equal(m.next(levels[0], chars, 'ama', () => u), m.next(levels[0], chars, 'kavita', () => u));
+    // Experiment 3: with the most smoothing much of what is drawn never came, and the names look less real.
+    const strange = (s) => { const all = run(s, 300).flatMap(({ name, cut }) => pairs(name, cut)); return all.filter((n) => !n).length / all.length; };
+    assert.ok(strange(1) > 0.05 && strange(SMOOTHEST) > 2 * strange(1), `${strange(1)}, ${strange(SMOOTHEST)}`);
+
+    // One letter drawn, in words.
+    const show = (last, s = 0) => tellDraw(last, chars, levels[s], names);
+    assert.match(show({ from: 0, to: at('s'), name: 's', end: '' }), /^पहला अक्षर s निकला.*16\.5%.*अब s की row/);
+    assert.match(show({ from: at('a'), to: 0, name: 'asha', end: 'end' }), /नाम पूरा हुआ: Asha। यह असली list में भी है/);
+    assert.match(show({ from: at('a'), to: 0, name: 'sasha', end: 'end' }), /Sasha। यह असली list में नहीं है/);
+    assert.match(show({ from: 0, to: 0, name: '', end: 'end' }, 1), /नाम खाली रहा.*smoothing/);
+    assert.match(show({ from: at('a'), to: at('n'), name: 'kamananani'.slice(0, LONGEST), end: 'cut' }), new RegExp(`${LONGEST} अक्षर`));
+
+    // Ten names, in words: counted, not claimed.
+    const seen = new Set();
+    for (let s = 0; s <= SMOOTHEST; s++) for (let k = 0; k < 40; k++) {
+      const ten = Array.from({ length: 10 }, (_, i) => m.name(levels[s], chars, rng(1000 * k + i)));
+      const text = tellTen(ten, chars, counts, names, s), msg = `smoothing ${s}: ${ten.map((t) => t.name)} | ${text}`;
+      const known = ten.filter((t) => !t.cut && names.has(t.name)).length, all = ten.flatMap((t) => pairs(t.name, t.cut)), odd = all.filter((n) => !n).length;
+      if (known) assert.equal(Number(read(text, /^10 में से (\d+)/, msg)[0]), known, msg);
+      else assert.match(text, /^इन 10 में से एक भी/, msg);
+      if (odd) assert.deepEqual(read(text, /(\d+) जोड़ियों में से (\d+)/, msg).map(Number), [all.length, odd], msg);
+      else assert.match(text, s ? /इस बार हर जोड़ी/ : /हर जोड़ी असली नामों से है/, msg);
+      seen.add(`${known > 0} ${odd > 0} ${s > 0}`);
+    }
+    assert.ok(seen.size >= 4, [...seen].join('; '));
+
+    // The average NLL, in words, at every place of the slider.
+    nlls.forEach((v, s) => {
+      const text = tellNll(chars, counts, s, nlls);
+      assert.doesNotMatch(text, /NaN|Infinity|undefined/);
+      if (!s) {
+        wrote(read(text, /औसत NLL ([\d.]+)/, text)[0], v, text);
+        wrote(read(text, /मौका देता, तो ([\d.]+)/, text)[0], Math.log(chars.length), text);
+        assert.equal(Number(read(text, /में से (\d+) जोड़ियाँ/, text)[0]), counts.flat().filter((n) => !n).length);
+      } else {
+        const [from, to] = read(text, /([\d.]+) से बढ़कर ([\d.]+)/, text);
+        wrote(from, nlls[0], text);
+        wrote(to, v, text);
+      }
+    });
+    assert.ok(nlls.at(-1) < Math.log(chars.length), 'still better than knowing nothing');
+
+    // A typed word.
+    const word = (w, s = 0) => tellWord(w, chars, counts, s, nlls[s]);
+    assert.equal(word(''), 'ऊपर कोई नाम लिखिए।');
+    for (const w of ['xena', 'राम', 'a1', 'q']) assert.match(word(w), /सूची में नहीं है/, w);
+    for (const s of [0, 1, SMOOTHEST]) for (const w of [...NAMES, 'priya', 'aa', 'bcd', 'zz', START.word, 'kavitaramesh']) {
+      const text = word(w, s), v = m.nll([w], chars, levels[s]);
+      assert.doesNotMatch(text, /NaN|Infinity|undefined|∞/, text);
+      if (v === Infinity) {
+        const t = [...`.${w}.`], never = new Set(t.slice(1).flatMap((y, i) => (counts[at(t[i])][at(y)] ? [] : [`${t[i]}${y}`])));
+        assert.equal(s, 0);
+        assert.match(text, /number नहीं/, text);
+        assert.equal([...text.matchAll(/(?:शुरू में \S|\S के बाद (?:\S|नाम का अंत))(?=,| और| असली)/g)].length, never.size, text);
+      } else {
+        wrote(read(text, /का NLL ([\d.]+)/, text)[0], v, text);
+        const side = Math.abs(v - nlls[s]) < 0.05 ? /लगभग उतना ही/ : v < nlls[s] ? /से कम।/ : /से ज़्यादा।/;
+        assert.match(text, side, text);
+      }
+    }
+    // Experiment 2: the word at the start is impossible without smoothing, and gets a number with it.
+    assert.equal(m.nll([START.word], chars, levels[0]), Infinity);
+    assert.ok(m.nll([START.word], chars, levels[1]) < Infinity && !names.has(START.word));
+    assert.match(word(START.word), /p के बाद r/);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));

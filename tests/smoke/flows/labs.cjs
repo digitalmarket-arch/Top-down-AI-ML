@@ -606,4 +606,73 @@ const kmeans = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, loading];
+/** Do these parts of the lab (found by selector) stand together between the bars at the top and the bottom of a phone? */
+const together = (page, ...sels) => page.evaluate((all) => {
+  const boxes = all.map((sel) => document.querySelector('.lab ' + sel).getBoundingClientRect());
+  const takes = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
+  const room = document.querySelector('.tabs-bottom').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom;
+  return { fits: takes <= room, takes: Math.round(takes), room: Math.round(room) };
+}, sels);
+
+const bigram = {
+  name: 'labs-bigram',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-bigram');
+    await page.locator('#lbi-next').waitFor();
+    const row = () => page.locator('.lab-chart > b').textContent();
+    const name = () => page.locator('.lab-name').textContent();
+    const start = [await row(), await name()];
+    t.eq(start[0], 'नाम सबसे ज़्यादा s से शुरू होते हैं: 200 में से 33 बार', 'a row is explained when the page opens');
+    t.eq(await page.locator('#lbi-again').isVisible(), false, 'nothing to go back from');
+
+    // Experiment 1: letter by letter, each from the row of the letter before, until the name ends.
+    for (let i = 0; i < 12; i++) {
+      await page.click('#lbi-next');
+      const now = await name(), said = await status(page);
+      if (!now.endsWith('_')) { t.ok(said.includes(now.endsWith('…') ? 'काट दिया' : `नाम पूरा हुआ: ${now}।`), said); break; }
+      const letter = now.at(-2).toLowerCase();
+      t.ok((await row()).startsWith(`${letter} के बाद`) && said.includes(`अगला अक्षर अब ${letter} की row से`), `${now}: ${await row()} | ${said}`);
+    }
+    t.ok(!(await name()).endsWith('_'), 'the name comes to an end');
+    t.ok((await page.locator('#lbi-next').textContent()).startsWith('पहला'), 'then the next press begins a new one');
+    const near = await together(page, '.lab-canvas', '.lab-draw', '.lab-draw + p');
+    t.ok(near.fits, `experiment 1: ${JSON.stringify(near)}`);
+
+    // Another way to a row: the list, and a touch on the table.
+    await page.selectOption('#lbi-row', { label: 'n' });
+    t.ok((await row()).startsWith('n के बाद सबसे ज़्यादा a आता है: 93 में से 31'), await row());
+    t.ok((await hidden(page))[0].includes('n के बाद'), 'read out');
+    await page.locator('.lab canvas').first().click({ position: { x: 100, y: 34 } });
+    t.ok((await row()).startsWith('नाम सबसे ज़्यादा s'), 'a touch on the first row of the table');
+    t.eq(await page.locator('.lab canvas').first().evaluate((el) => getComputedStyle(el).touchAction), 'auto', 'a finger scrolls on it');
+    await page.click('#lbi-again');
+    t.eq([await row(), await name(), await page.locator('#lbi-again').isVisible()], [...start, false], 'the way back');
+
+    // Experiments 2 and 3: smoothing gives the word a number, and costs the real names some of theirs.
+    const names = () => page.locator('.lab-ten li').evaluateAll((els) => els.map((li) => li.firstChild.textContent));
+    const first = await names();
+    t.eq([first.length, await readouts(page)], [10, ['1.93', 'हद नहीं', '443']], 'without smoothing');
+    t.ok((await lab(page).innerText()).includes('“priya”: p के बाद r और i के बाद y असली नामों में कभी नहीं आए।'), 'and why there is no number');
+    await slide(page, '#lbi-smooth', 1);
+    t.eq(await readouts(page), ['2.13', '2.82', '0'], 'with smoothing 1');
+    await slide(page, '#lbi-smooth', 10);
+    t.ok(Number((await readouts(page))[0]) > 2.13 && String(await names()) !== String(first), 'smoothing 10: worse, and other names');
+    t.ok((await lab(page).innerText()).includes('यह smoothing का असर है'), 'the strange pairs are counted');
+    const both = await together(page, '#lbi-smooth', '.lab-trio', '.lab-ten');
+    t.ok(both.fits, `experiments 2 and 3: ${JSON.stringify(both)}`);
+    await page.click('#lbi-again2');
+    t.eq([await readouts(page), await names(), await page.evaluate(() => document.activeElement.id)], [['1.93', 'हद नहीं', '443'], first, 'lbi-smooth'], 'the way back');
+    await page.click('#lbi-ten');
+    t.ok(String(await names()) !== String(first), 'other names');
+
+    // Whatever is typed, there is an answer in words and no Infinity.
+    for (const [text, says] of [['Asha ', '“asha” का NLL 1.72 है'], ['राम', 'सूची में नहीं है'], ['', 'ऊपर कोई नाम लिखिए'], ['zz', 'z के बाद z']]) {
+      await page.fill('#lbi-word', text);
+      const all = await lab(page).innerText();
+      t.ok(all.includes(says) && !/NaN|Infinity|undefined/.test(all), `typed “${text}”`);
+    }
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, bigram, loading];
