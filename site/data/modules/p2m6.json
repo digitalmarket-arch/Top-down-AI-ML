@@ -1,0 +1,704 @@
+{
+ "id": "p2m6",
+ "phase": "p2",
+ "title": "Feature engineering और pipelines",
+ "tagline": "वही model, पर अब सोमवार की गंदी file पर भी टिकने वाला।",
+ "hours": 10,
+ "kind": "project",
+ "prereq": [
+  "p2m5"
+ ],
+ "outcomes": [
+  "Raw table से model तक की सारी तैयारी एक ही Pipeline में बाँध सकेंगे, जो एक अकेली नई lead पर भी चले, अनजाने शब्द और खाली खाने समेत।",
+  "हर column के लिए बता सकेंगे कि उस पर one-hot, क्रम वाले नंबर, scaling या भरना क्यों लगेगा, और उस फ़ैसले को पाँच टोलियों पर नाप सकेंगे।",
+  "तैयारी के अंदर छिपा leak पहचान सकेंगे और number के साथ दिखा सकेंगे कि कौन-सा रिसाव बूँद है और कौन-सा झूठा वादा।",
+  "अपनी समझ से नया feature गढ़कर, बाक़ी सबके साथ नापकर, उसे रखने या छोड़ने का ईमानदार फ़ैसला ले सकेंगे।",
+  "Model को threshold और पहरेदार समेत file में सँभालकर client की साप्ताहिक file पर चला सकेंगे।"
+ ],
+ "why": "p2m3 और p2m5 के models अपनी table पर ठीक चलते हैं। पर client का काम सोमवार को आने वाली नई file है: उसमें नया पेशा होगा, खाली खाना होगा, और कभी एक ही lead होगी। वहाँ ज़्यादातर गड़बड़ model में नहीं, उससे पहले की तैयारी में होती है, और अक्सर बिना किसी error के। इस module में आप तैयारी को model के साथ एक डिब्बे में बाँधेंगे और हर फ़ैसले का असर नापेंगे। p2m7 के ज़्यादा ताक़तवर models और p2m9 की Kaggle प्रतियोगिता इसी डिब्बे पर चलेंगे।",
+ "project": {
+  "name": "Lead pipeline: कच्ची file से call सूची तक",
+  "brief": "पहले एक नई lead आएगी, जिसका पेशा training में कभी नहीं दिखा, और p2m2 वाला पुराना तरीका आपके सामने टूटेगा। फिर वही काम एक Pipeline में होगा और नहीं टूटेगा। उसके बाद डिब्बे का एक-एक हिस्सा बदलकर नापेंगे: शब्दों को numbers कैसे बनाएँ, सबसे अमीर ग्राहक का क्या करें, 'पता नहीं' को भरें या रहने दें, और कौन-सा leak सच में नुक़सान करता है। आख़िर में threshold और पहरेदार समेत पूरा डिब्बा एक file में।",
+  "deliverable": "Kaggle notebook `p2m6-lead-pipeline`, GitHub पर: `lead_pipe` (भरना, scaling, 0/1, forest), हर फ़ैसले का नापा हुआ number, leak का प्रयोग, `check` और `score` functions, और सँभाली हुई `lead_box.joblib`।",
+  "dataset": "वही `bank.csv` ([Bank Marketing](res:bank-marketing), UCI, 4,521 rows, CC BY 4.0) जो p2m1 में Kaggle पर रखी थी, `duration` के बिना। नई leads (`freelancer` वाली और `monday.csv`) बनाई हुई हैं। `bank-full.csv` सिर्फ़ s15 में।",
+  "compute": "Kaggle notebook, बिना GPU के। Forest वाली cells कुछ seconds से आधे मिनट तक लेती हैं; पूरी notebook का Run All दो-तीन मिनट के आसपास।",
+  "stretch": "s9 का `group_rate` वाला पूरा प्रयोग `bank-full.csv` पर दोहराइए। पहले अंदाज़ा लिखिए: दस गुना data में हर समूह बड़ा होगा, तो झूठा वादा और असलियत का फ़ासला बढ़ेगा या घटेगा? फिर समूह में एक column और जोड़कर (जैसे `day`) देखिए कि फ़ासला वापस कैसे आता है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "सोमवार सुबह: एक नया नाम, और पुराना तरीका टूट जाता है",
+     "minutes": 30,
+     "res": "bank-marketing",
+     "part": "वही `bank.csv` जो p2m1 में Kaggle पर रखी थी",
+     "tip": "`StopIteration` आए तो dataset notebook से जुड़ा नहीं है। दूसरी probability 0.514 न आए तो पहले `ready` के अंदर `t[numbers]` वाली line देखिए, फिर `new` के शब्द: `oct` की जगह `Oct` लिखने पर भी error नहीं आता, बस number बदल जाता है।",
+     "detail": "अब तक आपका model उन्हीं लोगों पर चला जो पहले से table में थे। आज सोमवार है: client एक नई lead भेजता है, और उसका पेशा लिखा है `freelancer`। यह शब्द हमारे data में एक बार भी नहीं है। देखिए, p2m2 से चला आ रहा तरीका इसके साथ क्या करता है।\n\n**1. Notebook.** Kaggle पर नई notebook, नाम `p2m6-lead-pipeline`, GPU के बिना। **Add Input** से अपना `bank-marketing-uci` dataset जोड़िए और वही data cell चलाइए:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\nimport numpy as np\n\npath = next(Path('/kaggle/input').rglob('bank.csv'))\ndf = pd.read_csv(path, sep=';')\nprint(df.shape)\nif df.shape != (4521, 17):\n    print('रुकिए: यह वह file नहीं है जिस पर यह course चलता है')\n```\n\n**2. पुराना तरीका, एक जगह (10 मिनट).** p2m2 का `get_dummies`, p2m5 की scaling और logistic regression। Type कीजिए:\n\n```python\nfrom sklearn.model_selection import train_test_split\nfrom sklearn.linear_model import LogisticRegression\n\ny = (df['y'] == 'yes').astype(int)\ndummies = pd.get_dummies(df.drop(columns=['y', 'duration']), dtype=float)\nD_train, D_test, d_train, d_test = train_test_split(\n    dummies, y, test_size=0.2, random_state=42, stratify=y)\n\nnumbers = ['age', 'balance', 'day', 'campaign', 'pdays', 'previous']\nmean = D_train[numbers].mean()\nstd = D_train[numbers].std(ddof=0)\n\ndef ready(t):\n    t = t.copy()\n    t[numbers] = (t[numbers] - mean) / std\n    return t\n\nold = LogisticRegression(max_iter=1000).fit(ready(D_train), d_train)\nprint(D_train.shape)\n```\n\n(`ddof=0` इसलिए कि pandas का std थोड़ा अलग हिसाब से निकलता है; यह उसे NumPy और scikit-learn वाले हिसाब पर लाता है।)\n\n**3. नई lead आई (5 मिनट).**\n\n```python\nnew = pd.DataFrame([{\n    'age': 34, 'job': 'freelancer', 'marital': 'single', 'education': 'tertiary',\n    'default': 'no', 'balance': 1200, 'housing': 'no', 'loan': 'no',\n    'contact': 'cellular', 'day': 15, 'month': 'oct', 'campaign': 1,\n    'pdays': -1, 'previous': 0, 'poutcome': 'unknown'}])\n\nnew_dummies = pd.get_dummies(new, dtype=float)\nprint(new_dummies.shape)\n```\n\nफिर एक अलग cell में `old.predict_proba(new_dummies)`। लाल error आएगा: `ValueError: The feature names should match those that were passed during fit.` उसके नीचे लिखा है कि `job_freelancer` नया है और `contact_telephone` जैसे कई columns ग़ायब हैं। वजह: `get_dummies` के सामने एक ही row थी, तो उसने उसी के शब्दों से 15 columns बना दिए, जबकि model 50 पर बना है। पढ़ने के बाद यह cell **मिटा दीजिए**, नहीं तो आगे Run All यहीं रुक जाएगा।\n\n**4. मरम्मत, और एक चुप ग़लती (10 मिनट).** p2m3 के s21 का `reindex` याद कीजिए:\n\n```python\nfixed = new_dummies.reindex(columns=D_train.columns, fill_value=0)\nprint(old.predict_proba(fixed)[:, 1])\nprint(old.predict_proba(ready(fixed))[:, 1])\n```\n\nपहली line में मैंने, यानी जल्दबाज़ programmer ने, `ready` लगाना भुला दिया। छपा `[1.17682957e-05]`, यानी 0.00001। दूसरी में लगाया: `[0.51448551]`। वही इंसान, वही model। एक बार 'कभी नहीं लेगा', एक बार 'आधी-आधी उम्मीद'। **और पहली line पर कोई error नहीं आया।**\n\nडायरी में सूची बनाइए: नई lead पर सही जवाब पाने के लिए कौन-कौन सी चीज़ें हाथ से साथ ले जानी पड़ीं? (इशारा: ऊपर के नामों में ढूँढिए, कम से कम तीन हैं।)\n\nहो गया जब: `(3616, 50)`, `(1, 15)`, और दोनों probabilities छपें, और डायरी में सूची हो।"
+    },
+    {
+     "id": "s2",
+     "type": "build",
+     "title": "वही काम, एक ही डिब्बे में: पहला Pipeline",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "'Pipelines and composite estimators' वाला पन्ना: सिर्फ़ शुरू का उदाहरण (बाद में; अंग्रेज़ी में)",
+     "tip": "`fit` के बाद नीचे model का एक चित्र-जैसा डिब्बा दिख सकता है; वह error नहीं है। `unexpected keyword argument 'sparse_output'` आए तो scikit-learn 1.2 से पुराना है: `sklearn.__version__` छापकर देखिए और नई notebook में नया environment चुनिए। आपके number में आख़िरी एक-दो अंक अलग हों तो चिंता मत कीजिए।",
+     "detail": "अब तैयारी और model को एक ही चीज़ में बंद करते हैं, ताकि कुछ हाथ से ले जाना ही न पड़े। अभी हर line नहीं समझनी; s3 में डिब्बा खोलेंगे।\n\n**1. इस बार कच्चा data बाँटिए.** Notebook में **Run All**, फिर नई cell। ध्यान दीजिए: कोई `get_dummies` नहीं, text अभी text ही है।\n\n```python\nX = df.drop(columns=['y', 'duration'])\nX_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.2, random_state=42, stratify=y)\n\nnumber_cols = X.select_dtypes('number').columns.tolist()\ntext_cols = [c for c in X.columns if c not in number_cols]\nprint(number_cols)\nprint(text_cols)\n```\n\n`select_dtypes('number')` वे columns चुनता है जिनमें numbers हैं। 6 number वाले और 9 text वाले आने चाहिए।\n\n**2. डिब्बा.**\n\n```python\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder, StandardScaler\n\nprep = ColumnTransformer([\n    ('numbers', StandardScaler(), number_cols),\n    ('texts', OneHotEncoder(handle_unknown='ignore', sparse_output=False), text_cols)])\n\npipe = Pipeline([\n    ('prep', prep),\n    ('model', LogisticRegression(max_iter=1000))])\n\npipe.fit(X_train, y_train)\nprint(pipe.predict_proba(new)[:, 1])\n```\n\nइसे ऐसे पढ़िए: 'number वाले columns पर scaling, text वाले columns पर 0/1 बनाना, फिर नतीजा model को'। `StandardScaler` p2m5 वाला काम करता है (औसत घटाओ, std से भाग दो), `OneHotEncoder` वही जो `get_dummies` करता था। `handle_unknown='ignore'` का मतलब s3 में खुलेगा। `sparse_output=False` यानी 0/1 वाली पूरी table बनाओ। यह न लिखें, तो encoder जगह बचाने के लिए सिर्फ़ 1 वाली जगहों की सूची रखता है; ऐसी सूची को sparse कहते हैं, और उसे आँख से पढ़ना मुश्किल है।\n\nछपेगा `[0.51448551]`: वही number जो s1 में सारी मरम्मत के बाद आया था। इस बार कच्ची `new` सीधे दी, `freelancer` समेत। न `reindex`, न `ready`।\n\n**3. परख भी एक line में.** p2m3 की पाँच टोलियाँ याद हैं? पूरा डिब्बा सीधे उन्हीं को दीजिए। यह function पूरे module में काम आएगा:\n\n```python\nfrom sklearn.model_selection import StratifiedKFold, cross_val_score\n\nfolds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)\n\ndef auc(name, model, data):\n    s = cross_val_score(model, data, y_train, cv=folds, scoring='roc_auc')\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n\nauc('logistic', pipe, X_train)\n```\n\nऔसत `0.723` आएगा। हर टोली पर scaler, encoder और model, तीनों नए सिरे से सीखते हैं, और सिर्फ़ उन चार टोलियों से जो सीखने के लिए हैं। यह बात s9 में बहुत बड़ी निकलेगी।\n\n**ताले का नियम वही है.** `X_test` वाले 905 लोग नए नहीं हैं: p2m2 में कई models इन्हीं पर परखे गए, p2m3 का आख़िरी नतीजा इन्हीं पर निकला, और p2m5 में यही `valid` थे। इसलिए वे अब अनदेखे नहीं। इस module के सारे चुनाव `X_train` की पाँच टोलियों पर होंगे; `y_test` को s15 से पहले नहीं छूना है।\n\n**4. तोड़कर देखिए (6 मिनट).** `new` की एक copy बनाइए और उसमें से एक-एक चीज़ बदलकर probability देखिए:\n\n```python\nfor month in ['oct', 'may', 'Oct']:\n    t = new.copy()\n    t['month'] = month\n    print(month, pipe.predict_proba(t)[:, 1].round(3))\n```\n\n`oct` और `Oct` में फ़र्क़ क्यों आया, जबकि महीना एक ही है? अपना अंदाज़ा लिखिए; जवाब s3 में मिलेगा।\n\nहो गया जब: `0.51448551` और औसत `0.723` छपें, और `Oct` पर आपका अंदाज़ा लिखा हो।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "डिब्बा खोलिए: एक इंसान अंदर जाकर क्या बनता है",
+     "minutes": 30,
+     "tip": "`pipe['prep']` की जगह `prep` लिखने पर भी अक्सर चल जाता है, पर आदत डिब्बे से निकालने की रखिए: तब हमेशा वही हिस्सा मिलता है जो इस model के साथ सीखा था। `NotFittedError` आए तो `pipe.fit(...)` वाली cell नहीं चली।",
+     "detail": "Pipeline जादू नहीं है। उसके हर हिस्से से पूछा जा सकता है कि तुमने क्या सीखा और इस इंसान का क्या बनाया। **Run All** के बाद:\n\n**1. `fit` में क्या याद हुआ (8 मिनट).**\n\n```python\nscaler = pipe['prep'].named_transformers_['numbers']\nencoder = pipe['prep'].named_transformers_['texts']\n\nprint(pd.DataFrame({'mean': scaler.mean_, 'std': scaler.scale_}, index=number_cols).round(3))\nprint(encoder.categories_[0])\n```\n\n`pipe['prep']` डिब्बे के उस हिस्से को उसके नाम से निकालता है। पीछे लगा `_` scikit-learn का इशारा है: 'यह चीज़ `fit` में **सीखी** गई'। Scaler ने छह औसत (`mean_`) और छह फैलाव (`scale_`, यानी std) याद किए; हमने उन्हें columns के नाम के साथ एक छोटी table में छापा। Encoder ने हर text column के शब्दों की सूची याद की; पहले column (`job`) में 12 शब्द हैं, और `freelancer` उनमें नहीं है।\n\n**2. अंदाज़ा (7 मिनट).** हमारी नई lead 34 साल की है। ऊपर के औसत और फैलाव से calculator पर निकालिए कि उसकी `age` अंदर जाकर कितनी हो जाएगी। और `job` के 12 columns में कितनी जगह 1 होगा? दोनों लिखकर ही आगे बढ़िए।\n\n**3. मिलाइए (5 मिनट).**\n\n```python\nnames = pipe['prep'].get_feature_names_out()\nrow = pd.Series(pipe['prep'].transform(new)[0], index=names)\nprint(len(row))\nprint(row[row != 0].round(3))\n```\n\n50 columns में से सिर्फ़ 14 शून्य नहीं हैं: छह numbers, और आठ text columns में एक-एक 1। जो एक text column बचा, वह `job` है: उसके बारहों ख़ाने 0 हैं। यही `handle_unknown='ignore'` का मतलब है: **अनजाना शब्द आए तो रुको मत, उस column पर चुप रहो।** `Oct` के साथ भी यही हुआ था: model के लिए 'oct' और 'Oct' दो अलग शब्द हैं, इसलिए महीने के बारहों ख़ाने 0 हो गए और probability 0.514 से 0.229 पर आ गई।\n\nयानी `ignore` आपको error से बचाता है, ग़लत spelling से नहीं। इसका पहरेदार s14 में बनाएँगे।\n\n**4. आख़िरी क़दम आपका अपना है (5 मिनट).** p2m5 में आपने यही neuron लिखा था: weights से गुणा, जोड़, `b`, फिर sigmoid।\n\n```python\nw = pipe['model'].coef_[0]\nb = pipe['model'].intercept_[0]\nz = (row.values * w).sum() + b\nprint(z, 1 / (1 + np.exp(-z)))\n```\n\n`0.5144...` फिर वही। डिब्बे के अंदर ऐसा कुछ नहीं जो आपने पहले हाथ से न किया हो।\n\n**5. दो शब्द.** जो हिस्सा `fit` में कुछ सीखता है और `transform` में उसे लगाता है, उसे scikit-learn **transformer** कहता है (Phase 4 वाला Transformer model इससे अलग चीज़ है)। `pipe.fit` में हर transformer पहले सीखता है, फिर बदलता है। `pipe.predict` में वह सिर्फ़ **बदलता** है, कुछ नया नहीं सीखता।\n\nअब **Concepts** में [[Pipeline]] और [[ColumnTransformer]] पढ़िए।\n\nहो गया जब: `age` का number काग़ज़ और code में मिले, 14 lines छपें, और एक वाक्य लिखा हो: `predict` के समय scaler औसत किसका इस्तेमाल करता है, नई lead का या training वालों का?"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "शब्दों को numbers बनाने के दो रास्ते, और एक झूठा क्रम",
+     "minutes": 40,
+     "res": "sklearn-guide",
+     "part": "'Preprocessing data' पन्ने का 'Encoding categorical features' हिस्सा (बाद में; अंग्रेज़ी में)",
+     "tip": "Forest वाली lines कुछ seconds लेती हैं। `Found unknown categories` वाला error आए तो किसी encoder में `handle_unknown` लिखना छूट गया: scikit-learn का अपना स्वभाव अनजाने शब्द पर रुक जाना है, और `edu` की सूची में `unknown` नहीं है। अपने चित्र को सुंदर बनाने में समय मत लगाइए; ऊँचे और नीचे बिंदु काफ़ी हैं।",
+     "detail": "Text को number बनाने का एक छोटा रास्ता भी है: हर शब्द को एक नंबर दे दो। 9 text columns से 9 ही columns, 44 नहीं। तो फिर 0/1 का इतना झंझट क्यों? देखिए।\n\n**Run All**, फिर:\n\n```python\nfrom sklearn.preprocessing import OrdinalEncoder\n\nmonths = OrdinalEncoder().fit(X_train[['month']])\nprint(months.categories_[0])\nprint(y_train.groupby(X_train['month']).mean().round(3))\n```\n\n`OrdinalEncoder` ने महीनों को वर्णमाला के क्रम में रखा: `apr` = 0, `aug` = 1, `dec` = 2, ..., `sep` = 11। नीचे हर महीने में 'हाँ' वालों का हिस्सा छपा है, उसी क्रम में।\n\n**1. काग़ज़ (8 मिनट).** नीचे 0 से 11, ऊपर 'हाँ' का हिस्सा: बारह बिंदु लगाइए। Logistic regression के पास इस column के लिए **एक ही weight** है, यानी वह सिर्फ़ इतना कह सकता है: 'नंबर बढ़े तो उम्मीद बढ़ती है' या 'घटती है'। क्या इन बिंदुओं के लिए इनमें से कोई बात सच है? April और September का फ़ासला 11 है, April और August का 1: क्या यह दुनिया की कोई सच्चाई है?\n\n**2. अंदाज़ा, फिर नाप.** ये दो रास्ते दो models पर चलाएँगे। लिखिए: logistic को ज़्यादा चोट लगेगी या forest को, और क्यों?\n\n```python\nfrom sklearn.ensemble import RandomForestClassifier\n\ndef build(number_step, text_step, model, numbers=number_cols, texts=text_cols):\n    prep = ColumnTransformer([\n        ('numbers', number_step, numbers),\n        ('texts', text_step, texts)])\n    return Pipeline([('prep', prep), ('model', model)])\n\ndef logistic():\n    return LogisticRegression(max_iter=1000)\n\ndef forest():\n    return RandomForestClassifier(n_estimators=100, random_state=42)\n\nonehot = OneHotEncoder(handle_unknown='ignore', sparse_output=False)\ncodes = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)\n\nauc('logistic, onehot', build(StandardScaler(), onehot, logistic()), X_train)\nauc('logistic, codes ', build(StandardScaler(), codes, logistic()), X_train)\nauc('forest, onehot', build(StandardScaler(), onehot, forest()), X_train)\nauc('forest, codes ', build(StandardScaler(), codes, forest()), X_train)\n```\n\n`build` वही डिब्बा बनाता है; बस तीन हिस्से बाहर से मिलते हैं। (`logistic()` और `forest()` हर बार नया, कोरा model देते हैं।) `unknown_value=-1` यानी अनजाना शब्द आए तो -1 लिखो।\n\n**3. पढ़िए (8 मिनट).** Logistic 0.723 से 0.681 पर गिरा, और पाँचों टोलियों में नीचे रहा: उसे झूठा क्रम सच मानना पड़ा। Forest 0.746 से 0.736: क्या यह भी चोट है? पक्का नहीं कह सकते। Forest की टोलियाँ आपस में 0.08 तक हिलती हैं, और दूसरी टोली में codes वाला ऊपर भी है। मैंने यही नाप लोगों को छह और तरीकों से टोलियों में बाँटकर दोहराया: logistic हर बार 0.03 से 0.04 गिरा, पर forest में कभी one-hot आगे रहा, कभी codes। Forest इसलिए बच जाता है कि वह कई सवाल पूछकर क्रम को टुकड़ों में काट सकता है: 'नंबर 9.5 से बड़ा?', फिर '10.5 से छोटा?', और October अलग हो गया।\n\n**4. जहाँ क्रम सच्चा है.** `education` में `primary` से `secondary`, उससे `tertiary` ऊपर है। वहाँ नंबर देना झूठ नहीं, बशर्ते क्रम **आप** बताएँ:\n\n```python\nedu = OrdinalEncoder(categories=[['primary', 'secondary', 'tertiary']],\n                     handle_unknown='use_encoded_value', unknown_value=-1)\nprint(edu.fit_transform(X_train[['education']])[:6].ravel())\nprint(X_train['education'].head(6).tolist())\n```\n\nपहले छह लोगों के नंबर शब्दों से मिलाइए। अब `unknown` पर रुकिए: उसे -1 मिला, यानी model के लिए 'primary से भी कम पढ़ा'। क्या यह सच है? इसीलिए क्रम वाला column चुनते समय 'पता नहीं' का फ़ैसला अलग से करना पड़ता है; s8 में करेंगे।\n\n**Concepts** में [[One-hot encoding]] और [[Ordinal encoding]] पढ़िए।\n\nहो गया जब: चारों औसत लिखे हों, बारह बिंदुओं का चित्र हो, और इन पाँच columns के आगे फ़ैसला हो: `marital`, कपड़ों का size (S, M, L, XL), शहर, 1 से 5 की rating, UPI app का नाम।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "CampusX: ColumnTransformer, एक छोटी table पर (Hinglish)",
+     "minutes": 30,
+     "res": "campusx-ml",
+     "part": "'Column Transformer in Machine Learning' (Day 28): शुरू से वहाँ तक, जहाँ बदली हुई पूरी table दिखती है",
+     "tip": "Playlist लंबी है; page की खोज में `Column Transformer` लिखिए। Video 2021 का है: वहाँ `OneHotEncoder(sparse=False)` लिखा मिल सकता है, जो आज के scikit-learn में `sparse_output=False` है। वहाँ `drop='first'` भी मिल सकता है, यानी पहला 0/1 column हटाना। हम उसे यहाँ नहीं लगाते: तब हटाए गए शब्द और अनजाने शब्द, दोनों के सारे ख़ाने 0 होते हैं और दोनों में फ़र्क़ नहीं बचता।",
+     "detail": "वही औज़ार, दूसरे data पर, Nitish Singh की आवाज़ में। Playlist में **Column Transformer** नाम का video खोलिए (नाम के साथ 'Day 28' लिखा है)। उसमें covid के मरीज़ों की एक छोटी बनाई हुई table है: उम्र, लिंग, बुख़ार, खाँसी, शहर।\n\n**Video चलाने से पहले (3 मिनट)** इन पाँचों columns के आगे लिखिए कि आप क्या करते: 0/1 बनाना, क्रम वाले नंबर देना, खाली खाने भरना, या जैसा है वैसा रहने देना। खाँसी में दो शब्द हैं: हल्की और तेज़। बुख़ार के कुछ खाने खाली हैं; भरने का काम वे `SimpleImputer` से करते हैं, जो अपने-आप औसत रख देता है। उस पर हम s8 में रुकेंगे।\n\nदेखते हुए जवाब ढूँढिए:\n\n1. वे पहले हर column को अलग-अलग बदलकर दिखाते हैं। उस तरीके में सबसे आख़िर में कौन-सा अतिरिक्त काम करना पड़ता है, जो ColumnTransformer अपने-आप कर देता है?\n2. `remainder='passthrough'` क्या करता है? और यह न लिखा जाए तो बचे हुए columns का क्या होता है?\n3. खाँसी और शहर पर उन्होंने अलग encoders क्यों लगाए?\n4. पहले वाले तरीके में, यानी जब हर column अलग बदल रहे हैं, वे test वाले हिस्से पर `transform` चलाते हैं या `fit_transform`?\n\nचौथे का जवाब `fit_transform` निकले, तो उस line को copy मत कीजिए: तब test वाले लोग training के नहीं, अपने ही औसत से भरे जाते हैं। अनुभवी लोगों से भी यह छूटता है। s6 में देखेंगे कि इससे क्या बिगड़ता है।\n\n**Video के बाद, अपने data पर (5 मिनट).** अपनी notebook में **Run All**, फिर `ColumnTransformer` को सिर्फ़ number वाले columns बताइए। चलाने से पहले लिखिए: 15 columns में से कितने बचेंगे?\n\n```python\nshort = ColumnTransformer([('numbers', StandardScaler(), number_cols)])\nprint(short.fit_transform(X_train).shape)\n```\n\nअब इसी cell में `number_cols)])` की जगह `number_cols)], remainder='passthrough')` लिखकर दोबारा चलाइए। दोनों बार की गिनती लिखिए, और यह भी कि पहली बार कोई चेतावनी आई या नहीं। हमारे `prep` में भी `remainder` नहीं लिखा है; वहाँ कुछ क्यों नहीं छूटा? (इशारा: s2 में छपी दोनों सूचियों के नाम गिनिए।)\n\nहो गया जब: पाँचों columns पर आपका फ़ैसला और उनका फ़ैसला साथ लिखा हो, चारों जवाब हों, और अपनी table की दोनों गिनतियाँ लिखी हों।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "z-score हाथ से, और scaler की सबसे आम ग़लती",
+     "minutes": 40,
+     "res": "kaggle-data-cleaning",
+     "part": "'Scaling and Normalization' का पाठ (बाद में, चाहें तो; अंग्रेज़ी में)",
+     "tip": "अलग से पढ़ना चाहें तो Kaggle का 'Scaling and Normalization' पाठ छोटा है; इस step के लिए वह ज़रूरी नहीं। उस course पर अब 'Legacy' लिखा है (दिसंबर 2026 तक): वे इसे सँभालते नहीं, पर पाठ पढ़ने के लिए ठीक है। पन्ना न खुले तो [scikit-learn की गाइड](res:sklearn-guide) में 'Preprocessing data' का standardization वाला हिस्सा लीजिए। उस पाठ का 'scaling' min और max से 0-1 में लाना है; हमारा तरीका औसत और std वाला है: नाम मिलते-जुलते हैं, सूत्र अलग।",
+     "detail": "**1. गणित पहले (20 मिनट).** Notebook में **Run All** दबा दीजिए, और जब तक वह चले, इसी page के **गणित** tab में 'Standard deviation और z-score' का हाथ वाला काम कीजिए। आठ numbers हैं, calculator चलेगा। (क) से (ङ) तक सब काग़ज़ पर, फिर जवाब से मिलाइए।\n\n**2. एक ही इंसान, अकेला (4 मिनट).** अंदाज़ा: नई lead की उम्र और balance पर `fit_transform` चलाएँ, तो क्या मिलेगा? लिखकर चलाइए:\n\n```python\ntwo = new[['age', 'balance']]\nprint(StandardScaler().fit_transform(two))\n\nold_man = two.copy()\nold_man['age'] = 78\nprint(StandardScaler().fit_transform(old_man))\n```\n\n34 साल वाला भी `[[0. 0.]]`, 78 साल वाला भी `[[0. 0.]]`। वजह: अकेले इंसान का औसत वह खुद है, इसलिए दूरी शून्य। (फैलाव भी शून्य है; scikit-learn तब 1 से भाग देता है।) सोमवार को हर नई lead पर `fit_transform` चलाने वाला model सबकी उम्र 'औसत' पढ़ेगा। **नई rows पर सिर्फ़ `transform`, यानी training वाला औसत।** Pipeline में यह ग़लती हो ही नहीं सकती: `predict` कभी `fit` नहीं बुलाता।\n\n**3. किसे scaling चाहिए (7 मिनट).** `'passthrough'` का मतलब है: columns को वैसे ही जाने दो। अंदाज़ा लिखिए कि चारों में से कहाँ फ़र्क़ पड़ेगा:\n\n```python\nauc('logistic, scaled  ', build(StandardScaler(), onehot, logistic()), X_train)\nauc('logistic, unscaled', build('passthrough', onehot, logistic()), X_train)\nauc('forest, scaled  ', build(StandardScaler(), onehot, forest()), X_train)\nauc('forest, unscaled', build('passthrough', onehot, forest()), X_train)\n```\n\nदूसरी line पर `ConvergenceWarning` आई होगी: 1,000 चक्करों में भी training ठहरी नहीं (p2m5 की पुरानी बीमारी)। फिर भी AUC 0.722 है, 0.723 के बिल्कुल पास। Forest पर दोनों 0.746: tree सिर्फ़ पूछता है 'इस सीमा से ऊपर या नीचे?', और नाप बदलने से क्रम नहीं बदलता। (टोलियों वाले numbers तीसरे अंक में ज़रा अलग हैं; उसकी वजह s13 में मिलेगी।)\n\nतो ईमानदार बात: **इस data पर scaling ने AUC नहीं बढ़ाया।** उसने training को जल्दी और पक्का ठहराया, और L2 की लगाम को सब columns पर एक जैसा बनाया। Distance वाले models (p2m8 का k-means) में उसका असर सीधा नतीजे पर दिखेगा।\n\n**4. आकार बदला, या सिर्फ़ नाप? (5 मिनट).** अंदाज़ा लिखिए: `balance` का histogram scaling के बाद कैसा दिखेगा?\n\n```python\nimport matplotlib.pyplot as plt\n\nb = X_train['balance']\nz = (b - b.mean()) / b.std(ddof=0)\nb.plot.hist(bins=50)\nplt.show()\nz.plot.hist(bins=50)\nplt.show()\nprint(z.min().round(2), z.max().round(2))\nprint((b < b.mean()).mean().round(2), (z < 0).mean().round(2))\n```\n\nदोनों चित्र साथ रखिए: क्या बदला, खंभों की ऊँचाई या नीचे की पट्टी के numbers? छपी हुई पहली line में सबसे छोटा और सबसे बड़ा z है। दूसरी में औसत से नीचे वालों का हिस्सा है, scaling से पहले और बाद में: दोनों बार 0.74, यानी 74% लोग, क्योंकि औसत को थोड़े-से अमीर लोगों ने ऊपर खींच रखा है।\n\n**Concepts** में [[Standardization]] पढ़िए।\n\nहो गया जब: दोनों `[[0. 0.]]` का कारण आपके शब्दों में हो, चारों AUC लिखे हों, दोनों चित्रों का फ़र्क़ लिखा हो, और एक वाक्य हो कि scaling के बाद भी 'हर number -1 और 1 के बीच आ जाता है' कहना ग़लत क्यों है।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "एक बहुत अमीर ग्राहक, और एक typo: outlier से कैसे निपटें",
+     "minutes": 40,
+     "res": "campusx-ml",
+     "part": "outliers वाले videos (Day 41 से 44 के आसपास), सिर्फ़ तब जब box वाला नियम उलझे (Hinglish)",
+     "tip": "दोनों नियमों की सीमाएँ (3 और 1.5) सिर्फ़ रिवाज हैं, प्रकृति का नियम नहीं। एक और बात: z वाले नियम में outlier खुद औसत और std को बढ़ाकर अपने-आप को छिपाता है; गणित वाले हाथ के काम में यह आपने देखा था। Log को NumPy से मिलाइए: `np.log1p(1000)` लगभग 6.91 और `np.log1p(10000)` लगभग 9.21।",
+     "detail": "p2m1 में आपने देखा था कि `balance` की पूँछ बहुत लंबी है। अब सवाल यह है कि उन दूर बैठे लोगों का करें क्या।\n\n**1. दूर कौन है? दो नियम (10 मिनट).** **Run All**, फिर:\n\n```python\nb = X_train['balance']\nz = (b - b.mean()) / b.std(ddof=0)\n\nq1, q3 = b.quantile(0.25), b.quantile(0.75)\nlow, high = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)\nfar = (b < low) | (b > high)\n\nprint('max', b.max(), '| its z', round(z.max(), 1))\nprint('z rule  :', (z.abs() > 3).sum(), 'people')\nprint('box rule:', far.sum(), 'people, below', low, 'or above', high)\nprint('yes in all  :', round(y_train.mean(), 3))\nprint('yes in far  :', round(y_train[far].mean(), 3))\n```\n\nपहला नियम: औसत से 3 std से ज़्यादा दूर। दूसरा p2m1 के boxplot वाला: बीच के 50% लोगों के डिब्बे की चौड़ाई का डेढ़ गुना, डिब्बे के दोनों तरफ़। एक ही column, और एक नियम 76 लोगों को 'अजीब' कहता है, दूसरा 405 को, यानी 11%।\n\n**2. क्या उन्हें हटा दें? (5 मिनट).** छपी हुई आख़िरी दो lines देखिए: इन 405 में 'हाँ' वाले ज़्यादा हैं या कम? और सोचिए, सोमवार को ऐसा ग्राहक आएगा तो क्या उसे फ़ोन पर कहेंगे कि 'आप outlier हैं'? ये **सच्चे** लोग हैं: इन्हें हटाना data की सफ़ाई नहीं, ग्राहक छिपाना है।\n\n**3. फिर क्या? तीन रास्ते (10 मिनट).**\n\n```python\nfrom sklearn.preprocessing import FunctionTransformer\n\ndef squeeze(t):\n    return np.sign(t) * np.log1p(np.abs(t))\n\nclip = Pipeline([\n    ('clip', FunctionTransformer(np.clip, kw_args={'a_min': -2000, 'a_max': 10000})),\n    ('scale', StandardScaler())])\nlog = Pipeline([\n    ('log', FunctionTransformer(squeeze)),\n    ('scale', StandardScaler())])\n\nauc('as it is', build(StandardScaler(), onehot, logistic()), X_train)\nauc('clip    ', build(clip, onehot, logistic()), X_train)\nauc('log     ', build(log, onehot, logistic()), X_train)\n```\n\n`FunctionTransformer` आपके किसी भी function को डिब्बे का हिस्सा बना देता है। `np.clip` हद बाँधता है: 10,000 से ऊपर सब 10,000 (बाक़ी पाँच columns कभी इतने बड़े नहीं होते, इसलिए असर सिर्फ़ `balance` पर है)। `log1p` यानी 1 जोड़कर log: बड़े numbers दबते हैं, 1,000 और 10,000 का फ़ासला उतना रह जाता है जितना 100 और 1,000 का। `np.sign` घाटे वाले खातों का निशान बचाए रखता है। (Clip के उलट, यह log छहों number वाले columns को दबाता है। मैंने इसे सिर्फ़ `balance` पर लगाकर भी नापा: औसत तब भी 0.725 था।)\n\nतीनों औसत 0.722 से 0.725 के बीच हैं। p2m3 का सबक लगाइए: टोलियाँ आपस में 0.07 तक हिलती हैं, तो क्या 0.002 कोई जीत है?\n\n**4. पर एक typo आया (10 मिनट).** AUC औसत की बात करता है। Client को एक-एक इंसान से काम है। किसी ने शून्य दबाए रखा:\n\n```python\ntypo = new.copy()\ntypo['balance'] = 99999999\n\nfor name, step in [('as it is', StandardScaler()), ('clip', clip), ('log', log)]:\n    p = build(step, onehot, logistic()).fit(X_train, y_train)\n    print(name, p.predict_proba(new)[:, 1].round(3), p.predict_proba(typo)[:, 1].round(3))\n```\n\nबिना हद वाला model 0.514 से सीधे 0 पर गया: `balance` का weight बहुत छोटा है (लगभग -0.01), पर यह typo scaling के बाद भी औसत से 35,000 std से ज़्यादा दूर है, और उससे गुणा होकर वही weight बाक़ी सब बातों को दबा देता है। बाक़ी दो कितना हिले? अब लिखिए: AUC में बराबर तीन तरीकों में से आप client के लिए कौन-सा रखेंगे, और किस वजह से?\n\n**Concepts** में [[Outlier]] पढ़िए।\n\nहो गया जब: `76` और `405` छपें, तीनों तरीकों की typo वाली probability लिखी हो, और आपके फ़ैसले की वजह AUC के अलावा कुछ हो।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "'पता नहीं' भी एक जवाब है: भरें, या रहने दें?",
+     "minutes": 40,
+     "res": "kaggle-intermediate-ml",
+     "part": "'Missing Values' का पाठ (बाद में, चाहें तो; अंग्रेज़ी में; घरों के दाम वाला data)",
+     "tip": "इस Kaggle course पर भी 'Legacy' लिखा है (दिसंबर 2026 तक); न खुले तो [scikit-learn की गाइड](res:sklearn-guide) का 'Imputation of missing values' पन्ना देखिए। वहाँ नाप MAE है, यानी औसत चूक: छोटा अच्छा। `Input X contains NaN` आए तो भरने वाला क़दम उस column तक नहीं पहुँचा जिसमें खाली खाने हैं।",
+     "detail": "p2m1 में आपने गिना था: `poutcome` में 3,705, `contact` में 1,324, `education` में 187 और `job` में 38 बार `unknown`। तब सवाल टाल दिया था। आज दो रास्ते आमने-सामने: (क) `unknown` को अपनी अलग श्रेणी रहने दें, जैसा अब तक किया; (ख) उसे खाली मानें और सबसे आम शब्द से **भर** दें। भरने को imputation कहते हैं।\n\n**1. पहले देखिए, फिर भरिए (8 मिनट).** **Run All**, फिर:\n\n```python\nfor c in ['contact', 'poutcome', 'education', 'job']:\n    print(y_train.groupby(X_train[c]).agg(['count', 'mean']).round(3))\n```\n\n`contact` की table में लिखिए: `unknown` वालों में 'हाँ' का हिस्सा कितना है, और `cellular` में कितना? इसे `cellular` से भर देंगे, तो model को क्या दिखना बंद हो जाएगा?\n\n**2. अंदाज़ा, फिर नाप (12 मिनट).**\n\n```python\nfrom sklearn.impute import SimpleImputer\n\nX_blank = X_train.replace('unknown', np.nan)\nprint(X_blank.isna().sum().sum())\n\ncommon = Pipeline([\n    ('fill', SimpleImputer(strategy='most_frequent')),\n    ('onehot', onehot)])\ncommon_flag = Pipeline([\n    ('fill', SimpleImputer(strategy='most_frequent', add_indicator=True)),\n    ('onehot', onehot)])\n\nfor name, model in [('logistic', logistic()), ('forest', forest())]:\n    auc(name + ', own category', build(StandardScaler(), onehot, model), X_train)\n    auc(name + ', filled      ', build(StandardScaler(), common, model), X_blank)\n    auc(name + ', filled+flag ', build(StandardScaler(), common_flag, model), X_blank)\n```\n\n`most_frequent` हर column का सबसे आम शब्द भरता है। `add_indicator=True` भरने के साथ एक निशान भी जोड़ता है: 'यहाँ असल में खाली था'।\n\nऊपर `4175` छपेगा: इतने खाने `unknown` से खाली हुए। Logistic: 0.723, 0.710, 0.723। Forest: 0.746, 0.720, 0.744। भरने से दोनों गिरे; निशान जोड़ते ही लगभग सारा नुक़सान लौट आया। (Logistic यहाँ हर बँटवारे में गिरता है। Forest का 0.746 से 0.720 इसी एक बँटवारे का number है: मैंने लोगों को छह और तरीकों से बाँटा, तो गिरावट 0.014 से बड़ी नहीं निकली, और एक बार हुई ही नहीं।) यानी **खाली होना खुद एक जानकारी थी।** (क्यों थी? `contact` का `unknown` ज़्यादातर May और June की calls में है: उन दिनों bank ने तरीका लिखा नहीं। यह ग्राहक की बात कम, bank के register की बात ज़्यादा है।)\n\n**3. झूठ जो number में नहीं दिखता (8 मिनट).** `poutcome` का सबसे आम असली शब्द क्या है? ऊपर की table से देखिए। भरने पर 2,947 लोग, जिन्हें पहले कभी call ही नहीं गई, अचानक 'पिछली बार मना कर चुके' बन गए। यही `pdays` के साथ भी आज़माइए, जहाँ वे -1 हैं:\n\n```python\nX_days = X_train.copy()\nX_days['pdays'] = X_days['pdays'].replace(-1, np.nan)\nprint(X_days['pdays'].median())\n\nmedian = Pipeline([\n    ('fill', SimpleImputer(strategy='median')),\n    ('scale', StandardScaler())])\nauc('pdays as -1   ', build(StandardScaler(), onehot, logistic()), X_train)\nauc('pdays = median', build(median, onehot, logistic()), X_days)\n```\n\nAUC हिला ही नहीं (0.723 और 0.722), क्योंकि वही बात `poutcome` का `unknown` भी बता रहा है। पर अब table कहती है कि 2,947 लोगों से 187 दिन पहले बात हुई थी। Client यह table देख ले तो?\n\n**4. तो नियम क्या है? (5 मिनट).** हर खाली खाने से पहले एक सवाल: **यह खाली क्यों है?**\n\n- लागू ही नहीं (पहले कभी call नहीं हुई): अलग श्रेणी या निशान रखिए।\n- लिखा नहीं गया, पर उसमें ढर्रा है: निशान रखिए, और client से वजह पूछिए।\n- इत्तेफ़ाक़ से छूट गया, थोड़े-से: भर दीजिए; numbers में median, शब्दों में सबसे आम या 'unknown'।\n\n**बाद में, चाहें तो:** Kaggle के 'Missing Values' पाठ में तीन तरीके हैं। देखिए कि तीसरा हमारे किस रास्ते से मिलता है, और वहाँ उससे फ़ायदा हुआ या नहीं।\n\n**Concepts** में [[Imputation]] पढ़िए।\n\nहो गया जब: छहों AUC लिखे हों, और चारों columns (`contact`, `poutcome`, `education`, `pdays`) के आगे 'क्यों खाली' और 'क्या करेंगे' हो।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "Leakage को नापिए: कौन-सा रिसाव बूँद है, कौन-सा बाढ़",
+     "minutes": 45,
+     "res": "sklearn-guide",
+     "part": "'Common pitfalls and recommended practices' पन्ने का 'Data leakage' हिस्सा (बाद में, चाहें तो; अंग्रेज़ी में)",
+     "tip": "`TargetEncoder` का import न हो तो scikit-learn 1.3 से पुराना है। `fancy` 0.8 से ऊपर आए, तो `V2` के हिस्से `v` के जवाबों से निकल गए हैं; `rate` सिर्फ़ `A` और `a` से बनना चाहिए। ठीक 0.746 आए, तो `with_rate` सूची `fancy` में गई ही नहीं। `.fillna(a.mean())` उन 110 लोगों के लिए है जिनका समूह `A` में था ही नहीं।",
+     "detail": "हर किताब कहती है: scaler को test वालों पर `fit` मत करो, यह leakage है। सही है। पर कितनी बड़ी? मानने की जगह नापते हैं। **Run All**, फिर हर नाप से पहले अंदाज़ा: number थोड़ा फूलेगा, बहुत, या बिल्कुल नहीं?\n\n**1. Scaler ने सबको देख लिया (8 मिनट).** यहाँ तैयारी टोलियाँ बनने से **पहले**, सारे 3,616 लोगों पर हो जाती है। यानी जिस टोली पर परख होगी, उसका औसत भी अंदर है:\n\n```python\nready_all = prep.fit_transform(X_train)\nauc('prep saw everyone', logistic(), ready_all)\nauc('prep in pipeline ', pipe, X_train)\n```\n\n0.722 और 0.723। फूला भी नहीं; फ़र्क़ तीसरे अंक का है। 3,616 लोगों का औसत और 2,893 लोगों का औसत लगभग एक ही है, और इस तैयारी ने **किसी का जवाब नहीं देखा**। ग़लत आदत है (इसी को p2m2 में train-test contamination कहा था), पर यहाँ बूँद भर है।\n\n**2. अब तैयारी जवाब भी देखती है (12 मिनट).** एक ललचाने वाला feature: 'इस जैसे लोगों में से पहले कितनों ने हाँ कहा?' पेशा, पढ़ाई, महीना और शादी मिलाकर समूह बनाइए, और हर समूह का 'हाँ' वाला हिस्सा एक नया column:\n\n```python\ndef group_of(t):\n    return t['job'] + '|' + t['education'] + '|' + t['month'] + '|' + t['marital']\n\nrate = y_train.groupby(group_of(X_train)).mean()\nX_rate = X_train.copy()\nX_rate['group_rate'] = group_of(X_train).map(rate)\n\nwith_rate = number_cols + ['group_rate']\nauc('group rate, all rows', build(StandardScaler(), onehot, logistic(), numbers=with_rate), X_rate)\n```\n\n`map` हर इंसान के आगे उसके समूह का हिस्सा लिख देता है। AUC **0.857**। पूरे Phase 2 में आपने इतना अच्छा ईमानदार number नहीं देखा। Client को phone करने का मन हो रहा है?\n\n**3. असलियत (12 मिनट).** मान लीजिए `V` वाले 904 लोग अगले महीने आएँगे। हिस्से सिर्फ़ `A` से निकालिए, ठीक वैसे जैसे सच में करना पड़ेगा:\n\n```python\nfrom sklearn.metrics import roc_auc_score\n\nA, V, a, v = train_test_split(X_train, y_train, test_size=0.25,\n                              random_state=42, stratify=y_train)\nrate = a.groupby(group_of(A)).mean()\nA2, V2 = A.copy(), V.copy()\nA2['group_rate'] = group_of(A).map(rate)\nV2['group_rate'] = group_of(V).map(rate).fillna(a.mean())\n\nfancy = build(StandardScaler(), onehot, logistic(), numbers=with_rate).fit(A2, a)\nplain = build(StandardScaler(), onehot, logistic()).fit(A, a)\nprint('fancy:', round(roc_auc_score(v, fancy.predict_proba(V2)[:, 1]), 3))\nprint('plain:', round(roc_auc_score(v, plain.predict_proba(V)[:, 1]), 3))\nprint('groups', len(rate), '| with one person', (a.groupby(group_of(A)).count() == 1).sum())\n```\n\nवादा 0.857 का था; नए लोगों पर **0.657**। और वह column न जोड़ते, तो 0.746 मिलता। Leak ने सिर्फ़ number नहीं फुलाया, उसने एक **नुक़सान करने वाले** column को सितारा बना दिया। वजह आख़िरी line में है: 562 समूहों में से 240 में एक ही इंसान है। उसके समूह का 'हिस्सा' उसका अपना जवाब है, 0 या 1। Model ने जवाब पढ़कर वही जवाब दोहराना सीखा।\n\n**4. वही feature, डिब्बे के अंदर (5 मिनट).** scikit-learn का `TargetEncoder` यह काम हर टोली में सिर्फ़ सीखने वालों से करता है, और किसी इंसान के आगे उसका अपना जवाब नहीं गिनता:\n\n```python\nfrom sklearn.preprocessing import TargetEncoder\n\nX_group = X_train.copy()\nX_group['group'] = group_of(X_train)\nprep_te = ColumnTransformer([\n    ('numbers', StandardScaler(), number_cols),\n    ('texts', onehot, text_cols),\n    ('group', TargetEncoder(), ['group'])])\nauc('group rate, honest', Pipeline([('prep', prep_te), ('model', logistic())]), X_group)\n```\n\nलगभग 0.72 (अंदर random टोलियाँ बनती हैं, इसलिए हर बार तीसरा अंक थोड़ा हिलेगा)। इस column के बिना 0.723 था। यानी feature बेकार था, और ईमानदार नाप ने यह सीधे कह दिया।\n\n**बाद में, चाहें तो:** scikit-learn के 'Common pitfalls' पन्ने का 'Data leakage' हिस्सा। वहाँ सारे columns सिर्फ़ random numbers हैं। ढूँढिए कि कौन-सा काम बँटवारे से पहले करने पर उन बेमतलब columns से भी अच्छा number निकल आता है।\n\n**Concepts** में [[Target leakage in preprocessing]] पढ़िए।\n\nहो गया जब: छहों AUC लिखे हों; दोनों रिसावों के आगे (`prep saw everyone` और `group rate, all rows`) 'बूँद' या 'बाढ़' लिखा हो; और यह वाक्य पूरा हो: 'तैयारी का leak तब सबसे ख़तरनाक है जब वह ___ देख लेती है, और समूह ___ हों।'"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "नया feature गढ़िए: उम्र का मोड़, और महीने का हिस्सा",
+     "minutes": 45,
+     "res": "kaggle-feature-eng",
+     "part": "'Creating Features': पाठ में features बनाने के तरीकों की सूची (बाद में, विचार लेने के लिए; अंग्रेज़ी में)",
+     "tip": "सारा `when` `nan` से भरा दिखे तो `pd.cut` की सीमाएँ देखिए: `(0, 10]` में 0 नहीं, 10 है। अपने feature में `df` नहीं, `X_train` की copy पर काम कीजिए। Kaggle के Feature Engineering course पर भी 'Legacy' लिखा है (दिसंबर 2026 तक); पाठ के नाम बदले या पन्ना न खुले तो इसे छोड़ दीजिए, आगे कुछ इस पर नहीं टिका।",
+     "detail": "अब तक columns जैसे मिले वैसे लिए। Feature engineering यानी आप अपनी समझ से नया column बनाएँ, ताकि model को बात सीधी दिखे। दो विचार, और दोनों का हश्र अलग।\n\n**1. उम्र मुड़ी हुई है (12 मिनट).** p2m5 में वादा था कि मुड़ी हुई रेखा का इलाज यहाँ मिलेगा। **Run All**, फिर:\n\n```python\nX_age = X_train.copy()\nX_age['age_band'] = pd.cut(X_age['age'], [0, 25, 30, 40, 50, 60, 100]).astype(str)\nprint(y_train.groupby(X_age['age_band']).agg(['count', 'mean']).round(3))\n```\n\n25 तक के और 60 से ऊपर वाले, दोनों सिरे ऊँचे हैं, बीच नीचा: U का आकार। Logistic के पास `age` का एक ही weight है, वह सिर्फ़ चढ़ सकता है या उतर सकता है। पट्टियाँ दें तो हर पट्टी का अपना weight होगा। पहले सिर्फ़ उम्र पर:\n\n```python\nauc('only age      ', build(StandardScaler(), onehot, logistic(), ['age'], []), X_age)\nauc('only age bands', build(StandardScaler(), onehot, logistic(), [], ['age_band']), X_age)\n```\n\n0.515 से 0.560। सीधी रेखा लगभग सिक्का थी, पट्टियों ने मोड़ पकड़ लिया। अब अंदाज़ा: बाक़ी सारे columns के साथ जोड़ें, तो 0.723 कितना बढ़ेगा?\n\n```python\nauc('all + age bands', build(StandardScaler(), onehot, logistic(), number_cols, text_cols + ['age_band']), X_age)\n```\n\n0.720। यानी कोई फ़ायदा नहीं दिखा। (0.003 का यह फ़र्क़ घटना भी नहीं है: टोलियाँ इससे बीस गुना से ज़्यादा हिलती हैं।) दो वजहें हो सकती हैं। एक, कुछ बात `job` के `student` और `retired` पहले से बता रहे थे। दो, जिन दोनों सिरों पर मोड़ है, वहाँ मिलाकर सिर्फ़ 183 लोग हैं, 3,616 में से 5%; इतने कम लोग सबके AUC को थोड़ा ही हिला पाते हैं। **अच्छा feature वह नहीं जो अकेले चमके; वह है जो बाक़ी सबके रहते, काफ़ी लोगों के बारे में, कुछ नया बताए।**\n\n**2. महीने का कौन-सा हिस्सा? (13 मिनट).** Model के पास `month` और `day` अलग-अलग हैं। Logistic दोनों का असर सिर्फ़ जोड़ सकता है; 'अप्रैल का **आख़िर**' वह कह नहीं सकता। हम कहलवा देते हैं:\n\n```python\ndef add_features(t):\n    t = t.copy()\n    part = pd.cut(t['day'], [0, 10, 20, 31], labels=['start', 'middle', 'end'])\n    t['when'] = t['month'] + '_' + part.astype(str)\n    return t\n\nX_when = add_features(X_train)\nprint(y_train.groupby(X_when['when']).agg(['count', 'mean']).round(3).loc[['apr_start', 'apr_middle', 'apr_end']])\n\nauc('logistic + when', build(StandardScaler(), onehot, logistic(), number_cols, text_cols + ['when']), X_when)\nauc('forest + when  ', build(StandardScaler(), onehot, forest(), number_cols, text_cols + ['when']), X_when)\n```\n\nअप्रैल का बीच 8.7% पर है, आख़िर 44.2% पर। Logistic 0.723 से 0.734 पर गया, और पाँचों टोलियों में ऊपर रहा। Forest 0.746 से 0.748, और पाँच में से सिर्फ़ तीन टोलियों में ऊपर: वह 'महीना अप्रैल? तारीख़ 20 से ऊपर?' जैसे सवाल खुद जोड़ लेता है। सादे model को आपकी समझ की ज़रूरत ज़्यादा है।\n\n**3. कड़वा सवाल (5 मिनट).** अप्रैल के आख़िर में ऐसा क्या था? शायद उस साल bank ने कोई ख़ास सूची चलाई। अगले साल वही होगा, इसका कोई सबूत नहीं। `y_train.groupby(X_when['when']).count().sort_values().head(8)` भी चलाकर देखिए कि कुछ समूह कितने छोटे हैं। Client को इस feature के साथ कौन-सी चेतावनी देंगे?\n\n**4. Leak की जाँच.** `add_features` को डिब्बे के बाहर, सबसे पहले चला दिया। क्या यह s9 वाली ग़लती है? नहीं: यह हर row को सिर्फ़ **उसी row** से बदलता है, किसी से कुछ सीखता नहीं। नियम: जो काम दूसरी rows से कुछ सीखे (औसत, शब्दों की सूची, हिस्सा), वह डिब्बे के अंदर ही रहे।\n\n**5. आपका एक feature (10 मिनट).** अपने मन से एक column सोचिए (जैसे 'घर का loan या कोई और loan, कुछ भी'), पहले एक वाक्य में लिखिए कि वह क्यों काम करेगा, फिर बनाकर नापिए। न बढ़े तो वही लिखिए।\n\n**Concepts** में [[Feature engineering]] पढ़िए।\n\nहो गया जब: उम्र की पट्टियों के दोनों नतीजे (अकेले, और सबके साथ), `when` का नतीजा logistic और forest दोनों पर, और आपके feature का 'साथ और बिना' नतीजा लिखा हो, और चेतावनी वाला वाक्य हो।"
+    },
+    {
+     "id": "s11",
+     "type": "watch",
+     "title": "CampusX: Pipeline, बिना और साथ (Hinglish)",
+     "minutes": 30,
+     "res": "campusx-ml",
+     "part": "'Machine Learning Pipelines A-Z' (Day 29): बिना Pipeline वाला हिस्सा, फिर वहाँ तक जहाँ वे Pipeline के क़दम एक-एक करके बनाते हैं",
+     "tip": "Page की खोज में `Pipelines` लिखिए। वहाँ columns numbers से बुलाए गए हों तो घबराइए मत: कई ColumnTransformer एक के बाद एक लगाने पर बीच का नतीजा बिना नामों वाला array होता है। हमारे ढाँचे में एक ही ColumnTransformer है और उसके अंदर छोटे Pipelines, इसलिए नाम बने रहते हैं।",
+     "detail": "आप Pipeline बना चुके हैं। अब देखिए कि कोई अनुभवी इंसान वही काम दो बार करता है: एक बार बिना Pipeline के, एक बार उसके साथ, Titanic जहाज़ के यात्रियों वाले data पर।\n\nPlaylist में **Machine Learning Pipelines A-Z** नाम का video खोलिए ('Day 29')। Video लंबा है और पूरा नहीं देखना है: लगभग 25 मिनट, जब तक वे एक-एक करके सारे क़दम बना लें। नीचे के तीनों जवाब इसी हिस्से में हैं।\n\nवहाँ दो क़दम ऐसे मिलेंगे जो हमारे डिब्बे में नहीं हैं: `MinMaxScaler` (सबसे छोटी value 0 और सबसे बड़ी 1 बन जाती है) और `SelectKBest` (सिर्फ़ सबसे काम के कुछ columns चुनना)। इन्हें अभी बस पहचान लीजिए। आख़िर में model की जगह एक decision tree है, जो आप p2m2 से जानते हैं।\n\nदेखते हुए लिखिए:\n\n1. बिना Pipeline वाले हिस्से में नए यात्री पर जवाब निकालने के लिए कौन-कौन सी चीज़ें अलग-अलग सहेजनी और उसी क्रम में लगानी पड़ीं? इसे अपनी s1 वाली सूची के बगल में रखिए।\n2. वे ColumnTransformer में columns को नाम से बुलाते हैं या जगह के नंबर से? नंबर से बुलाने पर क्या होगा, अगर बीच में कोई नया column आ जाए?\n3. उनके क़दमों का क्रम क्या है, और भरने वाला क़दम encoder से पहले क्यों आता है?\n\nहो गया जब: दोनों सूचियाँ साथ हों, और दूसरे-तीसरे सवाल के जवाब लिखे हों।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "भरिए: पूरा डिब्बा, सब कुछ एक जगह",
+     "minutes": 30,
+     "res": "sklearn-guide",
+     "part": "`SimpleImputer` और `ColumnTransformer` के पन्ने (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "`NameError: name '____' is not defined` का मतलब कोई blank बचा है। `auc` पर `All the 5 fits failed` आए तो उस लंबे error की सबसे आख़िरी line पढ़िए; असली वजह वहीं है। `got estimator class instead` या `has no attribute 'fit'`: किसी क़दम के नाम के बाद brackets `()` छूट गए। `cannot be cast` या `All estimators should implement`: `build` को ग़लत चीज़ मिली, या सही चीज़ें ग़लत क्रम में; s4 में उसकी `def` वाली line देखिए कि वह क्या-क्या, किस क्रम में माँगता है।",
+     "detail": "अब तक के सारे फ़ैसले एक ही डिब्बे में डालते हैं: खाली खाने भरना, scaling, 0/1 बनाना, model। यही `lead_pipe` आगे p2m7 में भी काम आएगा।\n\n**1. पहले नक्शा (5 मिनट).** **Run All** दबाइए, और जब तक वह चले, काग़ज़ पर दो रास्ते बनाइए: बाईं तरफ़ 6 number वाले columns, दाईं तरफ़ 9 text वाले। हर रास्ते में दो-दो क़दम किस क्रम में लगेंगे? फिर दोनों रास्ते मिलकर कहाँ जाएँगे?\n\n**2. भरिए (12 मिनट).** ऊपर की cells देखे बिना:\n\n```python\nnumber_step = Pipeline([\n    ('fill', SimpleImputer(strategy=____)),\n    ('scale', ____)])\n\ntext_step = Pipeline([\n    ('fill', SimpleImputer(strategy='constant', fill_value=____)),\n    ('onehot', OneHotEncoder(handle_unknown=____, sparse_output=False))])\n\nlead_pipe = build(____, ____, forest())\nauc('lead_pipe', lead_pipe, ____)\n```\n\n`strategy='constant'` यानी हर खाली खाने में वही एक शब्द जो आप `fill_value` में दें। कौन-सा शब्द? वही, जिसे यह bank खुद 'पता नहीं' के लिए लिखता है, और जिसकी अपनी अलग श्रेणी आपने s8 में रहने दी थी।\n\nहमारी table में असली खाली खाने (NaN) हैं ही नहीं, इसलिए दोनों `fill` अभी कुछ नहीं करेंगे। फिर वे क्यों हैं? क्योंकि सोमवार की file client बनाएगा।\n\n**3. दो जाँचें (6 मिनट).** पहली: forest का औसत वही आना चाहिए जो s4 में one-hot के साथ आया था।\n\nपर यह आधी जाँच है। Table में खाली खाना है ही नहीं, इसलिए दोनों `fill` में कुछ भी लिखा हो, औसत वही आएगा। उन्हें परखने के लिए एक अधूरी lead बनाइए:\n\n```python\nlead_pipe.fit(X_train, y_train)\n\nblank = new.copy()\nblank['contact'] = np.nan\nblank['balance'] = np.nan\n\nnames = lead_pipe['prep'].get_feature_names_out()\nrow = pd.Series(lead_pipe['prep'].transform(blank)[0], index=names)\nprint(row[row != 0].round(3))\n```\n\n- `contact` के किसी एक ख़ाने में 1 आना चाहिए। न आए, तो आपका भरा हुआ शब्द encoder की सूची में नहीं है, और वह उसे चुपचाप अनजाना मान गया।\n- `numbers__balance` की line भी आनी चाहिए, minus वाले number के साथ। वह line ग़ायब हो, तो आपका डिब्बा इस इंसान को ठीक औसत पर बैठा रहा है। s7 याद कीजिए: `balance` का औसत आम ग्राहक के पास है, या अमीरों ने उसे खींच रखा है?\n\n**4. कौन डिब्बे के अंदर, कौन बाहर भी चलेगा? (6 मिनट).** इन छह कामों के आगे लिखिए 'सिर्फ़ उसी row से' या 'बाक़ी rows से सीखता है':\n\n- 60 से ऊपर की उम्र का 0/1 निशान\n- सबसे ऊपर के 1% balance को 99वें प्रतिशत वाली सीमा पर रोकना\n- खाली शहर को सबसे आम शहर से भरना\n- तारीख़ से 'सप्ताहांत है या नहीं' निकालना\n- हर शहर का 'हाँ' वाला हिस्सा\n- -1 को खाली मानना\n\nजाँच का तरीका, जो हर बार काम आएगा: सोचिए कि table में **सिर्फ़ एक row** दी जाए। क्या वही जवाब आएगा जो पूरी table देने पर उस row को मिलता? हाँ, तो काम बाहर भी चलेगा। नहीं, तो वह डिब्बे के अंदर ही रहेगा।\n\nहो गया जब: `lead_pipe` का औसत s4 वाले से मिले, अधूरी lead में `contact` का एक ख़ाना 1 हो और `balance` minus में, और छहों कामों के आगे एक row वाली जाँच का नतीजा लिखा हो।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "चार दावेदार, client के ₹ पर: कौन डिब्बे में बैठेगा?",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "`cross_val_predict` का पन्ना (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "`X_when` न मिले तो s10 वाली cell नहीं चली। Total बहुत बड़ा minus में आए तो `gain` की line में 250 और 2,000 की जगह बदल गई है। चारों lines मिलाकर आधे मिनट तक लग सकते हैं।",
+     "detail": "आपके पास चार दावेदार हैं: logistic और forest, दोनों `when` के बिना और साथ। AUC पर वे 0.723 से 0.748 के बीच हैं। पर p2m3 का client AUC नहीं, ₹ देखता है: बातचीत ₹250, ग्राहक ₹2,000 (बनाए हुए दाम), threshold 0.15।\n\n**1. नियम पहले लिखिए (5 मिनट).** **Run All** दबाइए, और उसी बीच लिखिए। नतीजा देखने के बाद नियम बनाना आसान बहाना बन जाता है। इसलिए अभी ही, डायरी में: '**Forest बिना `when`** वह है जिस पर client पहले से चल रहा है। उसे तभी बदलूँगा/बदलूँगी जब कोई दूसरा पाँच में से कम से कम चार टोलियों में ज़्यादा ₹ लाए।'\n\n**2. भरिए (12 मिनट).**\n\n```python\nfrom sklearn.model_selection import cross_val_predict\n\ndef rupees(name, model, data):\n    chance = cross_val_predict(model, data, y_train, cv=folds,\n                               method=____)[:, 1]\n    call = chance >= ____\n    gain = ____ * (y_train == 1) * call - ____ * call\n    parts = [int(gain.iloc[valid].sum()) for train, valid in folds.split(data, y_train)]\n    print(name, parts, '| total', sum(parts))\n\nwith_when = text_cols + ['when']\nrupees('logistic       ', build(number_step, text_step, logistic()), X_train)\nrupees('logistic + when', build(number_step, text_step, logistic(), number_cols, with_when), X_when)\nrupees('forest         ', build(number_step, text_step, forest()), X_train)\nrupees('forest + when  ', build(number_step, text_step, forest(), number_cols, with_when), X_when)\n```\n\n`gain` हर इंसान का ₹ है: call न हो तो 0, call हो और मना करे तो घाटा, call हो और ले ले तो कमाई में से ख़र्च घटाकर। `folds.split` हर टोली की row गिनती देता है, ताकि ₹ टोली-दर-टोली दिखे।\n\n**3. मिलान.** पहली line का total 217000 आना चाहिए। तीसरी का 265750: p2m3 में इसी forest का ₹2,64,000 था। Model, columns और पेड़ों के सवाल वही हैं; फ़र्क़ सिर्फ़ इतना है कि यहाँ numbers scale होकर जाते हैं। भाग देने पर दशमलव के आख़िरी अंक ज़रा बदलते हैं। इसलिए जिस इंसान की value ठीक किसी सीमा पर थी (सवाल 'उम्र 35 से ज़्यादा?', और उम्र 35), वह कभी-कभी सीमा के दूसरी तरफ़ गिन लिया जाता है। s6 में forest के टोलियों वाले AUC इसी वजह से तीसरे अंक में अलग छपे थे। यानी ₹1,750 का यह फ़ासला न जीत है, न हार; इतने छोटे फ़र्क़ पर कभी model मत बदलिए।\n\n(चारों की तुलना एक ही threshold पर है; हर दावेदार का अपना सबसे अच्छा threshold थोड़ा अलग हो सकता है।)\n\n**4. नियम लगाइए (10 मिनट).** तीनों चुनौती देने वालों को forest के सामने टोली-दर-टोली रखिए और जीत गिनिए। कौन नियम पार करता है?\n\n**5. दो सवाल (8 मिनट).**\n\n1. AUC के औसत में `forest + when` सबसे ऊपर था। ₹ में भी क्या वही क्रम रहा? न रहा हो तो AUC ऐसा क्या देखता है जो 0.15 पर कटी सूची नहीं देखती?\n2. `when` वाला feature एक और वजह से डिब्बे से बाहर रह सकता है, जो इन numbers में है ही नहीं। कौन-सी? (s10 का कड़वा सवाल।)\n\nहो गया जब: चारों lines छपें, पहली और तीसरी का total मिले, हर चुनौती देने वाले की जीत की गिनती लिखी हो, और फ़ैसला आपके पहले लिखे नियम से निकला हो।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "सोमवार की file: पहरेदार, और डिब्बा सँभालकर रखना",
+     "minutes": 40,
+     "res": "sklearn-guide",
+     "part": "'Model persistence' पन्ने की security वाली चेतावनी (अंग्रेज़ी में)",
+     "tip": "किसी और की भेजी `.joblib` file मत खोलिए: `load` करते समय उसके अंदर छिपा code चल सकता है। और file उसी scikit-learn version में खोलिए जिसमें बनी थी; अलग version पर `InconsistentVersionWarning` आती है। Restart के बाद `NameError` आए तो उसमें लिखा नाम अब भी notebook की memory से आ रहा था; उसे `box` से, यानी `saved[...]` से लीजिए। `KeyError: 'onehot'` आए तो s12 में text वाले क़दम का नाम `onehot` नहीं रखा गया।",
+     "detail": "Notebook बंद होते ही `lead_pipe` ग़ायब हो जाता है। और `ignore` की वजह से `Oct` जैसी ग़लती पर वह चुप रहता है। दोनों ठीक करते हैं।\n\n**1. सिखाइए और सँभालिए (8 मिनट).** **Run All** के बाद:\n\n```python\nimport joblib\n\nlead_pipe.fit(X_train, y_train)\n\nbox = {'pipe': lead_pipe,\n       'threshold': 0.15,\n       'numbers': number_cols,\n       'texts': text_cols,\n       'low': X_train[number_cols].min(),\n       'high': X_train[number_cols].max()}\njoblib.dump(box, 'lead_box.joblib')\n\nsaved = joblib.load('lead_box.joblib')\nprint(lead_pipe.predict_proba(new)[:, 1], saved['pipe'].predict_proba(new)[:, 1])\n```\n\n`joblib.dump` लगभग हर Python चीज़ को file में लिख देता है, `load` वापस लाता है। दोनों numbers एक जैसे होने चाहिए। एक ही file में सीखे हुए औसत, शब्दों की सूचियाँ, 100 पेड़, threshold, और columns की दोनों सूचियाँ (`numbers`, `texts`): s1 की पूरी सूची अब यहीं है।\n\n**2. Client की गंदी file (5 मिनट).** उसी इंसान की पाँच copies, चार में एक-एक गड़बड़:\n\n```python\nmonday = pd.concat([new] * 5, ignore_index=True)\nmonday.loc[1, 'contact'] = 'Cellular'\nmonday.loc[2, 'balance'] = np.nan\nmonday.loc[3, 'balance'] = 99999999\nmonday.loc[4, 'contact'] = np.nan\nmonday.to_csv('monday.csv', index=False)\n\nleads = pd.read_csv('monday.csv')\nprint(leads[['job', 'contact', 'balance']])\n```\n\n**3. पहरेदार (10 मिनट).** यह कुछ ठीक नहीं करता, सिर्फ़ बोलता है:\n\n```python\ndef check(t):\n    pipe = saved['pipe']\n    encoder = pipe['prep'].named_transformers_['texts']['onehot']\n    for c, known in zip(saved['texts'], encoder.categories_):\n        strange = set(t[c].dropna()) - set(known)\n        if strange:\n            print(c, '| new words:', strange)\n    for c in saved['numbers']:\n        far = (t[c] < saved['low'][c]) | (t[c] > saved['high'][c])\n        if far.any():\n            print(c, '| outside training range, rows:', list(t.index[far]))\n    empty = t[saved['numbers'] + saved['texts']].isna().sum()\n    print(empty[empty > 0])\n\ncheck(leads)\n```\n\n`zip` दो सूचियों को जोड़ी-जोड़ी चलाता है; `set(...) - set(...)` वे शब्द देता है जो नई file में हैं पर training में नहीं थे। `named_transformers_['texts']` अब खुद एक छोटा Pipeline है (भरना, फिर 0/1), इसलिए उसके अंदर से encoder को उसके नाम `['onehot']` से निकाला। Numbers वाले रास्ते में scaler तक भी ऐसे ही दो क़दम में पहुँचते हैं।\n\n**4. Score (4 मिनट).** पहले अंदाज़ा: पाँचों में से किस-किस की probability पहली row से अलग होगी?\n\n```python\ndef score(t):\n    out = t.copy()\n    out['chance'] = saved['pipe'].predict_proba(t)[:, 1]\n    out['call'] = out['chance'] >= saved['threshold']\n    return out.sort_values('chance', ascending=False)\n\nprint(score(leads)[['job', 'contact', 'balance', 'chance', 'call']])\n```\n\nRow 3 का नक़ली करोड़पति यहाँ 0 पर नहीं गिरा, जैसे s7 के logistic में गिरा था। Forest के लिए 9,99,99,999 और 40,000 दोनों बस 'सीमा से ऊपर' हैं। पर ध्यान दीजिए: बिगड़ी हुई rows पर भी जवाब आत्मविश्वास से आया, **error एक भी नहीं**। इसलिए `check` पहले, `score` बाद में।\n\n(p2m3 की बात याद रखिए: forest का यह score सूची का क्रम है, पक्की संभावना नहीं।)\n\n**5. असली परीक्षा: याददाश्त मिटाकर (5 मिनट).** अब तक सब कुछ notebook की memory में भी था, इसलिए चलना ही था। सोमवार को ऐसा नहीं होगा। सबसे नीचे एक नई cell बनाइए:\n\n```python\nimport joblib\nimport pandas as pd\n\nsaved = joblib.load('lead_box.joblib')\nleads = pd.read_csv('monday.csv')\n```\n\nअब **Run** menu से session restart कीजिए, और सिर्फ़ तीन cells चलाइए: पहले यह, फिर `check` वाली, फिर `score` वाली। न training हुई, न `X_train` बना। फिर भी वही शिकायतें और वही `chance` आएँ, तो डिब्बा सच में अपने पैरों पर खड़ा है।\n\n**6. Client के लिए नियम (4 मिनट).** पहरेदार की हर शिकायत पर कौन क्या करेगा? तीन lines: अनजाना शब्द, हद से बाहर number, खाली खाना।\n\nहो गया जब: दोनों probabilities एक जैसी हों, `check` चारों गड़बड़ियाँ और `freelancer` पकड़े, restart के बाद भी वही `chance` आएँ, और तीनों नियम लिखे हों।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "ताला, दस गुना data, और GitHub",
+     "minutes": 45,
+     "res": "bank-marketing",
+     "part": "उसी zip की `bank-full.csv`",
+     "tip": "`StopIteration` आए तो `bank-full.csv` आपके Kaggle dataset में नहीं है; p2m1 के s1 की तरह चढ़ाइए, या हिस्सा 2 और 3 छोड़कर लिखिए कि छोड़ा। हिस्सा 3 में हर line कुछ seconds से लेकर एक मिनट तक ले सकती है; ज़्यादा लगे तो दो lines ही चलाइए। `len(fresh)` 40,690 के आसपास होना चाहिए।",
+     "detail": "**1. फ़ैसले, फिर ताला (8 मिनट).** **Run All** दबाइए। जब तक वह चले, एक markdown cell में लिखिए: `lead_pipe`, threshold 0.15, ₹250 और ₹2,000। और यह सच भी: 'ये 905 लोग p2m2, p2m3 और p2m5 में देखे जा चुके हैं, इसलिए यह अनदेखा पर्चा नहीं है।' फिर:\n\n```python\ndef report(name, chance, real):\n    call = chance >= 0.15\n    customers = int((call & (real == 1)).sum())\n    print(name, '| calls', int(call.sum()), '| customers', customers,\n          '| rupees', customers * 2000 - int(call.sum()) * 250,\n          '| AUC', round(roc_auc_score(real, chance), 3))\n\nreport('locked 905', lead_pipe.predict_proba(X_test)[:, 1], y_test)\n```\n\n241 calls, 57 ग्राहक, ₹53,750: वही जो p2m3 में आया था। (AUC वहाँ 0.707 था, यहाँ 0.708; वजह वही scaling और सीमा पर बैठे लोग, जो s13 में देखे।) **और यही अच्छी ख़बर है।** Pipeline ने forest को ज़्यादा होशियार नहीं बनाया; उसने उसे ऐसा बनाया कि सोमवार को भी वही forest चले। (अगर मन करे कि `logistic + when` को भी इन 905 पर देख लें: वह अब चुनाव होगा, परख नहीं।)\n\n**2. हज़ारों नए लोग (7 मिनट).** p2m3 के s21 की तरह, `bank-full.csv` में से वे लोग जो छोटी file में नहीं हैं। ये भी p2m3 और p2m5 में आपके सामने आ चुके हैं, पर इस डिब्बे का एक भी फ़ैसला इनसे नहीं निकला, इसलिए यह पर्चा 905 वाले से कहीं ज़्यादा भरोसे का है:\n\n```python\nbig_path = next(Path('/kaggle/input').rglob('bank-full.csv'))\nbig = pd.read_csv(big_path, sep=';')\nfresh = pd.concat([df, big]).drop_duplicates(keep=False)\ny_fresh = (fresh['y'] == 'yes').astype(int)\nX_fresh = fresh[X.columns]\nprint(len(big), len(fresh))\n\ncheck(X_fresh)\nreport('fresh', lead_pipe.predict_proba(X_fresh)[:, 1], y_fresh)\n```\n\nइस बार न `get_dummies`, न `reindex`। `check` क्या बोला? (आख़िर में `Series([], dtype: int64)` छपे तो वह error नहीं है: खाली खानों की सूची ही खाली है, यानी किसी column में कोई खाना खाली नहीं।) नतीजा p2m3 के s21 में लिखे आपके numbers के कितने पास है?\n\n**3. क्या हमारे सबक यहाँ भी सच हैं? (12 मिनट).** तीन नतीजे छोटी table पर निकले थे: (क) one-hot झूठे क्रम से बेहतर, (ख) `unknown` को सबसे आम शब्द से भरना नुक़सान, (ग) `when` से logistic सुधरा। हर एक पर पहले लिखिए: टिकेगा या नहीं?\n\n```python\ndef auc_big(name, model, data):\n    s = cross_val_score(model, data, y_fresh, cv=folds, scoring='roc_auc')\n    print(name, '|', s.round(3), '| mean', round(s.mean(), 3))\n\nauc_big('onehot', build(StandardScaler(), onehot, logistic()), X_fresh)\nauc_big('codes ', build(StandardScaler(), codes, logistic()), X_fresh)\nauc_big('filled', build(StandardScaler(), common, logistic()), X_fresh.replace('unknown', np.nan))\nauc_big('when  ', build(StandardScaler(), onehot, logistic(), number_cols, text_cols + ['when']), add_features(X_fresh))\n```\n\nयहाँ नतीजे मैं नहीं बता रहा: ये numbers आपके हैं। टोलियों का फैलाव भी देखिए: छोटी table के मुक़ाबले बढ़ा या घटा, और क्यों?\n\n**4. GitHub (15 मिनट).** Notebook के सबसे ऊपर 6-7 lines का पन्ना: डिब्बे में क्या है और किस क्रम में, हर फ़ैसले की एक वजह number के साथ, leak की एक चेतावनी, और data का स्रोत (Moro, Rita और Cortez, Bank Marketing, UCI Machine Learning Repository, CC BY 4.0)। फिर **Save Version → Save & Run All**।\n\nदो files उतारिए: notebook, और `lead_box.joblib` (लगभग 12 MB), जो दाईं तरफ़ के **Output** हिस्से में है। Session बंद होने पर वहाँ रखी file मिट सकती है, इसलिए इसे आज ही download कीजिए। दोनों को `ai-sadhana` repo में चढ़ाइए, message जैसे `Add lead pipeline with input checks`।\n\nहो गया जब: `241` और `57` छपें, तीनों सबक के आगे 'टिका' या 'बदला' number के साथ लिखा हो, GitHub पर notebook खुले, और `lead_box.joblib` उसके साथ दिखे।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s16",
+     "type": "build",
+     "title": "खाली notebook से: एक डिब्बा, जो सोमवार को न टूटे",
+     "minutes": 50,
+     "aiFree": true,
+     "res": "sklearn-guide",
+     "part": "'Pipelines and composite estimators', 'Preprocessing data' और 'Imputation of missing values' (सिर्फ़ syntax के लिए; अंग्रेज़ी में)",
+     "tip": "खुद जाँचने के तीन तरीके: `transform` के बाद 50 columns हों; बँटवारे से पहले कोई `fit` न चला हो; और हाथ वाला z तीन स्थान तक मिले। किसी एक जगह 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर आगे बढ़िए।",
+     "detail": "**बिल्कुल खाली** Kaggle notebook, वही `bank-marketing-uci` dataset, 45 मिनट का timer। s1 की data cell copy कर सकते हैं। बाक़ी सब खुद:\n\n1. `y`, और `X` बिना `y` तथा `duration` के। Text वाले columns text ही रहें। 80/20 का बँटवारा, अनुपात बराबर, **`random_state=7`**।\n2. Numbers का रास्ता: खाली खाने median से, फिर scaling। Text का रास्ता: खाली खाने `unknown` से, फिर 0/1; अनजाने शब्द पर error न आए।\n3. दोनों रास्ते एक ColumnTransformer में, और उसके आगे logistic regression: एक Pipeline।\n4. पाँच टोलियों का ईमानदार AUC (टोलियों में भी `random_state=7`)।\n5. सारे train वालों पर `fit` करके: scaler के याद किए हुए औसत और फैलाव से **पहली train row** की `age` का z हाथ से निकालिए, और डिब्बे के निकाले number से मिलाइए।\n6. एक ऐसी नई lead जिसका `job` training में नहीं है और `balance` खाली है: बिना error probability।\n7. अपना एक नया feature, जो सिर्फ़ उसी row से बनता हो: साथ और बिना, दोनों AUC, और एक ईमानदार वाक्य।\n8. डिब्बा file में सँभालिए, वापस खोलिए, और नई lead पर वही probability दिखाइए।\n\nनियम: AI नहीं, पुरानी notebooks नहीं, यह page नहीं (इस सूची के सिवा)। scikit-learn और pandas के official docs और `help(...)` चलेगा।\n\n45 मिनट पर रुक जाइए। बाक़ी 5 मिनट में लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके।\n\nहो गया जब: timer बज चुका हो और आठों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s17",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Code वाले सवाल का output काग़ज़ पर निकालिए; calculator चलेगा। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s18",
+     "type": "explain",
+     "title": "समझाइए: 'मेरी file में कुछ नया आ गया तो?'",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "Client पूछता है: 'हर सोमवार मेरी team एक file भेजेगी। उसमें कभी नया पेशा होगा, कभी खाना खाली, कभी किसी ने ग़लत number दबा दिया होगा। आपका system टूटेगा तो नहीं?'\n\nडायरी में, बिना कुछ देखे, 8-10 वाक्यों में जवाब लिखिए। पाँच बातें आनी चाहिए:\n\n1. नया पेशा आने पर क्या होता है, और उस इंसान के लिए अंदाज़ा किन बातों से बनता है।\n2. खाली खाना भरा कैसे जाता है, और 'पता नहीं' को कब पता नहीं ही रहने देते हैं।\n3. 'टूटेगा नहीं' और 'सही होगा' एक बात क्यों नहीं है: कौन-सी ग़लती चुपचाप निकल सकती है, और उसे कौन पकड़ेगा।\n4. नई file को पुराने लोगों वाले औसत से क्यों नापते हैं, उसके अपने औसत से क्यों नहीं।\n5. कोई आपको बहुत चमकदार number दिखाए, तो आप तैयारी के बारे में कौन-सा एक सवाल पूछेंगे।\n\nPipeline, encoder, scaler, imputation, outlier, leakage: इनमें से कोई शब्द न आए।\n\nफिर वही जवाब दो मिनट में बोलकर phone पर record कीजिए। आख़िर में Concepts से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए।\n\nहो गया जब: पाँचों बातें सही अर्थ में हों, और recording में ऊपर के छह शब्दों में से एक भी न हो।"
+    },
+    {
+     "id": "s19",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस अंदाज़े पर जो सबसे ज़्यादा ग़लत निकला (जैसे scaler वाले leak का लगभग शून्य असर), और एक उस line पर जो rebuild में याद नहीं आई।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Pipeline",
+   "hi": "क़दमों की बँधी हुई कतार",
+   "oneLine": "तैयारी के सारे क़दम और model एक ही चीज़ में, जो हमेशा उसी क्रम में चलते हैं।",
+   "explain": "s1 में नई lead के लिए आपको तीन चीज़ें हाथ से साथ ले जानी पड़ीं: 50 columns की सूची, औसत, और फैलाव। एक छूटी, तो जवाब 0.514 से 0.00001 हो गया, बिना किसी error के।\n\nPipeline इन सबको model के साथ बाँध देता है। उसके दो तरह के हिस्से हैं:\n\n- **transformer**, जो `fit` में कुछ सीखता है (औसत, शब्दों की सूची) और `transform` में उसे लगाता है;\n- सबसे आख़िर में **model**।\n\n`pipe.fit(X, y)` में हर हिस्सा पहले सीखता है, फिर data बदलकर अगले को देता है। `pipe.predict_proba(new)` में transformers **सिर्फ़ बदलते हैं**, सीखते कुछ नहीं: नई lead पुराने लोगों वाले औसत से ही नापी जाती है।\n\nदूसरा फ़ायदा cross-validation में है। पूरा डिब्बा `cross_val_score` को दें, तो हर टोली पर सारी तैयारी नए सिरे से, सिर्फ़ सीखने वाली चार टोलियों से होती है। इसलिए परख वाली टोली की कोई जानकारी तैयारी में नहीं घुसती।\n\nडिब्बे से हिस्सा नाम से निकलता है: `pipe['prep']`, `pipe['model']`। पूरा डिब्बा एक ही file में सँभाला जा सकता है (s14)।",
+   "analogy": "मिठाई की दुकान की एक पक्की पर्ची: पहले दूध औटाओ, फिर इतनी चीनी, फिर साँचा। दूसरी शाखा को सिर्फ़ साँचा (model) भेज दें, तो वहाँ का कारीगर चीनी अपने हिसाब से डालेगा और मिठाई वही नहीं बनेगी। पर्ची = क़दमों का क्रम, 'इतनी चीनी' = training में सीखे हुए औसत और सूचियाँ, साँचा = model।",
+   "misconception": "ग़लतफ़हमी: Pipeline लगाने से model बेहतर हो जाता है। s15 में वही 241 calls और 57 ग्राहक आए जो बिना Pipeline के p2m3 में आए थे। वह score नहीं बढ़ाता; वह नाप को ईमानदार और नई rows के जवाब को सही रखता है।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Pipelines and composite estimators' का Pipeline वाला हिस्सा (अंग्रेज़ी में)"
+    },
+    {
+     "res": "campusx-ml",
+     "part": "'Machine Learning Pipelines A-Z' (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "ColumnTransformer",
+   "hi": "हर column को उसकी अपनी मेज़ पर भेजना",
+   "oneLine": "एक table के अलग-अलग columns पर अलग-अलग तैयारी, और फिर सब नतीजे एक साथ जोड़ना।",
+   "explain": "उम्र से औसत घटाया जा सकता है; `month` से नहीं। Pipeline एक के **बाद** एक चलता है, पर यहाँ दो काम **साथ-साथ** चाहिए थे: 6 number वाले columns पर scaling, 9 text वाले columns पर 0/1।\n\nColumnTransformer ठीक यही करता है। उसे तीन-तीन चीज़ों की सूची दी थी: नाम, काम, और columns:\n\n`('numbers', StandardScaler(), number_cols)`\n\nहर काम को सिर्फ़ उसके columns मिलते हैं, और नतीजे बगल-बगल जुड़ जाते हैं: 6 + 44 = 50। आपने s3 में `get_feature_names_out()` से देखा कि कौन-सा ख़ाना कहाँ से आया: `numbers__age`, `texts__month_oct`।\n\nदो बातें ध्यान की:\n\n- हर रास्ता खुद एक छोटा Pipeline हो सकता है (s12: भरना, फिर scaling)।\n- जो column किसी सूची में नहीं लिखा, वह **चुपचाप गिर जाता है**, क्योंकि `remainder` अपने-आप `'drop'` है। इसलिए `fit` के बाद columns की गिनती एक बार ज़रूर मिलाइए।",
+   "analogy": "शादी की रसोई: सब्ज़ी कटने की मेज़ पर, आटा गूँधने की मेज़ पर, चावल भिगोने की मेज़ पर। हर चीज़ की तैयारी अलग, और आख़िर में सब एक ही थाली में। चीज़ें = columns, हर मेज़ = एक रास्ते की तैयारी, थाली = जुड़ी हुई table। जिस थैले का नाम किसी मेज़ की पर्ची पर नहीं था, वह कोने में ही पड़ा रहा, और किसी ने बताया भी नहीं।",
+   "misconception": "ग़लतफ़हमी: जो column नहीं लिखा, वह जैसा है वैसा model तक पहुँच जाएगा। नहीं; वह हट जाता है, और कोई चेतावनी नहीं आती। वैसे ही भेजना हो तो `'passthrough'` लिखना पड़ता है।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "उसी पन्ने का 'ColumnTransformer for heterogeneous data' हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "One-hot encoding",
+   "hi": "हर शब्द का अपना 0/1 वाला ख़ाना",
+   "oneLine": "एक श्रेणी वाले column को कई 0/1 columns में बदलना, जिनमें से हर row में एक ही 1 होता है।",
+   "explain": "`marital` में तीन शब्द हैं: divorced, married, single। One-hot इससे तीन columns बनाता है, और हर इंसान को उनमें से एक में 1 मिलता है। p2m2 से `get_dummies` यही करता आया है।\n\n**फ़ायदा:** कोई झूठा क्रम नहीं बनता। हर शब्द का अपना weight होता है, इसलिए logistic October को ऊपर और May को नीचे रख सकता है, चाहे वे कहीं भी आते हों।\n\n**नुक़सान:** columns बढ़ते हैं। हमारे 9 text columns से 44 बने। किसी column में 5,000 अलग PIN codes हों, तो 5,000 columns बनेंगे, और ज़्यादातर में गिने-चुने 1; उनसे भरोसे का weight नहीं सीखा जा सकता।\n\n**`get_dummies` और `OneHotEncoder` में फ़र्क़** यह है कि दूसरा **याद रखता है**। `fit` में उसने शब्दों की सूची बना ली; नई row पर वही सूची चलती है, चाहे row एक ही हो (s1 में `get_dummies` ने एक row से 15 columns बना दिए थे)।\n\n`handle_unknown='ignore'` पर अनजाने शब्द के सारे ख़ाने 0 रहते हैं: model उस column पर चुप रहता है और बाक़ी columns से अंदाज़ा लगाता है।",
+   "analogy": "Restaurant की order पर्ची, जिस पर पहले से छपा है: चाय, coffee, लस्सी। ग्राहक की पसंद के आगे एक निशान, बाक़ी खाली। छपे हुए नाम = `fit` में याद हुई सूची, निशान = 1। कोई 'matcha' माँगे, तो पर्ची पर कोई निशान नहीं लगता: रसोई को पता है कि ग्राहक आया, पर यह नहीं कि क्या माँगा।",
+   "misconception": "ग़लतफ़हमी: `ignore` लगा दिया, तो ग़लत spelling भी सँभल जाएगी। `Oct` लिखने पर probability 0.514 से 0.229 हो गई और कोई error नहीं आया। Encoder के लिए वह महीना नहीं, अनजाना शब्द है। इसीलिए s14 का पहरेदार।",
+   "deep": [
+    {
+     "res": "google-mlcc",
+     "part": "Categorical data वाला module (अंग्रेज़ी में; Hindi पन्ने भी हैं, पर मशीन के अनुवाद वाले)"
+    },
+    {
+     "res": "campusx-ml",
+     "part": "One Hot Encoding वाला video, Day 27 (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Ordinal encoding",
+   "hi": "क्रम वाले शब्दों को क्रम वाले नंबर",
+   "oneLine": "हर श्रेणी को एक पूरा नंबर देना; यह तभी सच बोलता है जब श्रेणियों में असली क्रम हो।",
+   "explain": "S, M, L, XL को 0, 1, 2, 3 लिख दें, तो number की बात सच है: XL सच में M से बड़ा है। `apr` = 0, `aug` = 1, `sep` = 11 लिखें, तो number झूठ बोल रहा है: यह सिर्फ़ वर्णमाला है।\n\ns4 में आपने इस झूठ की क़ीमत नापी। Logistic के पास पूरे column का एक ही weight होता है, इसलिए वह सिर्फ़ 'नंबर बढ़ा तो उम्मीद बढ़ी' या 'घटी' कह सकता है: AUC 0.723 से 0.681। Forest कई सवाल पूछकर बीच का एक नंबर अलग कर लेता है, इसलिए उस पर साफ़ चोट नहीं दिखी: 0.746 और 0.736, यानी फ़र्क़ टोलियों के फैलाव के अंदर।\n\nजहाँ क्रम सच्चा हो (पढ़ाई, आमदनी की पट्टी, rating), वहाँ क्रम **आपको** लिखना होता है: `OrdinalEncoder(categories=[['primary', 'secondary', 'tertiary']])`। नहीं लिखा तो वह वर्णमाला से चलेगा, और 'High, Low, Medium' को 0, 1, 2 बना देगा।\n\nएक और सवाल हमेशा पूछिए: 'पता नहीं' कहाँ बैठेगा? उसे -1 देने का मतलब है 'सबसे कम', जो शायद सच न हो।\n\nनंबर बराबर दूरी भी मान लेते हैं: primary से secondary का फ़ासला उतना ही जितना secondary से tertiary का।",
+   "analogy": "दौड़ के पदक: सोना 1, चाँदी 2, काँसा 3; नंबर बढ़ा तो स्थान नीचे गया, बात सच है। अब jersey के नंबर देखिए: 45 वाला खिलाड़ी 18 वाले से 'ज़्यादा' नहीं है। पदक = असली क्रम वाला column, jersey = बिना क्रम वाला। औसत jersey नंबर निकालना जितना बेमतलब है, उतना ही महीने के नंबर पर एक weight लगाना।",
+   "misconception": "ग़लतफ़हमी: number बन गया, तो model के लिए ठीक है। Number अपने साथ क्रम और दूरी का दावा भी लाता है। PIN code पहले से number है, फिर भी वह श्रेणी ही है।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Ordinal Encoding वाला video, Day 26 (Hinglish)"
+    },
+    {
+     "res": "kaggle-intermediate-ml",
+     "part": "'Categorical Variables' का पाठ (अंग्रेज़ी में; Legacy)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Standardization",
+   "hi": "औसत से दूरी, फैलाव की इकाई में",
+   "oneLine": "हर value से training का औसत घटाकर training के standard deviation से भाग देना।",
+   "explain": "p2m5 में आपने `(X - mean) / std` खुद लिखा था। उसी का नाम standardization है, और जो number निकलता है वह **z-score**: 'औसत से कितने फैलाव ऊपर या नीचे'।\n\nनई lead की उम्र 34: (34 − 41.04) / 10.46 = −0.67। यानी औसत से दो-तिहाई फैलाव नीचे। अब उम्र और balance एक ही भाषा में हैं, जबकि एक साल और एक euro में कोई तुलना नहीं थी।\n\n**क्या बदलता है:** औसत 0 और फैलाव 1 हो जाता है। **क्या नहीं बदलता:** लोगों का क्रम, और histogram का आकार। हमारा सबसे अमीर ग्राहक scaling के बाद भी 14.5 पर अकेला खड़ा है।\n\n**किसे चाहिए:** gradient से सीखने वाले models (ठहरने के लिए), L2 की लगाम (सब weights पर बराबर), और distance नापने वाले (p2m8)। **Tree और forest को नहीं**: वे सिर्फ़ 'सीमा से ऊपर या नीचे' पूछते हैं, और scaling क्रम नहीं बदलती। s6 में forest दोनों तरफ़ 0.746 पर रहा।\n\nनई rows पर हमेशा training वाला औसत और फैलाव। अकेली lead का अपना औसत लें, तो हर कोई 0 बन जाएगा।",
+   "analogy": "दो schools के अंक: एक में औसत 80 और फैलाव 5, दूसरे में औसत 50 और फैलाव 15। पहले school का 85 और दूसरे का 80: कौन ज़्यादा आगे है? (85−80)/5 = 1, और (80−50)/15 = 2। दूसरा। School का औसत और फैलाव = training के numbers, 1 और 2 = z-scores। नया बच्चा आए, तो उसे उसी school के पुराने औसत से नापेंगे, अकेले उसके औसत से नहीं।",
+   "misconception": "ग़लतफ़हमी: scaling के बाद हर number -1 और 1 के बीच आ जाता है, और outlier ठीक हो जाता है। z की कोई हद नहीं; 14.5 भी आता है। हद में लाने वाला तरीका दूसरा है (min-max), और outlier उसमें बाक़ी सबको एक कोने में दबा देता है।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Standardization वाला video, Day 24 (Hinglish)"
+    },
+    {
+     "res": "google-mlcc",
+     "part": "Numerical data वाला module, normalization का हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Outlier",
+   "hi": "बाक़ियों से बहुत दूर बैठा number",
+   "oneLine": "ऐसी value जो बाक़ी सबसे बहुत दूर है; वह ग़लती भी हो सकती है और सच भी।",
+   "explain": "`balance` में बीच का इंसान 451 euro पर है, और सबसे ऊपर वाला 42,045 पर (training वाले हिस्से में)। s7 में दो नियम लगाए: 'औसत से 3 std से दूर' ने 76 लोग पकड़े, 'डिब्बे की चौड़ाई का डेढ़ गुना' ने 405। **Outlier कोई पक्की श्रेणी नहीं; वह आपके चुने नियम का नतीजा है।**\n\nइसलिए पहला सवाल 'हटाऊँ?' नहीं, **'यह क्या है?'** है:\n\n- **typo** (9,99,99,999): स्रोत से पूछकर ठीक कीजिए, या खाली मानिए।\n- **सच्चा, पर दुर्लभ** (अमीर ग्राहक): रखिए। हमारे 405 में 15.3% ने 'हाँ' कहा, सबमें 11.5%।\n- **निशान, जो number जैसा दिखता है** (`pdays` = -1): अलग से सँभालिए; यह दूरी नहीं, 'कभी नहीं' है।\n\nरखने के बाद model को उनसे बचाने के रास्ते: हद बाँधना (clip), या log से दबाना। AUC पर तीनों बराबर थे; फ़र्क़ typo पर दिखा, जहाँ बिना हद वाला logistic सीधे 0 पर चला गया। Tree-आधारित model features के outlier से लगभग बेपरवाह रहता है, क्योंकि वह सिर्फ़ क्रम देखता है।",
+   "analogy": "एक बल्लेबाज़ के स्कोर: 24, 31, 18, 40, और एक दिन 264। पहले scorebook देखिए: सच में 264 बने, या 26 लिखकर ग़लती से एक 4 और लग गया? सच है तो उसे मिटाना बल्लेबाज़ के साथ बेईमानी है; बस उस एक दिन से उसके आम दिन का अंदाज़ा मत बिगाड़िए। Scorebook = data का स्रोत, मिटाना = row हटाना, आम दिन का अंदाज़ा बचाना = clip या log।",
+   "misconception": "ग़लतफ़हमी: outlier मतलब गंदगी, हटा देने से data साफ़ हो जाता है। Client के सबसे बड़े ग्राहक, fraud वाले transactions, अचानक viral हुई post: कई बार काम की चीज़ वही होती है। हटाई गई row सोमवार को फिर भी आएगी।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Outliers वाले videos, Day 41 से 44 के आसपास (Hinglish)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Imputation",
+   "hi": "खाली खाने में एक समझदार अंदाज़ा",
+   "oneLine": "जो value नहीं है, उसकी जगह training से सीखी हुई value (median, सबसे आम शब्द) या एक पक्का शब्द रखना।",
+   "explain": "Logistic regression जैसे कई models खाली खाने पर रुक जाते हैं: `Input X contains NaN`। (नए scikit-learn का forest नहीं रुकता, पर डिब्बा तो किसी भी model पर चलना चाहिए।) Imputation उसमें कुछ रखता है ताकि काम चले। Numbers में अक्सर **median** (outlier से नहीं खिंचता), शब्दों में **सबसे आम शब्द** या अपना शब्द जैसे `unknown`।\n\nपर भरना मुफ़्त नहीं है। s8 में हमने `unknown` को सबसे आम शब्द से भरा: logistic 0.723 से 0.710, forest 0.746 से 0.720 (दूसरे बँटवारों में forest की गिरावट इससे छोटी रही)। वजह: `contact` के `unknown` वालों में सिर्फ़ 4.7% ने 'हाँ' कहा था, `cellular` वालों में 14.3%। भरते ही दोनों एक दिखने लगे।\n\nजब निशान जोड़ा (`add_indicator=True`), तो लगभग सब लौट आया। यानी तीन रास्ते हैं:\n\n1. भर दो: जब खाली होना इत्तेफ़ाक़ हो और थोड़ा हो।\n2. भरो **और** निशान लगाओ: जब शक हो कि खाली होना कुछ कहता है।\n3. 'पता नहीं' को अपनी श्रेणी रहने दो: शब्दों वाले column में यही सबसे सीधा है।\n\nMedian भी training से **सीखी** हुई चीज़ है, इसलिए imputer डिब्बे के अंदर रहता है।",
+   "analogy": "Form में किसी ने 'मासिक आय' खाली छोड़ी। आप पुराने forms का बीच वाला number लिख दें, तो गिनती चल जाएगी, पर यह बात मिट जाएगी कि उसने बताया नहीं। किनारे पर पेंसिल से '*' लगा दें, तो दोनों बचे। बीच वाला number = median, '*' = indicator column। और जिस खाने पर 'लागू नहीं' लिखना था (बेरोज़गार का दफ़्तर), उसमें किसी और का दफ़्तर भर देना झूठ है।",
+   "misconception": "ग़लतफ़हमी: खाली खाने वाली rows हटा देना सबसे साफ़ तरीका है। हमारे data में सिर्फ़ `poutcome` की वजह से 3,616 में से 2,947 लोग चले जाते, और सोमवार की lead में खाना खाली हो तो उसे हटाकर जवाब नहीं दिया जा सकता।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Imputation of missing values' (अंग्रेज़ी में)"
+    },
+    {
+     "res": "kaggle-data-cleaning",
+     "part": "'Handling Missing Values' का पाठ: 'यह खाली क्यों है?' वाला हिस्सा (अंग्रेज़ी में; Legacy)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Target leakage in preprocessing",
+   "hi": "तैयारी में जवाब का रिसाव",
+   "oneLine": "Model बनने से पहले की तैयारी में उन लोगों की जानकारी, ख़ासकर उनका जवाब, घुस जाना जिन पर परख होनी है।",
+   "explain": "p2m2 में leak एक column में था: `duration` call के बाद ही पता चलता है। यहाँ leak **तैयारी के क़दम** में है। हर column ईमानदार हो, तब भी हो सकता है। s9 में आपने तीन नापे:\n\n- **Scaler ने सब लोगों को देखा:** 0.722 बनाम 0.723। असर लगभग नहीं। औसत हज़ारों लोगों का है, एक इंसान से लगभग नहीं हिलता, और उसमें किसी का जवाब नहीं है।\n- **समूह का 'हाँ' वाला हिस्सा, सबके जवाब से निकाला:** वादा 0.857, नए लोगों पर 0.657, और उस column के बिना 0.746।\n- **वही feature डिब्बे के अंदर:** लगभग 0.72, यानी शुरू से दिख गया कि बेकार है।\n\nदूसरा इतना बड़ा क्यों? कई समूहों में एक ही इंसान था। उसका 'हिस्सा' उसका अपना जवाब है। Model ने जवाब पढ़ना सीखा।\n\nदो सवाल हर तैयारी से पूछिए: **क्या यह `y` देखती है? क्या इसका नतीजा किसी एक इंसान से बहुत हिलता है?** दोनों 'हाँ' हों, तो बाढ़। दोनों 'नहीं', तो बूँद। पहले वाले पर चुनाव भी आता है: सबके जवाब देखकर 'सबसे अच्छे 20 columns' चुनना भी `y` देखना है।\n\n(पहले और दूसरे, दोनों तरह के रिसाव को मिलाकर **train-test contamination** कहते हैं, जिसका नाम p2m2 में आया था: परख वालों की जानकारी सीखने में पहुँच गई।)",
+   "analogy": "School में परीक्षा से पहले teacher ने पूरी class की औसत लंबाई जान ली: किसी के अंक पर कोई असर नहीं। दूसरे teacher ने 'पिछली row वालों के औसत अंक' हर कॉपी पर लिख दिए, और पिछली row में एक ही बच्चा बैठा था: उसकी कॉपी पर उसका अपना अंक लिखा है। लंबाई = scaler, row = समूह, एक बच्चा = एक सदस्य वाला समूह।",
+   "misconception": "ग़लतफ़हमी: हर leak बराबर ख़तरनाक है, या test अलग रख दिया तो leak हो ही नहीं सकता। बूँद और बाढ़ में फ़र्क़ नापने से पता चलता है। और test अलग रखने से validation के अंदर का leak नहीं रुकता; हमारा 0.857 सिर्फ़ `X_train` पर ही निकला था।",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "'Common pitfalls and recommended practices' का 'Data leakage' हिस्सा (अंग्रेज़ी में)"
+    },
+    {
+     "res": "kaggle-intermediate-ml",
+     "part": "'Data Leakage' का पाठ: 'Train-Test Contamination' वाला हिस्सा (अंग्रेज़ी में; Legacy)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Feature engineering",
+   "hi": "समझ से नया column गढ़ना",
+   "oneLine": "जो बात आप जानते हैं और model सीधे नहीं देख पाता, उसे एक नए column में लिख देना।",
+   "explain": "s10 में दो विचार थे और दोनों से अलग सबक मिला।\n\n**उम्र की पट्टियाँ:** उम्र और 'हाँ' का रिश्ता U जैसा है। एक weight वाला logistic उसे नहीं दिखा सकता, इसलिए पट्टियों ने अकेले उम्र पर 0.515 को 0.560 किया। पर सारे columns के साथ कोई फ़ायदा नहीं दिखा: कुछ बात `job` के `student` और `retired` पहले से कह रहे थे, और दोनों ऊँचे सिरों पर लोग सिर्फ़ 5% हैं।\n\n**महीना × तारीख़ का हिस्सा:** अप्रैल का बीच 8.7%, आख़िर 44.2%। Logistic दो columns का असर जोड़ता है, उनका मेल नहीं देखता। मेल को column बनाया तो 0.723 से 0.734, पाँचों टोलियों में। दो columns के ऐसे मेल को **interaction** या feature cross कहते हैं। Forest ने ज़्यादा फ़ायदा नहीं लिया; वह मेल खुद ढूँढ लेता है।\n\nकाम का तरीका हर बार एक ही है: **वजह एक वाक्य में लिखिए, बनाइए, बाक़ी सबके साथ नापिए, न बढ़े तो छोड़िए।** ज़्यादातर विचार नहीं टिकेंगे, और यह सामान्य है।\n\nदो पहरेदार: call से पहले पता होना चाहिए (p2m2), और अगले साल भी सच रहना चाहिए। Neural network (Phase 3) काफ़ी features खुद बनाता है, पर tables में यह हुनर आज भी काम का है।",
+   "analogy": "भाव-ताव में दुकानदार 'दिन' और 'मौसम' अलग-अलग नहीं देखता; वह कहता है 'शादी के मौसम का शनिवार'। यह मेल उसके बरसों के अनुभव से आया। दिन और मौसम = पुराने columns, उनका मेल = नया feature, अनुभव = आपकी समझ। नया कर्मचारी (सादा model) यह मेल तभी देखेगा जब आप उसे अलग खाने में लिखकर दें।",
+   "misconception": "ग़लतफ़हमी: जितने ज़्यादा features, उतना अच्छा model। हर नया column शोर भी लाता है, और वही बात दोबारा कहने वाला column कुछ नहीं जोड़ता। अकेले चमकने वाला feature बाक़ियों के साथ शून्य निकल सकता है।",
+   "deep": [
+    {
+     "res": "kaggle-feature-eng",
+     "part": "'What Is Feature Engineering' और 'Creating Features' के पाठ (अंग्रेज़ी में; Legacy)"
+    },
+    {
+     "res": "google-mlcc",
+     "part": "Categorical data वाले module का feature crosses हिस्सा (अंग्रेज़ी में)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Standard deviation और z-score",
+   "need": "Scaler के अंदर यही दो numbers हैं, और 'outlier' का एक मशहूर नियम भी इन्हीं पर टिका है। हाथ से करने पर दिखेगा कि एक ग़लत number दोनों को कैसे बिगाड़ता है।",
+   "explain": "**Standard deviation (std)** बताता है कि numbers औसत से आम तौर पर कितनी दूर बैठते हैं। चार क़दम:\n\n1. औसत निकालिए।\n2. हर number से औसत घटाइए (दूरी)।\n3. हर दूरी का वर्ग कीजिए, ताकि ऊपर और नीचे की दूरियाँ आपस में न कटें। इन वर्गों का औसत लीजिए।\n4. वर्गमूल लीजिए, ताकि इकाई वापस वही हो जाए (साल, ₹)।\n\n$$\\text{std} = \\sqrt{\\frac{(x_1 - m)^2 + (x_2 - m)^2 + \\dots + (x_n - m)^2}{n}}$$\n\n**मिसाल:** 10, 20, 30। औसत 20। दूरियाँ −10, 0, 10; वर्ग 100, 0, 100; औसत 66.67; वर्गमूल 8.165।\n\n**z-score** पूछता है: 'यह number औसत से कितने std दूर है?'\n\n$$z = \\frac{x - m}{\\text{std}}$$\n\n30 का $z = 10 / 8.165 = 1.22$। औसत वाले number का z हमेशा 0; नीचे वाले का minus में।\n\nनया number आए, तो $m$ और std **पुराने** वाले ही लगते हैं। कल 40 आया: $z = (40 - 20)/8.165 = 2.45$।\n\n(कुछ जगह $n$ की जगह $n - 1$ से भाग देते हैं; pandas का `.std()` अपने-आप यही करता है। हज़ारों rows पर फ़र्क़ नगण्य है। StandardScaler और NumPy $n$ लेते हैं, हम भी।)",
+   "res": "khan-maths",
+   "part": "Site की खोज में 'standard deviation' और 'z-scores' लिखिए (अंग्रेज़ी में)",
+   "handTask": "एक छोटी दुकान को आठ दिन में इतनी leads आईं: 2, 4, 4, 4, 5, 5, 7, 9।\n\n(क) औसत और std निकालिए।\n\n(ख) 9 और 4 के z-score?\n\n(ग) नौवें दिन 11 leads आईं। पुराने आठ दिनों के हिसाब से उसका z?\n\n(घ) अब मान लीजिए कि आठवें दिन का 9 किसी ने ग़लती से 90 लिख दिया। नया औसत और std निकालिए (वर्गों का जोड़ 6420.875 आएगा, यह मिला लीजिए)। 90 का z कितना है? '3 std से दूर' वाला नियम उसे पकड़ेगा?\n\n(ङ) (घ) में 7 leads वाले दिन का z क्या हुआ? पहले वह 1 था।",
+   "answer": "(क) जोड़ 40, औसत 5। दूरियों के वर्ग 9, 1, 1, 1, 0, 0, 4, 16; जोड़ 32, औसत 4, std 2।\n\n(ख) $(9 - 5)/2 = 2$ और $(4 - 5)/2 = -0.5$।\n\n(ग) $(11 - 5)/2 = 3$।\n\n(घ) जोड़ 121, औसत 15.125। वर्गों का औसत $6420.875/8 = 802.61$, std 28.33। 90 का $z = (90 - 15.125)/28.33 = 2.64$। नियम उसे **नहीं** पकड़ता: ग़लत number ने खुद औसत और std को इतना खींच लिया कि वह अपने ही बनाए फैलाव में छिप गया। Box वाला नियम (percentiles पर टिका) उसे पकड़ लेता, क्योंकि बीच के लोग नहीं हिले।\n\n(ङ) $(7 - 15.125)/28.33 = -0.29$। जो दिन औसत से ऊपर था, वह अब 'औसत से नीचे' दिखता है। एक typo ने सबके z बिगाड़ दिए।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक real-estate client की table में `pincode` column है (जैसे 226001)। `select_dtypes('number')` ने उसे number वाली सूची में डाल दिया, जहाँ StandardScaler लगता है, और model logistic regression है। कोई error नहीं आया। क्या करेंगे?",
+   "options": [
+    "कुछ नहीं; scaling के बाद बड़े pincode छोटे हो जाते हैं, इसलिए model को दिक़्क़त नहीं",
+    "Pincode का log लेंगे, क्योंकि छह अंकों के number बहुत बड़े हैं",
+    "उसे श्रेणी मानकर one-hot वाले रास्ते में डालेंगे, और बहुत ज़्यादा pincode हों तो पहले शहर या इलाक़े में समेटेंगे",
+    "पूरी table पर हर pincode का 'हाँ' वाला हिस्सा निकालकर उसकी जगह रख देंगे"
+   ],
+   "answer": 2,
+   "why": "Pincode number की शक्ल में नाम है: 226001 और 226010 के बीच 'बढ़ने' का कोई मतलब नहीं। Scaling और log दोनों क्रम को सच मानकर ही चलते हैं। हर pincode का हिस्सा पूरी table के जवाबों से निकालना वही leak है जिसने हमारे यहाँ 0.857 का झूठा वादा किया था। सही रास्ता उसे श्रेणी मानना है, और बहुत बिखरी श्रेणियों को पहले समेटना।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c2",
+   "q": "एक table में `y` के अलावा 12 columns हैं। आपके ColumnTransformer में 5 number वाले columns पर StandardScaler है, और 4 text वाले columns पर one-hot, जिनमें कुल मिलाकर 14 अलग शब्द हैं। `remainder` कुछ नहीं लिखा। Model तक कितने columns पहुँचेंगे?",
+   "answer": 19,
+   "tolerance": 0,
+   "unit": "columns",
+   "why": "5 numbers वैसे ही 5 रहते हैं, 4 text columns से 14 बनते हैं: 5 + 14 = 19। बचे हुए 3 columns किसी सूची में नहीं हैं, इसलिए चुपचाप हट जाते हैं। 22 लिखा हो तो आपने मान लिया कि वे अपने-आप आगे चले जाएँगे।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c5",
+   "q": "ऊपर की line training का तरीका है, नीचे की line वह ग़लती जो नई rows पर अक्सर होती है। चलाए बिना बताइए कि क्या छपेगा।",
+   "code": "import numpy as np\n\ntrain = np.array([10, 20, 30])\nnew = np.array([20, 60])\nprint(new - train.mean())\nprint(new - new.mean())",
+   "answer": "[ 0. 40.]\n[-20.  20.]",
+   "why": "Training का औसत 20 है, इसलिए 20 वाला 'औसत' और 60 वाला बहुत ऊपर। नई rows का अपना औसत 40 है; उससे घटाने पर 20 वाला इंसान 'औसत से नीचे' हो गया, जबकि वह बदला नहीं। साथ आने वाले लोग बदलें, तो उसका number फिर बदल जाएगा।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "एक freelancer ने coaching client को AUC 0.91 दिखाया। उसकी notebook में, बँटवारे से पहले, ये चार काम पूरी table पर हुए हैं। किसे सबसे पहले हटाकर दोबारा नापेंगे?",
+   "options": [
+    "हर school के पुराने leads में 'दाख़िला लिया' वालों का हिस्सा, नए column में; ज़्यादातर schools से एक-दो leads हैं",
+    "फ़ीस वाले column पर StandardScaler का `fit`",
+    "खाली उम्र को सारी leads की median उम्र से भरना",
+    "`Lucknow` और `lucknow` को एक ही spelling में लाना"
+   ],
+   "answer": 0,
+   "why": "School वाला हिस्सा जवाब (`y`) से बना है, और एक-दो लोगों के समूह में वह लगभग उसी lead का जवाब है। Model जवाब पढ़ रहा है। औसत और median भी सही जगह पर, यानी training के अंदर, सीखने चाहिए; पर वे `y` नहीं देखते और सैकड़ों लोगों से बनते हैं, इसलिए असर आम तौर पर बहुत छोटा होता है। Spelling एक करना हर row को सिर्फ़ उसी row से बदलता है, वह leak है ही नहीं।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक gym की table में `last_plan_days` (पिछली सदस्यता कितने दिन की थी) 70% लोगों में खाली है, क्योंकि वे पहली बार आए हैं। Model logistic regression है। सबसे अच्छा पहला क़दम?",
+   "options": [
+    "खाली rows हटा देना, ताकि model सिर्फ़ पूरी जानकारी से सीखे",
+    "खाली खानों में बाक़ियों का औसत भर देना; इतने data में फ़र्क़ नहीं पड़ेगा",
+    "खाली खानों में -1 रख देना; scaling उसे अपने-आप समझ लेगी",
+    "'पहली बार आया' का 0/1 column बनाना, और खाली खाने को median से भरना"
+   ],
+   "answer": 3,
+   "why": "यहाँ खाली होना 'पता नहीं' नहीं, 'लागू नहीं' है, और यह खुद काम की बात है; 0/1 column उसे बचाता है। Median सिर्फ़ इसलिए कि खाना खाली न रहे। Rows हटाने पर 70% लोग गए, और नया आदमी आएगा तो model के पास जवाब ही नहीं होगा। सिर्फ़ औसत भरने से पहली बार वाले और पुराने सदस्य एक जैसे दिखेंगे। -1 को linear model 'एक दिन से भी कम' पढ़ता है, अलग स्थिति नहीं।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "Food delivery में देर होगी या नहीं, इसका logistic regression है। `hour` (0 से 23) अकेले देने पर AUC 0.51 है, जबकि chart में साफ़ दिखता है कि देर दोपहर 1 बजे और रात 9 बजे सबसे ज़्यादा होती है। सबसे सीधा इलाज?",
+   "options": [
+    "`hour` पर StandardScaler लगाना, ताकि model उसका असर देख सके",
+    "`hour` को दिन की पट्टियों (जैसे सुबह, दोपहर, शाम, रात) में बाँटकर one-hot करना",
+    "`hour` से outlier हटाना, क्योंकि 13 और 21 बजे वाली values बाक़ियों से अलग दिखती हैं",
+    "`hour` हटा देना, क्योंकि 0.51 साबित करता है कि समय का देर से रिश्ता नहीं"
+   ],
+   "answer": 1,
+   "why": "दो चोटियों वाला रिश्ता एक weight से नहीं बनता: वह सिर्फ़ चढ़ या उतर सकता है। पट्टियों से हर हिस्से को अपना weight मिल जाता है। Scaling सिर्फ़ नाप बदलती है, आकार नहीं। 13 और 21 बजे outlier नहीं, सबसे व्यस्त समय हैं। और 0.51 का मतलब 'रिश्ता नहीं' नहीं, 'सीधी रेखा वाला रिश्ता नहीं' है।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "नौ orders हैं: आठ ₹500 के आसपास, और एक ₹5,00,000 का, जो typo है। आपने 'औसत से 3 std से दूर' वाला नियम लगाया और वह बोला: कोई outlier नहीं। क्यों?",
+   "options": [
+    "नियम सिर्फ़ minus वाले numbers के लिए है, यहाँ सब plus में हैं",
+    "₹5,00,000 औसत के पास है, इसलिए वह सच में outlier नहीं",
+    "उस एक number ने औसत और std दोनों को इतना खींचा कि उसका अपना z 3 से नीचे रह गया",
+    "नौ rows पर std निकल ही नहीं सकता, इसलिए नियम चुप रहा"
+   ],
+   "answer": 2,
+   "why": "औसत लगभग ₹56,000 और std लगभग ₹1,57,000 हो जाता है, इसलिए typo का z सिर्फ़ 2.83 के आसपास है। थोड़ी rows पर यह नियम अकेले बड़े outlier को छिपा लेता है। Percentiles वाला box नियम यहाँ बेहतर है, क्योंकि बीच के आठ orders नहीं हिले। Std नौ क्या, दो numbers का भी निकलता है।"
+  },
+  {
+   "id": "q8",
+   "type": "predict",
+   "concept": "c3",
+   "q": "यह one-hot का छोटा, हाथ से लिखा रूप है। क्या छपेगा?",
+   "code": "known = ['cash', 'card', 'upi']\n\ndef encode(word):\n    return [int(word == k) for k in known]\n\nprint(encode('upi'))\nprint(encode('UPI'))\nprint(encode('card') + encode('cod'))",
+   "answer": "[0, 0, 1]\n[0, 0, 0]\n[0, 1, 0, 0, 0, 0]",
+   "why": "`known` वह सूची है जो `fit` में याद हुई। 'UPI' और 'upi' Python के लिए अलग शब्द हैं, इसलिए सारे ख़ाने 0 और कोई error नहीं: यही चुप ग़लती है। 'cod' भी सूची में नहीं। आख़िरी line में + दो lists को जोड़कर छह ख़ानों की एक list बनाता है।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "Training में ग्राहकों का औसत मासिक ख़र्च ₹18,000 और std ₹4,000 है। Model में सिर्फ़ यही feature है, scale किया हुआ, w = 0.8 और b = -1। नए ग्राहक का ख़र्च ₹23,000 है। Sigmoid से ठीक पहले वाला number (w × feature + b) कितना आएगा?",
+   "answer": 0.0,
+   "tolerance": 0.005,
+   "unit": "",
+   "why": "z-score = (23,000 − 18,000) / 4,000 = 1.25। फिर 0.8 × 1.25 − 1 = 0, यानी probability ठीक 0.5। 18,399 आया हो तो ₹ सीधे डाल दिए गए, scale किए बिना।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c1",
+   "q": "एक साथी कहता है: 'Pipeline फ़ालतू है। मैं train पर `get_dummies` और scaling कर लेता हूँ, test पर भी वही code चला देता हूँ। दो extra lines, बस।' उसे बताइए कि यह कहाँ-कहाँ टूटेगा।",
+   "rubric": [
+    "एक row या छोटी file पर `get_dummies` दूसरी सूची के columns बनाता है: कुछ ग़ायब, कुछ नए",
+    "'वही code' test पर चलाने से scaler test का अपना औसत और फैलाव लेता है; train वाला लगना चाहिए",
+    "कुछ ग़लतियों पर error आता है, पर सबसे महँगी (जैसे scaling भूलना या दोबारा सीखना) चुपचाप ग़लत जवाब देती हैं",
+    "Cross-validation में तैयारी हर टोली के अंदर नए सिरे से होनी चाहिए, जो Pipeline अपने-आप करता है",
+    "ईमानदारी: Pipeline से score अपने-आप नहीं बढ़ता"
+   ],
+   "model": "तुम्हारे यहाँ 'वही code' चलता है, पर वह दोबारा सीखता है, और सीखी हुई चीज़ें बदल जाती हैं। पहली जगह: सोमवार को एक ही lead आई, तो get_dummies के सामने एक महीना, एक पेशा है; उसने 50 की जगह 15 columns बनाए और model ने मना कर दिया। यह तो अच्छी बात है, error दिखा। दूसरी जगह ज़्यादा बुरी है: scaling वाला code नई file का अपना औसत निकालेगा, तो 34 साल का आदमी एक file में औसत से नीचे और दूसरी में ऊपर दिखेगा, और कोई error नहीं आएगा। मेरे साथ scaling की line छूटी थी तो 0.51 की जगह 0.00001 आया, चुपचाप। तीसरी जगह cross-validation है: तैयारी पहले कर ली, तो परख वाली टोली उसमें शामिल हो चुकी। Pipeline में fit एक बार सीखता है, predict सिर्फ़ लगाता है, और हर टोली में सब नए सिरे से होता है। इससे मेरा score नहीं बढ़ा; बस अब मुझे भरोसा है कि सोमवार को वही model चल रहा है जिसे मैंने परखा था।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c8",
+   "q": "Notebook A में scaler ने बँटवारे से पहले पूरी table देखी। Notebook B में 'इस इलाक़े के कितने प्रतिशत ग्राहक बने' पूरी table से निकाला गया, और बहुत से इलाक़ों से एक-एक ही ग्राहक है। दोनों ग़लत हैं। पर एक का number लगभग सच है और दूसरे का नहीं। कौन-सा किसका, और क्यों?",
+   "rubric": [
+    "A का number लगभग सच, B का बहुत फूला हुआ",
+    "A की तैयारी जवाब (`y`) नहीं देखती; B की देखती है",
+    "A का औसत सैकड़ों-हज़ारों लोगों का है, एक इंसान से नहीं हिलता; B में एक सदस्य वाले इलाक़े का प्रतिशत उसी का जवाब है",
+    "नए लोगों पर B गिरेगा, और यह feature नुक़सान भी कर सकता है",
+    "इलाज: दोनों को Pipeline के अंदर रखना, ताकि हर टोली में सिर्फ़ सीखने वालों से निकले"
+   ],
+   "model": "A का number लगभग सच है, B का नहीं। Scaler ने बस औसत और फैलाव देखा। वह हज़ारों लोगों से बना है, एक-दो लोग हटाने पर हिलता नहीं, और उसमें किसी का जवाब नहीं छिपा। मेरे data पर ऐसा करने से AUC 0.723 की जगह 0.722 आया। B में column जवाब से ही बना है। जिस इलाक़े से एक ही आदमी है, उसका प्रतिशत 0 या 100 है, यानी उसका अपना जवाब। Model ने वही पढ़ लिया, और validation में भी वही जवाब उसे मिल गया। इसलिए number बहुत ऊँचा दिखेगा। नए इलाक़े का नया आदमी आएगा तो यह सहारा नहीं होगा, और model बाक़ी काम के columns को अनदेखा करना सीख चुका होगा, इसलिए वह इस column के बिना वाले model से भी नीचे जा सकता है। इलाज दोनों का एक ही है: तैयारी को Pipeline के अंदर रखो, ताकि परख वाली टोली का जवाब तैयारी तक न पहुँचे। पर ठीक करने की जल्दी B में है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c7",
+   "q": "Insurance client की table में `income` 18% लोगों में खाली है। Team का एक सदस्य कहता है 'median भर दो', दूसरा कहता है 'वे rows हटा दो'। फ़ैसले से पहले आप क्या पूछेंगे, क्या नापेंगे, और किस हालत में क्या करेंगे?",
+   "rubric": [
+    "पहला सवाल: खाली क्यों है (लागू नहीं, पूछा नहीं गया, बताना नहीं चाहा, इत्तेफ़ाक़)",
+    "नाप: खाली वालों और बाक़ियों में 'हाँ' का हिस्सा अलग है या नहीं",
+    "भरना + 0/1 निशान को सिर्फ़ भरने से, एक ही टोलियों पर, मिलाकर देखना",
+    "Rows हटाने का नुक़सान: 18% लोग गए, और नई lead में खाना खाली हो तो जवाब नहीं दे सकते",
+    "Median training से सीखा जाए, यानी imputer Pipeline के अंदर"
+   ],
+   "model": "पहले client से पूछूँगा कि यह खाना खाली कैसे रह जाता है। शायद एक branch का form यह सवाल पूछता ही नहीं, या लोग बड़ी आमदनी बताने से कतराते हैं; दोनों में खाली होना खुद एक सुराग़ है। फिर नापूँगा: खाली वालों में कितने प्रतिशत ने policy ली, और बाक़ियों में कितने ने। फ़र्क़ साफ़ हो, तो median भरूँगा और साथ में 'income खाली थी' का 0/1 column रखूँगा। फ़र्क़ न हो, तो सिर्फ़ median काफ़ी है। अंदाज़े पर नहीं छोड़ूँगा: दोनों रूप पाँच टोलियों पर मिलाऊँगा। Rows नहीं हटाऊँगा, क्योंकि हर पाँचवाँ-छठा इंसान चला जाएगा, और सोमवार को किसी की income खाली आई तो उसे हटाकर जवाब नहीं दिया जा सकता। Median training वालों से निकले, इसलिए भरने वाला क़दम Pipeline के अंदर रहेगा।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "नई lead पर `pipe.predict` चला। Scaler किसका औसत घटाता है?",
+   "back": "Training वालों का, जो `fit` में सीखा था। `predict` में कुछ नया नहीं सीखा जाता।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Pipeline से AUC नहीं बढ़ा, फिर भी उसे क्यों रखें?",
+   "back": "नई row पर वही तैयारी अपने-आप लगती है, और cross-validation में तैयारी हर टोली के अंदर होती है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "ColumnTransformer में जिस column का नाम नहीं लिखा, उसका क्या होता है?",
+   "back": "चुपचाप हट जाता है (`remainder='drop'`)।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "अनजाना शब्द आया, `handle_unknown='ignore'` है। One-hot के ख़ानों में क्या जाएगा?",
+   "back": "उस column के सारे ख़ाने 0; अंदाज़ा बाक़ी columns से बनेगा।",
+   "concept": "c3"
+  },
+  {
+   "id": "k5",
+   "front": "नई file में महीना `Oct` लिखा है, training में `oct` था। क्या होगा?",
+   "back": "कोई error नहीं; महीना अनजाना माना जाएगा और score चुपचाप बदल जाएगा।",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "Ordinal encoding कब सच बोलता है?",
+   "back": "जब श्रेणियों में असली क्रम हो और वह क्रम आपने खुद लिखा हो।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "झूठे क्रम से logistic को forest से ज़्यादा चोट क्यों लगती है?",
+   "back": "Logistic के पास पूरे column का एक ही weight है; tree कई सीमाओं से बीच का नंबर अलग कर लेता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "औसत 40, std 10। उम्र 25 का z-score?",
+   "back": "(25 − 40) / 10 = −1.5",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "Forest को scaling से फ़र्क़ क्यों नहीं पड़ता?",
+   "back": "वह सिर्फ़ पूछता है 'सीमा से ऊपर या नीचे'; scaling लोगों का क्रम नहीं बदलती।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "Outlier दिखा। पहला सवाल?",
+   "back": "यह typo है, सच्चा पर दुर्लभ है, या number जैसा दिखने वाला निशान (जैसे −1)?",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "खाली खाना भरने के साथ 0/1 का निशान कब जोड़ेंगे?",
+   "back": "जब शक हो कि खाली होना खुद कुछ बताता है।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "तैयारी का leak बूँद है या बाढ़: कौन-से दो सवाल?",
+   "back": "क्या वह `y` देखती है? क्या नतीजा किसी एक इंसान से बहुत हिलता है?",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "कोई काम Pipeline के बाहर सुरक्षित है या नहीं, इसकी एक जाँच?",
+   "back": "सिर्फ़ एक row देकर सोचिए: वही जवाब आए जो पूरी table में आता, तो सुरक्षित।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "नया feature अकेले बढ़िया है, पर बाक़ियों के साथ AUC नहीं बढ़ा। दो आम वजहें?",
+   "back": "वही बात किसी पुराने column में पहले से है, या feature बहुत कम लोगों को छूता है।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook में `bank.csv` से, `random_state=7` पर: दो रास्तों वाला ColumnTransformer (भरना, scaling, 0/1), logistic regression समेत एक Pipeline, पाँच टोलियों का AUC, एक z-score का हाथ से मिलान, अनजाने `job` और खाली `balance` वाली lead पर probability, अपना एक feature नापकर, और डिब्बा file में सँभालकर वापस खोलना।",
+  "criteria": [
+   "AI, पुरानी notebooks और इस page के बिना; सिर्फ़ data cell copy, और official docs",
+   "45 मिनट के अंदर",
+   "बँटवारे से पहले किसी भी क़दम का `fit` न चला हो",
+   "नई lead पर error न आए और file से खोला हुआ डिब्बा वही probability दे",
+   "नए feature का नतीजा लिखा हो, चाहे वह न बढ़ा हो"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "सोमवार की file वाली परीक्षा",
+  "tasks": [
+   "Step s16 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "AI के बिना, अपनी agency या किसी जान-पहचान वाले के काम की एक table सोचिए (कम से कम 8 columns)। हर column के आगे लिखिए: कौन-सा रास्ता (numbers, one-hot, क्रम वाले नंबर, हटाना), खाली हो तो क्या, और वजह। फिर एक ऐसा feature लिखिए जिसे बनाने में leak हो सकता है, और उससे कैसे बचेंगे।"
+  ],
+  "pass": "Rebuild की आठ में से कम से कम 6 चीज़ें पूरी हों, और ColumnTransformer तथा Pipeline बिना पुरानी notebook देखे लिखे गए हों। खुद जाँचिए: `transform` के बाद columns की गिनती वही है जो number वाले columns और सब शब्दों को जोड़ने पर आती है, और हाथ वाला z-score तीन स्थान तक मिलता है। Quiz के 12 में से कम से कम 9 सही हों (explain वाले तब सही गिनिए जब rubric के कम से कम 3 बिंदु जवाब में हों)। अपनी table में हर column के आगे वजह हो, और 'number दिखता है, पर श्रेणी है' वाला कम से कम एक column आपने ढूँढा या सोचकर लिखा हो कि ऐसा कोई नहीं।"
+ },
+ "tutorPrompts": [
+  "मैं data की तैयारी सीख रहा/रही हूँ। मुझे किसी छोटे व्यवसाय की table के column एक-एक करके दीजिए (नाम और तीन नमूने)। मैं बताऊँगा/बताऊँगी: one-hot, क्रम वाले नंबर, scaling या हटाना, और खाली हो तो क्या। ग़लत होऊँ तो जवाब मत बताइए; पूछिए कि मेरा चुना हुआ number model से कौन-सा दावा कर रहा है।",
+  "मेरी notebook का यह हिस्सा देखिए: [code यहाँ चिपकाइए]। सिर्फ़ एक चीज़ जाँचिए: क्या कोई `fit` या `groupby` उन लोगों को देख रहा है जिन पर बाद में परख हुई? सीधे मत बताइए; line दर line मुझसे पूछिए कि इसमें कौन-सी rows हैं और क्या इसने जवाब देखा।",
+  "मुझे तैयारी के आठ काम एक-एक करके दीजिए (जैसे 'हर शहर की औसत आय से घटाना')। मैं बताऊँगा/बताऊँगी कि वह सिर्फ़ उसी row से होता है या बाक़ी rows से सीखता है, और एक row वाली जाँच से साबित करूँगा/करूँगी। हर जवाब पर बस 'सही' या 'दोबारा सोचिए' कहिए।",
+  "आप मेरे client हैं और हर सोमवार file भेजते हैं। मुझसे पाँच मुश्किल सवाल पूछिए: नया शहर, खाली खाना, ग़लत number, बदला हुआ column का नाम, और 'पिछले हफ़्ते इसी आदमी का score अलग क्यों था'। मेरा जवाब सुनकर बताइए कि कहाँ मैंने तकनीकी शब्द बोला या ज़रूरत से बड़ा वादा किया।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "नई file पर `fit_transform` या `pipe.fit` चला देना, क्योंकि 'train पर भी यही चलाया था'।",
+   "fix": "नई rows पर सिर्फ़ `predict`, `predict_proba` या `transform`। `fit` का मतलब है पुराना सीखा हुआ मिटाकर दोबारा सीखना।"
+  },
+  {
+   "trap": "Error नहीं आया, इसलिए मान लेना कि नई file ठीक है।",
+   "fix": "`handle_unknown='ignore'` ग़लत spelling को भी चुपचाप निगल लेता है। `score` से पहले हमेशा `check`: नए शब्द, हद से बाहर numbers, खाली खाने।"
+  },
+  {
+   "trap": "`select_dtypes('number')` पर आँख बंद करके भरोसा करना: pincode, branch code या customer id भी scaler में चले जाते हैं।",
+   "fix": "दोनों सूचियाँ छापकर हर नाम पढ़िए और पूछिए: क्या इसका दोगुना होना कुछ मतलब रखता है? नहीं, तो वह श्रेणी है, या हटाने लायक़ id।"
+  },
+  {
+   "trap": "`groupby(...)['y'].mean()` वाला feature पूरी table पर बनाना और AUC का उछाल देखकर खुश होना।",
+   "fix": "अचानक बड़ा उछाल पहले शक की वजह है। ऐसा feature Pipeline के अंदर `TargetEncoder` से बनाइए और दोबारा नापिए।"
+  },
+  {
+   "trap": "Outlier वाली rows हटाकर AUC निकालना, और उसी को client का number बताना।",
+   "fix": "सोमवार को ऐसे लोग भी आएँगे। Row रखिए; नाप को clip या log से सँभालिए। हटाना सिर्फ़ उस row को जो सच में ग़लत दर्ज हुई हो।"
+  },
+  {
+   "trap": "पाँच चीज़ें एक साथ बदलना (नया feature, नया encoder, नया model) और औसत बढ़ने पर कारण न जानना।",
+   "fix": "एक बार में एक बदलाव, वही `folds`, और टोली-दर-टोली तुलना। `build` इसीलिए बनाया था।"
+  }
+ ],
+ "refresh": "इस module का सारा code pandas 2.2.2 के साथ scikit-learn 1.6.1 पर, और pandas 3.0.5 के साथ scikit-learn 1.10.0 पर चलाया गया है (`bank-full.csv` वाला हिस्सा असली file पर नहीं, उसी ढाँचे की बनाई हुई table पर)। छपे हुए numbers दोनों जगह एक जैसे आए। Kaggle या Colab पर version अलग हो सकता है (दिसंबर 2026 तक): `sklearn.__version__` और `pd.__version__` छापकर देखिए। `sparse_output` 1.2 से है और `TargetEncoder` 1.3 से; CampusX के 2021 वाले videos में इससे पहले का रूप `sparse=False` मिलेगा। Kaggle के तीनों courses (Intermediate Machine Learning, Feature Engineering, Data Cleaning) पर 'Legacy' लिखा है (दिसंबर 2026 तक): वे सँभाले नहीं जा रहे। कोई पन्ना हट जाए तो scikit-learn की User Guide में 'Preprocessing data', 'Imputation of missing values' और 'Common pitfalls' पढ़िए।"
+}
