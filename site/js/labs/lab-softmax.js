@@ -96,9 +96,10 @@ export function tellNext(r, { T, k, p }) {
   else if (first.length === ALL) said.push('सारे scores बराबर हैं, इसलिए temperature से कुछ नहीं बदलता।');
   else if (before === after) said.push(`Temperature ${T} पर भी ${whose}${after} ही है।`);
   else said.push(`Temperature ${T} ने शब्दों के बीच का फ़ासला ${T < 1 ? 'बढ़ाया' : 'घटाया'}: ${whose}${before} से ${T < 1 ? 'बढ़कर' : 'घटकर'} ${after} हुई।`);
-  if (r.byK.length) said.push(`Top-k ने ${list(r.byK)} को हटाया, क्योंकि सिर्फ़ ${k} सबसे आगे वाले शब्द रखने हैं।`);
+  if (r.byK.length) said.push(`Top-k ने ${list(r.byK)} को हटाया, क्योंकि ${k === 1 ? 'सबसे आगे वाला सिर्फ़ 1 शब्द रखना है' : `सबसे आगे के सिर्फ़ ${k} शब्द रखने हैं`}।`);
   if (r.byP.length) said.push(`Top-p ने ${list(r.byP)} को हटाया, क्योंकि आगे वाले शब्दों का जोड़ ${Math.round(p * 100)}% तक पहुँच चुका था।`);
   const left = r.probs.flatMap((v, i) => (v > 0 ? [i] : []));
+  if ([...r.byK, ...r.byP].some((i) => left.some((j) => r.heated[i] === r.heated[j]))) said.push('बराबर वालों में सूची में पहले आने वाला शब्द रहता है।');
   if (left.length === ALL) said.push('कोई शब्द नहीं हटा।');
   else if (left.length === 1) said.push(`अब सिर्फ़ ${list(left)} बचा है, इसलिए हर बार यही शब्द आएगा।`);
   else said.push(`बचे हुए ${left.length} शब्दों की probability इतनी बढ़ाई गई कि जोड़ फिर 100% हो जाए।`);
@@ -134,6 +135,12 @@ export function mount(root, ctx) {
   const slider = ctx.slider({ id: 'lsm-score', label: `“${WORDS[chosen][0]}” का score:`, min: -4, max: 8, step: 0.5, value: scores[chosen], fmt: score,
     oninput: (z) => { scores[chosen] = z; forget(); paint(); heard.say(line.textContent); heard2.say(''); } }); // the settings now give other numbers
   const name = slider.el.querySelector('span').firstChild;
+  const again = ctx.button('Scores शुरू जैसे कीजिए', () => {
+    WORDS.forEach(([, z], i) => { scores[i] = z; });
+    slider.set(scores[chosen]);
+    slider.input.focus(); // the button goes away
+    forget(); paint(); heard.say(line.textContent); heard2.say('');
+  }, { id: 'lsm-again' });
 
   const bar = () => h('div', { class: 'lab-bar' }, h('i'));
   const rows = WORDS.map(([word], i) => {
@@ -185,6 +192,7 @@ export function mount(root, ctx) {
     const probs = model.softmax(scores), said = tellScores(scores, chosen);
     title.textContent = said.title;
     line.textContent = said.line;
+    again.hidden = scores.every((z, i) => z === WORDS[i][1]);
     own.set(pct(probs[chosen]));
     total.set(pct(Math.round(probs.reduce((a, b) => a + b) * 1e9) / 1e9));
     rows.forEach((r, i) => {
@@ -195,7 +203,7 @@ export function mount(root, ctx) {
       r.b.style.setProperty('--p', probs[i]);
     });
     const e = Math.exp(scores[chosen]), all = scores.reduce((a, z) => a + Math.exp(z), 0), z = score(scores[chosen]);
-    sum.textContent = `e की घात ${z} = ${short(e)}\nसातों का ऐसा जोड़ = ${short(all)}\n${short(e)} ÷ ${short(all)} = ${Number(probs[chosen].toPrecision(3))}`;
+    sum.textContent = `e की घात ${z} = ${short(e)}\nसातों शब्दों की ऐसी घातों का जोड़ = ${short(all)}\n${short(e)} ÷ ${short(all)} = ${Number(probs[chosen].toPrecision(3))}`;
 
     const r = model.next(scores, settings());
     told.textContent = tellNext(r, settings());
@@ -216,12 +224,12 @@ export function mount(root, ctx) {
     ctx.caption('Language model को यह वाक्य पूरा करना है: “गर्मी बहुत है, एक गिलास …”। वह हर शब्द को एक कच्चा number देता है, जिसे score या logit कहते हैं। Score कुछ भी हो सकता है, minus में भी। Softmax नाम का नियम सारे scores को probabilities में बदलता है: हर एक 0% और 100% के बीच, और सबका जोड़ हमेशा 100%, यानी 1। (Scores यहाँ सीखने के लिए हमने चुने हैं।)'),
     h('table', { class: 'lab-odds' }, head('शब्द', 'Score', 'Probability', ''), h('tbody', null, rows.map((r) => r.el)),
       h('tfoot', null, h('tr', null, h('th', { scope: 'row', colspan: '3', text: 'जोड़' }), h('td', { text: '100%' })))),
-    ctx.caption('Table में किसी शब्द को छूकर चुनिए, फिर उसका score बदलिए।'),
-    ctx.controls(slider.el),
+    ctx.caption('Table में किसी शब्द को छूकर चुनिए, फिर उसका score बदलिए। हर probability एक दशमलव तक गोल की गई है, इसलिए हाथ से जोड़ने पर 99.9% या 100.1% भी आ सकता है।'),
+    ctx.controls(slider.el, again),
     line,
     ctx.readouts(own.el, total.el),
     sum,
-    ctx.caption('यही softmax का पूरा हिसाब है। e एक तय number है, लगभग 2.718। “e की घात 3” का मतलब है e × e × e। घात लेने से minus वाला score भी 0 से बड़ा number बन जाता है, और जोड़ से भाग देने पर सबका जोड़ 1 हो जाता है।'),
+    ctx.caption('यही softmax का पूरा हिसाब है। e एक तय number है, लगभग 2.718। “e की घात 3” का मतलब है e × e × e, और “e की घात −2” का मतलब है 1 ÷ (e × e)। आधी घात भी होती है, उसे calculator निकाल देता है। घात लेने से minus वाला score भी 0 से बड़ा number बन जाता है, और जोड़ से भाग देने पर सबका जोड़ 1 हो जाता है।'),
 
     h('h3', { class: 'lab-part', text: 'अगला शब्द चुनना: temperature, top-k और top-p' }), heard2.el,
     ctx.caption('Model हमेशा सबसे आगे वाला शब्द नहीं लेता। वह probability के हिसाब से एक शब्द निकालता है, जैसे डिब्बे से पर्ची: जिसकी probability ज़्यादा, उसकी पर्चियाँ ज़्यादा। इसे sampling कहते हैं। निकालने से पहले तीन settings इन probabilities को बदल सकती हैं।'),
@@ -237,7 +245,7 @@ export function mount(root, ctx) {
     drawn,
     ctx.tryThis([
       '“लस्सी” चुनकर उसका score 3 से 5 कीजिए। बाकी शब्दों के score तो वही रहे। उनकी probability का क्या हुआ, और जोड़ का?',
-      'सारे scores शुरू जैसे रखिए, temperature 3 कीजिए और “100 बार चुनिए” दो-तीन बार दबाइए। “पत्थर” कितनी बार आया? अब top-p 0.8 करके फिर चुनिए। “पत्थर” के साथ और कौन-सा शब्द चला गया?',
+      'सारे scores फिर शुरू जैसे कीजिए, temperature 3 कीजिए और “100 बार चुनिए” दो-तीन बार दबाइए। “पत्थर” कितनी बार आया? अब top-p 0.8 करके फिर चुनिए। “पत्थर” के साथ और कौन-सा शब्द चला गया?',
       'पहले अंदाज़ा लगाकर लिखिए: temperature 0.1 पर, बिना कुछ हटाए, 100 में से कितनी बार “पानी” आएगा? और अगर “लस्सी” का score भी 4 हो, तब? अब दोनों बार चलाकर मिलाइए।',
     ]));
   paint();

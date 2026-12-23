@@ -378,10 +378,12 @@ const softmax = {
     await page.focus('#lsm-score');
     await page.keyboard.press('End');
     t.ok((await title()).startsWith('सबसे आगे “पत्थर”: 9'), `the heading follows: ${await title()}`);
+    t.ok(await page.locator('#lsm-again').isVisible(), 'a way back to the first scores');
     t.ok((await rows(0)).every((r, i) => r[3] !== before[i][3]), 'every probability has changed');
     t.eq((await readouts(page))[1], '100%', 'the total has not');
     await page.waitForFunction(() => document.querySelector('.lab .sr[role="status"]').textContent.includes('“पत्थर” का score 8.0'));
-    await slide(page, '#lsm-score', -2);
+    await page.click('#lsm-again');
+    t.eq([await rows(0), await page.locator('#lsm-again').isVisible(), await page.evaluate(() => document.activeElement.id)], [before, false, 'lsm-score'], 'back at the first scores, the focus on the slider');
 
     // A hundred draws; they are gone when a setting changes.
     await page.click('#lsm-draw');
@@ -389,6 +391,9 @@ const softmax = {
     t.eq(drawn.reduce((a, b) => a + b), 100, 'a hundred draws');
     t.ok(drawn[0] > 35 && drawn[0] < 75, `the favourite near its 55%: ${drawn}`);
     t.ok((await status(page)).includes(`“पानी” की गिनती ${drawn[0]} रही`), 'the sentence has the same count');
+    const bars = (name) => page.locator('.lab-odds').nth(1).locator('.lab-bar').evaluateAll((els, v) => els.map((el) => (el.style.getPropertyValue(v) * 100).toFixed(1)), name);
+    t.eq(await bars('--n'), drawn.map((n) => n.toFixed(1)), 'the dots stand at the counts');
+    t.eq(await bars('--p'), (await rows(1)).map((r) => r[2].replace('%', '')), 'the bars are as long as the probabilities');
     await slide(page, '#lsm-k', 2);
     t.eq((await rows(1)).map((r) => r[3]), Array(7).fill('–'), 'the old counts do not stay beside new probabilities');
     t.eq((await rows(1)).filter((r) => r[2] === 'बाहर').length, 5, 'top-k 2 leaves two');
@@ -559,9 +564,19 @@ const kmeans = {
     t.eq([await title(), await button('#lkm-run')], ['K-means रुक गया, पर अच्छे बँटवारे पर नहीं', 'शुरू से दोबारा'], 'the bad start');
     const text = () => lab(page).innerText();
     t.ok((await text()).includes('k = 4 पर यहाँ का number ख़राब शुरुआत से आया है'), 'the graph warns');
+    const graph = () => page.locator('.lab canvas').nth(1).getAttribute('aria-label');
+    const poor = Number((await readouts(page))[0].replace(',', ''));
+    t.ok((await graph()).includes(`k 4: ${poor.toLocaleString('en-IN')}`), await graph());
     await page.click('#lkm-start-good');
     for (const k of [4, 2, 3, 5, 6]) { await slide(page, '#lkm-k', k); await page.click('#lkm-run'); }
     t.ok((await text()).includes('k = 4 के बाद वह बहुत कम घटता है'), 'all five: the elbow');
+    const best = await graph();
+    t.ok(!best.includes(`k 4: ${poor.toLocaleString('en-IN')}`), 'the better run takes its place');
+    await slide(page, '#lkm-k', 4);
+    await page.click('#lkm-start-bad');
+    await page.click('#lkm-run');
+    t.eq(await graph(), best, 'a worse run afterwards does not');
+    await page.click('#lkm-start-good');
 
     // Own start: by mouse, by arrow keys, and back to it after a run.
     t.eq(await touch(page), { canvas: 'auto', handles: true }, 'fingers');

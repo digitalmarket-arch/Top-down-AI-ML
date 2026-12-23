@@ -183,7 +183,7 @@ export function mount(root, ctx) {
 
   const title = h('h3');
   const text = ctx.caption('');
-  const heard = ctx.announcer();
+  const heard = ctx.live();
   const equation = h('b');
   const loss = ctx.readout('Loss');
   const count = ctx.readout('कदम');

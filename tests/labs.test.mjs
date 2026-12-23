@@ -536,6 +536,10 @@ const CHECKS = {
       const top = scores.indexOf(Math.max(...scores)), before = pct(r.learned[top]), after = pct(r.heated[top]);
       assert.equal(/बढ़कर/.test(text), T < 1 && before !== after, msg);
       assert.equal(/घटकर/.test(text), T > 1 && before !== after, msg);
+      assert.equal(/फ़ासला बढ़ाया/.test(text), T < 1 && before !== after, msg);
+      assert.equal(/फ़ासला घटाया/.test(text), T > 1 && before !== after, msg);
+      const gone = [...r.byK, ...r.byP], tie = gone.some((i) => r.probs.some((v, j) => v > 0 && r.heated[i] === r.heated[j]));
+      assert.equal(/बराबर वालों में/.test(text), tie, msg);
       assert.equal(/Top-k ने/.test(text), r.byK.length > 0, msg);
       assert.equal(/Top-p ने/.test(text), r.byP.length > 0, msg);
       assert.equal(/कोई शब्द नहीं हटा/.test(text), left === 7, msg);
@@ -593,6 +597,8 @@ const CHECKS = {
       if (is === 'near') assert.match(line, /90° से कम.*0 से बड़ा/, msg);
       if (is === 'far') assert.match(line, /90° से ज़्यादा.*0 से छोटा/, msg);
       if (is === 'near' && m.cosine(a, b) < 0.9) assert.doesNotMatch(line, /काफ़ी पास/, msg);
+      if (is === 'near' || is === 'far') assert.equal(/लगभग समकोण/.test(line), Math.abs(m.cosine(a, b)) < 0.2, msg);
+      if (is === 'zero') assert.equal(/^दोनों/.test(title), !m.norm(a) && !m.norm(b), msg);
     }
     assert.equal(seen.size, 6, [...seen].join());
 
@@ -605,7 +611,7 @@ const CHECKS = {
     assert.match(tellScale([1, 0], [0, 1], 'b', 2), /Dot product 0 ही रहा/);
     assert.match(tellScale(a, [0, 0], 'b', 2), /लंबाई 0 है/);
     assert.doesNotMatch(tellScale(a, [0, 0], 'a', 2), /Cosine/, 'nothing about a cosine that is not there');
-    assert.match(tellScale(a, b, 'a', 0.5), /आधा/);
+    assert.match(tellScale(a, b, 'a', 0.5), /12 से 6 हुआ, यानी वह भी आधा/);
     // “एक ही दिशा में”: from there the dot product grows only when an arrow gets longer, and the line says that.
     for (const a of grid) for (const b of grid) {
       if (tell(a, b).kind !== 'same') continue;

@@ -74,7 +74,7 @@ export function tell(s, best) {
   if (s.phase === 'assigned') {
     return first
       ? { title: 'हर ग्राहक को एक group मिला', line: `पतली रेखा ग्राहक को उसके केंद्र से जोड़ती है। दूसरा कदम: हर केंद्र को अपने ग्राहकों के बीच में लाइए।${alone}` }
-      : { title: `${s.changed} ${s.changed > 1 ? 'ग्राहकों' : 'ग्राहक'} ने group बदला`, line: `केंद्र हिले थे, इसलिए अब ${s.changed > 1 ? 'इन' : 'इस'} के लिए कोई दूसरा केंद्र ज़्यादा पास है। अब केंद्रों को फिर बीच में लाइए।${alone}` };
+      : { title: `${s.changed} ${s.changed > 1 ? 'ग्राहकों' : 'ग्राहक'} ने group बदला`, line: `केंद्र हिले थे, इसलिए अब ${s.changed > 1 ? 'इनके' : 'इसके'} लिए कोई दूसरा केंद्र ज़्यादा पास है। अब केंद्रों को फिर बीच में लाइए।${alone}` };
   }
   if (s.phase === 'updated') {
     return { title: 'केंद्र अपने-अपने group के बीच में हैं', line: `${now === was ? `Inertia ${now} ही रहा, क्योंकि केंद्र लगभग वहीं थे।` : `Inertia ${was} से घटकर ${now} हुआ।`} अब फिर देखिए: क्या किसी ग्राहक के लिए कोई दूसरा केंद्र ज़्यादा पास है?${alone}` };
@@ -333,7 +333,7 @@ export function mount(root, ctx) {
   }
 
   root.append(title, heard.el,
-    ctx.caption('एक छोटी दुकान के 50 ग्राहक (आँकड़े सीखने के लिए बनाए हुए)। हर निशान एक ग्राहक है: वह महीने में कितनी बार आता है, और उसका औसत bill कितना है। किसी ने नहीं बताया कि कौन किस तरह का ग्राहक है। K-means सिर्फ़ यह देखता है कि कौन किसके पास है, और ग्राहकों को k groups में बाँटता है। हर group के बीच का point उसका केंद्र है, जिसे centroid कहते हैं।'),
+    ctx.caption('एक छोटी दुकान के 50 ग्राहक (आँकड़े सीखने के लिए बनाए हुए)। हर निशान एक ग्राहक है: वह महीने में कितनी बार आता है, और उसका औसत bill कितना है। किसी ने नहीं बताया कि कौन किस तरह का ग्राहक है। K-means सिर्फ़ यह देखता है कि कौन किसके पास है, और ग्राहकों को k groups में बाँटता है। ऐसे group को cluster कहते हैं और इस काम को clustering। हर group के बीच का point उसका केंद्र है, जिसे centroid कहते हैं।'),
     ctx.controls(k.el, start.el),
     h('div', { class: 'lab-two' },
       h('div', { class: 'lab-chart lab-plane' }, map.el),
@@ -342,10 +342,11 @@ export function mount(root, ctx) {
         line,
         ctx.readouts(inertia.el, rounds.el, sizes.el),
         ctx.caption('Inertia यानी हर ग्राहक से उसके केंद्र की दूरी का वर्ग, सबका जोड़। छोटा हो, तो ग्राहक अपने केंद्र के पास हैं।'),
-        ctx.caption('शुरुआत खुद भी चुन सकते हैं: किसी केंद्र को पकड़कर खिसकाइए, या उसे Tab से चुनकर arrow keys दबाइए।'))),
+        ctx.caption('शुरुआत खुद भी चुन सकते हैं: किसी केंद्र को पकड़कर खिसकाइए, या उसे Tab से चुनकर arrow keys दबाइए। बिंदुओं वाली रेखा दिखाती है कि केंद्र कहाँ से चलकर यहाँ आया।'))),
     h('h3', { class: 'lab-part', text: 'किस k पर inertia कितना रहा' }),
     chart.el,
     about,
+    ctx.caption('भरा हुआ गोला उस k का सबसे छोटा inertia है जो आपने अब तक पाया। खाली गोला उसी k पर किसी दूसरी शुरुआत का बड़ा inertia है।'),
     ctx.caption('k चुनते समय सिर्फ़ यह graph काफ़ी नहीं है। यह भी पूछिए: क्या दुकान हर group के लिए सच में कुछ अलग कर सकती है?'),
     h('h3', { class: 'lab-part', text: 'Group का नाम आप देते हैं' }),
     h('div', { class: 'lab-wide' }, h('table', { class: 'lab-groups' }, h('thead', null, h('tr', null, ['Group', 'ग्राहक', 'केंद्र: visit', 'केंद्र: bill'].map((t) => h('th', { scope: 'col', text: t })))), rows)),

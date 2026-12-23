@@ -33,10 +33,12 @@ export function cosText(c) {
 }
 const angleText = (a, b) => { const deg = model.angleDeg(a, b); return deg === null ? '–' : `${Number(deg.toFixed(1))}°`; };
 
+const SLIGHT = 0.2; // a cosine nearer to 0 than this: hardly any relation
+
 /** How the two arrows stand to each other, in words. a is the customer, b the dish. */
 export function tell(a, b) {
   const d = model.dot(a, b), cross = a[0] * b[1] - a[1] * b[0], cos = model.cosine(a, b);
-  if (!model.norm(a) || !model.norm(b)) return { kind: 'zero', title: 'एक तीर की लंबाई 0 है', line: 'बिना लंबाई के तीर की कोई दिशा नहीं होती, इसलिए कोण बनता ही नहीं, और cosine के लिए 0 से भाग देना पड़ता। यह lab ऐसे में cosine को 0 मानता है।' };
+  if (!model.norm(a) || !model.norm(b)) return { kind: 'zero', title: model.norm(a) || model.norm(b) ? 'एक तीर की लंबाई 0 है' : 'दोनों तीरों की लंबाई 0 है', line: 'बिना लंबाई के तीर की कोई दिशा नहीं होती, इसलिए कोण बनता ही नहीं, और cosine के लिए 0 से भाग देना पड़ता। यह lab ऐसे में cosine को 0 मानता है।' };
   if (d === 0) {
     const [x, y] = [a[0] * b[0] || 0, a[1] * b[1] || 0];
     return { kind: 'right', title: 'दोनों तीर समकोण पर हैं: dot product 0', line: `${x ? `मीठे का गुणा ${minus(x)} है और तीखे का ${minus(y)}, इसलिए जोड़ 0 बनता है।` : 'मीठा और तीखा, दोनों का गुणा 0 है, इसलिए जोड़ भी 0 है।'} यानी इन दो numbers के हिसाब से dish न ग्राहक की पसंद की तरफ़ है, न उससे उल्टी।` };
@@ -48,8 +50,8 @@ export function tell(a, b) {
   }
   const deg = angleText(a, b);
   return d > 0
-    ? { kind: 'near', title: `तीरों के बीच ${deg} का कोण है`, line: `कोण 90° से कम है, इसलिए dot product 0 से बड़ा है। Dish का स्वाद ग्राहक की पसंद की तरफ़ है${cos >= 0.9 ? ', और उसके काफ़ी पास' : ', पर ठीक उसी दिशा में नहीं'}।` }
-    : { kind: 'far', title: `तीरों के बीच ${deg} का कोण है`, line: 'कोण 90° से ज़्यादा है, इसलिए dot product 0 से छोटा है। Dish का स्वाद ग्राहक की पसंद से उल्टी तरफ़ जाता है।' };
+    ? { kind: 'near', title: `तीरों के बीच ${deg} का कोण है`, line: `कोण 90° से कम है, इसलिए dot product 0 से बड़ा है। Dish का स्वाद ग्राहक की पसंद की तरफ़ है${cos >= 0.9 ? ', और उसके काफ़ी पास' : cos < SLIGHT ? ', पर बहुत थोड़ा: तीर लगभग समकोण पर हैं' : ', पर ठीक उसी दिशा में नहीं'}।` }
+    : { kind: 'far', title: `तीरों के बीच ${deg} का कोण है`, line: `कोण 90° से ज़्यादा है, इसलिए dot product 0 से छोटा है। Dish का स्वाद ग्राहक की पसंद से उल्टी तरफ़ जाता है${cos > -SLIGHT ? ', पर बहुत थोड़ा: तीर लगभग समकोण पर हैं' : ''}।` };
 }
 
 /** What came of making arrow `which` ('a' or 'b') `times` as long; a and b are the arrows before that. */

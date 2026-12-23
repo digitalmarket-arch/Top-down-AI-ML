@@ -95,7 +95,7 @@ export function mount(root, ctx) {
   const title = h('h3');
   const text = ctx.caption('');
   const aside = ctx.caption('');
-  const heard = ctx.announcer();
+  const heard = ctx.live();
   const sum = h('div', { class: 'lab-out' });
   const [precision, recall, accuracy] = ['Precision', 'Recall', 'Accuracy'].map((name) => ({ ...ctx.readout(name), why: h('span') }));
 
