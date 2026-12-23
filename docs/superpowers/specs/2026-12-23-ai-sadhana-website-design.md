@@ -326,6 +326,7 @@ the smoke test uses them.
 
 ```
 parseNumber(text)          → number | null    Devanagari digits, commas, spaces, a leading minus, one decimal point, a trailing %
+                                              or unit word (`80 तस्वीरें` is 80); null for no number or more than one (`80 से 20`)
 gradeNumeric(item, text)   → boolean          |parseNumber(text) - item.answer| <= item.tolerance
 normOutput(text)           → string           \r\n to \n; trailing spaces off every line; blank lines off both ends
 gradePredict(item, text)   → boolean          normOutput(text) === normOutput(item.answer)
@@ -621,9 +622,10 @@ committed with `git apply`, in this order:
    all 388 assertions and the five tests of `tests/store.test.mjs` pass.
 
 V1 to V36 were found by reading the code and by driving it in a browser with placeholder files for the missing
-views. For 22 of them the audit tried an exact replacement on a copy of the code; they are listed in
-`2026-12-23-audit-candidate-fixes.md` next to this document. Those were tried by hand in a browser, not by an
-automated test.
+views. The audit also tried 22 exact replacements on a copy of the code; they are listed in
+`2026-12-23-audit-candidate-fixes.md` next to this document. Sixteen of them serve V-rows and were tried by hand
+in a browser, not by an automated test. The other six touch `course.js` and `core.js`; the patch files above
+supersede them, and that list marks them.
 
 What the audit found sound and no task needs to touch: every import resolves to an export; no undefined name; no
 sideways scroll on any existing route from 340 to 1600 px (V11 is the one case at 320 px); text contrast of at
