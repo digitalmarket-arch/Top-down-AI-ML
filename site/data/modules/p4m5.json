@@ -1,0 +1,688 @@
+{
+ "id": "p4m5",
+ "phase": "p4",
+ "title": "Attention हाथ से",
+ "tagline": "तीन शब्द, तीन vectors, एक softmax: GPT का केंद्र हाथ से।",
+ "hours": 14,
+ "kind": "foundation",
+ "prereq": [
+  "p4m4"
+ ],
+ "outcomes": [
+  "3 tokens और 2 numbers वाले Q, K, V पर attention का पूरा हिसाब काग़ज़ पर कर सकेंगे: scores, √d से भाग, softmax, outputs, और causal mask के साथ दोबारा।",
+  "NumPy में `attention(Q, K, V, causal)` function और PyTorch में Karpathy वाली `Head` class बिना देखे लिख सकेंगे, और code से साबित कर सकेंगे कि दोनों एक ही हिसाब हैं।",
+  "बता सकेंगे कि query, key और value में से कौन-सा बदलने पर weights बदलते हैं और कौन-सा बदलने पर सिर्फ़ output।",
+  "नापकर दिखा सकेंगे कि √d से भाग क्यों ज़रूरी है, और code से साबित कर सकेंगे कि position की जानकारी के बिना attention की एक layer शब्दों का क्रम नहीं जानता।"
+ ],
+ "why": "p4m2 का MLP अगला अक्षर पिछले तीन अक्षरों से बताता था, और उन तीनों को हमेशा एक ही तय ढाँचे में जोड़ता था, चाहे उनमें काम की बात हो या नहीं। GPT का असली औज़ार attention है: हर token खुद तय करता है कि पिछले tokens में से किसे कितना सुने। यह module उसी एक हिसाब को पहले तीन शब्दों पर चलाता है, फिर काग़ज़ पर, फिर NumPy और PyTorch में; p4m6 का पूरा transformer इसी head को कई बार जोड़कर बनेगा, इसलिए इसकी हर line अभी पक्की होनी चाहिए।",
+ "project": {
+  "name": "तीन शब्दों की बातचीत: attention हाथ से, NumPy में, PyTorch में",
+  "brief": "पहले एक तैयार cell में `client ने भेजा` के तीन शब्द एक-दूसरे को सुनते हैं, और आप numbers बदलकर देखते हैं कि कौन किसे सुनता है। फिर Karpathy के video के साथ वही बात औसत से attention तक, `मैंने चाय पी` पर पूरा हिसाब काग़ज़ पर, और आख़िर में NumPy का `attention` function और PyTorch की `Head` class, causal mask के साथ।",
+  "deliverable": "काग़ज़ पर M4 का पूरा हल (बिना mask और mask के साथ), और एक Kaggle notebook जिसमें NumPy का `attention` उसी हल को छापता है और PyTorch की `Head` का output उससे मिलकर `True` छापता है।",
+  "dataset": "कोई dataset नहीं: हाथ से चुने numbers (आपके वाक्य) और random numbers। असली text p4m7 में आएगा।",
+  "compute": "Kaggle notebook, Accelerator None (CPU)। हर cell कुछ सेकंड में चलती है।",
+  "stretch": "5 शब्दों का अपना Hinglish वाक्य चुनिए (जैसे `designer ने नया logo भेजा`) और causal mask वाले एक head के Q और K हाथ से ऐसे भरिए कि हर शब्द सबसे ज़्यादा ठीक अपने से पिछले शब्द को सुने (पहला शब्द तो सिर्फ़ खुद को सुन सकता है); अपने `attention` से weights की table छापकर दिखाइए। सोचिए कि key में शब्द का मतलब रखें या कुछ और; **Positional information** वाला concept काम आएगा। फिर Brendan Bycroft के [LLM Visualization](res:bbycroft-llm-viz) में (computer पर खोलिए) एक छोटे GPT के अंदर attention वाला हिस्सा ढूँढिए और अपनी `Head` की हर line उससे मिलाइए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "तीन शब्द, एक cell: पहली attention",
+     "minutes": 30,
+     "detail": "इस module में न नया dataset है, न GPU। आज का project तीन शब्दों का है, पर आपका पूरा GPT इसी हिसाब पर खड़ा होगा: Karpathy के video वाले आख़िरी GPT में यही हिसाब 6 layers में, हर layer में 6 heads में, एक साथ चलता है, और p4m6 में आप वही ढाँचा बनाएँगे।\n\nKaggle में **Create → New Notebook** से नई notebook बनाइए और ऊपर बाईं तरफ़ उसका नाम `p4m5-attention` रखिए। दाईं तरफ़ **Session options** में **Accelerator** `None` रहने दीजिए। Internet की भी ज़रूरत नहीं: NumPy, pandas और PyTorch Kaggle में पहले से हैं।\n\nनीचे की cell आज **copy कर सकते हैं**। यह इस course का एक अपवाद है: इसकी हर line आप इसी module में समझेंगे, s17 में ख़ाली जगहें भरकर लिखेंगे और s19 में खाली notebook पर बिना देखे।\n\n```python\nimport numpy as np\nimport pandas as pd\n\nwords = ['client', 'ने', 'भेजा']\n#             व्यक्ति  काम\nQ = np.array([[0.0, 2.0],    # client\n              [1.0, 0.0],    # ने\n              [2.0, 0.0]])   # भेजा\nK = np.array([[2.0, 0.0],\n              [0.0, 1.0],\n              [0.0, 2.0]])\nV = np.array([[3.0, 0.0],\n              [0.0, 1.0],\n              [0.0, 3.0]])\ncausal = False\n\nscores = Q @ K.T / np.sqrt(2)\nif causal:\n    scores[np.triu(np.ones((3, 3)), k=1) == 1] = -np.inf\nweights = np.exp(scores - scores.max(axis=1, keepdims=True))\nweights = weights / weights.sum(axis=1, keepdims=True)\nout = weights @ V\n\nprint(pd.DataFrame(scores, index=words, columns=words).round(2), '\\n')\nprint(pd.DataFrame(weights, index=words, columns=words).round(2), '\\n')\nprint(pd.DataFrame(out, index=words, columns=['व्यक्ति', 'काम']).round(2))\n```\n\nतीन शब्द हैं: `client ने भेजा`। हर शब्द के पास दो-दो numbers के तीन छोटे vectors हैं, जो `Q`, `K` और `V` की एक-एक row में रखे हैं:\n\n- **query** (`Q`): यह शब्द क्या ढूँढ रहा है।\n- **key** (`K`): यह शब्द किस नाम से मिलता है।\n- **value** (`V`): मिलने पर यह क्या देता है।\n\nये numbers हमने हाथ से भरे हैं, ताकि कहानी पढ़ी जा सके: पहला number 'व्यक्ति होना' है, दूसरा 'काम होना'। जैसे `client` की key `[2, 0]` कहती है 'मैं व्यक्ति हूँ'। असली model में इन numbers का कोई नाम नहीं होता; वह इन्हें training से खुद ढूँढता है।\n\n**चलाने से पहले** डायरी में लिखिए: `भेजा` (किसने भेजा?) तीनों शब्दों में से किसे सबसे ज़्यादा सुनेगा?\n\nअब चलाइए। तीन tables छपेंगी। हर table में row वह शब्द है जो **सुन रहा है**, column वह जिसे **सुना जा रहा है**।\n\n1. **scores:** मेल का कच्चा अंक। जितना बड़ा, उतना मेल।\n2. **weights:** वही table, पर अब हर row 0 से 1 के हिस्सों में बँटी है और हर row का जोड़ 1 है। यह p3m1 वाला [[Softmax]] है।\n3. **output:** हर शब्द का नया vector, यानी values का मिश्रण, इन्हीं हिस्सों के हिसाब से।\n\nतीन चीज़ें अभी छोड़ दीजिए: `np.sqrt(2)` से भाग क्यों दिया, यह s11 में खुलेगा; `scores.max(...)` वाला घटाना क्यों है, यह s17 में; और `if causal:` वाला हिस्सा अभी चलता ही नहीं, क्योंकि `causal = False` है। उसे आप s2 में चालू करेंगे।\n\n`भेजा` वाली row पढ़िए। Weights में उसका सबसे बड़ा हिस्सा किसे गया? और output में उसका कौन-सा number बड़ा है, 'व्यक्ति' वाला या 'काम' वाला? यानी `भेजा` ने सुनने के बाद अपने बारे में क्या नई बात जोड़ ली?\n\nहो गया जब: तीनों tables छपी हों, और डायरी में आपका अंदाज़ा, `भेजा` की weights वाली row के तीनों numbers, और output वाला एक वाक्य लिखा हो।",
+     "tip": "Error की आख़िरी line पढ़िए। `NameError: name 'np' is not defined`: पहली line (`import numpy as np`) नहीं चली; cell ऊपर से पूरी चलाइए। `ValueError` में shapes का ज़िक्र हो: किसी row में दो की जगह तीन या एक number टाइप हो गया है; हर row में ठीक दो numbers चाहिए। Devanagari शब्द table में थोड़े खिसके दिखें तो वह सिर्फ़ छपाई है, numbers सही हैं।"
+    },
+    {
+     "id": "s2",
+     "type": "predict",
+     "title": "एक number बदलिए: अब कौन किसे सुनेगा?",
+     "minutes": 35,
+     "detail": "`p4m5-attention` खोलिए। नया session हो तो s1 वाली cell फिर चलाइए; session बंद होते ही चलाई हुई चीज़ें मिट जाती हैं।\n\nआज चार प्रयोग हैं, सब उसी cell में। हर प्रयोग में तीन क़दम: पहले अंदाज़ा लिखिए, फिर **एक** number बदलिए, फिर cell चलाइए। डायरी में एक table बनाइए: 'प्रयोग', 'मेरा अंदाज़ा', 'असल में', 'क्यों (एक वाक्य)'।\n\n**हर प्रयोग के बाद बदला हुआ number वापस पहले जैसा कीजिए और cell एक बार फिर चलाइए।** वरना अगला प्रयोग दो बदलावों पर चलेगा और आप ग़लत नतीजा निकालेंगे।\n\n1. **`ने` की key।** `K` की दूसरी row `[0.0, 1.0]` को `[2.0, 0.0]` कीजिए। अब `ने` भी कहता है 'मैं व्यक्ति हूँ'। अंदाज़ा: `भेजा` के weights अब किस-किस में बँटेंगे?\n2. **`भेजा` की query।** `Q` की तीसरी row `[2.0, 0.0]` को `[0.0, 2.0]` कीजिए। अब `भेजा` व्यक्ति नहीं, काम ढूँढ रहा है। अंदाज़ा: अब वह सबसे ज़्यादा किसे सुनेगा?\n3. **`client` की value।** `V` की पहली row `[3.0, 0.0]` को `[0.0, 0.0]` कीजिए। अंदाज़ा: weights की table बदलेगी, या सिर्फ़ output?\n4. **सिर्फ़ पीछे देखने का नियम।** `causal = False` को `causal = True` कीजिए। अंदाज़ा: तीनों में से किस शब्द की weights वाली row बिल्कुल नहीं बदलेगी?\n\nचौथे प्रयोग में scores की table में `-inf` दिखेगा: minus अनंत (infinity), यानी 'इसे बिल्कुल मत सुनो'। $e^{-\\infty}$ को 0 माना जाता है, इसलिए softmax के बाद वहाँ weight 0 आता है। `causal` वाली दो lines यही करती हैं: जो शब्द बाद में आता है, उसका score `-inf` कर देती हैं।\n\n'क्यों' वाला column अपनी समझ से भरिए; अगले step में Concepts से उसे मिलाएँगे।\n\nहो गया जब: चारों प्रयोगों की row भरी हो, और cell फिर से शुरू वाले numbers और `causal = False` पर चली हो (`भेजा` की row में `client` का हिस्सा फिर सबसे बड़ा दिखे)।",
+     "tip": "बदलाव के बाद कुछ न बदले तो देखिए कि आपने cell दोबारा चलाई या नहीं: Kaggle cell का पुराना output तब तक दिखाता रहता है जब तक आप उसे फिर न चलाएँ।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "Lab में वही बातचीत, और query-key-value के मतलब",
+     "minutes": 25,
+     "detail": "Page के नीचे जुड़ी lab **Attention हाथ से** खोलिए (या **Labs** page से)। उसमें 3 से 5 tokens हैं, और हर token के query, key और value के numbers।\n\n1. **क्रम देखिए (5 मिनट).** एक token चुनिए और ढूँढिए कि lab scores, weights और output कहाँ दिखाती है, और किस क्रम में। फिर एक score हाथ से जाँचिए: उस token की query और किसी दूसरे token की key का [[Dot product]] निकालिए और lab के score से मिलाइए। बराबर है, या √d से भाग देने पर मिलता है ($d$ = query में numbers की गिनती)? अपनी cell से मिलाइए: उसमें पहले dot product था, फिर √2 से भाग, फिर softmax, फिर output। Weights की table में row और column किसके हैं, यह भी पढ़िए।\n2. **किसी और को सुनवाइए (10 मिनट).** Lab में numbers बदले जा सकें तो चुने हुए token की query या किसी दूसरे token की key बदलकर कोशिश कीजिए कि वह उस token को सबसे ज़्यादा सुने जिसे अभी सबसे कम सुन रहा है। कौन-सा number बदला, कितना? Numbers न बदले जा सकें तो हर token की query और keys देखकर पहले अंदाज़ा लिखिए कि वह किसे सबसे ज़्यादा सुनेगा, फिर weights से मिलाइए।\n3. **Causal mask चालू-बंद कीजिए.** कौन-सी rows बदलती हैं, कौन-सी नहीं? s2 के चौथे प्रयोग से मिलाइए।\n\nफिर Concepts में **Query, Key, Value** और **Attention score** पढ़िए (10 मिनट) और s2 के चारों 'क्यों' उनसे मिलाइए। जो ग़लत निकला, उसे दूसरे रंग में सुधारिए।\n\nहो गया जब: डायरी में हाथ से जाँचा हुआ एक score हो (lab √d से भाग देती है या नहीं), lab की एक बात लिखी हो (कौन-सा number बदला और token अब किसे सुनने लगा; या आपका अंदाज़ा और weights का असल नतीजा), और s2 के चारों 'क्यों' जाँच लिए गए हों।",
+     "lab": "lab-attention",
+     "tip": "Lab अभी नई बनी है; उसकी screen यहाँ के वर्णन से थोड़ी अलग हो सकती है। Controls के नाम पर मत अटकिए; ढूँढिए कि query, key और causal mask कहाँ बदलते हैं।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "watch",
+     "title": "Karpathy: पीछे का औसत, loop से matrix तक",
+     "minutes": 30,
+     "detail": "p4m1 से p4m3 तक आप Karpathy के makemore videos के साथ चले। अब उनका अगला video, 'Let's build GPT'। p4m6 में आप इसे शुरू से पूरा चलाएँगे; आज सिर्फ़ बीच के चार chapters, जिनमें attention की नींव है।\n\nVideo के नीचे description में chapters (हिस्सों के नाम) की सूची है। **'version 1: averaging past context with for loops'** वाला chapter चुनिए और **'version 3: adding softmax'** के आख़िर तक देखिए। **'minor code cleanup'** शुरू होते ही रुकिए। यह लगभग 16 मिनट का हिस्सा है। Chapters न दिखें तो video को लगभग 42वें मिनट पर ले जाइए, जहाँ वे एक छोटा 'toy example' बनाना शुरू करते हैं।\n\nदेखने से पहले तीन अक्षर, जो बार-बार आएँगे:\n\n- `B` (batch): कितने अलग टुकड़े एक साथ चल रहे हैं।\n- `T` (time): एक टुकड़े में कितने tokens हैं।\n- `C` (channels): हर token के कितने numbers हैं।\n\nVideo में `B, T, C = 4, 8, 2` है, और tokens की जगह random numbers हैं। सवाल सिर्फ़ इतना है: एक token तक उससे पहले वाले tokens की जानकारी कैसे पहुँचे?\n\nVideo अंग्रेज़ी में है: captions चालू रखिए; 0.75x पर देखना हो तो देखिए, पर तब इस step को दो बैठकों में बाँट लीजिए। आज code type नहीं करना है; अगले step में करेंगे। देखते समय इन तीन सवालों के जवाब लिखिए:\n\n1. Karpathy हर token के लिए सिर्फ़ **पीछे** वाले tokens का औसत क्यों लेते हैं, आगे वालों का क्यों नहीं?\n2. Loop वाला तरीका और matrix गुणा वाला तरीका एक ही जवाब क्यों देते हैं? (`tril` यानी नीचे वाला तिकोना: diagonal और उसके नीचे 1, ऊपर 0।)\n3. Version 3 में weights पहले 0 से बनते हैं और ऊपर वाले तिकोने में `-inf` से। जवाब version 2 जैसा ही आता है, फिर यह रास्ता क्यों? वे कहते हैं कि आगे ये 0 बदल जाएँगे: किससे?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "res": "kz2h-gpt",
+     "part": "Chapters 'version 1: averaging past context with for loops' से 'version 3: adding softmax' के आख़िर तक ('minor code cleanup' से पहले रुकिए)"
+    },
+    {
+     "id": "s5",
+     "type": "do",
+     "title": "तीनों versions खुद type कीजिए, फिर काग़ज़ पर",
+     "minutes": 40,
+     "detail": "`p4m5-attention` खोलिए। नया session हो तो s1 वाली cell चलाइए। आज की cells उसके नीचे जोड़िए।\n\n**1. Video के तीन versions खुद type कीजिए (25 मिनट).** Video में जो code बना, वही नीचे है, नाम और क्रम video वाले; `print` वाली lines हमने जोड़ी हैं ताकि आप हर क़दम का नतीजा देख सकें। हर cell type करके चलाइए:\n\n```python\nimport torch\nimport torch.nn as nn\nfrom torch.nn import functional as F\n\ntorch.manual_seed(1337)\nB, T, C = 4, 8, 2\nx = torch.randn(B, T, C)\n\n# version 1: loop से पीछे का औसत\nxbow = torch.zeros((B, T, C))\nfor b in range(B):\n    for t in range(T):\n        xprev = x[b, :t+1]\n        xbow[b, t] = torch.mean(xprev, 0)\nprint(x[0])\nprint(xbow[0])\n```\n\n```python\n# version 2: एक matrix गुणा\nwei = torch.tril(torch.ones(T, T))\nwei = wei / wei.sum(1, keepdim=True)\nxbow2 = wei @ x\nprint(wei)\nprint(torch.allclose(xbow, xbow2))\n```\n\n```python\n# version 3: 0 और -inf, फिर softmax\ntril = torch.tril(torch.ones(T, T))\nwei = torch.zeros((T, T))\nwei = wei.masked_fill(tril == 0, float('-inf'))\nprint(wei)\n```\n\n- `x[b, :t+1]`: टुकड़े `b` के token 0 से `t` तक, यानी 'अब तक के सारे'। `torch.mean(xprev, 0)` उनका औसत लेता है।\n- `wei.sum(1, keepdim=True)` हर row का जोड़ है; उससे भाग देने पर हर row का जोड़ 1 हो जाता है। तीसरी row (`wei[2]`, क्योंकि गिनती 0 से है) में तीन जगह 1 थे, इसलिए हर एक 1/3 बना।\n- `wei @ x` में `wei` की shape `(8, 8)` है और `x` की `(4, 8, 2)`। PyTorch यही `(8, 8)` table चारों टुकड़ों पर अलग-अलग लगाता है (p1m4 वाला broadcasting), और जवाब `(4, 8, 2)` आता है।\n- `masked_fill(tril == 0, float('-inf'))`: जहाँ `tril` में 0 है (diagonal के ऊपर), वहाँ `-inf` भर दो।\n\nअब नई cell में softmax वाली line चलाने से पहले डायरी में अंदाज़ा लिखिए: `F.softmax(wei, dim=-1)` के बाद तीसरी row (`wei[2]`) क्या होगी?\n\n```python\nwei = F.softmax(wei, dim=-1)\nxbow3 = wei @ x\nprint(wei)\nprint(torch.allclose(xbow, xbow3))\n```\n\n`dim=-1` यानी आख़िरी dimension पर, यहाँ हर row के अंदर। `torch.allclose(a, b)` पूछता है कि दोनों tensors के सारे numbers लगभग बराबर हैं या नहीं। आपको `False` भी दिख सकता है। तब यह चलाइए:\n\n```python\nprint((xbow - xbow2).abs().max(), (xbow - xbow3).abs().max())\n```\n\nअगर सबसे बड़ा फ़र्क़ `1e-07` से भी छोटा है (जैसे `3e-08`, यानी 0.00000003), तो जवाब एक ही है: loop और matrix गुणा में जोड़ अलग क्रम में होते हैं, और computer के दशमलव में आख़िरी अंकों का इतना फ़र्क़ आ जाता है। `torch.allclose(xbow, xbow2, atol=1e-6)` से फिर पूछिए; `atol` यानी कितना फ़र्क़ चलेगा।\n\n**2. काग़ज़ (15 मिनट).** **गणित** tab का m1 कीजिए: यही तीनों तरीके 3 tokens पर हाथ से।\n\nहो गया जब: `torch.allclose` दोनों जगह `True` दे (ज़रूरत पड़े तो `atol=1e-6` के साथ), softmax के बाद वाली `wei` table में हर row का जोड़ 1 दिखे, और m1 के जवाब मिल गए हों।",
+     "tip": "`RuntimeError` में `size` या `shape` का ज़िक्र हो तो `x = torch.randn(B, T, C)` वाली line और `B, T, C = 4, 8, 2` देखिए। `NameError: name 'F' is not defined`: तीसरी import line छूटी है।"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "Karpathy: version 4, जहाँ weights data से निकलते हैं",
+     "minutes": 30,
+     "detail": "अब video का वह हिस्सा जिसे Karpathy खुद video का सबसे ज़रूरी हिस्सा कहते हैं।\n\nDescription के chapters में **'THE CRUX OF THE VIDEO: version 4: self-attention'** चुनिए और **'note 5: attention vs. self-attention vs. cross-attention'** के आख़िर तक देखिए। **'note 6'** शुरू होते ही रुकिए; उसे आप s11 में देखेंगे। यह लगभग 15 मिनट का हिस्सा है।\n\nइसमें version 3 की वह `wei = torch.zeros(...)` वाली line बदलती है: अब weights 0 से नहीं, हर token के अपने numbers से निकलते हैं। Video अंग्रेज़ी में है; captions चालू रखिए। Code आज भी type नहीं करना। इन चार सवालों के जवाब लिखिए:\n\n1. Version 4 में हर token कौन-से दो vectors बनाता है, और Karpathy उन्हें किन शब्दों में समझाते हैं (एक 'मैं क्या ढूँढ रहा हूँ', दूसरा ...)?\n2. `wei` अब batch के हर टुकड़े में अलग क्यों है, जबकि version 3 में हर row बराबर बँटी थी?\n3. आख़िर में `x` को सीधे जोड़ने की जगह `value` क्यों जोड़ते हैं?\n4. Notes 1 से 5 में से हर एक का सार एक-एक line में: attention को 'communication' क्यों कहा; 'space' का ज़िक्र क्यों; batch के टुकड़े आपस में बात क्यों नहीं करते; encoder block में कौन-सी line हट जाती है; 'self' का मतलब क्या है।\n\nहो गया जब: चारों सवालों के जवाब डायरी में हों। Note 2 वाला जवाब संभालकर रखिए; s13 में आप उसे code से परखेंगे।",
+     "res": "kz2h-gpt",
+     "part": "Chapter 'THE CRUX OF THE VIDEO: version 4: self-attention' से 'note 5: attention vs. self-attention vs. cross-attention' के आख़िर तक"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "Version 4: shapes पहले काग़ज़ पर, फिर code",
+     "minutes": 50,
+     "detail": "`p4m5-attention` खोलिए। नया session हो तो पहले s5 की import वाली cell चलाइए।\n\n**1. पहले काग़ज़ (10 मिनट).** Video के version 4 में `B, T, C = 4, 8, 32` और `head_size = 16` था। Code type करने से पहले काग़ज़ पर इन छह की shape लिखिए: `x`, `k`, `q`, `k.transpose(-2, -1)`, `wei`, `out`। सहारा: `nn.Linear(C, head_size)` आख़िरी dimension को `C` से `head_size` कर देता है (p3m4); `transpose(-2, -1)` आख़िरी दो dimensions की अदला-बदली करता है; `@` आख़िरी दो dimensions पर matrix गुणा करता है और आगे वाली (batch) वैसी ही रखता है।\n\n**2. Version 4 type कीजिए (15 मिनट).**\n\n```python\ntorch.manual_seed(1337)\nB, T, C = 4, 8, 32\nx = torch.randn(B, T, C)\n\nhead_size = 16\nkey = nn.Linear(C, head_size, bias=False)\nquery = nn.Linear(C, head_size, bias=False)\nvalue = nn.Linear(C, head_size, bias=False)\nk = key(x)\nq = query(x)\nwei = q @ k.transpose(-2, -1)\n\ntril = torch.tril(torch.ones(T, T))\nwei = wei.masked_fill(tril == 0, float('-inf'))\nwei = F.softmax(wei, dim=-1)\n\nv = value(x)\nout = wei @ v\nprint(out.shape)\n```\n\nफिर नई cell में अपनी हर shape जाँचिए, जैसे `print(x.shape, k.shape, wei.shape)`। जो ग़लत निकली, उसके आगे लिखिए कि कहाँ चूके।\n\n**3. पढ़कर अंदाज़ा, फिर देखिए (10 मिनट).** `print(wei[0])` चलाने से पहले लिखिए: (a) पहली row कैसी होगी? (b) diagonal के ऊपर क्या होगा? (c) हर row का जोड़? फिर चलाइए, और `print(wei[1])` भी। दोनों tables की तुलना कीजिए: version 3 में आठों rows बराबर बँटी थीं; अब हर row में अलग-अलग हिस्से हैं, और batch के दूसरे टुकड़े में फिर अलग। यही 'data से निकले weights' हैं।\n\n**4. अपनी cell से रिश्ता.** s1 में आपने `Q`, `K`, `V` सीधे हाथ से लिखे थे। यहाँ वे `x` से बनते हैं: `query = nn.Linear(C, head_size, bias=False)` का मतलब है हर token का vector एक सीखने वाली matrix से गुणा, $q = x W_q$। वहाँ 3 tokens और 2 numbers थे; यहाँ 8 tokens, 16 numbers, और 4 टुकड़े एक साथ। एक फ़र्क़ और: इस code में अभी √`head_size` से भाग नहीं है। Karpathy इसे note 6 में जोड़ते हैं; आप s11 में।\n\n**5. पढ़िए (10 मिनट).** Concepts में **Self-attention**, **Attention weights** और **Causal mask**। तीनों आपके अब तक के काम से शुरू होते हैं: s1 की cell, video के चारों versions, और s2 का चौथा प्रयोग।\n\nहो गया जब: छहों shapes आपके काग़ज़ पर हों और code से जाँची जा चुकी हों, `out.shape` `torch.Size([4, 8, 16])` छपे, और `wei[0]` के तीनों अंदाज़ों के आगे 'सही' या 'ग़लत' लिखा हो।",
+     "tip": "`RuntimeError: mat1 and mat2 shapes cannot be multiplied` जैसा कुछ आए तो किसी `nn.Linear` में `C` और `head_size` का क्रम उल्टा है: पहला number input का है, दूसरा output का। `wei` की हर row का जोड़ देखने के लिए `wei[0].sum(dim=-1)` चलाइए।"
+    },
+    {
+     "id": "s8",
+     "type": "watch",
+     "title": "3Blue1Brown: attention चित्रों में",
+     "minutes": 30,
+     "detail": "अब वही बात चित्रों में। 3Blue1Brown का यह chapter attention को बिना code के, सिर्फ़ चित्रों और एक उदाहरण से समझाता है।\n\nVideo शुरू से चलाइए और **'Values'** वाले हिस्से के आख़िर तक देखिए; **'Counting parameters'** शुरू होते ही रुकिए। यह लगभग 16 मिनट है। Video अंग्रेज़ी में है। 3Blue1Brown की [Hindi audio वाली playlist](res:3b1b-hindi) में यह chapter **हो सकता है**: player की Settings में Audio track खोलकर Hindi देखिए; न मिले तो अंग्रेज़ी captions के साथ देखिए।\n\nउनके चित्र की एक बात पहले जान लीजिए: उनकी attention वाली table में **queries ऊपर की क़तार में** हैं और **keys बाईं तरफ़**, इसलिए softmax हर **column** पर लगता है। हमारी tables में query वाला शब्द row में था और softmax हर row पर। बात वही है, सिर्फ़ table घुमी हुई है।\n\nदेखते समय तीन सवाल:\n\n1. उनके उदाहरण में कौन-सा शब्द query से पूछ रहा है, और कौन-से शब्द अपनी key से जवाब दे रहे हैं? आपकी s1 वाली cell में यह भूमिका किस शब्द की थी?\n2. Masking वाले हिस्से में आगे वाले शब्दों के scores को किस number में बदला जाता है, और softmax के बाद वहाँ क्या बचता है?\n3. Values वाले हिस्से में शब्द के vector के साथ आख़िर में क्या किया जाता है? (यह जोड़ने वाली बात p4m6 में residual के नाम से आएगी।)\n\nहो गया जब: तीनों जवाब डायरी में हों। अगला step काग़ज़ पर पूरा हिसाब है; उसमें यही क्रम आएगा।",
+     "res": "3b1b-attention",
+     "part": "शुरू से 'Values' वाले हिस्से के आख़िर तक ('Counting parameters' से पहले रुकिए)"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Milestone M4, भाग 1: पूरा हिसाब काग़ज़ पर",
+     "minutes": 50,
+     "detail": "यह Phase 4 का गणित का milestone है: attention का पूरा हिसाब, हाथ से। AI नहीं, notebook नहीं। काग़ज़, pencil, और phone का calculator, scientific mode में (उसमें $e^x$ का button होता है; phone को आड़ा करने पर अक्सर यही mode खुलता है)।\n\n**गणित** tab का **m2** खोलिए। उसमें वाक्य `मैंने चाय पी` के तीनों शब्दों के `Q`, `K` और `V` हैं। `answer` अभी मत खोलिए; वह s10 के आख़िर में।\n\nचार tables बनाइए, हर एक 3 rows की (row = सुनने वाला शब्द):\n\n1. **कच्चे scores, $QK^T$ (10 मिनट).** Row $i$, column $j$ = शब्द $i$ की query और शब्द $j$ की key का dot product: दोनों के पहले numbers का गुणा, जमा दूसरे numbers का गुणा। कुल 9 dot products।\n2. **√d से भाग (5 मिनट).** यहाँ हर vector में 2 numbers हैं, इसलिए $d = 2$ और $\\sqrt{2} \\approx 1.414$। हर score को 1.414 से भाग दीजिए और 2 दशमलव तक लिखिए।\n3. **Softmax, row दर row (20 मिनट).** हर score $s$ के लिए $e^s$ निकालिए। हर row के तीनों $e^s$ जोड़िए, फिर हर एक को उस जोड़ से भाग दीजिए। यही weights हैं। जाँच: हर row का जोड़ 1 हो; rounding की वजह से 0.99 या 1.01 भी चलेगा।\n4. **Output (10 मिनट).** शब्द $i$ का output = (उसकी row का पहला weight × पहले शब्द की value) + (दूसरा weight × दूसरे की value) + (तीसरा weight × तीसरे की value)। हर output में 2 numbers होंगे।\n\nबीच में अटकें तो m2 का `explain` पढ़िए, पर `answer` नहीं।\n\nहो गया जब: चारों tables काग़ज़ पर हों, weights की हर row का जोड़ 0.99 से 1.01 के बीच हो, और आपने लिखा हो कि `पी` सबसे ज़्यादा किसे सुनता है।",
+     "aiFree": true,
+     "tip": "$e^x$ का button न मिले तो calculator में $2.718^{x}$ लिखिए ($x^y$ वाले button से)। एक-दो score पर दशमलव का तीसरा अंक अलग रखने से आख़िरी जवाब में 0.01 का फ़र्क़ आ सकता है; वह ग़लती नहीं है।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "Milestone M4, भाग 2: causal mask, और जाँच",
+     "minutes": 30,
+     "detail": "s9 वाला काग़ज़ लीजिए। अब वही हिसाब **causal mask के साथ**, यानी हर शब्द सिर्फ़ खुद को और अपने से पहले वालों को सुनेगा। AI नहीं।\n\n**1. Mask के साथ दोबारा (15 मिनट).** Table 2 (√2 से भाग वाले scores) की copy बनाइए और diagonal के ऊपर की तीनों जगहों पर `-inf` लिखिए। $e^{-\\infty} = 0$। अब softmax और output फिर निकालिए।\n\nपहले अंदाज़ा लिखिए: तीनों में से किस row का कोई number नहीं बदलेगा? और पहली row का weight कैसा होगा? फिर हिसाब कीजिए। ध्यान दीजिए कि हर बदली हुई row में बचे हुए weights का जोड़ फिर 1 है: हिस्से नए सिरे से बँटते हैं।\n\n**2. जाँच (10 मिनट).** अब **गणित** tab में m2 का `answer` खोलिए और दोनों हिसाब (बिना mask, mask के साथ) number-दर-number मिलाइए। 0.01 या 0.02 का फ़र्क़ rounding है। उससे बड़ा फ़र्क़ हो तो पीछे जाकर देखिए कि कौन-सी table पहली बार अलग हुई। उसी जगह की ग़लती error log में लिखिए: क्या हुआ, क्यों हुआ, ठीक कैसे किया।\n\n**3. Lab में (5 मिनट).** **Attention हाथ से** lab में अपने numbers डालने की जगह हो तो तीनों शब्दों के `Q`, `K` और `V` वहाँ भरिए और mask चालू-बंद करके अपने काग़ज़ से मिलाइए। Lab में यह न हो पाए तो यह जाँच s17 में आपके अपने NumPy function से होगी।\n\nहो गया जब: mask वाली तीनों rows काग़ज़ पर हों, दोनों हिसाब answer से मिल चुके हों (या ग़लती error log में हो), और आपने लिखा हो कि कौन-सी row क्यों नहीं बदली।",
+     "aiFree": true,
+     "lab": "lab-attention"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "√d से भाग क्यों: फैलाव और softmax की धार नापिए",
+     "minutes": 45,
+     "detail": "s1 की cell में और s9 के काग़ज़ पर scores को √d से भाग दिया गया, पर s7 वाले video के code में यह भाग नहीं था। आज इसका कारण नापेंगे। `d` यहाँ query और key के numbers की गिनती है (video में `head_size`)।\n\n**1. Video (5 मिनट).** Karpathy के video में **'note 6: \"scaled\" self-attention. why divide by sqrt(head_size)'** वाला छोटा chapter देखिए; वह 'inserting a single self-attention block to our network' से पहले ख़त्म होता है। सवाल: भाग न दें तो softmax के बाद weights कैसे हो जाते हैं, और training के शुरू में यह बुरा क्यों है?\n\n**2. फैलाव नापिए (10 मिनट).** `p4m5-attention` में नई cell। नया session हो तो पहले s5 की import वाली cell चलाइए। **पहले अंदाज़ा लिखिए:** 16 numbers वाले दो random vectors, जिनके हर number का फैलाव 1 है: उनके dot product का फैलाव लगभग 1 होगा, 4, या 16?\n\n```python\ntorch.manual_seed(0)\nd = 16\nq = torch.randn(10000, d)\nk = torch.randn(10000, d)\ndots = (q * k).sum(dim=1)\nprint(q.std(), dots.std(), (dots / d**0.5).std())\n```\n\n10,000 queries और 10,000 keys, और हर जोड़ी का एक dot product। `.std()` फैलाव (standard deviation) है, वही जिससे initialization के समय (p3m5 और p4m3) layers का फैलाव नापा गया था। `d**0.5` यानी $\\sqrt{d}$। तीन numbers छपेंगे: एक number का फैलाव, dot product का, और भाग के बाद का।\n\n**3. Softmax की धार नापिए (10 मिनट).** अब हर query के 8 keys हैं, जैसे 8 tokens वाले वाक्य की एक row। **पहले अंदाज़ा लिखिए:** `d` बढ़ाने पर बिना भाग वाले softmax में सबसे बड़ा weight बढ़ेगा, घटेगा, या वही रहेगा? और भाग के बाद?\n\n```python\nfor d in [2, 16, 64, 256]:\n    torch.manual_seed(0)\n    q = torch.randn(1000, d)\n    k = torch.randn(1000, 8, d)\n    s = (k * q.unsqueeze(1)).sum(dim=2)\n    raw = F.softmax(s, dim=1).max(dim=1).values.mean()\n    scaled = F.softmax(s / d**0.5, dim=1).max(dim=1).values.mean()\n    print(d, round(raw.item(), 2), round(scaled.item(), 2))\n```\n\n`q.unsqueeze(1)` query की shape `(1000, d)` से `(1000, 1, d)` करता है, ताकि broadcasting से हर query अपने 8 keys से गुणा हो; `s` की shape `(1000, 8)` बनती है। हर line में तीन numbers हैं: `d`, बिना भाग के सबसे बड़े weight का औसत, और भाग के बाद का।\n\n**4. काग़ज़ (10 मिनट).** **गणित** tab का m3: यही बात छोटे numbers पर, और यह कि नुकीले softmax में सीखना धीमा क्यों पड़ता है।\n\n**5. Lab और पढ़ना (10 मिनट).** Lab **Softmax और temperature** (p2m5 से जानी-पहचानी) में temperature को 1 से धीरे-धीरे 3 तक ले जाइए और bars देखिए। Scores को $\\sqrt{16} = 4$ से भाग देना temperature 4 जैसा है; lab 3 तक ही जाती है, पर दिशा वही दिखेगी: हर score को एक ही number से भाग दिया जाता है, क्रम वही रहता है, बस bars बराबरी की तरफ़ खिसकते हैं। फिर Concepts में **Scaled dot-product** पढ़िए।\n\nहो गया जब: दोनों cells के numbers डायरी में आपके अंदाज़ों के बगल में हों, m3 के जवाब मिल गए हों, और आप एक वाक्य में लिख सकें कि √d से भाग न दें तो क्या बिगड़ता है।",
+     "res": "kz2h-gpt",
+     "part": "Chapter 'note 6: \"scaled\" self-attention. why divide by sqrt(head_size)'",
+     "lab": "lab-softmax",
+     "tip": "Numbers दशमलव के तीसरे-चौथे अंक तक इस page वालों से अलग हों तो वह PyTorch के version या machine का फ़र्क़ हो सकता है; बात दिशा की है: `d` बढ़ने पर दूसरा column बढ़ता है या नहीं, और तीसरा लगभग एक जगह टिका रहता है या नहीं।"
+    },
+    {
+     "id": "s12",
+     "type": "read",
+     "title": "Paper का एक पैराग्राफ़: Scaled Dot-Product Attention",
+     "minutes": 30,
+     "detail": "2017 का paper 'Attention Is All You Need' वह जगह है जहाँ से transformer आया। p3m8 में आपने paper पढ़ने का पहला दौर (first pass) सीखा था। आज पूरा paper नहीं, सिर्फ़ एक छोटा हिस्सा: section **3.2.1 'Scaled Dot-Product Attention'** और **Figure 2** का बायाँ चित्र। Paper अंग्रेज़ी में है; यह हिस्सा चार छोटे पैराग्राफ़, एक formula और एक footnote है (लगभग 250 शब्द)। हर वाक्य धीरे पढ़िए, अनजाना शब्द डायरी में लिखिए।\n\nLink खोलने पर paper का पहला page (abstract) आता है; वहाँ से PDF खोलिए और section 3.2.1 तक जाइए।\n\n1. **Formula (1) (10 मिनट).** उसमें चार चीज़ें हैं: $QK^T$, $\\sqrt{d_k}$ से भाग, softmax, और $V$ से गुणा। हर एक के आगे अपनी s1 वाली cell की वह line लिखिए जो यही करती है। $d_k$ का मतलब: key के numbers की गिनती।\n2. **Figure 2, बायाँ चित्र (10 मिनट).** नीचे से ऊपर पाँच डिब्बे हैं: MatMul, Scale, Mask (opt.), SoftMax, MatMul। हर डिब्बे के आगे अपनी line लिखिए। Mask के आगे 'opt.' (optional, यानी ज़रूरी नहीं) क्यों लिखा है? (Video का note 4 याद कीजिए।)\n3. **Footnote 4 (10 मिनट).** Section 3.2.1 के आख़िरी पैराग्राफ़ में लेखक बताते हैं कि √d से भाग क्यों दिया; उसके साथ एक footnote है। उसमें q और k के numbers के बारे में क्या मानकर चला गया है, और dot product के variance के बारे में क्या नतीजा निकला है? इसे s11 के अपने नाप से मिलाइए: variance (फैलाव का वर्ग) 16 के आसपास, फैलाव 4 के आसपास।\n\nउसी पैराग्राफ़ में 'additive attention' का ज़िक्र भी है; वह दूसरा, पुराना तरीका है जो इस course में नहीं आएगा। उसे छोड़ दीजिए।\n\nहो गया जब: formula के चारों हिस्सों और Figure 2 के पाँचों डिब्बों के आगे आपकी code line लिखी हो, और footnote की बात आपने अपने एक वाक्य में लिखी हो।",
+     "res": "attention-paper",
+     "part": "Section 3.2.1 'Scaled Dot-Product Attention', उसका footnote 4, और Figure 2 का बायाँ चित्र"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "राम ने श्याम को: attention क्रम नहीं जानता",
+     "minutes": 40,
+     "detail": "Video के note 2 में Karpathy ने कहा था कि attention 'space' नहीं जानता। आज इसे code से परखेंगे, Hindi के एक वाक्य पर, जहाँ क्रम बदलते ही मतलब उलट जाता है।\n\n`p4m5-attention` खोलिए; नया session हो तो s1 वाली cell चलाइए (उसमें `np` आता है)। नीचे की cell **copy कर सकते हैं**: `attention` function वही s1 वाला हिसाब है, बस function में लपेटा हुआ, और `d` अब `Q` की shape से आता है। इसे s17 में आप ख़ुद भरकर लिखेंगे।\n\n```python\ndef attention(Q, K, V, causal=False):\n    T, d = Q.shape\n    scores = Q @ K.T / np.sqrt(d)\n    if causal:\n        scores = scores.copy()\n        scores[np.triu(np.ones((T, T)), k=1) == 1] = -np.inf\n    weights = np.exp(scores - scores.max(axis=1, keepdims=True))\n    weights = weights / weights.sum(axis=1, keepdims=True)\n    return weights @ V, weights\n\nrng = np.random.default_rng(0)\nvocab = ['राम', 'ने', 'श्याम', 'को', 'बुलाया']\nE = {w: rng.normal(size=4) for w in vocab}\nWq = rng.normal(size=(4, 4))\nWk = rng.normal(size=(4, 4))\nWv = rng.normal(size=(4, 4))\n\ndef run(sentence, causal=False):\n    X = np.array([E[w] for w in sentence.split()])\n    out, weights = attention(X @ Wq, X @ Wk, X @ Wv, causal)\n    return out\n```\n\n- `E` एक dictionary है: हर शब्द का 4 numbers वाला random vector, p4m2 की embedding की जगह।\n- `Wq`, `Wk`, `Wv` तीन random matrices हैं, s7 के `query`, `key`, `value` की जगह: हर शब्द से उसकी query, key और value बनाती हैं।\n- `run` वाक्य को शब्दों में तोड़ता है, हर शब्द का vector उठाता है, और attention का output लौटाता है: हर शब्द की एक row।\n\n**1. अंदाज़ा, फिर नतीजा (10 मिनट).** `राम ने श्याम को बुलाया` और `श्याम ने राम को बुलाया` का मतलब उल्टा है: बुलाने वाला बदल गया। **पहले लिखिए:** दोनों वाक्यों में `बुलाया` का output एक जैसा आएगा या अलग? फिर:\n\n```python\na = run('राम ने श्याम को बुलाया')\nb = run('श्याम ने राम को बुलाया')\nprint(a[-1].round(3))\nprint(b[-1].round(3))\nprint(np.allclose(a[-1], b[-1]))\n```\n\n`a[-1]` आख़िरी शब्द की row है।\n\n**2. पूरा वाक्य (10 मिनट).** दूसरे वाक्य में बस पहला और तीसरा शब्द बदले हैं। तो क्या `b` की हर row `a` की ही कोई row है, उसी अदला-बदली के साथ?\n\n```python\nprint(np.allclose(a[[2, 1, 0, 3, 4]], b))\n```\n\n`a[[2, 1, 0, 3, 4]]` का मतलब: `a` की rows इस नए क्रम में।\n\n**3. Mask के साथ (10 मिनट).** पहले हिस्से वाली cell में दोनों `run(...)` में `causal=True` जोड़िए, और उसी cell के आख़िर में यह line भी:\n\n```python\nprint(np.allclose(a[1], b[1]))\n```\n\n`a[1]` दूसरे शब्द `ने` की row है; `ने` दोनों वाक्यों में उसी जगह पर है। **चलाने से पहले लिखिए:** mask के साथ `बुलाया` का output एक जैसा रहेगा या नहीं? और `ने` का? फिर cell चलाइए।\n\nदोनों नतीजे अपने अंदाज़ों के बगल में लिखिए। जो अंदाज़े से अलग निकला, उसके लिए यह सोचिए: mask के साथ `ने` पहले वाक्य में किन शब्दों को देख पाता है, और दूसरे में किन्हें? और `बुलाया`?\n\n**4.** Concepts में **Positional information** पढ़िए (5 मिनट)।\n\nहो गया जब: तीनों हिस्सों के `True`/`False` आपके अंदाज़ों के बगल में लिखे हों, और एक वाक्य हो कि GPT को क्रम की जानकारी अलग से क्यों देनी पड़ेगी।",
+     "tip": "`KeyError: 'राम '` जैसा कुछ आए तो वाक्य में दो शब्दों के बीच दो spaces या कोई अलग मात्रा टाइप हो गई है; `vocab` के शब्दों और वाक्य के शब्दों को अक्षर-अक्षर मिलाइए।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "दो heads: 'किसने?' और 'क्या?' एक साथ",
+     "minutes": 40,
+     "detail": "अब चार शब्द: `client ने deck भेजा` (client ने deck, यानी presentation, भेजा)। `भेजा` को दो बातें जाननी हैं: **किसने** भेजा, और **क्या** भेजा।\n\n**1. Video (5 मिनट).** 3Blue1Brown के chapter में **'Multiple heads'** वाला हिस्सा देखिए (Hindi audio हो तो वही)। सवाल: एक ही layer में कई heads क्यों चलाए जाते हैं, और हर head के पास अपना क्या होता है?\n\n**2. दो heads, हाथ से (15 मिनट).** `p4m5-attention` में s13 वाली cell चल चुकी हो (उसमें `attention` है); नया session हो तो s1 और s13 वाली cells चलाइए। फिर:\n\n```python\nwords = ['client', 'ने', 'deck', 'भेजा']\n#  दोनों numbers: [व्यक्ति, चीज़]\nK = np.array([[2, 0], [0, 0], [0, 2], [0, 0]], float)\nV = np.array([[1, 0], [0, 0], [0, 1], [0, 0]], float)\nQ1 = np.array([[0, 0], [0, 0], [0, 0], [2, 0]], float)   # head 1: 'किसने?'\nQ2 = np.array([[0, 0], [0, 0], [0, 0], [0, 2]], float)   # head 2: 'क्या?'\n\nout1, w1 = attention(Q1, K, V, causal=True)\nout2, w2 = attention(Q2, K, V, causal=True)\nprint(pd.DataFrame(w1, index=words, columns=words).round(2), '\\n')\nprint(pd.DataFrame(w2, index=words, columns=words).round(2), '\\n')\n\nboth = np.concatenate([out1, out2], axis=1)\nprint(both.shape)\nprint(both.round(2))\n```\n\nसादगी के लिए दोनों heads की key और value एक ही रखी हैं; सिर्फ़ query अलग है। असली model में हर head की अपनी तीनों matrices होती हैं। **चलाने से पहले** लिखिए: दोनों heads में `भेजा` सबसे ज़्यादा किसे सुनेगा? और `both` की shape क्या होगी?\n\nचलाकर `भेजा` की row पढ़िए। `np.concatenate([...], axis=1)` दोनों outputs को अगल-बगल जोड़ता है: 2 + 2 = 4 numbers। अब `भेजा` के output में दोनों बातें अलग-अलग जगह पर हैं।\n\n(ऊपर के तीन शब्दों की rows भी देखिए: उनकी query `[0, 0]` है, इसलिए हर score 0 है और weights बराबर बँटे, ठीक video के version 2 वाला सादा औसत।)\n\n**3. एक ही head से दोनों? (10 मिनट).** `Q1` की आख़िरी row `[2, 0]` को `[2, 2]` कीजिए: एक ही head 'किसने' और 'क्या' दोनों पूछे। **पहले अंदाज़ा लिखिए**, फिर cell चलाइए और `w1` में `भेजा` की row और `out1` की आख़िरी row देखिए। जाँच के बाद `[2, 0]` वापस लिखिए। एक head की एक row के weights का जोड़ 1 है: जितना हिस्सा `client` को गया, उतना `deck` के लिए नहीं बचा।\n\n**4.** Concepts में **Multi-head attention** पढ़िए (5 मिनट)। Paper के Figure 2 का दाईं तरफ़ वाला चित्र भी अब पढ़ा जा सकता है; उसमें 'Concat' वाला डिब्बा ढूँढिए।\n\nहो गया जब: दोनों heads की `भेजा` वाली row, `both` की shape, और तीसरे हिस्से का नतीजा आपके अंदाज़ों के बगल में लिखे हों।",
+     "res": "3b1b-attention",
+     "part": "'Multiple heads' वाला हिस्सा",
+     "tip": "`NameError: name 'pd' is not defined` या `'attention' is not defined`: नए session में s1 और s13 वाली cells नहीं चलीं। उन्हें ऊपर से चलाइए।"
+    },
+    {
+     "id": "s15",
+     "type": "read",
+     "title": "The Illustrated Transformer: वही हिसाब, दूसरे चित्रों में",
+     "minutes": 30,
+     "detail": "अब एक दूसरी नज़र, एक लेख से। Jay Alammar का 'The Illustrated Transformer' attention को रंगीन चित्रों में क़दम-दर-क़दम दिखाता है। यह 2018 का है और मूल paper वाले translation model (encoder और decoder दोनों) के बारे में है, GPT के बारे में नहीं। अंग्रेज़ी में है; धीरे पढ़िए।\n\nसिर्फ़ तीन हिस्से पढ़िए: **'Self-Attention in Detail'**, **'Matrix Calculation of Self-Attention'** और **'The Beast With Many Heads'**।\n\nतीन सवाल:\n\n1. उनके उदाहरण में scores को 8 से भाग दिया गया है। 8 कहाँ से आया? (उनके key vectors के numbers की गिनती लेख में लिखी है।)\n2. उनके चित्रों में कोई mask नहीं है। क्यों? लेख का encoder हर शब्द को दोनों तरफ़ देखने देता है; आपका GPT ऐसा क्यों नहीं कर सकता? (Video का note 4।)\n3. कई heads के outputs जोड़ने के बाद उन्हें एक और matrix से गुणा किया जाता है। उनके चित्र में उसका नाम क्या है? इसे p4m6 में आप video के code में देखेंगे।\n\nहो गया जब: तीनों जवाब डायरी में हों, और उनके एक चित्र के हर हिस्से के आगे आपने अपनी s1 वाली cell की line लिखी हो।",
+     "res": "illustrated-transformer",
+     "part": "'Self-Attention in Detail', 'Matrix Calculation of Self-Attention' और 'The Beast With Many Heads'"
+    },
+    {
+     "id": "s16",
+     "type": "do",
+     "title": "असली GPT-2 के अंदर: Transformer Explainer",
+     "minutes": 25,
+     "detail": "अब असली model के अंदर। Transformer Explainer आपके browser में GPT-2 small (2019 का OpenAI का model) चलाता है और उसके अंदर के हिसाब दिखाता है। पहली बार खुलने पर model download होता है, इसलिए computer पर और Wi-Fi पर खोलिए। यह अंग्रेज़ी में है, और GPT-2 अंग्रेज़ी पर train हुआ था; Devanagari देने पर वह उसे बहुत सारे टुकड़ों में तोड़ता है (p4m4 में आपने यह देखा था), इसलिए आज एक छोटा अंग्रेज़ी वाक्य लिखिए।\n\n1. अपना वाक्य डालिए (जैसे `The client sent the deck because she`) और देखिए कि model अगला token क्या सुझाता है।\n2. Attention वाला हिस्सा ढूँढिए। वहाँ बीच के क़दम पहले बंद (collapsed) रहते हैं; click करके खोलिए। ढूँढिए: query, key और value कहाँ बनते हैं; scores को किसी number से भाग कहाँ दिया जाता है; और weights की table में diagonal के ऊपर का तिकोना कैसा दिखता है।\n3. अलग-अलग heads चुनकर देखिए कि एक ही शब्द हर head में अलग शब्दों को सुनता है या नहीं।\n\nयह tool training नहीं दिखाता, सिर्फ़ बने-बनाए model को चलते हुए दिखाता है। Screen इस वर्णन से अलग हो तो वही तीन चीज़ें ढूँढिए: query-key-value, भाग, और ख़ाली तिकोना।\n\nहो गया जब: डायरी में तीन बातें हों: आपका वाक्य और model का सुझाव; तिकोने के बारे में आपने क्या देखा और क्यों; और दो heads में एक शब्द किसे-किसे सुनता दिखा।",
+     "res": "transformer-explainer",
+     "part": "Attention वाला हिस्सा, बीच के क़दम खोलकर"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "भरिए: NumPy में attention function",
+     "minutes": 45,
+     "detail": "आज **नई** notebook, ताकि ऊपर का code आँखों के सामने न रहे: नाम `p4m5-bharo`, Accelerator `None`। उसकी पहली cell में यह ढाँचा **खुद type कीजिए** और छहों `____` **s1 और s13 की cells देखे बिना** भरिए:\n\n```python\nimport numpy as np\n\ndef attention(Q, K, V, causal=False):\n    T, d = Q.shape\n    scores = Q @ ____ / np.sqrt(____)\n    if causal:\n        scores = scores.copy()\n        scores[np.triu(np.ones((T, T)), k=____) == 1] = -np.inf\n    weights = np.exp(scores - scores.max(axis=____, keepdims=True))\n    weights = weights / weights.sum(axis=____, keepdims=True)\n    return ____ @ V, weights\n```\n\nचार बातें जो ढाँचे में नई हैं:\n\n- `T, d = Q.shape`: `Q` में जितनी rows, उतने tokens (`T`); जितने columns, उतने numbers (`d`)।\n- `scores.copy()`: mask लगाने से पहले scores की अपनी copy, ताकि बाहर का कोई array न बदले।\n- `np.triu(A, k=...)` matrix का ऊपरी तिकोना रखता है और बाक़ी 0 कर देता है। `k=0` पर diagonal भी उस तिकोने में आता है, `k=1` पर तिकोना diagonal से एक क़दम ऊपर से शुरू होता है। कौन-सा चाहिए, यह इस सवाल से तय कीजिए: क्या कोई शब्द **खुद** को सुन सकता है?\n- `scores - scores.max(...)`: हर row के सारे scores में से उसी row का सबसे बड़ा score घटाना। Weights इससे नहीं बदलते, क्योंकि softmax सिर्फ़ scores के आपसी फ़र्क़ देखता है (**Attention score** वाले concept में: सबमें 10 जोड़ें तो भी weights वही; घटाने पर भी वही)। फ़ायदा यह है कि `np.exp` को कभी बड़ा number नहीं मिलता: `np.exp(1000)` computer के लिए `inf` (अनंत) बन जाता है, और `inf / inf` से `nan`। घटाने के बाद हर row का सबसे बड़ा score 0 है, और $e^0 = 1$। `keepdims=True` max को ऐसी शक्ल में रखता है कि broadcasting (p1m4) से हर row का max उसी row के scores से घटे। काग़ज़ पर numbers छोटे हैं, इसलिए s9 में यह क़दम नहीं था।\n\nफिर दूसरी cell में s9 वाले numbers से जाँचिए (यह cell copy कर सकते हैं):\n\n```python\nQ = np.array([[0, 1], [1, 0], [2, 0]], float)\nK = np.array([[0, 2], [2, 0], [1, 1]], float)\nV = np.array([[1, 0], [0, 2], [2, 2]], float)\n\nfor causal in [False, True]:\n    out, weights = attention(Q, K, V, causal)\n    print('causal =', causal)\n    print(weights.round(2))\n    print(weights.sum(axis=1))\n    print(out.round(2))\n```\n\nअटकें तो पहले 5 मिनट खुद सोचिए, फिर सिर्फ़ उसी एक जगह के लिए s13 की cell देखिए, और डायरी में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nहो गया जब: दोनों बार `weights.sum(axis=1)` में तीनों जगह 1 छपे, और weights व output आपके काग़ज़ वाले हिसाब और m2 के answer से मिलें (0.01 तक)।",
+     "tip": "`ValueError` में `mismatch in its core dimension` लिखा हो: दो matrices की shapes गुणा के लायक नहीं हैं; `(3, 2)` को `(3, 2)` से सीधे गुणा नहीं कर सकते। पहली row में `nan` आए और `RuntimeWarning: invalid value` दिखे: उस row के सारे scores `-inf` बन गए, यानी शब्द किसी को भी नहीं सुन पा रहा। Weights की rows का जोड़ 1 न हो: softmax ग़लत दिशा में लगा है। सब ठीक दिखे पर numbers काग़ज़ से न मिलें: भाग वाली जगह और `max` वाली जगह फिर देखिए।"
+    },
+    {
+     "id": "s18",
+     "type": "practice",
+     "title": "भरिए: PyTorch में Head class, और दोनों बराबर",
+     "minutes": 45,
+     "detail": "अब वही head PyTorch में, उसी शक्ल में जिसमें Karpathy उसे video में `class Head` बनाकर लिखते हैं; p4m6 में आप इसी class पर पूरा GPT खड़ा करेंगे। `p4m5-bharo` खोलिए; नया session हो तो पहले s17 की दोनों cells चलाइए। नई cell में यह ढाँचा **खुद type कीजिए** और `____` भरिए, s7 का code देखे बिना:\n\n```python\nimport torch\nimport torch.nn as nn\nfrom torch.nn import functional as F\n\nn_embd = 4\nblock_size = 8\n\nclass Head(nn.Module):\n    def __init__(self, head_size):\n        super().__init__()\n        self.key = nn.Linear(n_embd, head_size, bias=____)\n        self.query = nn.Linear(n_embd, head_size, bias=____)\n        self.value = nn.Linear(n_embd, head_size, bias=____)\n        self.register_buffer('tril', torch.____(torch.ones(block_size, block_size)))\n\n    def forward(self, x):\n        B, T, C = x.shape\n        k = self.key(x)\n        q = self.query(x)\n        wei = q @ k.transpose(____, ____) * k.shape[-1]**-0.5\n        wei = wei.masked_fill(self.tril[:T, :T] == ____, float('-inf'))\n        wei = F.softmax(wei, dim=____)\n        v = self.value(x)\n        out = ____ @ v\n        return out\n```\n\nनई चीज़ें:\n\n- `n_embd` (हर token के कितने numbers) और `block_size` (ज़्यादा से ज़्यादा कितने tokens) video की तरह ऊपर एक बार तय हैं। `self.tril[:T, :T]` उस बड़े तिकोने में से उतना कोना काटता है जितने tokens अभी आए हैं।\n- `register_buffer`: `tril` कोई सीखने वाला number नहीं है। Buffer model के साथ चलता है (GPU पर जाता है, `state_dict` में saved होता है), पर optimizer उसे नहीं बदलता।\n- `k.shape[-1]**-0.5` यानी $1/\\sqrt{\\text{head\\_size}}$: वही √d वाला भाग, गुणा की शक्ल में।\n\nफिर यह जाँच type कीजिए। यह दिखाती है कि आपकी `Head` और s17 वाला `attention` एक ही हिसाब हैं:\n\n```python\ntorch.manual_seed(0)\nhead = Head(3)\nx = torch.randn(1, 5, n_embd)\nout = head(x)\nprint(out.shape)\n\nX = x[0].numpy()\nWq = head.query.weight.detach().numpy().T\nWk = head.key.weight.detach().numpy().T\nWv = head.value.weight.detach().numpy().T\nmine, w = attention(X @ Wq, X @ Wk, X @ Wv, causal=True)\nprint(np.allclose(out[0].detach().numpy(), mine, atol=1e-6))\n```\n\n`.detach()` tensor को autograd के हिसाब-किताब से अलग करता है, ताकि `.numpy()` चल सके। आख़िर में `.T` इसलिए कि `nn.Linear` अपने weights `(out, in)` shape में रखता है (p3m4), जबकि हमारे `attention` को `(in, out)` वाली matrix चाहिए।\n\n**आख़िरी अंदाज़ा (5 मिनट).** `print(sum(p.numel() for p in head.parameters()))` चलाने से पहले हाथ से गिनिए: तीन `nn.Linear`, हर एक 4 से 3, बिना bias। `tril` गिना जाएगा या नहीं? फिर `print(head.state_dict().keys())` भी चलाइए और देखिए कि `tril` कहाँ दिखता है।\n\nहो गया जब: `torch.Size([1, 5, 3])` और `True` छपें, और parameters की आपकी हाथ वाली गिनती code से मिले।",
+     "tip": "`False` आए तो इस क्रम में देखिए। (1) s17 वाले `attention` में भाग वाली जगह: वहाँ `np.sqrt(d)` होना चाहिए, `2` नहीं। m2 में d = 2 था, इसलिए s17 की जाँच `2` लिखने पर भी पास हो जाती; यहाँ head_size 3 है। (2) `bias`: bias वाला `nn.Linear` हर output में अपना एक number और जोड़ता है, जो हमारे NumPy हिसाब में नहीं है; तब parameters की गिनती भी आपकी हाथ वाली गिनती से 9 ज़्यादा आएगी। (3) softmax का `dim`, `masked_fill` वाली तुलना, और `register_buffer` वाली line में कौन-सा तिकोना बना; output में `nan` भी हो सकता है, `print(out)` से देखिए। Error की आख़िरी line में `shapes cannot be multiplied` या `Expected size for first two dimensions` जैसा कुछ हो, और traceback का तीर `wei = q @ k.transpose(...)` वाली line पर हो: `transpose` में ग़लत dimensions की अदला-बदली हुई है; s7 में याद कीजिए कि `transpose` किन दो की अदला-बदली करता था। इन दोनों में से कौन-सा message दिखे, यह PyTorch के version और हालात पर है। जाँच वाली cell में `mismatch in its core dimension`: `.T` छूटा है। `NameError: name 'attention' is not defined`: s17 की पहली cell इस session में नहीं चली।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s19",
+     "type": "build",
+     "title": "खाली notebook से attention और Head",
+     "minutes": 50,
+     "detail": "बिल्कुल **खाली** Kaggle notebook खोलिए। नाम में आज की तारीख़ जोड़िए, जैसे `p4m5-rebuild-0105`; Revision में हर दोहराव के लिए इसी तरह नई notebook बनाइए, ताकि पुराना code सामने न रहे। 50 मिनट का timer लगाइए।\n\nबनाना है:\n\n1. NumPy में `attention(Q, K, V, causal=False)`, जो output और weights लौटाए।\n2. m2 वाले `Q`, `K`, `V` पर उसे mask के बिना और mask के साथ चलाइए, और हर row का जोड़ छापिए। Numbers m2 के answer से मिलाइए।\n3. PyTorch में `class Head(nn.Module)`, `n_embd = 4` और `block_size = 8` के साथ।\n4. वह जाँच जो साबित करे कि `Head` का output आपके `attention` के output के बराबर है।\n\nनियम:\n\n- AI से कोई मदद नहीं।\n- Copy कर सकते हैं: import की lines, और m2 के तीनों arrays। बाक़ी हर line खुद।\n- देख सकते हैं: सिर्फ़ official docs (`numpy.org` और `docs.pytorch.org`)।\n\n50 मिनट में पूरा न हो तो रुक जाइए और लिखिए कि कहाँ अटके; अगली बार के लिए यही सबसे काम की जानकारी है। आख़िर में page के ऊपर **खुद बनाओ** खोलकर तीन वाक्य लिखिए (क्या याद था, क्या देखना पड़ा, कहाँ अटके) और दर्ज कीजिए: **पूरा बन गया** या **अटक गए**।\n\nहो गया जब: दोनों जाँचें छपें (m2 वाले numbers और `True`), या आपने साफ़ लिखा हो कि कौन-सा हिस्सा याद नहीं आया; और rebuild दर्ज हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s20",
+     "type": "practice",
+     "title": "नए numbers पर M4, घड़ी के साथ",
+     "minutes": 35,
+     "detail": "काग़ज़, pencil, calculator; AI नहीं, notebook बाद में। 30 मिनट का timer लगाइए। m2 जैसा पूरा हिसाब, नए numbers पर (d = 2):\n\n- `Q` की rows: `[1, 0]`, `[0, 1]`, `[1, 1]`\n- `K` की rows: `[1, 1]`, `[2, 0]`, `[0, 2]`\n- `V` की rows: `[2, 0]`, `[0, 2]`, `[1, 1]`\n\nचारों tables (कच्चे scores, √2 से भाग, weights, output) पहले बिना mask, फिर mask के साथ। तीसरी row में कुछ ख़ास दिखे तो उसके आगे एक वाक्य लिखिए कि ऐसा क्यों हुआ, और video का कौन-सा version याद आया।\n\nTimer के बाद जाँच (5 मिनट): ये numbers s19 वाली अपनी notebook में अपने `attention` function में डालिए (s19 का function न चला हो तो `p4m5-bharo` वाला लीजिए) और number-दर-number मिलाइए। जो जगह अलग निकली, वह error log में।\n\nहो गया जब: दोनों हिसाब काग़ज़ पर हों और function से मिल चुके हों (0.01 का फ़र्क़ चलेगा), या ग़लती error log में हो।",
+     "aiFree": true
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "explain",
+     "title": "समझाइए: भेजा को कैसे पता चला कि भेजने वाला client है",
+     "minutes": 30,
+     "detail": "काग़ज़ पर, बिना कुछ देखे, एक दोस्त के लिए लिखिए जो coding नहीं जानता: '`client ने भेजा` में `भेजा` को कैसे पता चला कि भेजने वाला client है?'\n\nये शब्द सही अर्थ में आने चाहिए: query, key, value, score, √d, softmax, weights, causal mask। आख़िर में दो वाक्य और: (1) अगर शब्दों का क्रम बदल दें तो attention की एक layer को पता क्यों नहीं चलेगा, और GPT इसका क्या इलाज करता है; (2) यह रूपक अपने शब्दों में: **attention शब्दों के बीच संवाद है, और MLP हर शब्द की अपनी सोच।** MLP वाला हिस्सा p4m6 में आएगा; अभी सिर्फ़ इतना लिखिए कि संवाद के बाद हर शब्द को अकेले में सोचने की ज़रूरत क्यों पड़ेगी।\n\nफिर Concepts से मिलाइए और जो छूटा या ग़लत था, उसे दूसरे रंग में जोड़िए।\n\nहो गया जब: आपकी व्याख्या में आठों शब्द सही अर्थ में हों और दोनों आख़िरी वाक्य लिखे हों।"
+    },
+    {
+     "id": "s22",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 30,
+     "detail": "इसी page का Quiz वाला हिस्सा खोलिए और बिना notes, बिना AI के हल कीजिए। Calculator रख सकते हैं। हर ग़लत जवाब के बाद उसका कारण पढ़िए, जिस concept की तरफ़ result page भेजे उसे फिर पढ़िए, और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए। एक हफ़्ते बाद यही quiz आपके Revision में दोबारा आएगा।",
+     "aiFree": true
+    },
+    {
+     "id": "s23",
+     "type": "review",
+     "title": "Cards, error log और p4m6 की झलक",
+     "minutes": 20,
+     "detail": "इस module के cards Revision में जोड़िए। दो cards खुद बनाइए: एक उस जगह पर जहाँ आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला (s2, s10, s11 या s13), और एक M4 के किसी एक क़दम पर, अपने numbers के साथ।\n\nError log में इस module की सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nआगे की झलक: p4m6 में आपकी `Head` कई बार साथ चलेगी (`MultiHeadAttention`), उसके बाद हर token की अपनी 'सोच' वाली MLP (`FeedForward`) आएगी, शब्दों के क्रम के लिए position embedding जुड़ेगी, और यह सब मिलकर Karpathy वाला पूरा GPT बनेगा।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Self-attention",
+   "hi": "शब्दों की आपसी बातचीत",
+   "oneLine": "हर token सारे tokens (खुद समेत) की values का भारित औसत लेकर अपना नया vector बनाता है, और वज़न उन्हीं tokens के numbers से निकलते हैं।",
+   "explain": "s1 में `भेजा` का output लगभग `client` की value जैसा निकला, क्योंकि उसने अपना 0.89 हिस्सा `client` से लिया और 0.05-0.05 `ने` से और खुद से। Self-attention यही है: हर token का नया vector = सारे tokens (खुद समेत) की values का **भारित औसत** (weighted average, यानी हर एक का अलग वज़न), और ये वज़न हर वाक्य के लिए उसके अपने tokens से नए सिरे से निकलते हैं।\n\nVideo के versions इसी तक सीढ़ी थे। Version 1 और 2: हर पिछले token को बराबर वज़न, यानी सादा औसत। Version 3: वही, पर 0 वाले scores और softmax से, ताकि आगे scores बदले जा सकें। Version 4 में scores query और key के dot product से आए, और हर row अलग बँटी।\n\n'Self' इसलिए कि query, key और value तीनों एक ही वाक्य के tokens से बनते हैं (video का note 5)। p4m2 का MLP अपने 3 अक्षरों को एक तय क्रम में जोड़ता था; यहाँ हर token खुद तय करता है कि किससे कितना ले।\n\nयह शब्दों के बीच **संवाद** है। संवाद के बाद हर token अकेले में अपनी 'सोच' करता है: वह MLP है, जो p4m6 में आएगा।",
+   "analogy": "Cricket team का huddle: हर खिलाड़ी सबकी बात तौलता है, अपनी राय भी, पर सबकी बराबर नहीं। Bowler wicket-keeper की बात ज़्यादा सुनता है, fielder captain की। Huddle के बाद हर खिलाड़ी की समझ सबकी बातों का अपना-अपना भारित मेल है।",
+   "misconception": "ग़लतफ़हमी: attention के बाद हर token पूरे वाक्य का मतलब समझ लेता है। असल में एक head से हर token को सिर्फ़ एक भारित औसत मिलता है, उससे ज़्यादा कुछ नहीं। समझ जैसी चीज़ कई heads, कई layers और हर layer के MLP से धीरे-धीरे बनती है।",
+   "deep": [
+    {
+     "res": "kz2h-gpt",
+     "part": "Chapter 'note 1: attention as communication'"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Query, Key, Value",
+   "hi": "सवाल, पहचान, सामग्री",
+   "oneLine": "हर token के तीन vectors: query = यह शब्द क्या ढूँढ रहा है, key = यह शब्द किस नाम से मिलता है, value = मिलने पर यह क्या देता है।",
+   "explain": "s1 की cell में `Q`, `K` और `V` तीन tables थीं, हर row एक शब्द की। `भेजा` की query `[2, 0]` 'व्यक्ति' ढूँढ रही थी, और `client` की key `[2, 0]` कहती थी 'मैं व्यक्ति हूँ'। दोनों मिले, इसलिए score बड़ा आया।\n\nतीनों के काम अलग हैं। **Query और key** मिलकर तय करते हैं कि **किसे** कितना सुनना है। **Value** तय करती है कि सुनने पर **क्या** मिलेगा। s2 के तीसरे प्रयोग में आपने `client` की value बदली: weights की table वही रही, सिर्फ़ output बदला। पहले प्रयोग में `ने` की key बदली, और `भेजा` का ध्यान दो में बँट गया।\n\nअसली model में ये numbers हाथ से नहीं भरे जाते। हर token का vector $x$ (p4m2 की embedding) तीन सीखी हुई matrices से गुणा होता है: $q = x W_q$, $k = x W_k$, $v = x W_v$। s7 में आप video का code लिखेंगे; वहाँ यही तीन `nn.Linear` हैं: `query`, `key`, `value`। Training इन matrices को ऐसा ढालती है कि जो मेल अगला token बताने में काम आए, उस पर score बड़ा हो। हमारी cell में numbers के नाम ('व्यक्ति', 'काम') हमने रखे; असली model के numbers का कोई नाम नहीं होता।",
+   "analogy": "Agency को Hindi copywriter चाहिए। आपकी ज़रूरत query है ('Hindi copywriting')। हर freelancer के profile की headline key है ('Hindi copy, 5 साल')। Headline और ज़रूरत जितनी मिलती है, उतना काम आप उसे देते हैं; और जो हाथ आता है वह उसका असली काम है, यानी value, headline नहीं।",
+   "misconception": "ग़लतफ़हमी: key और value एक ही चीज़ हैं, जो शब्द मिलता है वही सीधा output में आ जाता है। s2 में आपने देखा कि value बदलने से weights नहीं बदले: key सिर्फ़ मिलान के लिए है, value वह सामग्री है जो मिलान के बाद भेजी जाती है। इसलिए इनकी matrices भी अलग हैं।",
+   "lab": "lab-attention",
+   "deep": [
+    {
+     "res": "3b1b-attention",
+     "part": "'The attention pattern' और 'Values' वाले हिस्से"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Attention score",
+   "hi": "मेल का अंक",
+   "oneLine": "एक token की query और दूसरे token की key का dot product (√d से भाग देकर): कितना मेल है, उसका कच्चा अंक।",
+   "explain": "s1 की पहली table scores की थी। `भेजा` की row में `client` वाला score: $(2 \\times 2 + 0 \\times 0) / \\sqrt{2} = 4 / 1.414 = 2.83$। बाक़ी दोनों 0, क्योंकि `भेजा` की query और उनकी keys सीधे कोने पर हैं।\n\nयह p2m8 वाला dot product है: दो तीर एक दिशा में हों तो बड़ा, सीधे कोने पर 0, उल्टी दिशा में minus। सारे scores एक साथ `Q @ K.T` से आते हैं: row $i$, column $j$ में शब्द $i$ की query और शब्द $j$ की key का dot product। यह p3m1 वाली बात है कि matrix गुणा बहुत सारे dot products एक साथ है।\n\nScore कच्चा है: minus भी हो सकता है, किसी भी आकार का। वह हिस्सा नहीं है; हिस्से (weights) softmax के बाद आते हैं। और ज़रूरी नहीं कि 'मैं तुम्हें' और 'तुम मुझे' का score बराबर हो, क्योंकि एक तरफ़ मेरी query है, दूसरी तरफ़ तुम्हारी।\n\n√d से भाग क्यों, यह **Scaled dot-product** में है।",
+   "analogy": "Matrimonial site का मिलान: आपकी चाहत की सूची (query) और सामने वाले का परिचय (key), हर बात पर मेल गिनकर जोड़ दीजिए। जोड़ बड़ा तो अच्छा मेल। पर सामने वाले की चाहत आपके परिचय से कितनी मिलती है, वह अलग जोड़ है।",
+   "misconception": "ग़लतफ़हमी: score ही हिस्सा है, 2.83 का मतलब है कि `भेजा` 2.83 हिस्सा `client` को देता है। हिस्सा softmax के बाद आता है और scores के आपसी फ़र्क़ पर टिका है: सारे scores में 10 जोड़ दें तो weights बिल्कुल नहीं बदलेंगे।",
+   "lab": "lab-vectors",
+   "deep": [
+    {
+     "res": "3b1b-attention",
+     "part": "'The attention pattern' वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Scaled dot-product",
+   "hi": "√d से छोटा किया हुआ मेल",
+   "oneLine": "Scores को √d (query और key के numbers की गिनती का वर्गमूल) से भाग देना, ताकि d बढ़ने पर भी softmax बहुत नुकीला न हो।",
+   "explain": "s11 में 16 numbers वाले random vectors का dot product लगभग 4 के फैलाव से बिखरा, और 4 से भाग देने पर लगभग 1 पर आ गया। कारण वही है जो initialization के समय (p3m5 और p4m3) layers के फैलाव में दिखा था: हर गुणा का फैलाव लगभग 1, और $d$ ऐसे गुणाओं के जोड़ का variance $d$ गुना, यानी फैलाव $\\sqrt{d}$ गुना। s12 में paper का footnote 4 यही बात कहेगा।\n\nबड़े scores softmax को नुकीला बना देते हैं। s11 में 8 tokens पर बिना भाग के सबसे बड़ा weight औसतन $d = 16$ पर लगभग 0.75, 64 पर 0.87 और 256 पर 0.94 था; भाग के बाद हर $d$ पर लगभग 0.36। नुकीले softmax में token लगभग एक ही को सुनता है, और सीखना धीमा पड़ता है: m3 में $[8, 0, 0]$ के दूसरे score को 1 बढ़ाने पर उसका weight 0.0003 से 0.0009 हुआ, जबकि $[2, 0, 0]$ में 0.11 से 0.24। जहाँ weight हिलता ही नहीं, वहाँ gradient भी लगभग 0 है।\n\n$$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V$$\n\nVideo में यह `* k.shape[-1]**-0.5` है। यह temperature $\\sqrt{d}$ वाला softmax ही है; **Softmax और temperature** lab में temperature बढ़ाकर यही देखा था।",
+   "analogy": "Cricket के toss वाला सिक्का बार-बार उछालिए: चित पर +1, पट पर −1। 16 बार उछालने पर जोड़ लगभग चार में से तीन बार −4 और +4 के बीच रहता है, 64 बार पर −8 और +8 के बीच; ±16 या ±64 तक वह लगभग कभी नहीं जाता, क्योंकि plus और minus एक-दूसरे को काटते हैं। Dot product भी ऐसे ही d छोटे plus-minus गुणाओं का जोड़ है, इसलिए उसे d से नहीं, √d से छोटा किया जाता है।",
+   "misconception": "ग़लतफ़हमी: √d से भाग बस numbers छोटे रखने का दिखावटी क़दम है जिससे कुछ नहीं बदलता। Weights का क्रम सच में नहीं बदलता (सब एक ही number से भाग होते हैं), पर उनकी धार बदलती है: बिना भाग के बड़े d पर softmax लगभग एक ही token चुनता है और training के शुरू में सीखना अटकता है।",
+   "lab": "lab-softmax",
+   "deep": [
+    {
+     "res": "attention-paper",
+     "part": "Section 3.2.1 का आख़िरी पैराग्राफ़ और footnote 4"
+    },
+    {
+     "res": "kz2h-gpt",
+     "part": "Chapter 'note 6: \"scaled\" self-attention. why divide by sqrt(head_size)'"
+    },
+    {
+     "res": "3b1b-gpt",
+     "part": "Video के आख़िर की तरफ़ 'Softmax with temperature' वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Attention weights",
+   "hi": "हिस्सों का बँटवारा",
+   "oneLine": "Softmax के बाद scores से बने हिस्से: हर row में 0 से 1 के numbers, जोड़ ठीक 1; output इन्हीं से values का भारित औसत है।",
+   "explain": "s1 की दूसरी table weights की थी: `भेजा` की row 0.89, 0.05, 0.05। Row हर बार सुनने वाले शब्द की है, column सुने जाने वाले का। Softmax हर row पर अलग लगता है (p3m1; **Softmax और temperature** lab), इसलिए हर row का जोड़ 1 है।\n\nSoftmax सिर्फ़ फ़र्क़ देखता है: scores $[2.83, 0, 0]$ में $e^{2.83} \\approx 16.9$ और $e^0 = 1$, इसलिए 16.9/18.9 ≈ 0.89। Video के version 2 में सारे वज़न बराबर थे (सादा औसत); version 3 में सारे scores 0 थे, तो softmax ने भी वही बराबर हिस्से दिए; और `-inf` वाली जगहें 0 बनीं।\n\nOutput = weights × values: `weights @ V`। हर row: $\\text{out}_i = \\sum_j w_{ij} v_j$।\n\nएक नाम का भ्रम साफ़ कर लीजिए। Model के **weights** (जैसे $W_q$, `nn.Linear` के numbers) training से सीखे जाते हैं और उसके बाद तय रहते हैं। **Attention weights** हर वाक्य के लिए हर बार नए सिरे से निकलते हैं; वे सीखे नहीं, गिने जाते हैं। s7 में `wei[0]` और `wei[1]` इसीलिए अलग थे।",
+   "analogy": "घर का महीने का ₹10,000 का राशन बजट तीन दुकानों में बँटता है: जिस पर भरोसा ज़्यादा, उसका हिस्सा बड़ा, पर कुल हमेशा ₹10,000। हिस्से weights हैं (जोड़ 1), और घर में जो सामान आता है वह तीनों दुकानों के सामान (values) का उसी हिसाब से मिश्रण है।",
+   "misconception": "ग़लतफ़हमी: attention weights भी training में सीखे जाते हैं, `nn.Linear` के weights की तरह। सीखी जाती हैं $W_q$, $W_k$, $W_v$ वाली matrices; attention weights हर input पर उनसे गिने जाते हैं, इसलिए हर वाक्य में अलग होते हैं।",
+   "lab": "lab-attention"
+  },
+  {
+   "id": "c6",
+   "term": "Causal mask",
+   "hi": "आगे झाँकने पर रोक",
+   "oneLine": "Diagonal के ऊपर वाले scores को -inf कर देना, ताकि softmax के बाद वहाँ weight 0 हो और हर token सिर्फ़ खुद को और पिछले tokens को सुने।",
+   "explain": "s2 में `causal = True` करते ही `client` की row $[1, 0, 0]$ बनी, `ने` की $[0.80, 0.20, 0]$, और `भेजा` की row नहीं बदली, क्योंकि वह आख़िरी शब्द है और उसके आगे कोई नहीं।\n\nGPT का काम अगला token बताना है। Training में एक ही वाक्य की हर जगह अपने अगले token का अंदाज़ा एक साथ लगाती है (p4m2 में एक नाम से कई उदाहरण बने थे)। अगर जगह 2 वाला token जगह 3 वाले को देख सके, तो जवाब पहले ही दिख गया: यह p2m2 वाला data leakage है, बस tokens के बीच।\n\n0 नहीं, `-inf` क्यों? Score 0 का भी $e^0 = 1$ बनता है और उसे हिस्सा मिलता है। `-inf` से $e^{-\\infty} = 0$, और बचे हुए हिस्से नए सिरे से बँटकर फिर जोड़ 1 बनाते हैं।\n\nCode में: NumPy में `np.triu(..., k=1)` वाली जगहें; video में `tril` और `masked_fill(tril == 0, float('-inf'))`। Encoder में यह line नहीं होती (video का note 4), क्योंकि वहाँ हर token दोनों तरफ़ देख सकता है; s15 वाले लेख के चित्र ऐसे ही encoder के हैं।",
+   "analogy": "Live cricket की commentary: commentator हर गेंद पर अब तक की गेंदों के आधार पर बोलता है; अगली गेंद का नतीजा वह नहीं जान सकता। Highlights बनाने वाला editor पूरा match देख चुका है; वह encoder जैसा है, commentator GPT जैसा।",
+   "misconception": "ग़लतफ़हमी: mask में आगे वाले scores को 0 कर देते हैं। Score 0 पर भी softmax $e^0 = 1$ देता है, यानी आगे वाले token को अच्छा-ख़ासा हिस्सा मिल जाता। रोक तभी पूरी है जब score `-inf` हो और weight ठीक 0।",
+   "lab": "lab-attention",
+   "deep": [
+    {
+     "res": "3b1b-attention",
+     "part": "'Masking' वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Positional information",
+   "hi": "क्रम की जानकारी",
+   "oneLine": "Attention अपने-आप tokens की जगह नहीं जानता; क्रम पक्के तौर पर देने के लिए हर token के numbers में उसकी जगह जोड़नी पड़ती है।",
+   "explain": "s13 में `राम ने श्याम को बुलाया` और `श्याम ने राम को बुलाया` का मतलब उल्टा है, फिर भी `बुलाया` का output दोनों में एक जैसा निकला (`True`)। Attention सिर्फ़ query-key के मेल से वज़न देता है; tokens वही हैं, बस जगह बदली है। Video के note 2 में Karpathy ने कहा था: attention vectors के एक **समूह** (set) पर चलता है, क़तार पर नहीं।\n\nCausal mask के साथ हर token सिर्फ़ खुद को और पहले वालों को देखता है। एक layer में आख़िरी token उनका आपसी क्रम तब भी नहीं जानता, इसीलिए `बुलाया` का output वही रहा। पर `ने` का output बदला: एक वाक्य में वह `राम` को देखता है, दूसरे में `श्याम` को। कई layers हों तो अगली layer में `बुलाया` को ये बदले outputs मिलते हैं और उसका output भी बदल जाता है। यानी mask से क्रम का थोड़ा अंदाज़ा बन सकता है, पर GPT इस पर भरोसा नहीं करता।\n\nHindi में 'किसने किसे' ने और को बताते हैं, पर ने किस नाम के बाद आया, यह क्रम से पता चलता है। (Sanskrit में यह काम विभक्ति करती है, पर model को फिर भी जानना होता है कि कौन-सा token कहाँ है।) इलाज: हर token के vector में उसकी **जगह** का vector जोड़ना। Karpathy के video में (p4m6) यह सीखा जाने वाला `position_embedding_table` है।",
+   "analogy": "UPI की ऐसी statement जिसमें तारीख़ और समय का column ही न हो: हर लेन-देन की रकम और नाम हैं, पर पता नहीं चलता कि पहले पैसा आया या गया। जानकारी पूरी है, क्रम ग़ायब।",
+   "misconception": "ग़लतफ़हमी: tokens तो एक क्रम में (array की rows में) दिए जाते हैं, इसलिए model को क्रम पता है। बिना mask के attention के हिसाब में rows का क्रम कहीं नहीं आता: s13 में rows बदलने पर outputs उसी तरह बदल गए। Mask के साथ क्रम सिर्फ़ इतना तय करता है कि कौन किसे देख सकता है; शब्द किस जगह पर है, यह वह सीधे नहीं बताता। क्रम पक्के तौर पर तभी आता है जब उसे numbers में डाला जाए।",
+   "deep": [
+    {
+     "res": "kz2h-gpt",
+     "part": "Chapter 'note 2: attention has no notion of space, operates over sets'"
+    },
+    {
+     "res": "illustrated-transformer",
+     "part": "'Representing The Order of The Sequence Using Positional Encoding'"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Multi-head attention",
+   "hi": "कई सवाल एक साथ",
+   "oneLine": "कई छोटे attention heads साथ-साथ चलते हैं, हर एक अपनी query, key, value से कुछ अलग ढूँढता है; उनके outputs अगल-बगल जोड़कर एक लंबा vector बनता है।",
+   "explain": "s14 में head 1 में `भेजा` ने पूछा 'किसने?' और 0.85 हिस्सा `client` को दिया; head 2 में पूछा 'क्या?' और 0.85 हिस्सा `deck` को। दोनों outputs अगल-बगल जुड़े (concatenate) और `भेजा` के पास 4 numbers आए, दोनों बातें अलग जगह।\n\nएक ही head से दोनों क्यों नहीं? एक head में हर token की एक ही row है और उसका जोड़ 1। जब आपने एक ही query से दोनों पूछे, तो `client` और `deck` को 0.47-0.47 मिला और output में दोनों बातें एक में घुल गईं। अलग heads अलग मिश्रण दे सकते हैं।\n\nअसली model में हर head की अपनी $W_q$, $W_k$, $W_v$ होती हैं, और किसी head का कोई नाम नहीं होता: 'किसने' और 'क्या' जैसे नाम हमने हाथ से रखे। Heads जोड़ने के बाद एक और matrix से गुणा होता है (paper के Figure 2 में Concat के ऊपर)। यह सब p4m6 में video के `MultiHeadAttention` के साथ आएगा। Karpathy के video के आख़िरी model में 384 numbers 6 heads में, हर एक 64 का, बँटते हैं; और उनके GPT-2 वाले video में (p4m8) सारे heads एक ही बड़ी matrix में रखे जाते हैं।",
+   "analogy": "नए client की पहली meeting: account manager budget वाली बातें ध्यान से सुनता है, designer brand के रंगों वाली, copywriter tone वाली। सब एक ही बातचीत में बैठे हैं, पर हर एक अलग हिस्से पर कान लगाए है। Meeting के बाद तीनों के notes जुड़कर एक brief बनते हैं।",
+   "misconception": "ग़लतफ़हमी: हर head वाक्य का अलग हिस्सा देखता है, पहला head शुरू के शब्द, दूसरा बाद के। हर head सारे (mask में बचे) tokens देखता है; फ़र्क़ इसमें है कि वह उनमें **क्या** ढूँढता है, यानी उसकी अपनी query और key।",
+   "deep": [
+    {
+     "res": "3b1b-attention",
+     "part": "'Multiple heads' और 'The output matrix' वाले हिस्से"
+    },
+    {
+     "res": "illustrated-transformer",
+     "part": "'The Beast With Many Heads'"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "पीछे का औसत, एक matrix गुणा से",
+   "need": "s5 में video के version 2 और 3 ने loop की जगह एक matrix गुणा और softmax से औसत निकाला। Attention इसी ढाँचे पर है, बस वज़न बदलते हैं।",
+   "explain": "3 tokens, हर एक के 2 numbers, एक table $x$ में (row = token)। Token 3 तक का औसत: तीनों rows जोड़कर 3 से भाग।\n\nयही काम एक matrix $A$ करती है जिसकी row $i$ में पहले $i$ जगह $1/i$ हैं और बाक़ी 0:\n\n$$A = \\begin{pmatrix} 1 & 0 & 0 \\\\ 1/2 & 1/2 & 0 \\\\ 1/3 & 1/3 & 1/3 \\end{pmatrix}$$\n\n$Ax$ की row $i$ = $A$ की row $i$ के numbers को $x$ की rows से गुणा करके जोड़ना, यानी पहले $i$ tokens का औसत। $A$ की row के numbers बदल दीजिए (जोड़ 1 रखते हुए) तो वही भारित औसत बन जाता है।\n\nVersion 3: scores की row $[0, 0, -\\infty]$ पर softmax $= [1/2, 1/2, 0]$, क्योंकि $e^0 = 1$, $e^{-\\infty} = 0$। और row $[\\ln 2, 0, -\\infty]$ पर: $e^{\\ln 2} = 2$, इसलिए हिस्से 2 और 1 के अनुपात में, यानी $[2/3, 1/3, 0]$।",
+   "res": "kz2h-gpt",
+   "part": "Chapters 'the trick in self-attention: matrix multiply as weighted aggregation' और 'version 2: using matrix multiply'",
+   "handTask": "$x$ की rows: token 1 = $(2, 6)$, token 2 = $(4, 0)$, token 3 = $(9, 3)$।\n\n(a) ऊपर वाली $A$ से $Ax$ निकालिए (तीनों rows)।\n(b) अगर token 3 की row के वज़न $[0.5, 0.25, 0.25]$ हों, तो उसका output?\n(c) Token 2 की scores वाली row $[\\ln 3, 0, -\\infty]$ है। Softmax के बाद उसके तीनों weights क्या होंगे, और उसका output?",
+   "answer": "(a) Row 1: $(2, 6)$। Row 2: $((2+4)/2, (6+0)/2) = (3, 3)$। Row 3: $((2+4+9)/3, (6+0+3)/3) = (15/3, 9/3) = (5, 3)$।\n\n(b) $0.5 \\times (2, 6) + 0.25 \\times (4, 0) + 0.25 \\times (9, 3) = (1 + 1 + 2.25, 3 + 0 + 0.75) = (4.25, 3.75)$। Token 1 को ज़्यादा वज़न मिला, इसलिए दूसरा number सादे औसत (3) से ऊपर चला गया।\n\n(c) $e^{\\ln 3} = 3$, $e^0 = 1$, $e^{-\\infty} = 0$; जोड़ 4। Weights $[3/4, 1/4, 0] = [0.75, 0.25, 0]$। Output $= 0.75 \\times (2, 6) + 0.25 \\times (4, 0) = (1.5 + 1, 4.5 + 0) = (2.5, 4.5)$।"
+  },
+  {
+   "id": "m2",
+   "topic": "MILESTONE M4: एक attention head हाथ से, 3 tokens पर",
+   "need": "s9 और s10 का milestone। यही हिसाब GPT की हर layer के हर head में हर token के लिए होता है; एक बार हाथ से करने पर code की हर line का मतलब काग़ज़ पर दिखता है।",
+   "explain": "वाक्य: `मैंने चाय पी`। हर token के 2 numbers, इसलिए $d = 2$, $\\sqrt{2} \\approx 1.414$। Rows का क्रम: मैंने, चाय, पी।\n\n- $Q$: $(0, 1)$, $(1, 0)$, $(2, 0)$\n- $K$: $(0, 2)$, $(2, 0)$, $(1, 1)$\n- $V$: $(1, 0)$, $(0, 2)$, $(2, 2)$\n\nकहानी के लिए: key का पहला number 'पीने की चीज़', दूसरा 'व्यक्ति'। `पी` की query $(2, 0)$ पीने की चीज़ ढूँढती है।\n\nक़दम:\n\n1. $S = QK^T$: $S_{ij} = q_i \\cdot k_j$ (9 dot products)।\n2. $S / \\sqrt{2}$, 2 दशमलव तक।\n3. हर row पर softmax: $w_{ij} = e^{s_{ij}} / \\sum_k e^{s_{ik}}$। जाँच: हर row का जोड़ 1।\n4. $\\text{out}_i = \\sum_j w_{ij} v_j$।\n\nफिर causal mask: diagonal के ऊपर $-\\infty$, और क़दम 3-4 दोबारा।",
+   "res": "attention-paper",
+   "part": "Section 3.2.1, formula (1) और Figure 2 का बायाँ चित्र",
+   "handTask": "ऊपर के $Q$, $K$, $V$ पर: (a) कच्चे scores $QK^T$; (b) $\\sqrt{2}$ से भाग; (c) हर row का softmax, यानी weights; (d) तीनों outputs। फिर (e) causal mask के साथ weights और outputs दोबारा। बताइए: `पी` सबसे ज़्यादा किसे सुनता है, और mask से कौन-सी row नहीं बदलती, क्यों?",
+   "answer": "**(a) कच्चे scores** (row = query वाला शब्द, column = key वाला):\n- मैंने, $q = (0, 1)$: $(0,1)\\cdot(0,2) = 2$, $(0,1)\\cdot(2,0) = 0$, $(0,1)\\cdot(1,1) = 1$ → $[2, 0, 1]$\n- चाय, $q = (1, 0)$: $[0, 2, 1]$\n- पी, $q = (2, 0)$: $[0, 4, 2]$\n\n**(b) $\\div 1.414$:** $[1.41, 0, 0.71]$, $[0, 1.41, 0.71]$, $[0, 2.83, 1.41]$।\n\n**(c) Softmax.** $e^{1.41} \\approx 4.11$, $e^{0.71} \\approx 2.03$, $e^{2.83} \\approx 16.92$, $e^0 = 1$। (2 दशमलव वाले scores से calculator पर 4.10 और 16.95 आते हैं; वह rounding है।)\n- मैंने: $4.11 + 1 + 2.03 = 7.14$ → $[0.58, 0.14, 0.28]$\n- चाय: $1 + 4.11 + 2.03 = 7.14$ → $[0.14, 0.58, 0.28]$\n- पी: $1 + 16.92 + 4.11 = 22.03$ → $[0.05, 0.77, 0.19]$ (पूरे अंकों में 0.045, 0.768, 0.187; दो दशमलव पर जोड़ 1.01 दिखता है, वह rounding है)\n\n**(d) Outputs:**\n- मैंने: $0.576 \\times (1, 0) + 0.140 \\times (0, 2) + 0.284 \\times (2, 2) = (0.576 + 0.568, 0.280 + 0.568) = (1.14, 0.85)$\n- चाय: $0.140 \\times (1, 0) + 0.576 \\times (0, 2) + 0.284 \\times (2, 2) = (0.71, 1.72)$\n- पी: $0.045 \\times (1, 0) + 0.768 \\times (0, 2) + 0.187 \\times (2, 2) = (0.42, 1.91)$\n\n`पी` सबसे ज़्यादा (0.77) `चाय` को सुनता है: उसकी query $(2, 0)$ और `चाय` की key $(2, 0)$ एक दिशा में हैं।\n\n**(e) Causal mask के साथ:**\n- मैंने: $[1.41, -\\infty, -\\infty]$ → weights $[1, 0, 0]$ → output $(1, 0)$, यानी अपनी ही value।\n- चाय: $[0, 1.41, -\\infty]$ → $1 + 4.11 = 5.11$ → $[0.20, 0.80, 0]$ → output $0.196 \\times (1, 0) + 0.804 \\times (0, 2) = (0.20, 1.61)$।\n- पी: कोई बदलाव नहीं, $[0.05, 0.77, 0.19]$ और $(0.42, 1.91)$, क्योंकि आख़िरी शब्द के आगे कोई शब्द नहीं, तो रोकने को कुछ नहीं।\n\nआपके 2 दशमलव वाले हिसाब में 0.01-0.02 का फ़र्क़ ठीक है (जैसे $(1.14, 0.84)$ या $(0.43, 1.92)$)।"
+  },
+  {
+   "id": "m3",
+   "topic": "√d से भाग: फैलाव और softmax की धार",
+   "need": "s11 का नाप: random queries और keys का dot product √d के हिसाब से फैलता है, और बड़े scores softmax को नुकीला बनाते हैं।",
+   "explain": "$q$ और $k$ के हर number का औसत 0 और फैलाव 1 हो, और सब एक-दूसरे से स्वतंत्र हों, तो हर गुणा $q_i k_i$ का variance 1 है। Dot product $d$ ऐसे गुणाओं का जोड़ है, और स्वतंत्र चीज़ों के जोड़ में variances जुड़ते हैं: variance $d$, फैलाव $\\sqrt{d}$ (p3m5)। $\\sqrt{d}$ से भाग देने पर फैलाव फिर 1।\n\nSoftmax की धार: scores जितने दूर-दूर, सबसे बड़े का हिस्सा उतना 1 के पास। और जब एक weight लगभग 1 हो, तो बाक़ी scores को थोड़ा हिलाने पर भी weights लगभग नहीं हिलते, इसलिए gradient लगभग 0 और सीखना धीमा।",
+   "res": "attention-paper",
+   "part": "Section 3.2.1 का footnote 4",
+   "handTask": "(a) $d = 16$: एक dot product का variance और फैलाव कितना होगा? किससे भाग दें कि फैलाव 1 हो?\n(b) $d = 64$ के लिए वही दोनों सवाल।\n(c) Scores $[8, 0, 0]$ और $[2, 0, 0]$ के softmax निकालिए। फिर दोनों में दूसरा score 1 बढ़ाइए ($[8, 1, 0]$ और $[2, 1, 0]$) और फिर से। किस row में दूसरे token का weight ज़्यादा हिला?",
+   "answer": "(a) Variance 16, फैलाव $\\sqrt{16} = 4$; 4 से भाग।\n\n(b) Variance 64, फैलाव 8; 8 से भाग। (Illustrated Transformer का 8 यहीं से आता है: उनके vectors में 64 numbers हैं।)\n\n(c) $[8, 0, 0]$: $e^8 \\approx 2981$, जोड़ $\\approx 2983$ → $[0.9993, 0.0003, 0.0003]$। $[8, 1, 0]$: $e^1 \\approx 2.72$ → $[0.9988, 0.0009, 0.0003]$। दूसरा weight सिर्फ़ 0.0006 बढ़ा।\n\n$[2, 0, 0]$: $e^2 \\approx 7.39$, जोड़ 9.39 → $[0.79, 0.11, 0.11]$। $[2, 1, 0]$: $7.39 + 2.72 + 1 = 11.11$ → $[0.67, 0.24, 0.09]$। दूसरा weight 0.11 से 0.24, यानी 0.14 के आसपास बढ़ा।\n\nवही बदलाव, पर नुकीली row में असर सैकड़ों गुना कम। $d = 16$ पर बिना भाग के 8 जैसा score आम है (फैलाव 4), और 4 से भाग देने पर वही 2 बन जाता है।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "`client ने भेजा` वाली cell में आप सिर्फ़ `client` की value बदलते हैं, query और key वैसी ही रहती हैं। क्या बदलेगा?",
+   "options": [
+    "`भेजा` के weights बदल जाएँगे, क्योंकि `client` अब अलग शब्द बन गया",
+    "Weights वही रहेंगे; सिर्फ़ outputs बदलेंगे, ख़ासकर उनके जो `client` को सुनते हैं",
+    "सिर्फ़ scores बदलेंगे, weights और outputs नहीं",
+    "कुछ नहीं बदलेगा, क्योंकि value attention के हिसाब में आती ही नहीं"
+   ],
+   "answer": 1,
+   "why": "Scores और weights सिर्फ़ query और key से बनते हैं, इसलिए वे नहीं बदलते। Value वह सामग्री है जो weights के हिसाब से मिलाई जाती है, इसलिए output बदलता है। Value हिसाब में आती है, आख़िरी क़दम `weights @ V` में।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "Causal mask वाले एक head में 5 tokens का वाक्य है। आप सिर्फ़ चौथा token बदलते हैं। किन tokens के outputs बदल सकते हैं?",
+   "options": [
+    "पाँचों के, क्योंकि attention में हर token हर token को देखता है",
+    "सिर्फ़ चौथे का",
+    "चौथे और पाँचवें का",
+    "पहले से चौथे तक का"
+   ],
+   "answer": 2,
+   "why": "Mask के साथ हर token खुद को और अपने से पहले वालों को सुनता है। बदले हुए चौथे token की अपनी query, key और value बदलती हैं, इसलिए उसका अपना output बदलता है; पाँचवाँ पीछे देखकर उसे सुनता है, इसलिए उसका भी। पहले तीन उसे देख ही नहीं सकते। 'हर token हर token को' mask के बिना वाली बात है।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "concept": "c3",
+   "q": "एक token की query $(1, 2)$ है और दूसरे की key $(3, -1)$। $d = 2$ है। √d से भाग के बाद attention score कितना है? (2 दशमलव तक)",
+   "answer": 0.71,
+   "tolerance": 0.01,
+   "unit": "",
+   "why": "Dot product $1 \\times 3 + 2 \\times (-1) = 1$; फिर $1 / \\sqrt{2} = 1 / 1.414 \\approx 0.71$।"
+  },
+  {
+   "id": "q4",
+   "type": "predict",
+   "concept": "c5",
+   "q": "यह code क्या छापेगा?",
+   "code": "import numpy as np\ns = np.array([0.0, np.log(3), -np.inf])\nw = np.exp(s) / np.exp(s).sum()\nprint(w.round(2))",
+   "answer": "[0.25 0.75 0.  ]",
+   "why": "$e^0 = 1$, $e^{\\ln 3} = 3$, $e^{-\\infty} = 0$; जोड़ 4। इसलिए weights $1/4$, $3/4$ और 0। `-inf` वाली जगह को कोई हिस्सा नहीं मिलता और बाक़ी का जोड़ फिर 1 है।"
+  },
+  {
+   "id": "q5",
+   "type": "predict",
+   "concept": "c1",
+   "q": "यह code क्या छापेगा?",
+   "code": "import numpy as np\nx = np.array([3.0, 5.0, 10.0])\nw = np.tril(np.ones((3, 3)))\nw = w / w.sum(axis=1, keepdims=True)\nprint(w @ x)",
+   "answer": "[3. 4. 6.]",
+   "why": "`w` की rows $[1, 0, 0]$, $[1/2, 1/2, 0]$, $[1/3, 1/3, 1/3]$ हैं, इसलिए `w @ x` हर token तक का औसत देता है: 3, $(3+5)/2 = 4$, $(3+5+10)/3 = 6$। यह video का version 2 है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक model में head का आकार 16 से बढ़ाकर 256 किया गया, पर किसी ने scores को √d से भाग देना हटा दिया। Training शुरू होते ही सबसे संभावित असर क्या होगा?",
+   "options": [
+    "Weights की हर row का जोड़ 1 नहीं रहेगा",
+    "Tokens का क्रम model को दिखने लगेगा",
+    "हिसाब बहुत धीमा हो जाएगा, क्योंकि बड़े numbers पर गुणा महँगा है",
+    "Softmax लगभग एक-एक token चुनने लगेगा और gradients बहुत छोटे होकर सीखना धीमा करेंगे"
+   ],
+   "answer": 3,
+   "why": "$d = 256$ पर random dot products का फैलाव लगभग 16 है; ऐसे scores पर softmax लगभग one-hot हो जाता है (s11 में सबसे बड़ा weight औसतन 0.94), और जहाँ weights हिलते नहीं वहाँ gradient लगभग 0 है। Softmax का जोड़ हमेशा 1 रहता है, भाग हो या न हो; क्रम का इससे कोई लेना-देना नहीं; और भाग हटाने से हिसाब धीमा नहीं होता।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक attention layer (बिना position की जानकारी के) को `राम ने श्याम को बुलाया` और `श्याम ने राम को बुलाया` दिए जाते हैं। `बुलाया` के output के बारे में क्या सच है?",
+   "options": [
+    "दोनों वाक्यों में बिल्कुल एक जैसा होगा",
+    "अलग होगा, क्योंकि `ने` दोनों बार अलग शब्द के बाद आता है",
+    "अलग होगा, पर सिर्फ़ causal mask लगाने पर",
+    "अलग होगा, क्योंकि tokens array में अलग क्रम में रखे हैं"
+   ],
+   "answer": 0,
+   "why": "Attention सिर्फ़ query-key के मेल से वज़न देता है; tokens वही हैं, बस जगह बदली है, और `बुलाया` को दोनों बार वही समूह दिखता है। बिना mask के array की rows का क्रम हिसाब में कहीं नहीं आता; और एक layer में mask के साथ भी आख़िरी token को पहले वालों का आपसी क्रम नहीं दिखता। इसीलिए GPT में position embedding जोड़ी जाती है (p4m6)।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "`client ने deck भेजा` में `भेजा` को 'किसने' और 'क्या' दोनों साफ़ चाहिए। एक बड़े head की जगह दो छोटे heads क्यों मदद करते हैं?",
+   "options": [
+    "दो heads में parameters हमेशा ज़्यादा होते हैं, इसलिए वे बेहतर हैं",
+    "पहला head वाक्य के शुरू के शब्द देखता है और दूसरा बाद के",
+    "एक head में हर token के weights का जोड़ 1 है, तो वह एक ही मिश्रण देता है; दो heads दो अलग मिश्रण दे सकते हैं",
+    "दो heads causal mask की ज़रूरत ख़त्म कर देते हैं"
+   ],
+   "answer": 2,
+   "why": "एक head की एक row एक ही भारित औसत है: जितना `client` को गया, उतना `deck` के लिए नहीं बचा (s14 में 0.47-0.47 और दोनों बातें घुल गईं)। अलग heads अलग query से अलग चीज़ ढूँढते हैं। हर head सारे (mask में बचे) tokens देखता है; parameters का ज़्यादा होना ज़रूरी नहीं; mask हर head में लगता है।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c4",
+   "q": "Query और key में 64-64 numbers हैं, हर number का औसत 0 और फैलाव 1, सब स्वतंत्र। उनके dot product का फैलाव (standard deviation) लगभग कितना होगा?",
+   "answer": 8,
+   "tolerance": 0,
+   "unit": "",
+   "why": "हर गुणा का variance 1, 64 गुणाओं के जोड़ का variance 64, फैलाव $\\sqrt{64} = 8$। इसीलिए यहाँ 8 से भाग दिया जाता है।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c2",
+   "q": "किसी ऐसे दोस्त को समझाइए जो coding नहीं जानता: `client ने भेजा` में `भेजा` का नया vector कैसे बनता है? Query, key, value और weights चारों आने चाहिए।",
+   "rubric": [
+    "Query: `भेजा` क्या ढूँढ रहा है (यहाँ 'व्यक्ति'); key: हर शब्द किस नाम से मिलता है",
+    "हर शब्द की key से `भेजा` की query का dot product, यानी मेल का अंक (score), √d से भाग के साथ",
+    "Softmax scores को weights में बदलता है: 0 से 1 के हिस्से, जोड़ 1",
+    "नया vector values का भारित औसत है; ज़्यादातर `client` की value से",
+    "Numbers training से सीखी matrices से आते हैं, हाथ से नहीं (या कोई रोज़मर्रा की मिसाल)"
+   ],
+   "model": "हर शब्द तीन छोटी सूचियाँ लेकर आता है। Query बताती है कि वह क्या ढूँढ रहा है: `भेजा` पूछता है 'किसने?', यानी किसी व्यक्ति को। Key बताती है कि वह शब्द किस नाम से मिलता है: `client` की key कहती है 'मैं व्यक्ति हूँ'। Value वह है जो मिलने पर दिया जाएगा। `भेजा` अपनी query को हर शब्द की key से मिलाता है (dot product, फिर √d से भाग) और मेल के अंक पाता है; `client` के साथ अंक सबसे बड़ा है। Softmax इन अंकों को हिस्सों में बदलता है जिनका जोड़ 1 है, जैसे 0.89, 0.05, 0.05। फिर `भेजा` का नया vector इन्हीं हिस्सों में तीनों values का मिश्रण है, ज़्यादातर `client` की value। असली model में ये सारे numbers training से सीखी matrices से बनते हैं; हमने कहानी के लिए हाथ से भरे थे।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "GPT की training में causal mask क्यों ज़रूरी है, scores को 0 की जगह -inf क्यों किया जाता है, और आख़िरी token की row mask से क्यों नहीं बदलती? अपने शब्दों में लिखिए।",
+   "rubric": [
+    "GPT हर जगह पर अगला token बताना सीखता है, और training में सारी जगहें एक साथ चलती हैं",
+    "आगे वाला token दिखे तो जवाब पहले ही दिख जाता है (leakage), सीख बेकार",
+    "Score 0 पर भी $e^0 = 1$ से हिस्सा मिलता; -inf से $e^{-\\infty} = 0$, और बचे weights का जोड़ फिर 1",
+    "आख़िरी token के आगे कोई token नहीं, इसलिए उसकी row में ढकने को कुछ नहीं"
+   ],
+   "model": "GPT का काम है हर जगह पर अगला token बताना, और training में एक वाक्य की हर जगह यह अंदाज़ा एक साथ लगाती है। अगर जगह 2 को जगह 3 दिख जाए, तो जिसे बताना है वह पहले ही सामने है; model नक़ल करना सीखेगा, अंदाज़ा लगाना नहीं, और लिखते समय, जब आगे का token होता ही नहीं, फँस जाएगा। इसलिए diagonal के ऊपर वाले scores ढक दिए जाते हैं। 0 करने से काम नहीं चलता, क्योंकि softmax में $e^0 = 1$ भी हिस्सा पाता है; -inf करने पर $e^{-\\infty} = 0$ होता है और बचे हुए weights नए सिरे से बँटकर जोड़ 1 बनाते हैं। आख़िरी token के आगे कोई token है ही नहीं, इसलिए उसकी row में कुछ ढका नहीं जाता और वह mask के साथ और बिना, एक जैसी रहती है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Attention में query, key और value अलग-अलग क्या बताते हैं?",
+   "back": "Query: यह शब्द क्या ढूँढ रहा है। Key: यह शब्द किस नाम से मिलता है। Value: मिलने पर यह क्या देता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k2",
+   "front": "Attention score कैसे निकलता है?",
+   "back": "Query और key का dot product, फिर √d से भाग।",
+   "concept": "c3"
+  },
+  {
+   "id": "k3",
+   "front": "Scores से weights किस नियम से बनते हैं?",
+   "back": "हर row पर softmax: हर हिस्सा 0 से 1 के बीच, row का जोड़ 1।",
+   "concept": "c5"
+  },
+  {
+   "id": "k4",
+   "front": "Weights मिलने के बाद एक token का output कैसे बनता है?",
+   "back": "सारी values का भारित औसत: weights @ V।",
+   "concept": "c1"
+  },
+  {
+   "id": "k5",
+   "front": "Scores को √d से भाग क्यों देते हैं?",
+   "back": "d numbers के dot product का फैलाव √d गुना होता है; भाग न दें तो softmax नुकीला होकर सीखना धीमा करता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "Causal mask में आगे वाले scores 0 की जगह -inf क्यों किए जाते हैं?",
+   "back": "e^0 = 1 भी हिस्सा पाता; e^-inf = 0 से ही weight ठीक 0 होता है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k7",
+   "front": "Causal mask के साथ 3 tokens में पहले token के weights क्या होते हैं?",
+   "back": "[1, 0, 0]: वह सिर्फ़ खुद को सुनता है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k8",
+   "front": "GPT को causal mask की ज़रूरत क्यों है?",
+   "back": "हर जगह अगला token बताना सीखती है; आगे देख सके तो जवाब पहले ही दिख जाए।",
+   "concept": "c6"
+  },
+  {
+   "id": "k9",
+   "front": "`राम ने श्याम को बुलाया` और `श्याम ने राम को बुलाया` में बिना position के एक attention layer `बुलाया` को क्या देता है?",
+   "back": "दोनों में बिल्कुल एक जैसा output; एक layer को tokens की जगह का पता नहीं चलता।",
+   "concept": "c7"
+  },
+  {
+   "id": "k10",
+   "front": "Attention weights और model के weights में क्या फ़र्क़ है?",
+   "back": "Model के weights training से सीखे जाते हैं; attention weights हर वाक्य पर नए सिरे से गिने जाते हैं।",
+   "concept": "c5"
+  },
+  {
+   "id": "k11",
+   "front": "दो heads, हर एक का output 2 numbers का। Concatenate करने पर हर token के कितने numbers?",
+   "back": "4: दोनों outputs अगल-बगल।",
+   "concept": "c8"
+  },
+  {
+   "id": "k12",
+   "front": "एक बड़े head की जगह कई छोटे heads क्यों?",
+   "back": "एक head हर token को एक ही मिश्रण देता है; अलग heads अलग चीज़ें ढूँढकर अलग मिश्रण देते हैं।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "d = 64 वाले head में scores को किस number से भाग देते हैं?",
+   "back": "8, यानी √64।",
+   "concept": "c4"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Kaggle notebook में NumPy का `attention(Q, K, V, causal=False)` और PyTorch की `Head` class लिखिए; m2 के numbers पर दोनों हिसाब (बिना mask और mask के साथ) छापिए, और साबित कीजिए कि `Head` का output आपके `attention` के बराबर है।",
+  "criteria": [
+   "AI की मदद के बिना; copy सिर्फ़ import की lines और m2 के तीनों arrays; देखने को सिर्फ़ numpy.org और docs.pytorch.org",
+   "50 मिनट के अंदर",
+   "m2 के numbers पर weights की हर row का जोड़ 1, और weights व outputs m2 के answer से मिलें",
+   "`Head` वाली जाँच `True` छापे",
+   "अंत में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 50
+ },
+ "checkpoint": {
+  "title": "Attention बिना सहारे",
+  "tasks": [
+   "खाली notebook वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "s20 वाले नए numbers पर पूरा हिसाब काग़ज़ पर कीजिए, बिना mask और mask के साथ, 30 मिनट में।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "Rebuild की दोनों जाँचें छपती हैं (m2 वाले numbers और `True`), या आपने साफ़ लिखा है कि कौन-सा हिस्सा देखना पड़ा; काग़ज़ वाला हिसाब आपके अपने function से 0.01 तक मिलता है; और quiz में 11 में से कम से कम 9 सही हैं।"
+ },
+ "tutorPrompts": [
+  "मैं attention का हिसाब हाथ से कर रहा/रही हूँ और मेरा जवाब answer से नहीं मिल रहा। मेरी चारों tables नीचे हैं। सही जवाब मत बताइए; सिर्फ़ यह बताइए कि पहली ग़लती किस table में है, और एक सवाल पूछिए जिससे मैं उसे खुद ढूँढ सकूँ: [tables यहाँ]",
+  "मुझसे एक-एक करके 5 सवाल पूछिए जिनसे पता चले कि मुझे query, key, value, √d और causal mask सच में समझ आए हैं। हर सवाल में कोई नई स्थिति हो, इस module के उदाहरण नहीं। हर जवाब के बाद बताइए क्या सही था और क्या छूटा।",
+  "मेरी `Head` class की जाँच `False` छाप रही है। Code नीचे है। ठीक किया हुआ code मत लिखिए; मुझसे पूछिए कि हर line के बाद tensor की shape क्या है, और मेरे जवाबों से ग़लती की तरफ़ इशारा कीजिए: [code यहाँ]",
+  "मैं 'attention संवाद है, MLP सोच' वाला रूपक अपने शब्दों में समझा रहा/रही हूँ। बताइए इसमें क्या ग़लत है या क्या छूटा, पर सही जवाब खुद मत लिखिए: [मेरी व्याख्या]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Mask में आगे वाले scores को 0 कर देना।",
+   "fix": "Score 0 पर भी $e^0 = 1$ हिस्सा पाता है। `-np.inf` (NumPy) या `float('-inf')` (PyTorch) लिखिए, और जाँचिए कि diagonal के ऊपर weights ठीक 0 हैं।"
+  },
+  {
+   "trap": "Softmax ग़लत दिशा में लगाना (columns पर), या row का max घटाते समय ग़लत axis।",
+   "fix": "हर बार `weights.sum(axis=1)` छापिए: हर row का जोड़ 1 होना चाहिए। फिर भी numbers m2 के answer से न मिलें तो `max(axis=...)` देखिए।"
+  },
+  {
+   "trap": "`Q @ K` लिखना, `K.T` के बिना; shape का error आता है।",
+   "fix": "Query की हर row को key की हर row से मिलाना है, इसलिए keys को घुमाकर (`K.T`, PyTorch में `k.transpose(-2, -1)`) गुणा कीजिए। Shapes पहले काग़ज़ पर लिखिए।"
+  },
+  {
+   "trap": "`torch.allclose` के `False` पर घबरा जाना, जबकि फ़र्क़ बहुत छोटा है।",
+   "fix": "`(a - b).abs().max()` छापिए। 0.000001 से छोटा फ़र्क़ दशमलव की गिनती का है; `atol=1e-6` से फिर जाँचिए।"
+  },
+  {
+   "trap": "PyTorch के weights NumPy में ले जाते समय `.T` भूलना।",
+   "fix": "`nn.Linear` weights को `(out, in)` shape में रखता है; हमारे `X @ W` को `(in, out)` चाहिए। इसलिए `.weight.detach().numpy().T`।"
+  },
+  {
+   "trap": "नए दिन पर बीच की cell चलाना; `NameError` आता है।",
+   "fix": "Session बंद होते ही `attention`, `Head` और सारे arrays मिट जाते हैं। हर step में लिखा है कि पहले कौन-सी cells चलानी हैं; वही ऊपर से चलाइए।"
+  }
+ ],
+ "refresh": "Karpathy के video के chapters के नाम description में हैं, पर उनके समय अलग-अलग जगह थोड़े अलग लिखे मिलते हैं; हमेशा नाम से ढूँढिए। 3Blue1Brown के किस video में Hindi audio है, यह दिसंबर 2026 तक साफ़ नहीं है; player की Settings में Audio track देखिए। Transformer Explainer और LLM Visualization की screens बदल सकती हैं; उनमें query-key-value, √d वाला भाग और mask का तिकोना ढूँढिए। Kaggle के menu के नाम (Session options, Accelerator) भी बदल सकते हैं; विचार वही रहता है: इस module को GPU या Internet नहीं चाहिए। Code PyTorch 2 के आम हिस्सों पर है और नए versions में भी चलना चाहिए; न चले तो error की आख़िरी line से docs.pytorch.org पर उसी function का page देखिए।"
+}
