@@ -1,6 +1,6 @@
 // The article pages (#method, #tools): text blocks from data/pages/<name>.json, in the shape of spec B3.
-import { h, clear, fmtMonth } from '../core.js';
-import { loadPage, loadResources } from '../course.js';
+import { h, clear, icon, fmtMonth } from '../core.js';
+import { course, loadPage, loadResources } from '../course.js';
 import { md, inline } from '../md.js';
 
 /** Mini-markdown links to resources only. An article may also link to a page of the site: [Settings](#prefs). */
@@ -49,13 +49,30 @@ function body(blocks) {
   return root;
 }
 
+/**
+ * The text does not wait for resources.json; until it is there md.js draws every resource link to the Resources page.
+ * The arrow of such a link is drawn but not shown, so that nothing moves when the link gets its address.
+ */
+function finishLinks(root) {
+  if (course.resources) return;
+  const links = [...root.querySelectorAll('a.reslink')];
+  for (const a of links) { a.append(icon('ext', 14)); a.lastChild.style.visibility = 'hidden'; }
+  loadResources().then(() => {
+    for (const a of links) {
+      const r = course.resMap.get(a.dataset.res);
+      if (!r || !r.url) continue;
+      Object.assign(a, { href: r.url, target: '_blank', rel: 'noopener', title: `${r.title} (${r.by})` });
+      a.lastChild.style.visibility = '';
+    }
+  }).catch(() => {}); // the links go on leading to the Resources page
+}
+
 export async function article(el, route, name) {
   const at = location.hash;
   const draw = async () => {
     let page;
     try {
-      // The resources give the links their addresses; without them a link leads to the Resources page.
-      [page] = await Promise.all([loadPage(name), loadResources().catch(() => null)]);
+      page = await loadPage(name);
     } catch (e) {
       if (location.hash === at) failed(e);
       return;
@@ -65,8 +82,11 @@ export async function article(el, route, name) {
       h('div', { class: 'head' }, h('h1', { text: page.title }), h('p', { class: 'lede', text: page.lede }),
         h('ul', { class: 'meta' }, h('li', { text: `पिछला update: ${fmtMonth(page.updated + '-01')}` }))),
       body(page.blocks)));
+    finishLinks(el);
   };
-  const retry = async () => {
+  const retry = async (e) => {
+    e.currentTarget.disabled = true;
+    e.currentTarget.textContent = 'खोल रहे हैं…';
     await draw();
     if (location.hash === at) (el.querySelector('.note.bad ~ p button') || el).focus(); // the pressed button is gone
   };

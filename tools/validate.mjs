@@ -29,6 +29,12 @@ const STEP_TYPES = new Set(['setup', 'do', 'watch', 'read', 'practice', 'predict
 const KINDS = new Set(['project', 'foundation', 'checkpoint', 'sprint']);
 // Where an article may link inside the site: [Settings](#prefs).
 const ROUTES = new Set(['#home', '#today', '#roadmap', '#review', '#labs', '#resources', '#glossary', '#method', '#tools', '#journal', '#prefs', '#search']);
+// In a page's title, lede, headings, captions and table heads the view prints the text as it stands.
+const MARKUP = /\*\*|\[\[|\]\(|`/;
+// The label of a link to a page of the site. pages.js finds the link in the text that md.js has drawn, so whatever
+// md.js turns into an element of its own (a module id too) takes the link apart.
+const PAGE_LINK = /\[((?:\[\[[^\]]*\]\]|[^[\]])*)\]\((#[a-z]+)\)/g;
+const DRAWN = /\*\*|\[\[|`|\$|\b(?:p[0-7]m\d{1,2}|sprint s[1-3])\b/;
 const DEV = /[\u0900-\u097F]/g;
 const LAT = /[A-Za-z]/g;
 
@@ -278,6 +284,8 @@ function validatePage(file) {
     if (typeof v !== 'string' || !v.trim()) { E(`${name}: missing or empty`); return; }
     // Two prices in one text pass the check for an odd number of dollar signs and are drawn as maths. Pages have no maths.
     if (v.includes('$')) E(`${name}: contains a dollar sign; write ₹ or USD`);
+    if (!opts.routes && MARKUP.test(v)) E(`${name}: is printed as plain text; take out the ** , [[ , ]( or backtick`);
+    if (opts.routes) for (const [, label, route] of v.matchAll(PAGE_LINK)) if (DRAWN.test(label)) E(`${name}: the label of the link to ${route} holds markup or a module id; use plain words`);
     texts.push({ v, name, ...opts });
   };
   T(p.title, 'title');

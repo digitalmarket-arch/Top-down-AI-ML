@@ -241,7 +241,8 @@ Article page, `site/data/pages/<name>.json`:
               { "type": "note", "kind": "info" | "bad", "text": "mini-markdown" } ] }
 ```
 
-Table cells and notes go through `inline()`. `method.json` is written from course plan sections 4, 5, 6 and 12;
+Table cells and notes go through `inline()`. Title, lede, headings, captions and table heads are printed as plain text;
+the validator refuses markup there, and inside the label of a link to a page of the site. `method.json` is written from course plan sections 4, 5, 6 and 12;
 `tools.json` from section 10. Neither page states a duration or a finish date (those come from the planner), and
 every price carries its month ("दिसंबर 2026 तक").
 
@@ -518,19 +519,25 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
 **B6.4 Library: `resources`, `glossary`, `labs`, `labView` in `views/library.js`.**
 
 - `resources(el)`: awaits `loadResources()`. Filters (`.filters`): text `#rs-q`, category (11), language, cost,
-  tier, and "सिर्फ़ मेरे अभी के module के"। State in the `ui` key `resf`. Each `.res`: title, author, chips
+  tier, and "सिर्फ़ मेरे अभी के module के"। State in the `ui` key `resf`. Everything but the text box stands in a native
+  `<details>`, "और छाँटिए": always open on a wide screen, closed on a phone unless one of them is set, so that the
+  title of the first entry is on the first screen. What the tiers and "Link का पता जाँचा गया" mean is in a second one
+  beside it; the results follow the count directly. Each `.res`: title, author, chips
   (language, cost, tier, hours), `what`, and the link. `use`, `caveat`, `costNote` (when not free) and the modules
-  that use it are in a native `<details>` per entry, "और पढ़िए", closed at first: with every text open one entry
-  fills a phone screen and the list cannot be scanned. With an empty `url`: the `search` phrase with a Copy
+  that use it, by title with the code after it, are in a native `<details>` per entry, "और पढ़िए", closed at first:
+  with every text open one entry fills a phone screen and the list cannot be scanned. Entries far from the screen are
+  not laid out (`content-visibility`); the view keeps their heights when it is left, so that an old scroll position
+  shows the same entry again. With an empty `url`: the `search` phrase with a Copy
   button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link का पता जाँचा गया: <date>"; otherwise with `seen`:
   "Search में दिखा था; link का पता अभी जाँचा नहीं गया"; otherwise "Link अभी जाँचा नहीं गया"। `docs/resources.md` uses the same
   three steps. Every resource with a link also shows, small, "न खुले तो यह खोजिए:" with its `search` phrase and a
   Copy button. Entries with `draft: true` say that the description is still in English. The count of shown and
   total entries is always visible.
 - `glossary(el)`: text filter `#gl-q` over term, Hindi gloss and one-line meaning; grouped by first letter; the
-  letter bar scrolls with `scrollIntoView` (a hash would be a route). An entry links to `#m-<m>-concepts`;
+  letter bar stays at the top while one reads (on phones one row that scrolls sideways) and scrolls with
+  `scrollIntoView` (a hash would be a route). An entry links to its concept, `#m-<m>-concepts-<c>` (B6.9);
   entries of unwritten modules show the term, the module and "अभी लिखा नहीं गया"।
-- `labs(el)`: `.labgrid` of the 17 labs: title, `what`, modules that use it; labs that are not built are listed
+- `labs(el)`: `.labgrid` of the 17 labs: title, `what`, modules that use it by title; labs that are not built are listed
   as "अभी बना नहीं" and are not links.
 - `labView(el, route)`: head, `mountLab(route.id, slot, { ready })`, the modules that use the lab. The cleanup
   stops the lab also when the view is left before the lab file has loaded.
@@ -541,7 +548,9 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
   error on a published page (B10).
 
 **B6.5 Articles: `article(el, route, name)` in `views/pages.js`.** `loadPage(name)`; `.page.narrow > .article`;
-blocks as in B3; `updated` shown under the title; a load failure shows the standard error note with a retry.
+blocks as in B3; `updated` shown under the title; a load failure shows the standard error note with a retry, whose
+button is off and reads "खोल रहे हैं…" until the answer. The text does not wait for `resources.json`: until it is there
+a resource link leads to `#resources`, afterwards it gets its address in place.
 
 **B6.6 Diary: `journal(el)` in `views/journal.js`.**
 

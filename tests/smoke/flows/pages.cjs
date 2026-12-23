@@ -50,7 +50,7 @@ async function pictures(page, t, name) {
   }
 }
 
-module.exports = {
+const pages = {
   name: 'pages',
   allow: [/data\/pages\//],
   async run(page, t) {
@@ -61,9 +61,18 @@ module.exports = {
     const retry = page.locator('#main .note.bad ~ p button');
     t.eq(await page.locator('#main .note.bad').count(), 1, 'a failed load shows the error note');
     await pictures(page, t, 'failed');
+    // While the second answer is awaited the button says so, and cannot be pressed again.
+    let answer;
+    const waiting = new Promise((done) => { answer = done; });
+    await page.unroute(FILE);
+    await page.route(FILE, async (route) => { await waiting; await route.fulfill({ status: 404, body: 'not found' }); });
+    await retry.evaluate((b) => { b.dataset.old = '1'; });
     await retry.click();
-    await page.waitForFunction(() => document.activeElement && document.activeElement.closest('#main button'));
+    t.eq(await retry.evaluate((b) => [b.disabled, b.textContent]), [true, 'खोल रहे हैं…'], 'the pressed button is off and says that the page is being opened');
+    answer();
+    await page.waitForFunction(() => document.activeElement && document.activeElement.closest('#main button:not([disabled])'));
     t.eq(await page.locator('#main .note.bad').count(), 1, 'a second failure shows one note, and the focus is on its button');
+    t.eq(await retry.evaluate((b) => [b.dataset.old || '', b.disabled, b.textContent]), ['', false, 'दोबारा कोशिश कीजिए'], 'and that button is a new one, ready to be pressed');
     await page.unroute(FILE);
     await retry.click();
     await page.waitForSelector('.article');
@@ -74,11 +83,13 @@ module.exports = {
     t.ok((await page.locator('.article h2').count()) >= 5, '#method: at least five section headings');
     const lists = await page.$$eval('.article ol', (all) => all.map((ol) => [...ol.children].map((li) => li.textContent)));
     t.eq(lists.filter((l) => l[0] === RULES[0]), [RULES], '#method: the five rules of the AI tutor, word for word');
+    const own = await page.locator('.article .note.info').innerText();
     // What to do tomorrow morning: the order of a day comes right after the five steps, and leads to the page आज.
     const day = page.locator('.article .sec').nth(1);
     t.eq(await day.locator('ol > li > strong').allInnerTexts(), ['Revision।', 'नया काम।', 'डायरी।'], '#method: the second section gives the order of a normal day');
     t.eq(await day.locator('a[href="#today"]').count(), 1, '#method: and sends the reader to the page आज');
     t.eq(await page.locator('.article .sec').last().locator('a[href="#today"]').count(), 1, '#method: the page ends with the next step');
+    t.eq(['एक-तिहाई', '30 मिनट'].filter((x) => !String(own).includes(x)), [], '#method: the closing note names every number that comes from no study');
     await common(page, t, '#method');
     await pictures(page, t, 'method');
     await page.locator('.article a[href="#prefs"]').first().click();
@@ -97,6 +108,25 @@ module.exports = {
     await (await arrived).finished();
     await page.evaluate(() => new Promise((done) => { setTimeout(done, 100); }));
     t.eq(await title(page), before, 'a page that arrives late does not replace the open one');
+
+    // The same when the file fails after the learner has left: no error note on the page that is open now.
+    await page.unroute('**/data/pages/tools.json');
+    let fail;
+    const failing = new Promise((done) => { fail = done; });
+    await page.reload(); // the page's own copy of the file is gone
+    await page.waitForSelector('#main h1');
+    await page.route('**/data/pages/tools.json', async (route) => { await failing; await route.fulfill({ status: 404, body: 'not found' }); });
+    const asked = page.waitForRequest('**/data/pages/tools.json');
+    await page.evaluate(() => { location.hash = '#tools'; });
+    await asked;
+    await t.go('#home');
+    const open = await page.locator('#main').innerHTML();
+    const failed = page.waitForResponse('**/data/pages/tools.json');
+    fail();
+    await (await failed).finished();
+    await page.evaluate(() => new Promise((done) => { setTimeout(done, 100); }));
+    t.ok((await page.locator('#main').innerHTML()) === open, 'a page that fails late changes nothing on the open one');
+    await page.unroute('**/data/pages/tools.json');
 
     await t.go('#tools');
     t.eq(await title(page), 'Tools और खर्च', '#tools: its title');
@@ -123,8 +153,12 @@ module.exports = {
     t.ok(/settings में दिखेगी/.test(await page.locator('.article tr', { hasText: 'Kaggle Notebooks' }).innerText()), '#tools: the free hours of Kaggle are checked where Kaggle stands');
     t.eq(await page.locator('.article .note a[data-res="hf-hub"]').count(), 1, '#tools: the free limits of Hugging Face are checked where it is named');
     // A price without a date misleads whoever reads it a year later.
-    const undated = await page.$$eval('.article .sec', (all) => all.map((s) => s.textContent).filter((s) => /₹\s?[1-9]|USD\s?\d/.test(s) && !/20\d\d तक/.test(s)));
-    t.eq(undated, [], '#tools: every section with a price says until when it holds');
+    const undated = await page.$$eval('.article p, .article li, .article table', (all) => all.map((x) => x.textContent)
+      .filter((x) => /₹\s?[1-9]|USD\s?\d/.test(x) && !/(जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर) 20\d\d तक/.test(x)));
+    t.eq(undated, [], '#tools: every table and every paragraph with a price says until which month it holds');
+    const words = (await page.locator('.article').innerText()).replace(/\s+/g, ' ');
+    t.ok(!/एक ही काफ़ी है/.test(words) && /दोनों किताबें English में हैं/.test(words) && /ZeroGPU/.test(words), '#tools: it says which plan to take, the language of the books, and what is free on Hugging Face');
+    t.eq(await page.locator('.article tr', { hasText: 'Colab के units की' }).locator('a').getAttribute('data-res'), 'colab-paid', '#tools: the price of the units is looked up on the page that sells them');
     await common(page, t, '#tools');
     // On a phone a three-column table becomes one block per row; each cell then carries its column's name.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -135,3 +169,40 @@ module.exports = {
     await pictures(page, t, 'tools');
   },
 };
+
+// The resources file is large and only the links need it: the text does not wait for it.
+const early = {
+  name: 'pages-links-late',
+  allow: [/data\/resources\.json/],
+  async run(page, t) {
+    let release;
+    const held = new Promise((done) => { release = done; });
+    await page.route('**/data/resources.json', async (route) => { await held; await route.continue(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await t.go('#tools');
+    t.ok((await page.locator('.article table').count()) > 1, 'the text is there before the resources are');
+    const link = page.locator('.article a.reslink').first();
+    t.eq(await link.getAttribute('href'), '#resources', 'until then a link leads to the Resources page');
+    const last = page.locator('.article a[data-res]').last();
+    await last.focus();
+    const places = () => page.$$eval('.article a, .article p, .article h2, .article td', (all) => all.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }));
+    // The focus has started a smooth scroll: wait until it rests.
+    await page.evaluate(() => new Promise((done) => { let y = -1; let still = 0; const look = () => { still = scrollY === y ? still + 1 : 0; y = scrollY; if (still > 20) done(); else requestAnimationFrame(look); }; look(); }));
+    const before = await places();
+    release();
+    await page.waitForFunction(() => document.querySelector('.article a.reslink').target === '_blank');
+    t.eq(await places(), before, 'nothing on the page moves when the links get their addresses');
+    t.ok(await last.evaluate((a) => a === document.activeElement), 'and the focused link keeps the focus');
+    const links = await page.$$eval('.article a.reslink', (all) => all.map((a) => [a.href.startsWith('https://'), a.target, a.rel, !!a.title, getComputedStyle(a.querySelector('svg')).visibility].join()));
+    t.eq([...new Set(links)], ['true,_blank,noopener,true,visible'], 'every link is now as it is when the resources are there first');
+
+    // The resources never arrive: the page reads well and its links lead to the Resources page.
+    await page.unroute('**/data/resources.json');
+    await page.route('**/data/resources.json', (route) => route.fulfill({ status: 404, body: 'not found' }));
+    await page.reload();
+    await page.waitForSelector('.article');
+    t.eq(await link.getAttribute('href'), '#resources', 'without the resources a link leads to the Resources page');
+  },
+};
+
+module.exports = [pages, early];

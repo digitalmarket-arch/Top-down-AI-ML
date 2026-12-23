@@ -383,9 +383,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 22px; }
 .filters .field { min-width: 150px; flex: 0 1 190px; }
 .filters .field.grow { flex: 1 1 240px; }
-.filters .field.slim { flex: 1 1 130px; min-width: 130px; }
 .filters input[type="search"], .filters select { height: 50px; }
-.res { border-top: 1px solid var(--line); padding: 16px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; }
+.filters .more > summary, .filters .tiernote > summary { width: fit-content; padding: 5px 0; font-size: 15.5px; font-weight: 600; line-height: 1.6; color: var(--neel); cursor: pointer; }
+.filters .field.wide { flex-basis: 100%; }
+.filters .more, .filters .tiernote { min-width: 0; } /* closed on a phone, the two share a line */
+.filters .more[open], .filters .tiernote[open] { flex: 1 0 100%; }
+.filters .tiernote p { max-width: 72ch; margin: 4px 0 0; color: var(--ink-2); }
+.picks { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.picks .field { flex: 0 1 auto; min-width: 0; } /* as wide as the longest value */
+.picks select { padding-inline: 8px; text-overflow: ellipsis; }
+.picks > .row { min-height: 40px; flex-wrap: nowrap; }
+@media (min-width: 701px) { .filters .more[open] > summary { display: none; } }
+@media (max-width: 700px) { .filters:has(> .more) { margin-bottom: 10px; } .picks { row-gap: 4px; } } /* the count stays on the first screen */
+/* Only the entries near the screen are laid out. The first guess of a height is the mean measured with the site's fonts
+   (315 px, on a phone 447 px, less the padding of 35 px); after that the browser remembers the real one. Containment
+   cuts off what stands outside an entry, so the 6 px at its sides keep the focus rings whole. The line is a background,
+   because a border would be 12 px longer than the headings. */
+html:has(.res) { scroll-behavior: auto; } /* a smooth scroll to a far entry misses it, since the heights on the way change */
+.res { content-visibility: auto; contain-intrinsic-height: auto 280px; margin: 0 -6px; padding: 17px 6px 18px; background: linear-gradient(var(--line), var(--line)) 6px 0 / calc(100% - 12px) 1px no-repeat; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; }
 .res h3 { font-weight: 700; font-size: 19.5px; line-height: 1.45; }
 .res .by { font-size: 15.5px; color: var(--ink-2); }
 .res .tags { display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 7px 0 8px; }
@@ -396,7 +411,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .res .src { grid-column: 1; }
 .res .phrase { color: var(--ink); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .res .act { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-@media (max-width: 700px) { .res { grid-template-columns: 1fr; } .res .act { flex-direction: row; align-items: center; } .res .src .row { flex-wrap: nowrap; justify-content: space-between; } .res .src .btn { flex: none; } }
+@media (max-width: 700px) { .res { grid-template-columns: 1fr; contain-intrinsic-height: auto 412px; } .res .act { flex-direction: row; align-items: center; } .res .src .row { flex-wrap: nowrap; justify-content: space-between; } .res .src .btn { flex: none; } }
+.modlist { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.6; }
+.modlist li { padding: 3px 0; }
+.res .modlist { margin-bottom: 8px; }
 .tier { font: 700 13px/1.7 var(--font-mono); padding: 0 7px; border: 1.5px solid var(--ink); border-radius: 3px; }
 .tier[data-t="S"] { background: var(--ink); color: var(--paper); }
 .gloss { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 44px; }
@@ -406,11 +424,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .gloss .hi { color: var(--ink-2); font-size: 15.5px; margin-left: 6px; }
 .gloss p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 .gloss .where { font-size: 14.5px; }
-.alpha { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 14px -11px; }
+.gloss a { scroll-margin: 130px 0 90px; } /* a link reached by keyboard is clear of the letters and the bars */
+.alpha { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 14px; padding: 6px 0; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: -6px 0 var(--paper), 6px 0 var(--paper); } /* the shadow covers letters that reach past the column */
 .alpha button { min-width: 34px; min-height: 36px; padding: 2px 6px; border: 0; border-radius: 3px; background: none; color: var(--neel); text-align: center; font: 600 15px/1.7 var(--font-mono); }
+.alpha button:first-child { margin-left: -11px; }
 .alpha button:hover { background: var(--neel-soft); }
 .alpha button[disabled] { color: var(--ink-2); opacity: 0.45; background: none; cursor: default; }
 .gloss-letter { font: 800 30px/1.3 var(--font-display); margin: 26px 0 4px; border-top: 4px solid var(--ink); padding-top: 4px; scroll-margin-top: 72px; }
+@media (max-width: 900px) { /* one row under the top bar, which scrolls sideways */
+  .alpha { top: 58px; flex-wrap: nowrap; margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut); overflow-x: auto; scrollbar-width: none; }
+  .alpha button { flex: none; min-width: 38px; min-height: 42px; }
+  .alpha button:focus-visible { outline-offset: -3px; }
+  .gloss-letter { scroll-margin-top: 124px; }
+}
 .labgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 26px 30px; margin: 0; padding: 0; list-style: none; }
 .labgrid .labcard { display: block; border-top: 4px solid var(--ink); padding-top: 9px; color: var(--ink); text-decoration: none; }
 .labgrid a.labcard b { color: var(--neel); }
@@ -418,6 +444,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .labgrid b { display: block; font-weight: 750; font-size: 20px; line-height: 1.4; }
 .labgrid a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .labgrid p { margin: 4px 0 6px; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
+.labgrid .where { margin: 8px 0 0; font-size: 14.5px; font-weight: 600; }
+.labgrid .modlist { font-size: 15.5px; }
 .entries { margin: 0; padding: 0; list-style: none; max-width: 780px; }
 .entries li { border-top: 1px solid var(--line); padding: 14px 0 16px; }
 .entries .when { font-size: 14.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }

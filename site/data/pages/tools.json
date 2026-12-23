@@ -65,7 +65,7 @@
   {
    "type": "note",
    "kind": "info",
-   "text": "पुराने guides demo के लिए Hugging Face Spaces को free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार उसके free account पर अब नए Gradio apps नहीं बनते। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
+   "text": "पुराने guides demo के लिए Hugging Face Spaces को पूरी तरह free बताते हैं। दिसंबर 2026 तक की जानकारी के अनुसार free account पर साधारण नए Gradio Spaces नहीं बनते; सिर्फ़ 2 तक ZeroGPU Spaces बनते हैं, कुछ शर्तों के साथ: email verified हो और account 30 दिन से पुराना हो। आज क्या free है, यह [Hugging Face](res:hf-hub) पर नया Space बनाने वाले page पर देखिए।"
   },
   {
    "type": "h",
@@ -90,7 +90,7 @@
     [
      "1. एक AI plan: [Google AI Plus](res:gemini-guided) या [ChatGPT Go](res:chatgpt-study)",
      "दोनों लगभग ₹399 महीना",
-     "जब AI गुरु की free सीमा बार-बार कम पड़े। एक ही काफ़ी है।"
+     "जब AI गुरु की free सीमा बार-बार कम पड़े। वही लीजिए जिसके साथ आप रोज़ सीखते हैं। दोनों बराबर लगें, तो Google AI Plus, क्योंकि वही plan Gemini Notebook की सीमा भी बढ़ाता है।"
     ],
     [
      "2. [Colab के compute units](res:colab-paid), यानी GPU का prepaid समय",
@@ -100,7 +100,7 @@
     [
      "3. एक किताब: [Make It Stick](res:make-it-stick), सीखने के तरीके पर",
      "लगभग ₹350 से ₹600",
-     "वैकल्पिक है; course free सामग्री पर चलता है। Phase 5 में [AI Engineering](res:huyen-ai-eng) भी बार-बार काम आती है (लगभग ₹2,250 से ₹2,500)।"
+     "वैकल्पिक है; course free सामग्री पर चलता है। Phase 5 में [AI Engineering](res:huyen-ai-eng) भी बार-बार काम आती है (लगभग ₹2,250 से ₹2,500)। दोनों किताबें English में हैं; Make It Stick का Hindi संस्करण पक्का नहीं हुआ।"
     ],
     [
      "4. एक बड़ा training run: [nanochat](res:nanochat)",
@@ -143,11 +143,11 @@
    "rows": [
     [
      "Colab के units की ₹ में क़ीमत",
-     "[Colab](res:colab) में sign in करके, units ख़रीदने वाले page पर"
+     "[Colab के units ख़रीदने वाले page](res:colab-paid) पर, sign in करके"
     ],
     [
      "₹399 (दिसंबर 2026 तक) वाले Google plan में Colab units मिलते हैं या नहीं",
-     "[Google AI Plus](res:gemini-guided) के plan के विवरण में, भुगतान से पहले"
+     "[Gemini](res:gemini-guided) में sign in करके upgrade वाले page पर, भुगतान से पहले"
     ],
     [
      "जिस plan के पैसे देने हों, उसकी आज की क़ीमत",

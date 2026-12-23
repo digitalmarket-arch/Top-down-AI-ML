@@ -50,7 +50,7 @@
   "level": "beginner",
   "what": "एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।",
   "use": "NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।",
-  "caveat": "Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।",
+  "caveat": "Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए ज़रूरत पड़े तो video को title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।",
   "urlConcern": "Raw url was the placeholder 'unconfirmed', not a URL. Replaced with the YouTube video that carries exactly this title, https://www.youtube.com/watch?v=w8yWXqWQYmU (returned with this title by a web search restricted to youtube.com on 2026-12-23; the page itself was not opened). The companion Kaggle notebook, not linked from this entry, is https://www.kaggle.com/code/wwsalmon/simple-mnist-nn-from-scratch-numpy-no-tf-keras (same search)."
  },
  {

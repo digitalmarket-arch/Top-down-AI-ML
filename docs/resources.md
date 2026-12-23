@@ -55,7 +55,7 @@
 - Link: पक्का link नहीं मिला; ऐसे खोजिए: CampusX playlists: RAG, MCP (Model Context Protocol), LLM Evaluations
 - क्या है: CampusX की कई Hinglish playlists, जो LLM apps के आगे के विषय उठाती हैं। एक में RAG है, यानी अपने documents से जवाब दिलवाना: loaders, splitters, vector stores, retrievers, एक YouTube chatbot, और corrective तथा self-RAG। बाक़ी के विषय हैं MCP (Model Context Protocol), LLM evaluation यानी LLM के जवाबों को परखना, और Claude Code से agentic coding।
 - कैसे इस्तेमाल करें: इन्हें अपनी ज़रूरत के हिसाब से चुनिए, और LangChain तथा LangGraph वाली playlists के बाद देखिए। LLM Evals वाली playlist ख़ास तौर पर तब देखिए जब आप clients के सामने जाने वाले apps बनाकर देने लगें।
-- ध्यान रखें: Videos की गिनती, कुल समय, playlists पूरी हैं या नहीं, और सही तारीख़ें unconfirmed हैं; खोज में मिली तारीख़ें आपस में मेल नहीं खा रही थीं। LLM Evals वाली series शायद अभी चल ही रही है। Link channel के playlists वाले page का है; वहाँ हर playlist नाम से ढूँढनी होगी।
+- ध्यान रखें: Videos की गिनती, कुल समय, playlists पूरी हैं या नहीं, और सही तारीख़ें unconfirmed हैं; खोज में मिली तारीख़ें आपस में मेल नहीं खा रही थीं। LLM Evals वाली series शायद अभी चल ही रही है। ये सब एक playlist में नहीं हैं; CampusX के channel पर हर playlist को उसके नाम से ढूँढना होगा।
 
 **[Khan Academy India (Hindi)](https://learn.khanacademy.org/khan-academy-india-hindi1)**, Khan Academy
 - भाषा: Hindi। खर्च: Free। दर्जा: B। Modules: वैकल्पिक। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
@@ -174,7 +174,7 @@
 - Link: पक्का link नहीं मिला; ऐसे खोजिए: Corey Schafer Pandas Tutorials playlist, Corey Schafer Matplotlib Tutorials playlist
 - क्या है: English की दो video series, दोनों parts में बँटी हुई। Pandas वाली लगभग 11 parts की है: data load करना, indexing, filtering, grouping, data साफ़ करना, तारीख़ों के साथ काम और files पढ़ना-लिखना। Matplotlib वाली 10 parts की है: line, bar, pie, histogram और scatter plots, समय के साथ बदलता data (time series) और एक साथ कई plots (subplots)।
 - कैसे इस्तेमाल करें: जब किसी एक pandas या matplotlib topic के लिए CampusX का 2 घंटे का session बहुत लंबा लगे, तब English में उसका विकल्प यहाँ है। पूरी series मत देखिए; जिस topic की अभी ज़रूरत है, सिर्फ़ उसका part देखिए।
-- ध्यान रखें: Series लगभग 2019-2020 की हैं (यह साल unconfirmed है), यानी pandas 2 और 3 से पहले की; कुछ तरीके आज warning दे सकते हैं या चल ही न पाएँ। पढ़ाई notebook को केंद्र में रखकर नहीं होती। दोनों का कुल समय लगभग 8-10 घंटे है (unconfirmed)। Link सिर्फ़ Pandas वाली playlist का है; Matplotlib वाली playlist को नाम से खोजिए।
+- ध्यान रखें: Series लगभग 2019-2020 की हैं (यह साल unconfirmed है), यानी pandas 2 और 3 से पहले की; कुछ तरीके आज warning दे सकते हैं या चल ही न पाएँ। पढ़ाई notebook को केंद्र में रखकर नहीं होती। दोनों का कुल समय लगभग 8-10 घंटे है (unconfirmed)। Pandas और Matplotlib की playlists अलग-अलग हैं; जो यहाँ से न खुले, उसे YouTube पर नाम से खोजिए।
 
 **[Exercism Python track](https://exercism.org/tracks/python)**, Exercism (non-profit)
 - भाषा: English। खर्च: Free (Human mentoring भी free है।)। दर्जा: B। Modules: p1m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -284,7 +284,7 @@
 - Link: पक्का link नहीं मिला; ऐसे खोजिए: Samson Zhang Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)
 - क्या है: एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।
 - कैसे इस्तेमाल करें: NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।
-- ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
+- ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए ज़रूरत पड़े तो video को title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
 
 **[Hands-On Machine Learning with Scikit-Learn and PyTorch](https://www.oreilly.com/library/view/hands-on-machine-learning/9798341607972/)**, Aurelien Geron (O'Reilly)
 - भाषा: English। खर्च: Paid (किताब paid है; भारत में क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: वैकल्पिक। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
