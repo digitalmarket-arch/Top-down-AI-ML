@@ -94,3 +94,13 @@
 .lab-legend i::after { left: 9px; top: 2px; width: 10px; height: 10px; background: var(--neel); }
 .lab-legend i[data-kind="dot"]::before { border-top: 2px dashed var(--ink); }
 .lab-legend i[data-kind="dot"]::after { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--genda); }
+.lab-legend i[data-kind="ripe"], .lab-legend i[data-kind="raw"], .lab-legend i[data-kind="wrong"] { width: 14px; }
+.lab-legend i[data-kind="ripe"]::before, .lab-legend i[data-kind="raw"]::before { display: none; }
+.lab-legend i[data-kind="ripe"]::after { left: 1px; width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--genda); }
+.lab-legend i[data-kind="raw"]::after { left: 2px; }
+.lab-legend i[data-kind="wrong"]::before, .lab-legend i[data-kind="wrong"]::after { left: -1px; top: 6px; width: 16px; height: 0; border: 0; border-top: 2.5px solid var(--kumkum); background: none; transform: rotate(45deg); }
+.lab-legend i[data-kind="wrong"]::after { transform: rotate(-45deg); }
+.lab-plane { max-width: 460px; }
+.lab-stack { display: flex; flex-direction: column; gap: 10px; }
+.lab-stack .lab-slider { flex: none; }
+.lab-out { margin: 0; }

@@ -241,6 +241,16 @@ test('lab-first-model: the grey line tells how many names its own run read', asy
   }
 });
 
+test('draw.js: where a line crosses a square', async () => {
+  const { crossing } = await import(new URL('draw.js', LABS));
+  const sorted = (ends) => ends.sort((a, b) => a[0] - b[0]);
+  near(sorted(crossing([1, 1], -5, 0, 10)), [[0, 5], [5, 0]]);
+  near(sorted(crossing([1, 1], -10, 0, 10)), [[0, 10], [10, 0]], 1e-6, 'corner to corner');
+  near(crossing([1, 0], -4, 0, 10), [[4, 0], [4, 10]], 1e-6, 'upright');
+  assert.equal(crossing([1, 1], 1, 0, 10), null, 'outside');
+  assert.equal(crossing([0, 0], 1, 0, 10), null, 'no weights, no line');
+});
+
 test('every lab file has a check here', () => {
   assert.deepEqual(built.filter((id) => !CHECKS[id]), []);
 });
