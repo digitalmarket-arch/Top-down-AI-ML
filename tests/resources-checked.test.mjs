@@ -15,7 +15,8 @@ after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })))
 // Phase p0 has a module and a sprint. `beta` has no address and carries a doubt. `gamma` belongs to p1.
 // `fixes` is the content of resource-fixes.json: an object, a raw string, or undefined for no file.
 // resources.json is written as tools/build-index.mjs would write it from these fixes; `built` replaces single entries.
-function run(fixes, args = ['p0'], built = {}) {
+// `source` changes single source entries. `gamma` and `unused` have no Hinglish entry, only a raw one.
+function run(fixes, args = ['p0'], built = {}, source = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'res-checked-'));
   made.push(root);
   const put = (p, v) => {
@@ -23,13 +24,18 @@ function run(fixes, args = ['p0'], built = {}) {
     fs.writeFileSync(path.join(root, p), typeof v === 'string' ? v : JSON.stringify(v));
   };
   put('site/data/index.json', { phases: [{ id: 'p0', mods: ['p0m1', 's1'] }, { id: 'p1', mods: ['p1m1'] }] });
-  put('site/data/resources.json', [
+  const entries = [
     { id: 'alpha', url: 'https://alpha.example/a', search: 'alpha search words', mods: ['p0m1'] },
     { id: 'beta', url: '', search: 'beta search words', mods: ['s1'] },
     { id: 'gamma', url: 'https://gamma.example/g', search: 'gamma search words', mods: ['p1m1'] },
     { id: 'unused', url: 'https://unused.example/u', search: 'unused search words', mods: [] },
-  ].map((r) => ({ ...r, ...copied(fixes?.[r.id]), ...built[r.id] })));
-  put('tools/authoring/resources.hi/part1.json', [{ id: 'alpha', urlConcern: '' }, { id: 'beta', urlConcern: 'beta may have moved' }]);
+  ];
+  put('site/data/resources.json', entries.map((r) => ({ ...r, ...copied(fixes?.[r.id]), ...built[r.id] })));
+  put('tools/authoring/resources.raw.json', entries.map(({ id, url }) => ({ id, url, ...source[id] })));
+  put('tools/authoring/resources.hi/part1.json', [
+    { id: 'alpha', url: 'https://alpha.example/a', urlConcern: '', ...source.alpha },
+    { id: 'beta', url: '', urlConcern: 'beta may have moved', ...source.beta },
+  ]);
   if (fixes !== undefined) put('tools/authoring/resource-fixes.json', fixes);
   const r = spawnSync(process.execPath, [SCRIPT, '--root', root, ...args], { encoding: 'utf8' });
   return { code: r.status, out: r.stdout + r.stderr };
@@ -76,7 +82,7 @@ test('an empty url without a note does not pass', () => {
 });
 
 test('a bad date does not pass', () => {
-  for (const checked of ['23-12-2026', '2026-12-3', '', true, '2026-12-23 maybe', '2026-99-99', '2026-02-30', '2099-01-01', ['2026-12-23']]) {
+  for (const checked of ['23-12-2026', '2026-12-3', '', true, '2026-12-23 maybe', '2026-99-99', '2026-02-30', '2099-01-01', '0000-01-01', '2026-11-30', ['2026-12-23']]) {
     const r = run({ alpha: { checked }, beta: BETA });
     assert.equal(r.code, 1, `checked = ${JSON.stringify(checked)}`);
     assert.ok(listed(r.out, 'alpha') && !listed(r.out, 'beta'), r.out);
@@ -102,10 +108,21 @@ test('a url that does not start with https:// is named', () => {
 });
 
 test('a url that is not a usable address is named', () => {
-  for (const url of ['https://', 'https://a b', 'https://alpha.example/a b', ' https://alpha.example/a', ['https://alpha.example/a'], null]) {
+  const bad = ['https://', 'https://a b', 'https://alpha.example/a b', ' https://alpha.example/a', ['https://alpha.example/a'], null,
+    'https:///x', 'https://.', 'https://...', 'https://-', 'https://a', 'https://localhost', 'https://-.-', 'https://alpha..example/a',
+    'https://alpha.example:pw@other.example/a', 'https://alpha.example:99999/a',
+    'https://alpha\u200b.example/a', 'https://alpha.example/\u200ba', 'https://alpha.example/a\u200d', 'https://alpha.example/a\ufeff'];
+  for (const url of bad) {
     const r = run({ alpha: { url, ...DATE }, beta: BETA });
     assert.equal(r.code, 1, `url = ${JSON.stringify(url)}`);
     assert.match(r.out, /ERROR alpha: url/);
+  }
+});
+
+test('usual forms of an address pass', () => {
+  for (const url of ['https://alpha.example', 'https://www.Alpha-Beta.example/@name/a?b=c&d=%20#e', 'https://alpha.example?x=1', 'https://alpha.example:8080/a']) {
+    const r = run({ alpha: { url, ...DATE }, beta: BETA });
+    assert.equal(r.code, 0, url + '\n' + r.out);
   }
 });
 
@@ -138,6 +155,27 @@ test('a resources.json that was not rebuilt after a fix is named, with the comma
     assert.equal(r.code, 1, JSON.stringify(fixes));
     assert.match(r.out, /ERROR alpha: .*run node tools\/build-index\.mjs/);
   }
+});
+
+test('a record without a url: the address in resources.json must be the one of the source entry', () => {
+  const old = { url: 'https://old-correction.example/x' };
+  for (const [id, args] of [['alpha', ['p0']], ['gamma', ['p1']]]) {   // from the Hinglish entry, and from the raw one
+    const r = run({ alpha: DATE, beta: BETA, gamma: DATE }, args, { [id]: old });
+    assert.equal(r.code, 1, id);
+    assert.match(r.out, new RegExp(`ERROR ${id}: url .*run node tools/build-index\\.mjs`));
+    assert.equal(run({ alpha: DATE, beta: BETA, gamma: DATE }, args).code, 0, id);
+  }
+});
+
+test('an address may be empty in resources.json only where the link rule drops it', () => {
+  const empty = { alpha: { url: '' } };
+  const stale = /ERROR alpha: url .*run node tools\/build-index\.mjs/;
+  assert.match(run({ alpha: DATE }, ['p0'], empty).out, stale);
+  assert.doesNotMatch(run({ alpha: DATE }, ['p0'], empty, { alpha: { url: 'http://alpha.example/a' } }).out, stale);
+  assert.doesNotMatch(run({ alpha: DATE }, ['p0'], empty, { alpha: { url: 'https://www.classcentral.com/a' } }).out, stale);
+  const doubt = { alpha: { urlConcern: 'alpha may have moved' } };
+  assert.doesNotMatch(run({ alpha: { note: 'not found yet' } }, ['p0'], empty, doubt).out, stale);
+  assert.match(run({ alpha: DATE }, ['p0'], empty, doubt).out, stale);   // the date settles the doubt, so the address is shown
 });
 
 test('build-index.mjs copies url and checked of a fix record, and leaves its note out', () => {

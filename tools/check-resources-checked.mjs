@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Lists the resources used by the given phases whose link nobody has checked yet.
 // A record in tools/authoring/resource-fixes.json settles a resource when it has a `checked` date
-// (a real day, YYYY-MM-DD, not in the future), or an empty `url` with a `note` saying why the link was left out.
-// It also fails when site/data/resources.json was not rebuilt after a record changed.
+// (a real day, YYYY-MM-DD, from December 2026 on and not in the future), or an empty `url` with a `note` saying why the link was left out.
+// It also fails when site/data/resources.json was not rebuilt after a record or a source address changed.
 // Usage: node tools/check-resources-checked.mjs [--root <dir>] <phase id> [...]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,9 +27,10 @@ const registry = read('site/data/resources.json');
 const fixesFile = 'tools/authoring/resource-fixes.json';
 const fixes = fs.existsSync(path.join(root, fixesFile)) ? read(fixesFile) : {};
 const hiDir = 'tools/authoring/resources.hi';
-const doubt = new Map();
-for (const f of fs.readdirSync(path.join(root, hiDir)).filter((x) => /^part.*\.json$/.test(x))) {
-  for (const r of read(`${hiDir}/${f}`)) if (r.urlConcern) doubt.set(r.id, r.urlConcern);
+// The source entry of a resource, as in tools/build-index.mjs: the Hinglish one, else the raw one.
+const source = new Map(read('tools/authoring/resources.raw.json').map((r) => [r.id, { url: r.url }]));
+for (const f of fs.readdirSync(path.join(root, hiDir)).filter((x) => x.endsWith('.json'))) {
+  for (const r of read(`${hiDir}/${f}`)) source.set(r.id, r);
 }
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -39,15 +40,26 @@ const unknown = args.filter((id) => !phases.has(id));
 if (unknown.length) fail(`unknown phase id: ${unknown.join(', ')} (known: ${[...phases.keys()].join(', ')})`);
 
 const isAddress = (v) => {
-  if (typeof v !== 'string' || /\s/.test(v) || !v.startsWith('https://')) return false;
-  try { return !!new URL(v).hostname; } catch { return false; }
+  if (typeof v !== 'string' || /[\s\p{C}]/u.test(v)) return false;   // \p{C}: control and zero-width characters
+  // The host is read from the text itself, since new URL() repairs typing errors ("https:///x" becomes the host x).
+  const host = /^https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:[/?#:]|$)/i.exec(v)?.[1];
+  try { return !!host && new URL(v).hostname === host.toLowerCase(); } catch { return false; }
 };
 // "Today" is taken in the time zone that is furthest ahead (UTC+14), so a date written in India is never "in the future".
 const today = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+const FIRST_DAY = '2026-12-01';   // no link was checked before this month
 const isDay = (v) => {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v > today) return false;
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v < FIRST_DAY || v > today) return false;
   const d = new Date(v + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+
+// The link rule of the website design, B3: a record's `url` wins over the source entry's; then some addresses are dropped.
+const urlFits = (id, rec, shown) => {
+  const src = source.get(id) || {};
+  const url = rec.url ?? src.url ?? '';
+  const dropped = !url.startsWith('https://') || url.includes('classcentral.com') || (!!src.urlConcern && !rec.checked);
+  return shown === url || (dropped && shown === '');
 };
 
 const entries = new Map(registry.map((r) => [r.id, r]));
@@ -57,12 +69,14 @@ for (const [id, rec] of Object.entries(fixes)) {
   if (!entry) errors.push(`${id}: ${fixesFile} has a record, but the id is not in the registry`);
   if (!isObject(rec)) { errors.push(`${id}: the record must be an object`); continue; }
   if ('url' in rec && rec.url !== '' && !isAddress(rec.url)) {
-    errors.push(`${id}: url is not a usable address; it must start with https:// and have a host and no spaces (${JSON.stringify(rec.url)})`);
+    errors.push(`${id}: url is not a usable address; it must start with https://, have a host with a dot in it, and hold no spaces or invisible characters (${JSON.stringify(rec.url)})`);
     continue;
   }
   if (!entry) continue;
-  const stale = ['url', 'checked'].filter((k) => (k === 'checked' || k in rec) && JSON.stringify(rec[k] ?? '') !== JSON.stringify(entry[k] ?? ''));
-  if (stale.length) errors.push(`${id}: ${stale.join(' and ')} in site/data/resources.json differs from ${fixesFile}; run node tools/build-index.mjs`);
+  const stale = [];
+  if (!urlFits(id, rec, entry.url ?? '')) stale.push('url');
+  if (JSON.stringify(rec.checked ?? '') !== JSON.stringify(entry.checked ?? '')) stale.push('checked');
+  if (stale.length) errors.push(`${id}: ${stale.join(' and ')} in site/data/resources.json differs from ${fixesFile} and the source entry; run node tools/build-index.mjs`);
 }
 if (errors.length) fail(errors.join('\nERROR '));
 
@@ -79,7 +93,8 @@ const open = used.filter((r) => !settled(r)).sort((a, b) => (a.id < b.id ? -1 : 
 for (const r of open) {
   const url = fixes[r.id]?.url ?? r.url;
   console.log(`  ${r.id}  ${url || 'search: ' + r.search}`);
-  if (doubt.has(r.id)) console.log(`      doubt: ${doubt.get(r.id)}`);
+  const doubt = source.get(r.id)?.urlConcern;
+  if (doubt) console.log(`      doubt: ${doubt}`);
 }
 if (open.length) console.log(`FAIL ${open.length} resources of ${args.join(' ')} are not checked (${used.length} used)`);
 else console.log(`ok   all ${used.length} resources of ${args.join(' ')} are checked`);

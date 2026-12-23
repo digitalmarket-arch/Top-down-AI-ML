@@ -7,7 +7,7 @@ tell them where to check. Never state a rupee price or a free quota as permanent
 
 ## tools-costs-india
 
-The whole course can run at zero rupees on an ordinary laptop: Google Colab (free T4, Gemini built in, new Learn Mode tutor) as the daily notebook, Kaggle Notebooks (two T4s, about 30 GPU hours a week) for longer training, Anki with FSRS for retention, free ChatGPT Study Mode / Gemini Guided Learning / Claude Learning style as tutors, NotebookLM for Hindi audio overviews, and Streamlit Community Cloud plus GitHub for deployment. No local GPU is needed.
+The whole course can run at zero rupees on an ordinary laptop: Google Colab (free T4, Gemini built in, new Learn Mode tutor) as the daily notebook, Kaggle Notebooks (two T4s, about 30 GPU hours a week) for longer training, Anki with FSRS for retention, free ChatGPT Study Mode / Gemini Guided Learning / Claude (asked to act as a Socratic tutor) as tutors, Gemini Notebook (formerly NotebookLM) for Hindi audio overviews, and Streamlit Community Cloud plus GitHub for deployment. No local GPU is needed.
 
 Several things older guides state are now wrong: Hugging Face no longer gives free CPU Spaces for Gradio/Docker apps (2026), SageMaker Studio Lab closed to new users (30 Jul 2026), Kaggle reportedly retired the P100 (Sep 2026), Coursera removed free audit (Aug 2025), the Jio-Gemini and free ChatGPT Go offers have ended, Claude now has rupee pricing, and Colab compute is bundled into Google AI plans.
 
@@ -34,7 +34,7 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 ### Questions and answers
 
 - Q: 1a. Recommended zero-rupee toolchain for the whole course
-  A [high]: Notebooks: Google Colab free (T4, Gemini + Learn Mode) daily; Kaggle Notebooks (2x T4, ~30 h/week, 12 h sessions) for long runs; Lightning AI free credits as third option. Code: GitHub. Retention: Anki desktop + AnkiDroid + AnkiWeb sync, FSRS enabled manually. Tutors: free ChatGPT Study Mode, Gemini Guided Learning, Claude Learning style; NotebookLM for Hindi audio overviews. Deploy: Streamlit Community Cloud, Gradio share links, GitHub Pages, up to 2 ZeroGPU Spaces. Books: Chollet 3rd edition free online.
+  A [high]: Notebooks: Google Colab free (T4, Gemini + Learn Mode) daily; Kaggle Notebooks (2x T4, ~30 h/week, 12 h sessions) for long runs; Lightning AI free credits as third option. Code: GitHub. Retention: Anki desktop + AnkiDroid + AnkiWeb sync, FSRS enabled manually. Tutors: free ChatGPT Study Mode, Gemini Guided Learning, Claude asked to act as a Socratic tutor; Gemini Notebook (formerly NotebookLM) for Hindi audio overviews. Deploy: Streamlit Community Cloud, Gradio share links, GitHub Pages, up to 2 ZeroGPU Spaces. Books: Chollet 3rd edition free online.
 - Q: 1b. The 2-3 paid upgrades with most value per rupee, and total monthly INR cost
   A [medium]: (1) One AI plan at Rs 399/month: Google AI Plus (Gemini limits, NotebookLM, reportedly 50 Colab units) or ChatGPT Go (UPI). (2) Colab pay-as-you-go: US$9.99 per 100 units, roughly Rs 950 (estimate), only in heavy-training months. (3) Books once: Geron ~Rs 3,078 + StatQuest ~Rs 1,377 + Make It Stick ~Rs 404 = ~Rs 4,900. Monthly: Rs 399 lean; ~Rs 800 with both AI plans; ~Rs 1,750 in a heavy-GPU month. Claude Pro (~Rs 2,000-2,399) and Math Academy (~Rs 4,650) are optional extras.
 - Q: 2a. Pain points for Indian users: payments and tax, with workarounds
