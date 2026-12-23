@@ -542,7 +542,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 - क्या बनेगा: SEO keywords को अर्थ के हिसाब से समूहों में बाँटना और Hindi-English reviews पर semantic search; multilingual embedding model के साथ।
 - Concepts: Sentence embedding, Cosine similarity, Vector search, Nearest neighbours, Clustering (embeddings पर), Multilingual model, Embedding dimension, Reranking (पहली झलक)
-- मुख्य resources: Sentence Transformers documentation [Sentence Transformers; English]; Hugging Face LLM Course (formerly NLP Course) [Hugging Face; English]; AI Engineering: Building Applications with Foundation Models [Chip Huyen; English, Paid]; Generative AI using LangChain [CampusX; Hinglish]; और 2 (पूरी सूची `docs/resources.md` में)
+- मुख्य resources: Sentence Transformers documentation [Sentence Transformers; English]; Hugging Face LLM Course (formerly NLP Course) [Hugging Face; English]; AI Engineering: Building Applications with Foundation Models [Chip Huyen; English, Paid]; Generative AI using LangChain [CampusX; Hinglish, कुछ हिस्सा paid]; और 2 (पूरी सूची `docs/resources.md` में)
 - गणित: Cosine similarity हाथ से 2D/3D vectors पर।
 - Website की labs: Vectors, dot product और cosine, K-means कदम-दर-कदम
 
@@ -550,7 +550,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 - क्या बनेगा: Agency के service documents/FAQ पर Hindi-English chatbot: chunking, hybrid retrieval (keyword + vector), reranking, और स्रोत के हवाले के साथ जवाब।
 - Concepts: Retrieval-augmented generation, Chunking, BM25, Hybrid search, Reranker, Context stuffing, Citation/grounding, Recall@k, Hallucination (RAG में)
-- मुख्य resources: LLM Zoomcamp 2026 [DataTalks.Club; English]; CampusX RAG, MCP and LLM Evaluations playlists [CampusX; Hinglish]; Generative AI using LangChain [CampusX; Hinglish]; AI Engineering: Building Applications with Foundation Models [Chip Huyen; English, Paid]; और 3 (पूरी सूची `docs/resources.md` में)
+- मुख्य resources: LLM Zoomcamp 2026 [DataTalks.Club; English]; CampusX RAG, MCP and LLM Evaluations playlists [CampusX; Hinglish]; Generative AI using LangChain [CampusX; Hinglish, कुछ हिस्सा paid]; AI Engineering: Building Applications with Foundation Models [Chip Huyen; English, Paid]; और 3 (पूरी सूची `docs/resources.md` में)
 
 **`p5m4` Evals: AI product को नापना**
 
@@ -571,7 +571,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 - क्या बनेगा: पहले बिना framework के ~100 lines में tool-calling agent loop; फिर LangGraph में lead-desk agent का पहला रूप: lead की जानकारी पढ़ना, score करना, जवाब का draft बनाना, इंसान की मंज़ूरी लेना।
 - Concepts: Tool calling, Agent loop, Workflow बनाम agent, State, Human-in-the-loop, Guardrails, MCP (Model Context Protocol), Agent failure modes, Trace
-- मुख्य resources: Building effective agents [Anthropic; English]; Agentic AI using LangGraph [CampusX; Hinglish]; Hugging Face Agents Course [Hugging Face; English]; LangGraph documentation [LangChain; English]; और 4 (पूरी सूची `docs/resources.md` में)
+- मुख्य resources: Building effective agents [Anthropic; English]; Agentic AI using LangGraph [CampusX; Hinglish, कुछ हिस्सा paid]; Hugging Face Agents Course [Hugging Face; English]; LangGraph documentation [LangChain; English]; और 4 (पूरी सूची `docs/resources.md` में)
 
 **`p5m7` Deploy, लागत और कानून: demo से client तक**
 
@@ -800,7 +800,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 4. **करके सीखने लायक़:** सिर्फ़ देखने के लिए नहीं; अभ्यास, code या जाँच साथ हो।
 5. **Free पहले:** paid तभी, जब free में बराबर का कुछ न हो।
 
-कुल 218 resources रखे गए हैं, जिनमें से 187 सीधे किसी module में लगते हैं। 184 पूरी तरह free हैं। 20 Hinglish या Hindi में हैं (या उनका official Hindi audio है); बाक़ी English में। पूरी सूची, हर resource के विवरण और सावधानी के साथ, `docs/resources.md` में है।
+कुल 218 resources रखे गए हैं, जिनमें से 187 सीधे किसी module में लगते हैं। 181 पूरी तरह free हैं। 20 Hinglish या Hindi में हैं (या उनका official Hindi audio है); बाक़ी English में। पूरी सूची, हर resource के विवरण और सावधानी के साथ, `docs/resources.md` में है।
 
 **रीढ़: किस काम के लिए कौन**
 
