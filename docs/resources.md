@@ -383,7 +383,7 @@
 - ध्यान रखें: किताब Keras पर टिकी है, इसलिए PyTorch वाले रास्ते से ध्यान बँटता है। इसमें क्या-क्या है, यह यहाँ याद से लिखा गया है; verify नहीं हुआ। प्रकाशन सितंबर से नवंबर 2025 के बीच बताया गया है; अलग-अलग listings में तारीख़ अलग है।
 
 **[Kaggle Learn: Feature Engineering](https://www.kaggle.com/learn/feature-engineering)**, Kaggle
-- भाषा: English। खर्च: Free। दर्जा: B। Modules: p2m6, p2m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: B। Modules: p2m6, p2m8, p2m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle Learn का course, जो data से काम के features बनाना सिखाता है। इसमें ये विषय आते हैं: mutual information, नए features बनाना, clustering और PCA को features की तरह इस्तेमाल करना, और target encoding।
 - कैसे इस्तेमाल करें: Phase 2 के feature engineering module में इस्तेमाल कीजिए। पूरा course लगभग 5 घंटे का है।
 - ध्यान रखें: Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।
@@ -518,7 +518,7 @@
 ## Datasets (12)
 
 **[Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing)**, Moro, Rita and Cortez (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m3, p2m4, p2m5, p2m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m3, p2m4, p2m5, p2m6, p2m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक Portuguese bank के phone पर चले campaigns का data (2008-2010)। इसमें 45,211 contacts दर्ज हैं (bank-full में; bank-additional में 41,188), और target यह है कि ग्राहक ने subscription के लिए हाँ कहा या ना। Licence CC BY 4.0 है और यह UCI ML Repository पर रखा है।
 - कैसे इस्तेमाल करें: Campaign response वाले project का मुख्य data यही है। आगे जब आप logistic regression को scratch से लिखेंगे, तब भी यही data काम आएगा।
 - ध्यान रखें: 'duration' column call ख़त्म होने के बाद ही पता चलता है; UCI के अपने notes भी इस पर चेताते हैं। असल हालात जैसा model बनाने के लिए इसे हटा दीजिए, पर leakage के उदाहरण के तौर पर, साफ़ label लगाकर, अलग से रखिए। Data 2008-2010 का और एक Portuguese bank का है।
@@ -1052,7 +1052,7 @@
 - ध्यान रखें: Page लंबा है; आपको activity और human review वाले हिस्से चाहिए। नवंबर 2026 से Google history और training के विकल्प अलग कर रहा है, इसलिए आपकी screen पुरानी दिख सकती है।
 
 **[GitHub and GitHub Pages](https://github.com/)**, GitHub (Microsoft)
-- भाषा: English। खर्च: Free (Public और private दोनों repositories मुफ़्त; static sites के लिए Pages भी मुफ़्त।)। दर्जा: A। Modules: p0m2, p4m10, p1m5, p1m6, p2m1, p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (Public और private दोनों repositories मुफ़्त; static sites के लिए Pages भी मुफ़्त।)। दर्जा: A। Modules: p0m2, p4m10, p1m5, p1m6, p2m1, p2m4, p2m5, p2m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Course के सारे code के लिए version control hosting, यानी code और उसके हर बदलाव को संभालकर रखने की जगह; साथ में learning log या portfolio के लिए मुफ़्त static website, जिसे GitHub Pages कहते हैं।
 - कैसे इस्तेमाल करें: पहले project से ही हर notebook GitHub पर save कीजिए; Colab में इसके लिए built-in 'Save a copy in GitHub' है (basics सीखने में लगभग 2 घंटे)। बाद में Pages पर एक सादा portfolio बनाइए जिसमें आपके projects की सूची हो।
 - ध्यान रखें: यह entry याददाश्त से जोड़ी गई है; इसकी जानकारी search से जाँची नहीं गई। Pages की limits (लगभग 1 GB की site, 100 GB/महीना bandwidth) unconfirmed हैं; GitHub के docs में देख लीजिए।
