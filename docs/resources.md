@@ -127,7 +127,7 @@
 - कैसे इस्तेमाल करें: Phase 1 के NumPy module में इस्तेमाल कीजिए। पूरा guide लगभग 2-3 घंटे का है; उदाहरण खुद चलाकर देखिए।
 
 **[pandas: Getting started tutorials](https://pandas.pydata.org/docs/getting_started/intro_tutorials/index.html)**, pandas developers
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m1, p2m2, p2m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m1, p2m2, p2m3, p2m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: pandas के official छोटे tutorials, जो शुरुआत करने वालों के लिए हैं: data पढ़ना, उसमें से हिस्सा चुनना (selecting), plot बनाना, grouping (समूह बनाकर हिसाब) और reshaping (table का रूप बदलना)।
 - कैसे इस्तेमाल करें: Phase 2 के pandas module में इस्तेमाल कीजिए। जब syntax पर शक हो, मौजूदा (pandas 3) syntax यहीं से देखिए।
 
@@ -432,7 +432,7 @@
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
 
 **[Khan Academy Hindi (गणित)](https://hi.khanacademy.org/math/math-by-grade)**, Khan Academy India
-- भाषा: Hindi। खर्च: Free। दर्जा: A। Modules: p0m3, p2m4, p2m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: Hindi। खर्च: Free। दर्जा: A। Modules: p0m3, p2m4, p2m1, p2m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy का official Hindi रूप, जिसमें वही mastery system है जो मूल site पर है। यहाँ Class 1 से 10 तक का maths, Class 6 से 10 का foundation/bridge course, और Class 11 और 12 के courses (Class 12 में vectors और 3D geometry भी हैं) मिलते हैं। Interface Devanagari में है, और अक्सर English terms भी साथ में लिखे रहते हैं।
 - कैसे इस्तेमाल करें: Diagnostic के बाद स्कूल के maths की कमियाँ Hindi में भरने के लिए। Class 10 की algebra, statistics और probability वाली units कीजिए, और fractions, ratios व integers के लिए foundation course। जितनी ज़रूरत हो उतना ही कीजिए; 5-15 घंटे मानिए।
 - ध्यान रखें: Class 11 का Hindi course ('गणित कक्षा 11') search में दिखा; उसे खोलकर नहीं देखा गया। हर lesson का video Hindi में मिलता है या नहीं, यह verify नहीं हुआ। कुछ courses पर 'Old' का label लगा है। आख़िरी update की तारीख़ unconfirmed है।
