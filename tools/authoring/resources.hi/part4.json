@@ -612,6 +612,24 @@
   "urlConcern": ""
  },
  {
+  "id": "fastai-docs",
+  "title": "fastai documentation",
+  "by": "fast.ai",
+  "url": "https://docs.fast.ai/",
+  "search": "fastai documentation docs.fast.ai",
+  "kind": "docs",
+  "lang": "english",
+  "cost": "free",
+  "costNote": "",
+  "hours": null,
+  "tier": "A",
+  "level": "beginner",
+  "what": "fastai library का official documentation: हर function और class का ब्योरा, और ज़्यादातर के साथ चलाकर देखने लायक़ छोटे उदाहरण। शुरुआत के लिए Quick start और Tutorials वाले pages भी हैं।",
+  "use": "पूरा page शुरू से मत पढ़िए। जिस function पर अटके हों, उसका नाम docs की search में डालिए, पहले उदाहरण पढ़िए, उसे अपनी notebook में चलाकर देखिए, और फिर सिर्फ़ उस parameter का ब्योरा पढ़िए जो आपको बदलना है। Phase 1 के checkpoint में, जहाँ AI मना है, इसे देखने की इजाज़त है।",
+  "caveat": "Text अंग्रेज़ी में है और उन लोगों के लिए लिखा है जिन्हें coding आती है; हर parameter समझ में न आए तो आगे बढ़ जाइए।",
+  "urlConcern": ""
+ },
+ {
   "id": "sklearn-guide",
   "title": "scikit-learn User Guide",
   "by": "scikit-learn developers",
@@ -752,7 +770,7 @@
   "level": "intermediate",
   "what": "Kaggle Learn का intermediate स्तर का course। इसमें ये विषय आते हैं: missing values (data में खाली जगहें), categorical variables (श्रेणी वाले columns), pipelines, cross-validation (data के कई हिस्सों पर बारी-बारी परखना), XGBoost, और data leakage (जवाब की जानकारी का training data में रिस जाना)।",
   "use": "Phase 2 के pipelines वाले और boosting वाले modules में इस्तेमाल कीजिए। पूरा course लगभग 4-6 घंटे का है।",
-  "caveat": "",
+  "caveat": "Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।",
   "urlConcern": ""
  },
  {
@@ -770,7 +788,7 @@
   "level": "intermediate",
   "what": "Kaggle Learn का course, जो data से काम के features बनाना सिखाता है। इसमें ये विषय आते हैं: mutual information, नए features बनाना, clustering और PCA को features की तरह इस्तेमाल करना, और target encoding।",
   "use": "Phase 2 के feature engineering module में इस्तेमाल कीजिए। पूरा course लगभग 5 घंटे का है।",
-  "caveat": "",
+  "caveat": "Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।",
   "urlConcern": ""
  },
  {

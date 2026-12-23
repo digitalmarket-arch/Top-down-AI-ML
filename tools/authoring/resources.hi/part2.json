@@ -758,9 +758,9 @@
  {
   "id": "lead-scoring-x",
   "title": "X Education Lead Scoring dataset",
-  "by": "Origin: an Indian ed-tech course case study; community mirrors (e.g. shawhin on Hugging Face)",
+  "by": "Origin: an Indian ed-tech course case study; community copy on Kaggle (amritachatterjee09)",
   "url": "https://huggingface.co/datasets/shawhin/lead-scoring-x",
-  "search": "X Education Lead Scoring dataset shawhin lead-scoring-x Hugging Face",
+  "search": "Lead Scoring Dataset X Education Kaggle amritachatterjee09",
   "kind": "dataset",
   "lang": "english",
   "cost": "free",
@@ -770,7 +770,7 @@
   "level": "beginner",
   "what": "X Education का lead scoring dataset: 9,240 leads, 37 attributes (जैसे lead source, site पर बिताया समय, visits, last activity) और 'Converted' नाम का target। इसकी जड़ एक भारतीय ed-tech course का case study है, और यहाँ link एक community mirror का है। भारत में data science की पढ़ाई में यह बहुत इस्तेमाल होता है।",
   "use": "Campaign response वाले project का दूसरा दौर, इस बार agency के रंग में: इस data पर lead-scoring model बनाइए और हर column के लिए लिखिए कि उसमें leakage है या नहीं (leakage audit)।",
-  "caveat": "किसी भी mirror पर licence confirm नहीं हुआ। यह commercial काम में दोबारा इस्तेमाल के लायक़ नहीं है। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है।",
+  "caveat": "किसी भी mirror पर licence confirm नहीं हुआ। यह commercial काम में दोबारा इस्तेमाल के लायक़ नहीं है। 'Tags' और 'Lead Quality' ऐसे fields लगते हैं जिन्हें sales team ने संपर्क के बाद भरा (यह हमारा अनुमान है; data dictionary से मिलाकर जाँचिए)। आख़िरी update की तारीख़ unconfirmed है। Link Kaggle पर रखी एक community copy का है, जिस पर licence Unknown लिखा है (दिसंबर 2026 तक)। Hugging Face वाली shawhin की copy छोटी है (लगभग 7 columns), उससे leakage audit नहीं होगा।",
   "urlConcern": ""
  },
  {

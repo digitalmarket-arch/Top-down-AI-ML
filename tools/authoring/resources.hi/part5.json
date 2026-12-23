@@ -32,7 +32,7 @@
   "level": "beginner",
   "what": "Kaggle Learn का course, जो गड़बड़ियों वाले data को साफ़ करना सिखाता है: missing values, scaling, dates को parse करना, character encodings, और एक ही चीज़ का अलग-अलग ढंग से लिखा होना (inconsistent data entry)। इसमें लगभग 4 घंटे लगते हैं।",
   "use": "Phase 2 में data के काम के दौरान इस्तेमाल कीजिए। जिस तरह की गड़बड़ी आपके अपने data में दिखे, उसी विषय वाला हिस्सा खोलिए और वही तरीका अपने data पर आज़माइए।",
-  "caveat": "",
+  "caveat": "Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।",
   "urlConcern": ""
  },
  {
