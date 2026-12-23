@@ -1,0 +1,560 @@
+{
+ "id": "p0m2",
+ "phase": "p0",
+ "title": "औज़ार तैयार: Colab, Kaggle, GitHub और AI tutor",
+ "tagline": "Code चलाने, सहेजने और उस पर मदद लेने की जगह, सब browser में और free।",
+ "hours": 3,
+ "kind": "foundation",
+ "prereq": [
+  "p0m1"
+ ],
+ "outcomes": [
+  "Colab में नई notebook बनाकर code चला सकेंगे, और बता सकेंगे कि `NameError` आया तो कौन-सी cell चलनी बाक़ी है।",
+  "Colab और Kaggle, दोनों में GPU चालू करके जाँच सकेंगे कि वह सच में मिली है, और काम के बाद उसे बंद कर सकेंगे।",
+  "Notebook को साफ़ message के साथ अपनी GitHub repo में सहेज सकेंगे और उसका पुराना रूप खोलकर देख सकेंगे।",
+  "AI से ऐसे सवाल पूछ सकेंगे जिनसे hint मिले, हल नहीं, और किसी को समझा सकेंगे कि यह फ़र्क़ क्यों मायने रखता है।"
+ ],
+ "why": "p0m1 में models बने-बनाए page पर चले थे। अब वह जगह चाहिए जहाँ आप अपना code लिखेंगे, आगे के लगभग हर module में। Python सीखने से पहले इन औज़ारों का डर निकालना ज़रूरी है, ताकि बाद में अटकें तो पता हो कि दिक़्क़त code में है या औज़ार में। यहीं यह भी तय होगा कि AI से मदद कैसे लेनी है; यह आदत शुरू में न बने तो बाद में बनाना मुश्किल होता है।",
+ "project": {
+  "name": "मेरी पहली notebook, मेरी पहली repo",
+  "brief": "आप Colab में agency के invoice का छोटा हिसाब चलाएँगे और उसे GitHub पर अपनी पहली [[Repository]] में सहेजेंगे। साथ में Kaggle का account verify करेंगे, CPU और GPU की दौड़ कराएँगे, और AI को tutor बनाकर परखेंगे।",
+  "deliverable": "GitHub पर public repo `ai-sadhana`, जिसमें दो notebooks हों, कम से कम तीन commits आपके अपने messages के साथ हों, और एक notebook में GPU की table दिखे। साथ में हाथ से लिखा AI tutor contract।",
+  "dataset": "कोई नहीं; invoice के numbers आप खुद type करेंगे।",
+  "compute": "Colab और Kaggle के free runtime, थोड़ी देर T4 GPU के साथ। Laptop, internet, Google account और SMS पाने वाला mobile number चाहिए। कहीं पैसे या card नहीं लगता (दिसंबर 2026 तक)।",
+  "stretch": "अपनी repo के README में pencil के निशान से तीन lines लिखिए: यह repo किसकी है, इसमें क्या है, आप क्या सीख रहे हैं। **Commit changes** दबाते ही यह भी एक commit बन जाएगा। Client आपकी repo खोलेगा तो सबसे पहले यही पढ़ेगा।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "पहली notebook: आपका पहला code चलता है",
+     "minutes": 15,
+     "detail": "Laptop पर Chrome खोलिए। आज सब कुछ browser में होगा; कुछ install नहीं करना है।\n\n1. Google Colab खोलिए (link ऊपर है) और अपने Google account से login कीजिए। Colab Google की free सेवा है, जहाँ code आपके laptop पर नहीं, Google के computer पर चलता है।\n2. खुलने वाले डिब्बे में **New notebook** चुनिए। डिब्बा न दिखे तो ऊपर **File** menu में नई notebook वाला विकल्प है।\n3. ऊपर बाईं तरफ़ `Untitled` से शुरू होने वाले नाम पर click कीजिए और उसे `p0m2-pehli-notebook` कर दीजिए। आख़िर में `.ipynb` रहने दीजिए; यह notebook की file की पहचान है, जैसे Word की `.docx`।\n4. बीच में एक ख़ाली डिब्बा है। इसे cell कहते हैं। उसमें यह type कीजिए:\n\n```python\nprint(\"Hello, Colab\")\n```\n\n5. `Shift` दबाए रखकर `Enter` दबाइए, या cell के बाईं तरफ़ का गोल play बटन। पहली बार कुछ seconds से लेकर एक-दो मिनट लग सकते हैं, क्योंकि Google आपके लिए एक computer तैयार कर रहा है। फिर ठीक नीचे `Hello, Colab` छपेगा।\n\nअब कुछ काम का। नीचे बनी नई cell में यह type कीजिए। न दिखे तो ऊपर **+ Code** दबाइए।\n\n```python\nfees = 25000\ngst = fees * 18 / 100\ntotal = fees + gst\nprint(total)\n```\n\n`=` दाईं तरफ़ की चीज़ को बाईं तरफ़ का नाम देता है, `*` गुणा है, `/` भाग, और `print(...)` चीज़ को screen पर छापता है। चलाइए: `29500.0` आएगा, यानी ₹25,000 की fees और 18% GST का जोड़।\n\nआख़िर में `25000` को `40000` कीजिए। **चलाने से पहले** कागज़ पर हिसाब लगाइए कि क्या छपेगा, फिर चलाइए।\n\nहो गया जब: आपका कागज़ वाला जवाब और छपा हुआ number मिल जाएँ।",
+     "res": "colab",
+     "part": "नई notebook और उसकी पहली दो code cells",
+     "tip": "Colab type करते समय हल्के रंग में code खुद सुझा सकता है, या नीचे Gemini का डिब्बा दिखा सकता है। अभी दोनों को छोड़ दीजिए: सुझाव आए तो `Esc` दबाइए, `Tab` नहीं। लाल error आए तो तीन चीज़ें मिलाइए: दोनों quotes `\"` सीधे हैं, bracket बंद है, और नामों के अक्षर छोटे हैं।"
+    },
+    {
+     "id": "s2",
+     "type": "setup",
+     "title": "GitHub account और आपकी पहली repo",
+     "minutes": 15,
+     "detail": "आपकी notebook अभी Google Drive में है। अब उसके लिए दूसरा घर बनाते हैं, जहाँ उसका इतिहास भी बचेगा: GitHub। यहाँ एक project के folder को **repository** या छोटे में **repo** कहते हैं।\n\n1. Browser में `GitHub` खोजिए और उसकी अपनी site खोलिए। Address bar में `github.com` ही लिखा हो, यह देख लीजिए।\n2. **Sign up** चुनिए। **Continue with Google** सबसे छोटा रास्ता है; email और password से भी बना सकते हैं। Username सोचकर रखिए: यह सबको दिखेगा और कल को client भी देखेगा। Free plan काफ़ी है।\n3. GitHub आपके email पर code या link भेजे तो उससे email की पुष्टि कीजिए। इसके बिना repo नहीं बनती।\n4. Login के बाद ऊपर दाईं तरफ़ **+** के निशान में **New repository** चुनिए। Form में तीन चीज़ें भरनी हैं:\n\n- **Repository name**: `ai-sadhana`\n- **Visibility**: `Public`। यानी कोई भी इसे देख सकता है, पर बदल सिर्फ़ आप सकते हैं।\n- **Add README**: चालू (`On`)। README वह file है जो बताती है कि repo में क्या है। इसे चालू रखने से repo ख़ाली नहीं रहती, और अगले कदम में Colab को सहेजने की जगह मिल जाती है।\n\n5. **Create repository** दबाइए।\n\nये नाम दिसंबर 2026 तक के हैं। कुछ बदला हो तो लक्ष्य याद रखिए: एक public repo, जिसमें शुरू से एक README हो।\n\nPublic क्यों? Private repo में सहेजने के लिए Colab को एक और अनुमति देनी पड़ती है, और public repo ही आगे आपके काम का portfolio बनेगी। इसके साथ एक पक्का नियम: client का data, password, phone number या कोई गोपनीय चीज़ इसमें **कभी नहीं**।\n\nहो गया जब: आपकी repo का page खुले, ऊपर `आपका-username/ai-sadhana` लिखा हो और files की सूची में `README.md` दिखे।",
+     "tip": "Sign up में error आए तो दूसरा browser या private window आज़माइए। README चालू करना भूल गए हों तो repo के page पर नई file बनाने वाले विकल्प से `README.md` नाम की file बनाइए, उसमें एक line लिखिए और **Commit changes** दबाइए। GitHub कभी login का दूसरा ताला (two-factor authentication) लगाने को कहे तो लगाइए, और उसके recovery codes कहीं सुरक्षित लिख लीजिए।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "Notebook को GitHub पर सहेजिए: पहला commit",
+     "minutes": 15,
+     "detail": "Colab की notebook पर लौटिए।\n\nपहले देखने वाले का भला कीजिए: ऊपर **+ Text** दबाकर एक text cell जोड़िए और उसमें एक वाक्य लिखिए कि यह notebook क्या करती है। Text cell चलती नहीं; वह इंसानों के पढ़ने के लिए है। अब सहेजिए:\n\n1. ऊपर **File** menu में **Save a copy in GitHub** चुनिए।\n2. पहली बार GitHub एक अलग window में पूछेगा कि क्या Colab को आपके account में लिखने की अनुमति है। **Authorize** से हाँ कीजिए। Window न खुले तो browser ने उसे रोका होगा: address bar के दाएँ सिरे पर popup रुकने का निशान देखिए और अनुमति दीजिए।\n3. अब एक छोटा form आएगा। **Repository** में `ai-sadhana` चुनिए। **Branch** में `main` रहने दीजिए; branch यानी repo के काम की एक धारा, और आपकी अभी एक ही है। File के नाम वाला खाना जैसा है वैसा रहने दीजिए।\n4. **Commit message** में पहले से कुछ लिखा होगा। उसे मिटाकर अपना लिखिए: `Add first notebook with GST calculation`। आगे इतिहास में यही line आपको बताएगी कि इस बार क्या किया था।\n5. Form में Colab का link जोड़ने वाला खाना (**Include a link to Colab** या मिलता-जुलता नाम) दिखे तो उससे tick हटा दीजिए। Tick रहने पर GitHub वाली copy के ऊपर **Open in Colab** निशान लग जाता है; वह GitHub वाली copy खोलता है, आपकी Drive वाली notebook नहीं।\n6. OK दबाइए। कुछ seconds में GitHub का page खुलेगा, जिस पर आपकी notebook code और output समेत दिखेगी।\n\nआपने अभी अपना पहला **commit** किया: repo में एक नाम और समय के साथ सहेजा गया बदलाव।\n\nध्यान दीजिए कि अब notebook दो जगह है। काम आगे भी Drive वाली copy में होगा, यानी उसी Colab tab में जो पहले से खुला था। GitHub वाली copy तभी बदलेगी जब आप दोबारा सहेजेंगे।\n\nअब इसी page के Concepts में **Repository** पढ़िए, और GitHub पर अपनी repo सामने रखिए।\n\nहो गया जब: GitHub पर `ai-sadhana` खोलने पर `README.md` के साथ `p0m2-pehli-notebook.ipynb` दिखे और उसके आगे आपका लिखा message हो।",
+     "res": "colab",
+     "part": "File menu का Save a copy in GitHub",
+     "tip": "सूची में repo न दिखे तो Colab का page reload करके दोबारा कोशिश कीजिए; repo private बनाई हो तो form में private repositories वाले खाने पर भी tick कीजिए। फिर भी न चले तो दूसरा रास्ता: Colab में File → Download से `.ipynb` file उतारिए, और GitHub repo में **Add file → Upload files** से चढ़ाकर **Commit changes** दबाइए। यह भी पूरा commit है। GitHub कभी notebook दिखाने में error दे तो page reload कीजिए; file सुरक्षित रहती है।"
+    },
+    {
+     "id": "s4",
+     "type": "setup",
+     "title": "Kaggle account और phone verification",
+     "minutes": 10,
+     "detail": "Colab हर बार GPU दे, इसका वादा नहीं है। इसलिए दूसरी जगह भी तैयार रखते हैं: Kaggle। यह भी Google की है और यहाँ notebooks, datasets और competitions मिलते हैं। p1m1 का पहला classifier यहीं चलेगा।\n\n1. Kaggle खोलिए और **Register** में Google वाला रास्ता चुनिए।\n2. अपना नाम और username दीजिए। यह page भी सबको दिखता है।\n3. ऊपर दाईं तरफ़ अपनी तस्वीर वाले गोले पर click करके **Settings** खोलिए।\n4. वहाँ **Phone verification** वाला हिस्सा ढूँढिए। देश India (+91) चुनिए, अपना number दीजिए और SMS में आया code भरिए।\n\nयह कदम क्यों ज़रूरी है? Kaggle बिना phone verification के notebook में न GPU देता है, न Internet। इसके बाद दोनों free हैं और card नहीं माँगा जाता (दिसंबर 2026 तक)।\n\nSettings का page बदला हुआ लगे तो लक्ष्य यही है: account की settings में वह जगह जहाँ phone number की पुष्टि होती है। वहीं पहचान-पत्र वाली कोई अलग जाँच (identity verification) दिखे तो उसे अभी छोड़ दीजिए।\n\nहो गया जब: Settings में आपका number verified दिखे। Code न आए तो दो कोशिशों के बाद रुकिए, यह कदम और अगला (Kaggle पर GPU वाला) कदम आज छोड़ दीजिए, और **समझो** के पहले कदम 'पाँच अंदाज़े' पर जाइए। Phone की पुष्टि कल फिर आज़माइए; हो जाए तो छूटे हुए दोनों कदम पूरे कीजिए।",
+     "res": "kaggle-notebooks",
+     "part": "Account की Settings में Phone verification",
+     "tip": "Number किसी mobile कंपनी के असली SIM का हो; internet से मिले virtual numbers अक्सर नहीं चलते। Code न आने पर बार-बार बटन मत दबाइए: कुछ घंटे रुकिए, phone का network देखिए, फिर एक बार कोशिश कीजिए। तब भी न आए तो घर के किसी व्यक्ति से पूछकर उनका number आज़माइए। यह काम p1m1 से पहले पूरा होना चाहिए।"
+    },
+    {
+     "id": "s5",
+     "type": "do",
+     "title": "Kaggle पर GPU चालू करके अपनी आँखों से देखिए",
+     "minutes": 10,
+     "detail": "GPU एक चिप है जो बहुत सारे छोटे हिसाब एक साथ करती है। Model train करने में यही काम आती है। अभी बस देखना है कि आपको मिल गई।\n\n1. Kaggle में **Create → New Notebook** चुनिए। इसमें पहले से एक cell में कुछ code लिखा होगा; उसे वैसा ही रहने दीजिए।\n2. दाईं तरफ़ के panel में **Session options** खोलिए। Panel बंद दिखे तो दाएँ किनारे का छोटा तीर दबाइए, या ऊपर का **Settings** menu देखिए।\n3. **Accelerator** में `GPU T4 x2` चुनिए और पूछे जाने पर हाँ कीजिए। **Internet** को भी `On` कीजिए।\n4. नीचे नई code cell जोड़कर यह चलाइए:\n\n```python\n!nvidia-smi\n```\n\nशुरू का `!` बताता है कि यह Python की line नहीं है, सीधे उस computer को दिया गया आदेश है। `nvidia-smi` का काम है: 'लगी हुई GPU का हाल बताओ'।\n\nएक table छपेगी। उसमें `Tesla T4` दो बार दिखेगा, और हर एक के आगे `15360MiB` जैसा number: यह GPU की अपनी memory है, लगभग 15 GB।\n\n5. अब GPU छोड़िए: ऊपर के menu में **Run → Stop Session** से session बंद कीजिए। सिर्फ़ browser का tab बंद करने के भरोसे मत रहिए। Kaggle का free कोटा हफ़्ते में लगभग 30 GPU घंटे है (दिसंबर 2026 तक), और घड़ी तब भी चलती है जब GPU चालू हो पर आप कुछ न चला रहे हों।\n\nअब इसी page के Concepts में **Cloud** पढ़िए: यह T4 असल में कहाँ रखी है?\n\nहो गया जब: table में `Tesla T4` दिख चुका हो और उसके बाद आपने GPU बंद कर दी हो।",
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor का Session options panel",
+     "tip": "`command not found` का मतलब है कि इस session में GPU लगी नहीं है: Accelerator दोबारा देखिए और session के फिर शुरू होने का इंतज़ार कीजिए। Accelerator या Internet का विकल्प ही न मिले, तो phone verification पूरी नहीं हुई है। बचा हुआ कोटा इसी panel में या Kaggle की Settings में दिखता है।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s6",
+     "type": "predict",
+     "title": "पाँच अंदाज़े: computer को क्या याद है?",
+     "minutes": 15,
+     "detail": "अब समझते हैं कि notebook के पीछे क्या चल रहा है। Colab में `p0m2-pehli-notebook` खोलिए और सबसे नीचे दो नई cells बनाइए।\n\nCell A:\n\n```python\nprice = 100\n```\n\nCell B:\n\n```python\nprice = price + 50\nprint(price)\n```\n\nB की पहली line कहती है: `price` में अभी जो है उसमें 50 जोड़ो, और नतीजे को फिर `price` ही कहो।\n\nकागज़ पर 1 से 5 लिखिए। हर बार **पहले** लिखिए कि क्या छपेगा, **फिर** चलाइए:\n\n1. A चलाइए, फिर B।\n2. सिर्फ़ B दोबारा चलाइए।\n3. A में `100` को `500` कीजिए, पर A को **मत चलाइए**। अब B चलाइए।\n4. अब A चलाइए, फिर B।\n5. **Runtime → Restart session** चुनिए और पूछे जाने पर हाँ कीजिए। अब A को छोड़कर सिर्फ़ B चलाइए।\n\nपाँचवें के बाद रुकिए और जो छपा है उसकी सबसे नीचे वाली line पढ़िए। Screen पर Cell A अब भी है और उसमें `500` भी लिखा है। फिर computer ने क्या खोया?\n\nआख़िर में **Runtime → Run all** चलाइए। सारी cells ऊपर से नीचे चलेंगी और सब फिर ठीक हो जाएगा। अब Concepts में पहले तीन पढ़िए, Notebook, Cell और Runtime, और देखिए कि आपके पाँचों नतीजों का कारण वहाँ मिलता है या नहीं।\n\nहो गया जब: पाँचों के आगे अंदाज़ा और नतीजा लिखा हो, और आपने यह वाक्य पूरा किया हो: 'Computer को वह याद रहता है जो मैंने ____, वह नहीं जो मैंने ____।'",
+     "res": "colab",
+     "part": "Runtime menu: Restart session और Run all",
+     "tip": "पाँचों चलाने के बाद ही पढ़िए। मिलान: 150, 200, 250, 550, और फिर लाल `NameError`, यानी Python को `price` नाम मिला ही नहीं। इसी error की ज़रूरत थी। तीसरा सबसे ज़्यादा चौंकाता है: cell का लिखा बदलने से कुछ नहीं बदलता, जब तक cell चले नहीं। हर cell के बाईं तरफ़ `[7]` जैसा number बताता है कि वह कितने नंबर पर चली थी।"
+    },
+    {
+     "id": "s7",
+     "type": "predict",
+     "title": "CPU बनाम GPU: एक ही हिसाब, दो घड़ियाँ",
+     "minutes": 20,
+     "detail": "हर computer में एक CPU होता है जो सारे आम काम करता है। देखते हैं कि GPU किस काम में उससे आगे निकलती है।\n\n1. Colab में नई notebook बनाइए: `p0m2-gpu-race`। **Runtime → Change runtime type** में `T4 GPU` चुनकर Save कीजिए। GPU सच में मिली या नहीं, यह पहली cell में देखिए:\n\n```python\n!nvidia-smi\n```\n\n`!` यानी यह Python की line नहीं, उस computer को सीधा आदेश है; `nvidia-smi` यानी 'लगी हुई GPU का हाल बताओ'। छपी हुई table में `Tesla T4` दिखना चाहिए।\n\n2. नई cell में यह type करके चलाइए। यह **CPU वाली cell** है। `n = 6000` का मतलब है 6000 lines और 6000 columns की table, यानी 3.6 करोड़ बेतरतीब numbers।\n\n```python\nimport time\nimport torch\n\nn = 6000\na = torch.randn(n, n)\n\nstart = time.time()\nb = a @ a\nprint(\"CPU:\", round((time.time() - start) * 1000, 3), \"ms\")\n```\n\n`torch` वह library है जिससे आप आगे models बनाएँगे; library यानी दूसरों का लिखा तैयार code। `a @ a` उस table को उसी से गुणा करता है: अंदर लगभग 21,600 करोड़ छोटे गुणा, और लगभग उतने ही जोड़। बाक़ी lines घड़ी देख रही हैं और समय milliseconds में छापती हैं: 1000 ms यानी 1 second।\n\n3. अंदाज़ा लिखिए: GPU यही काम कितने गुना जल्दी करेगी? 2, 10, या उससे ज़्यादा? फिर नई cell में यह type करके चलाइए। यह **GPU वाली cell** है।\n\n```python\ng = a.to(\"cuda\")\n\ntorch.cuda.synchronize()\nstart = time.time()\nh = g @ g\ntorch.cuda.synchronize()\nprint(\"GPU:\", round((time.time() - start) * 1000, 3), \"ms\")\n```\n\n`.to(\"cuda\")` table को GPU की memory में भेजता है। `synchronize` कहता है: GPU का काम सच में ख़त्म हो जाए, तब घड़ी देखो।\n\n4. पहले CPU वाली, फिर GPU वाली cell एक-एक बार और चलाइए, और इस दूसरी बार के समय लिखिए; पहली बार में GPU की तैयारी का समय भी जुड़ जाता है। CPU के समय को GPU के समय से भाग दीजिए: GPU इतने गुना जल्दी रही।\n5. अब CPU वाली cell में `n = 100` कीजिए। चलाने से पहले लिखिए: यह 'कितने गुना' बढ़ेगा, घटेगा या वही रहेगा? फिर उसी क्रम में दोनों cells दो-दो बार चलाइए और दूसरी बार के समय लिखिए। दोनों समय 1 ms से भी छोटे हो सकते हैं, जैसे `0.05`।\n\nआख़िर में **Runtime → Disconnect and delete runtime** से GPU लौटा दीजिए और Concepts में **GPU** पढ़िए। Kaggle पर GPU वाला कदम SMS की वजह से छूटा हो तो **Cloud** भी यहीं पढ़ लीजिए: यह T4 असल में कहाँ रखी है?\n\nहो गया जब: चारों समय लिखे हों और एक वाक्य कि GPU कब काम की है और कब नहीं।",
+     "res": "colab",
+     "part": "Runtime menu: Change runtime type",
+     "tip": "Colab कहे कि अभी GPU नहीं है, तो यही cells Kaggle में GPU चालू करके चलाइए। `!nvidia-smi` पर `command not found` आए, या error में `CUDA` या `NVIDIA` लिखा हो, तो runtime में GPU लगी नहीं है: पहला बिंदु दोबारा देखिए, फिर सारी cells शुरू से चलाइए। **बाक़ी तभी पढ़िए जब दोनों अंदाज़े लिखकर cells चला चुके हों।** आम तौर पर बड़ी table में CPU को कुछ हज़ार ms से लेकर 30,000 ms (आधा मिनट) तक लगते हैं, और GPU को 1000 ms से काफ़ी कम; ठीक number हर बार अलग होंगे। छोटी table में यह बढ़त लगभग मिट जाती है, कभी CPU आगे भी निकलता है।"
+    },
+    {
+     "id": "s8",
+     "type": "read",
+     "title": "AI से सीखना: research क्या कहती है",
+     "minutes": 15,
+     "detail": "यह course AI के बारे में है, तो AI से ही सारा code क्यों न लिखवा लें? इस सवाल का जवाब राय से नहीं, प्रयोग से देखते हैं।\n\n**10 मिनट पढ़िए।** Link का लेख English में है और लंबा है; पूरा मत पढ़िए। सिर्फ़ दो हिस्से: **Study design** (नीचे वाली छोटी heading **Evaluation design** आने तक) और **Results**। पहले ये headings ढूँढ लीजिए; फिर चाहें तो page पर right-click करके Chrome से Hindi अनुवाद करवाइए। पढ़ते-पढ़ते इन सवालों के जवाब लिखिए:\n\n1. Quiz में AI वाले group और बिना AI वाले group के अंक कितने रहे?\n2. क्या AI वालों का समय इतना बचा कि उस पर भरोसा किया जा सके?\n3. AI इस्तेमाल करके भी जिनके अंक अच्छे रहे, वे उससे क्या अलग करवा रहे थे?\n\nईमानदारी से: यह छोटा प्रयोग था (52 developers, एक ही library), और इसे Anthropic ने किया, जो खुद Claude नाम का AI बेचती है।\n\n**5 मिनट लिखिए।** नीचे इस course का **AI tutor contract** है। इसे अपने हाथ से कागज़ पर लिखिए, नीचे तारीख़ और दस्तख़त कीजिए, और laptop के पास लगाइए:\n\n1. पहले 10-15 मिनट खुद कोशिश।\n2. AI से hint और समझ; पूरा हल नहीं।\n3. Code की हर line खुद type।\n4. चलाने से पहले output का अंदाज़ा।\n5. Rebuild, quiz और checkpoint AI के बिना।\n\nहो गया जब: तीनों जवाब लिखे हों और contract आपकी लिखावट में सामने हो।",
+     "res": "anthropic-skill-rct",
+     "part": "Study design की शुरुआत और Results वाला हिस्सा",
+     "tip": "जवाब लिखने के बाद मिलाइए। (1) AI वाले group के 50%, बिना AI वालों के 67%। (2) नहीं। AI वाले लगभग 2 मिनट पहले निपटे, पर इतना छोटा फ़र्क़ संयोग भी हो सकता है। (3) वे AI से समझ के सवाल पूछ रहे थे या code का कारण समझाने को कह रहे थे; सिर्फ़ तैयार code लेकर आगे नहीं बढ़ रहे थे। अच्छे अंक वालों में से कुछ ने code AI से ही लिखवाया और फिर उस पर सवाल पूछे। फिर हमारे नियम 2 और 3 क्यों? वे Python पहले से जानने वाले developers थे; आप शुरू से सीख रहे हैं, इसलिए हमारे नियम उनसे सख़्त हैं। Link न खुले तो यही निचोड़ Concepts में AI tutor contract के नीचे है। दूसरी study [Bastani और साथियों की](res:bastani-2025) है; वह भी वहीं दो lines में है, पूरा paper पढ़ना ज़रूरी नहीं।"
+    },
+    {
+     "id": "s9",
+     "type": "setup",
+     "title": "AI को जवाब देने वाला नहीं, tutor बनाइए",
+     "minutes": 15,
+     "detail": "1. **सुझाव बंद।** Colab में `p0m2-pehli-notebook` खोलिए। **Tools → Settings** में AI वाला हिस्सा ढूँढिए और type करते समय code सुझाने वाला विकल्प (inline completions) बंद कीजिए। न मिले तो चिंता नहीं: सुझाव आने पर `Esc`, `Tab` कभी नहीं।\n2. **एक error बनाइए।** सबसे नीचे नई cell में `print(budget)` लिखकर चलाइए। 'पाँच अंदाज़े' वाले कदम जैसा `NameError` आएगा। Error के नीचे Gemini से ठीक करवाने वाला button दिखे तो मत दबाइए। पहले अपना अंदाज़ा लिखिए: कारण क्या है?\n3. **Colab का tutor।** Gemini का निशान दबाकर chat खोलिए। उसके लिखने वाले डिब्बे की settings में **Learn mode** चुनिए (दिसंबर 2026 तक; नाम या जगह बदल सकती है)। अब यह भेजिए:\n\n```text\nमैं coding शुरू से सीख रहा/रही हूँ।\nमेरी cell में सिर्फ़ print(budget) है और NameError आया है।\nहल मत बताइए। पहले पूछिए कि मुझे कारण क्या लगता है,\nफिर सिर्फ़ एक hint दीजिए।\n```\n\n4. **बाहर का एक tutor।** यही संदेश इनमें से **एक** में भेजिए: [Gemini](res:gemini-guided) में Guided Learning, [ChatGPT](res:chatgpt-study) में Study mode, या [Claude](res:claude-learning) में Learning। Gemini उसी Google account से खुल जाता है जिससे Colab खुला था; बाक़ी दोनों तभी चुनिए जब account पहले से हो। आज नया account मत बनाइए। Gemini और ChatGPT में यह mode लिखने वाले डिब्बे के पास `+` या Tools में मिलता है। Claude में Learning अब एक skill है, यानी अलग से जोड़ी जाने वाली क्षमता: उसे **Customize** (कुछ screens पर **Plugins**) के Skills वाले हिस्से से जोड़ना पड़ता है, और Settings में code execution चालू होना चाहिए (दिसंबर 2026 तक)। आज के लिए वह रास्ता लंबा है। समय कम बचे तो यह बिंदु छोड़ दीजिए; Colab वाला tutor काफ़ी है।\n5. जो जवाब मिले, उन्हें तीन बातों पर परखिए: हल थमाया या सवाल पूछा? Hinglish समझ आई? एक बार में एक ही बात कही?\n6. Error अब खुद ठीक कीजिए, उसी cell में `print` के ऊपर एक line जोड़कर।\n\nहो गया जब: आपने अपना एक मुख्य tutor चुनकर contract वाले कागज़ पर उसका नाम लिखा हो, और cell बिना error चले।",
+     "res": "colab",
+     "part": "Gemini chat में Learn mode, और Settings में AI के सुझाव",
+     "tip": "Mode न मिले तो भी काम चलेगा: ऊपर वाला संदेश खुद tutor बनने को कहता है। AI फिर भी हल दे दे तो लिखिए: `हल नहीं, सिर्फ़ अगला hint`। इस site पर हर module के page में `गुरु से पूछो` भी है, जो इसी नियम पर बना है। Client की कोई निजी जानकारी chat में मत डालिए; इस पर पूरी बात sprint s1 में होगी।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "छूट वाला invoice: ख़ाली जगह भरिए और दूसरा commit कीजिए",
+     "minutes": 15,
+     "detail": "Client ने ₹42,000 का काम लिया और आपने 10% छूट दी। छूट invoice में ही दिखाई गई है, इसलिए 18% GST छूट के **बाद** वाली रकम पर लगेगा। `p0m2-pehli-notebook` में सबसे नीचे नई cell बनाइए, यह ढाँचा type कीजिए और चारों `____` भरिए:\n\n```python\nfees = 42000\ndiscount = fees * ____ / 100\nafter_discount = fees - ____\ngst = ____ * 18 / 100\ntotal = after_discount + ____\n\nprint(\"After discount:\", after_discount)\nprint(\"GST:\", gst)\nprint(\"Total:\", total)\n```\n\nपहले कागज़ पर तीनों numbers निकालिए, फिर cell चलाइए। दोनों न मिलें तो दूसरी line से शुरू करके हर नाम के आगे कागज़ वाला number लिखिए और देखिए कि फ़र्क़ कहाँ शुरू होता है।\n\nअब इसे सहेजने का पूरा चक्कर, बिना 'पहला commit' वाला कदम देखे:\n\n1. **Runtime** menu में session को दोबारा शुरू करके सारी cells चलाने वाला विकल्प (**Restart session and run all**) चुनिए। इससे पक्का होता है कि notebook ऊपर से नीचे बिना error चलती है।\n2. Notebook को उसी repo में, उसी नाम से, फिर से GitHub पर सहेजिए। Message खुद सोचिए: ऐसा कि छह महीने बाद भी पता चले कि इस बार क्या जुड़ा।\n3. GitHub पर notebook की file खोलिए और **History** (घड़ी का निशान) दबाइए। दो commits दिखेंगे, नया ऊपर। पुराने वाले की line में दाईं तरफ़ उस समय की file खोलने वाला निशान दबाइए: उस रूप में यह invoice नहीं है।\n\nआख़िर में Concepts में **Commit** पढ़िए।\n\nहो गया जब: छपे हुए तीनों numbers आपके कागज़ से मिलें और History में दो commits हों, दूसरा आपके अपने message के साथ।",
+     "res": "colab",
+     "part": "Restart session and run all, फिर Save a copy in GitHub",
+     "tip": "कागज़ और code दोनों को एक साथ परखने का तरीका: calculator पर 42000 × 0.9 × 1.18 कीजिए। 0.9 यानी 10% कटने के बाद बचा 90%, और 1.18 यानी उस पर 18% जुड़कर। वही Total आना चाहिए। Run all बीच में रुक जाए तो जिस cell पर error है, वही ठीक कीजिए; अक्सर वह `print(budget)` वाली cell होती है। History में commit के message पर click करने से notebook की जगह बहुत सारे brackets वाला text दिखे तो डरिए मत: `.ipynb` file अंदर से वैसी ही होती है।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s11",
+     "type": "build",
+     "title": "शुरू से आख़िर तक, अकेले: notebook से GitHub तक",
+     "minutes": 20,
+     "detail": "20 मिनट का timer। AI नहीं, इस page के पिछले कदम नहीं, पुरानी notebooks नहीं।\n\n1. Colab में नई notebook: `p0m2-rebuild-1`।\n2. सबसे ऊपर एक **text cell** (बिना code वाली cell): एक वाक्य कि यह notebook क्या करती है।\n3. एक code cell में अपने काम का कोई हिसाब, जो पहले नहीं किया। जैसे: रोज़ का ad budget, 30 दिन, और उस पर 18% GST। कम से कम तीन नाम हों (`total` जैसे) और एक `print`। जवाब पहले कागज़ पर।\n4. Runtime में GPU लगाइए और `!nvidia-smi` की table दिखाइए।\n5. सब कुछ ऊपर से नीचे एक बार ताज़ा चलाइए।\n6. Notebook को `ai-sadhana` में अपने message के साथ सहेजिए।\n7. GPU लौटा दीजिए।\n\nकोई button याद न आए तो menus टटोलिए और सोचिए कि उसका **काम** किस menu में होना चाहिए: file से जुड़ा, या चलाने वाले computer से जुड़ा?\n\nहो गया जब: GitHub पर `p0m2-rebuild-1.ipynb` खुले और उसमें आपका वाक्य, हिसाब का सही जवाब और GPU की table दिखे। या 20 मिनट पूरे हों और आपने लिखा हो कि किस number पर अटके और क्यों।",
+     "aiFree": true,
+     "tip": "Colab GPU देने से मना करे तो वह संदेश text cell में लिख दीजिए और बाक़ी काम पूरा कीजिए; यह आपकी चूक नहीं है।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s12",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 15,
+     "detail": "इसी page का **Quiz** खोलिए। Notes, notebook और AI, तीनों बंद।\n\nजिन सवालों में code है, उन्हें चलाकर मत देखिए। कागज़ पर एक-एक line के बाद लिखिए कि किस नाम में अब क्या है; यही आदत p1m2 में सबसे ज़्यादा काम आएगी।\n\nलिखने वाले सवालों में पहले अपना पूरा जवाब लिखिए, फिर नमूना खोलकर खुद को अंक दीजिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब के आगे एक line हो कि पहले क्या समझा था और सही क्या है।",
+     "aiFree": true
+    },
+    {
+     "id": "s13",
+     "type": "explain",
+     "title": "अपना setup किसी को समझाइए",
+     "minutes": 10,
+     "detail": "बिना कुछ देखे कागज़ पर चार डिब्बे बनाइए: **मेरा laptop**, **Colab का runtime**, **Google Drive**, **GitHub**। हर डिब्बे में लिखिए कि वहाँ क्या रहता है। फिर तीर बनाइए: कौन-सी चीज़ कब, किससे किसमें जाती है।\n\nअब किसी को, या phone पर record करते हुए, 2 मिनट में इसी चित्र से तीन सवालों के जवाब बोलकर समझाइए:\n\n1. मेरा laptop टूट जाए तो मेरे code का क्या होगा?\n2. Runtime मिट जाए तो क्या बचेगा और क्या जाएगा?\n3. मैं AI से सीधे पूरा code क्यों नहीं लिखवाता/लिखवाती?\n\nफिर Concepts में Runtime, Cloud और Commit से मिलाइए।\n\nहो गया जब: चारों डिब्बे और तीर बने हों, और जिस जगह आप अटके या ग़लत थे, उसे अलग रंग से सुधारा हो।"
+    },
+    {
+     "id": "s14",
+     "type": "review",
+     "title": "Cards और डायरी",
+     "minutes": 5,
+     "detail": "1. इस page के **Cards** से इस module के cards `Revision` में जोड़िए।\n2. `डायरी` में आज का एक error लिखिए: क्या हुआ, कारण क्या था, ठीक कैसे हुआ। `NameError` अच्छा उम्मीदवार है।\n3. Kaggle की phone verification बाक़ी हो तो डायरी में सबसे ऊपर लिखिए कि कल फिर कोशिश करनी है, और उसके बाद Kaggle पर GPU वाला छूटा कदम करना है।\n\nहो गया जब: cards `Revision` में दिखने लगें और डायरी में एक error अपने हल के साथ लिखा हो। अगला module p0m3 है: जो सीखा, वह टिके कैसे।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Notebook",
+   "hi": "चलने वाली कॉपी",
+   "oneLine": "ऐसी file जिसमें लिखा हुआ text, चलने वाला code और उसका output, तीनों एक साथ रहते हैं।",
+   "explain": "आपने `p0m2-pehli-notebook` में code लिखा, चलाया, और जवाब वहीं नीचे छप गया। Notebook यही है: छोटे-छोटे हिस्सों में बँटी file, जिसमें समझाने वाला text, code और output साथ रहते हैं। File के नाम के आख़िर में `.ipynb` होता है।\n\nMachine learning में इसका चलन इसलिए है कि काम प्रयोगों में चलता है: एक चीज़ बदलो, नतीजा देखो, लिख लो। पूरा program हर बार शुरू से नहीं चलाना पड़ता।\n\nएक बात अलग से पकड़िए। Notebook सिर्फ़ **file** है; वह खुद कुछ नहीं चलाती। चलाने का काम एक computer करता है, जिसे [[Runtime]] कहते हैं। File में पुराने output भी सहेजे रहते हैं। इसलिए सुबह notebook खोलने पर कल का `29500.0` दिख सकता है, जबकि आज कोई code चला ही नहीं।\n\nColab आपकी notebook Google Drive में रखता है और बदलाव अपने-आप सहेजता रहता है। वही file Kaggle में भी खुल जाती है, क्योंकि `.ipynb` का ढाँचा दोनों जगह एक है।",
+   "analogy": "घर की recipe वाली कॉपी: विधि लिखी है (code), किनारे पर टिप्पणी है (text), और साथ में पिछली बार बने पकवान की photo चिपकी है (output)। Photo देखकर पेट नहीं भरता; खाना चाहिए तो रसोई (runtime) में फिर से बनाना होगा।",
+   "misconception": "ग़लतफ़हमी: cell के नीचे output दिख रहा है, यानी code चल चुका है और computer को सब याद है। असल में वह output पिछली बार का हो सकता है। भरोसा तब कीजिए जब notebook इस session में ऊपर से नीचे चली हो।",
+   "deep": [
+    {
+     "res": "colab",
+     "part": "Colab की अपनी परिचय वाली notebook (English)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Cell",
+   "hi": "notebook का एक डिब्बा",
+   "oneLine": "Notebook का एक हिस्सा, जिसे अकेले चलाया जा सकता है।",
+   "explain": "Notebook डिब्बों से बनती है, और हर डिब्बा एक cell है। दो तरह की होती हैं: **code cell**, जो चलती है, और **text cell**, जिसमें आप इंसानों के लिए लिखते हैं।\n\nCode cell चलाने पर उसकी सारी lines ऊपर से नीचे चलती हैं और output ठीक नीचे छपता है। बाईं तरफ़ का `[4]` बताता है कि इस session में यह चौथी बार थी जब कोई cell चली।\n\nपाँच अंदाज़ों वाले कदम में आपने असली बात देखी: cells उस क्रम में असर करती हैं जिसमें आप उन्हें **चलाते** हैं, उस क्रम में नहीं जिसमें वे page पर दिखती हैं। Cell B को दो बार चलाया तो 50 दो बार जुड़ा। Cell A का text बदला पर चलाया नहीं, तो computer के लिए कुछ नहीं बदला।\n\nइससे एक आदत निकलती है: notebook किसी को देने या GitHub पर सहेजने से पहले उसे नए session में ऊपर से नीचे पूरा चलाइए। तभी पता चलता है कि वह सच में चलती है, या सिर्फ़ आपके चलाए हुए अजीब क्रम की वजह से चल रही थी।",
+   "analogy": "रसोई में दीवार पर लगी पर्चियाँ: \"नमक डालो\", \"पानी डालो\"। रसोइया वही करता है जो पर्ची आप उसके हाथ में देते हैं, और उसी क्रम में। एक पर्ची दो बार दी तो नमक दो बार पड़ेगा। दीवार की पर्ची का लिखा बदलने से पतीले में कुछ नहीं बदलता।",
+   "misconception": "ग़लतफ़हमी: cell में लिखा हुआ बदल दिया, तो नतीजा भी बदल गया। असल में computer को सिर्फ़ चलाई हुई चीज़ का पता होता है। बदलने के बाद वह cell, और उस पर टिकी नीचे की cells, दोबारा चलानी पड़ती हैं।"
+  },
+  {
+   "id": "c3",
+   "term": "Runtime",
+   "hi": "code चलाने वाला computer",
+   "oneLine": "वह computer और उसमें चल रहा Python, जो आपकी notebook के cells चलाता है और नाम याद रखता है।",
+   "explain": "पहली cell चलाते ही Colab ने कुछ देर लगाई थी। उस दौरान Google ने आपके लिए एक computer तैयार किया। यही runtime है। `fees`, `total`, `price` जैसे नाम इसकी memory में रहते हैं, notebook में नहीं।\n\nइसे रोकने के दो तरीके हैं, और फ़र्क़ याद रखने लायक है:\n\n- **Restart session**: Python की याददाश्त साफ़ हो जाती है, पर computer वही रहता है। इसीलिए पाँचवें अंदाज़े पर `NameError` आया।\n- **Disconnect and delete runtime**: पूरा computer लौटा दिया जाता है। उस पर रखी files और अलग से install की गई libraries भी जाती हैं।\n\nदोनों में notebook की file सुरक्षित रहती है, क्योंकि वह Drive में है।\n\nFree runtime हमेशा का नहीं होता। देर तक कुछ न करें तो Google उसे वापस ले लेता है; कितनी देर में, यह वह पक्का नहीं बताता। लगातार काम करते रहें, तब भी Colab के FAQ के हिसाब से free notebook ज़्यादा से ज़्यादा 12 घंटे चल सकती है, और कभी उससे कम भी (दिसंबर 2026 तक)। इसलिए आगे जब training लंबी होगी, तो बीच के नतीजे कहीं और सहेजने होंगे।",
+   "analogy": "किराये की class का whiteboard। आप अपनी कॉपी (notebook) से हिसाब उतारकर board पर हल करते हैं। समय ख़त्म होते ही कमरा किसी और का, board साफ़। कॉपी आपके पास है; board का हिसाब फिर से उतारना पड़ेगा।",
+   "misconception": "ग़लतफ़हमी: Runtime मिट गया तो मेरा code भी गया। नहीं; code notebook में है और notebook Drive में। जाता वह है जो सिर्फ़ runtime में था: याद रखे हुए नाम, और वहाँ रखी files जिन्हें आपने कहीं सहेजा नहीं।"
+  },
+  {
+   "id": "c4",
+   "term": "Cloud",
+   "hi": "internet पर मिलने वाला दूसरे का computer",
+   "oneLine": "किसी कंपनी के computers, जिन्हें आप internet से इस्तेमाल करते हैं, अपने पास रखे बिना।",
+   "explain": "आपके code की एक भी line आपके laptop पर नहीं चली। Laptop ने सिर्फ़ screen दिखाई और आपका type किया हुआ भेजा; हिसाब किसी data center में, Google के computer पर हुआ। Data center यानी वह इमारत जहाँ हज़ारों computers रखे हैं। \"Cloud\" इसी इंतज़ाम का नाम है।\n\nआप आज cloud की दो अलग सेवाएँ इस्तेमाल कर चुके हैं:\n\n- **चलाने के लिए**: Colab और Kaggle के runtime। ये कुछ देर के लिए मिलते हैं।\n- **रखने के लिए**: Google Drive और GitHub। ये टिकते हैं।\n\nफ़ायदा साफ़ है: साधारण laptop से आप ऐसी GPU चला पाए जो आपके पास नहीं है। इस course में महँगा computer ख़रीदने की ज़रूरत इसीलिए नहीं पड़ती।\n\nक़ीमत भी है। नियम मालिक के चलते हैं: कितनी देर, कितनी GPU, कब बंद। Internet न हो तो काम रुकता है। और जो आप वहाँ डालते हैं वह किसी और के computer पर है, इसलिए client का data डालने से पहले सोचना और पूछना पड़ता है।",
+   "analogy": "Co-working space: इमारत आपकी नहीं, पर मेज़ मिल जाती है (runtime) और एक locker भी (Drive, GitHub)। शाम को मेज़ ख़ाली करनी होती है, locker का सामान रहता है। समय और नियम मालिक तय करता है।",
+   "misconception": "ग़लतफ़हमी: Colab browser में खुलता है, इसलिए code मेरे laptop पर चल रहा है और तेज़ laptop से तेज़ चलेगा। असल में laptop सिर्फ़ खिड़की है; रफ़्तार उस runtime से तय होती है जो आपको मिला है।"
+  },
+  {
+   "id": "c5",
+   "term": "GPU",
+   "hi": "एक साथ हज़ारों छोटे हिसाब करने वाली चिप",
+   "oneLine": "ऐसी चिप जो बहुत सारे एक जैसे, एक-दूसरे से आज़ाद हिसाब एक साथ करती है।",
+   "explain": "CPU में थोड़े-से ताक़तवर cores होते हैं; core यानी हिसाब करने वाली इकाई। ये हर तरह का काम, एक के बाद एक, जल्दी करते हैं। GPU में हज़ारों छोटे cores होते हैं: आपको मिली T4 में 2,560।\n\nCPU और GPU की दौड़ में एक बड़ी table को उसी से गुणा करना था। नतीजे की table में 3.6 करोड़ खाने थे, और हर खाने का हिसाब बाक़ी खानों का इंतज़ार किए बिना हो सकता है। ऐसा काम हज़ारों हाथों में बँट जाता है। Neural network की training में ज़्यादातर काम ठीक यही है: बड़ी tables का गुणा, बार-बार। इसका गणित p3m1 में खुलेगा।\n\n`n = 100` पर बढ़त लगभग मिट गई। काम इतना छोटा था कि बाँटने का फ़ायदा GPU को काम सौंपने की तैयारी में ही खप गया।\n\nGPU की अपनी memory होती है, इसलिए data को पहले `.to(\"cuda\")` से वहाँ भेजना पड़ा। `cuda` NVIDIA की GPU पर काम चलाने वाली व्यवस्था का नाम है।\n\nGPU free में सीमित मिलती है। चालू रखकर छोड़ देंगे तो कोटा घटता रहेगा।",
+   "analogy": "10,000 उत्तर-पुस्तिकाओं के अंक जोड़ने हैं। एक तेज़ CA (CPU) एक-एक करके जोड़ेगा; हॉल में बैठे 2,000 लोग (GPU) पाँच-पाँच बाँटकर मिनटों में निपटा देंगे। पर सिर्फ़ 10 कॉपियाँ हों, तो जितनी देर में हॉल में बाँटेंगे, उतनी देर में CA काम पूरा कर देगा।",
+   "misconception": "ग़लतफ़हमी: GPU लगाने से हर code तेज़ हो जाता है और model ज़्यादा समझदार बनता है। असल में तेज़ सिर्फ़ वह काम होता है जो बहुत सारे आज़ाद टुकड़ों में बँट सके और GPU को भेजा जाए। GPU समय बचाती है; जवाब की गुणवत्ता data और training से आती है।",
+   "deep": [
+    {
+     "res": "kaggle-notebooks",
+     "part": "Session options में Accelerator और बचा हुआ कोटा"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Repository",
+   "hi": "इतिहास वाला project folder",
+   "oneLine": "एक project का folder, जिसमें files के साथ उनके हर सहेजे गए बदलाव का इतिहास भी रहता है।",
+   "explain": "आपकी `ai-sadhana` एक repository है, छोटे में repo। ऊपर से वह साधारण folder दिखती है: एक README, कुछ notebooks। फ़र्क़ **History** में है। वहाँ हर [[Commit]] रखा है: किसने, कब, क्या बदला।\n\nदो नाम अक्सर मिल जाते हैं। **Git** वह औज़ार है जो यह इतिहास रखता है। **GitHub** वह website है जहाँ आपकी repo रखी है और जहाँ से दूसरे उसे देख सकते हैं। आप अभी GitHub का सिर्फ़ browser वाला रास्ता इस्तेमाल कर रहे हैं, और शुरू के कई महीनों के लिए इतना काफ़ी है।\n\nRepo दो तरह की होती है। **Public** को कोई भी देख सकता है; **private** को सिर्फ़ आप और जिन्हें आप बुलाएँ। दोनों free हैं (दिसंबर 2026 तक)। सीखने का काम public में रखिए, client का काम private में, और वह भी client से पूछकर।\n\nदुनिया का बहुत-सा AI code GitHub पर इसी रूप में मिलता है। आप आगे जिन projects को पढ़ेंगे, उनमें से कई repos ही होंगी। अब आपकी अपनी भी एक है।",
+   "analogy": "किसी client की मोटी project file, जिसके आगे एक register लगा है। File में ताज़ा कागज़ हैं; register में दर्ज है कि किस तारीख़ को कौन-सा कागज़ बदला, क्यों, और पुराना कैसा था। File अकेली folder है, register के साथ वह repo है।",
+   "misconception": "ग़लतफ़हमी: public repo से file हटा दी, यानी वह चीज़ मिट गई। असल में पुराने commits में वह बची रहती है। इसलिए password या client का data एक बार भी वहाँ नहीं जाना चाहिए; चला जाए तो password तुरंत बदलिए और repo को private कीजिए।",
+   "deep": [
+    {
+     "res": "github-skills",
+     "part": "GitHub का अपना interactive course (English); 2-3 notebooks सहेज लेने के बाद कीजिए"
+    },
+    {
+     "res": "chai-git",
+     "part": "Git अंदर से कैसे चलता है (videos Hinglish में); तब, जब अपने computer पर code लिखना शुरू करें"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Commit",
+   "hi": "इतिहास में दर्ज एक पड़ाव",
+   "oneLine": "Repo की उस पल की स्थिति, जिसे आपने समय और message के साथ इतिहास में दर्ज किया।",
+   "explain": "Colab में **Save a copy in GitHub** दबाकर आपने commit किया। Commit के साथ तीन चीज़ें दर्ज होती हैं: files की उस पल की स्थिति, समय और करने वाले का नाम, और आपका message।\n\nDrive का अपने-आप सहेजना और commit अलग चीज़ें हैं। Drive हर छोटे बदलाव के पीछे चुपचाप चलता है, ताकि काम खोए नहीं। Commit आप **सोचकर** करते हैं, जब कोई टुकड़ा पूरा हो: 'GST का हिसाब जुड़ा', 'छूट जुड़ी'। इसलिए commits की सूची पढ़कर कहानी समझ आती है।\n\nछूट वाले invoice के कदम में आपने पहला commit खोला तो छूट वाला invoice वहाँ नहीं था। नया commit पुराने को मिटाता नहीं; उसके बाद जुड़ता है। इसी से हिम्मत मिलती है: कुछ बिगड़ भी जाए तो पिछला चलता हुआ रूप मौजूद है।\n\nअच्छा message बताता है कि **क्या बदला**: `Add discount to invoice`। `update` या `final2` से छह महीने बाद कुछ पता नहीं चलेगा।\n\nकब करें? जब notebook ऊपर से नीचे चले और कोई एक बात पूरी हुई हो। इस course में हर बैठक के अंत में एक commit अच्छी आदत है।",
+   "analogy": "बैंक की passbook: हर entry में तारीख़, विवरण और उस समय का balance। नई entry पुरानी को मिटाती नहीं, नीचे जुड़ती है। ग़लती सुधारनी हो तो सुधार की भी नई entry होती है। विवरण साफ़ हो तो साल भर बाद भी पता चलता है कि पैसा कहाँ गया।",
+   "misconception": "ग़लतफ़हमी: Colab में \"saved\" दिख रहा है, तो GitHub पर भी नया रूप पहुँच गया। असल में वह सिर्फ़ Drive की copy है। GitHub पर वही दिखेगा जो आपने आख़िरी बार commit किया था।"
+  },
+  {
+   "id": "c8",
+   "term": "AI tutor contract",
+   "hi": "AI से सीखने के पाँच नियम",
+   "oneLine": "आपका खुद से वादा कि सीखते समय AI hint देगा और समझाएगा, आपकी जगह हल नहीं करेगा।",
+   "explain": "**नियम:** पहले 10-15 मिनट खुद कोशिश; AI से hint और समझ, पूरा हल नहीं; हर line खुद type; चलाने से पहले अंदाज़ा; rebuild, quiz और checkpoint AI के बिना। पहले चार नियम coding के पहले लगभग 100 घंटों के लिए हैं; पाँचवाँ पूरे course में चलेगा।\n\n**क्यों:** Turkey के एक high school में लगभग 1,000 students पर प्रयोग हुआ। सादे ChatGPT जैसे AI से practice के अंक 48% बेहतर रहे, पर बिना AI की परीक्षा में वही students उनसे 17% पीछे रहे जिन्हें AI मिला ही नहीं था। Hint देने वाले tutor के साथ यह नुक़सान लगभग मिट गया, पर परीक्षा में बढ़त भी नहीं मिली। यानी ऐसा AI नुक़सान से बचा सकता है, अपने-आप ज़्यादा नहीं सिखाता।\n\nCoding वाले प्रयोग में भी AI वाले group के quiz अंक 50% थे, दूसरे के 67%। AI से समझ के सवाल पूछने वालों के अंक अच्छे रहे, पर वे कुल 12 लोग थे, और लेख खुद कहता है कि इससे कारण साबित नहीं होता।\n\n**कितना भरोसा करें:** दोनों प्रयोग सीमित हैं: एक स्कूल का गणित, और एक library पर 52 लोग। 10-15 मिनट का number इस course का चुनाव है। पर दिशा एक है: जो मेहनत AI कर देता है, वह सीख आपको नहीं मिलती।\n\n**कहाँ लागू नहीं:** agency के रोज़ के काम में AI से काम करवाना ठीक है; तरीका sprint s1 में है।",
+   "analogy": "Gym का trainer: ढंग सुधारता है, गिनती रखता है, और अटकने पर हाथ लगाता है (hint)। वह आपकी जगह वज़न नहीं उठाता। उठा दे तो set पूरा हो जाएगा, पर ताक़त उसकी बढ़ेगी।",
+   "misconception": "ग़लतफ़हमी: code चल गया और मैंने AI का जवाब पढ़कर समझ लिया, यानी सीख लिया। पढ़कर समझना और ख़ाली cell में खुद लिख पाना अलग बातें हैं। परख यही है: कल, बिना देखे, क्या आप इसे दोबारा बना सकते हैं?",
+   "deep": [
+    {
+     "res": "bastani-2025",
+     "part": "Paper का सारांश (abstract)"
+    },
+    {
+     "res": "anthropic-skill-rct",
+     "part": "AI इस्तेमाल करने के अलग-अलग तरीके और उनके नतीजे"
+    }
+   ]
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "q": "रात को आपने Colab में हिसाब चलाया। सुबह notebook खोली तो cell के नीचे `29500.0` दिख रहा है। सबसे नीचे नई cell में `print(total)` चलाया और `NameError` आया। सबसे संभावित कारण क्या है?",
+   "options": [
+    "Drive ने रात में notebook का code मिटा दिया",
+    "`print` को पहले कहीं से install करना पड़ता है",
+    "दिख रहा output पुराना है; runtime नया है और `total` बनाने वाली cell उसमें नहीं चली",
+    "`total` दशमलव वाला number है, इसलिए दोबारा नहीं छप सकता"
+   ],
+   "answer": 2,
+   "why": "Output notebook की file में सहेजा रहता है, पर नाम runtime की memory में रहते हैं। रात भर में पुराना runtime चला गया; नए को `total` का पता नहीं। Code मिटा होता तो cell ही ख़ाली दिखती। इलाज: Run all।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "q": "Cell A में `count = 10` है और Cell B में `count = count * 2`। आपने नए session में cells इस क्रम से चलाईं: A, B, B, A, B। अब `count` में क्या है?",
+   "answer": 20,
+   "tolerance": 0,
+   "unit": "",
+   "why": "A से 10, B से 20, B से 40, फिर A उसे वापस 10 कर देता है, और आख़िरी B से 20। गिनती इससे तय होती है कि cells किस क्रम में चलीं; B कुल तीन बार चली, पर A ने बीच में सब नए सिरे से शुरू कर दिया।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "q": "इनमें से किस काम के लिए GPU चालू करना समझदारी है?",
+   "options": [
+    "हज़ारों तस्वीरों पर neural network train करना",
+    "Internet से एक बड़ी file उतारना, जो बहुत धीमी आ रही है",
+    "100 invoices का GST जोड़ना",
+    "ऐसा हिसाब जिसमें हर कदम को पिछले कदम का जवाब चाहिए"
+   ],
+   "answer": 0,
+   "why": "Training में बड़ी tables के करोड़ों आज़ाद गुणा होते हैं, जो GPU के हज़ारों cores में बँट जाते हैं। File का उतरना network पर टिका है, GPU पर नहीं। 100 invoices का हिसाब इतना छोटा है कि CPU पल भर में कर देता है। और जहाँ हर कदम पिछले का इंतज़ार करे, वहाँ काम बँट ही नहीं सकता।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "q": "कल शाम आपने notebook GitHub पर सहेजी और link एक client को भेजा। आज आपने Colab में दो cells जोड़ीं; Colab ने दिखाया कि बदलाव save हो गए। Client link खोलेगा तो क्या देखेगा?",
+   "options": [
+    "आज वाला रूप, क्योंकि Colab हर बदलाव खुद GitHub तक पहुँचाता है",
+    "कल शाम वाला रूप, क्योंकि उसके बाद कोई commit नहीं हुआ",
+    "कुछ नहीं, क्योंकि notebook बदलते ही पुराना link टूट जाता है",
+    "कल का code, पर आज के output के साथ"
+   ],
+   "answer": 1,
+   "why": "Colab का अपने-आप सहेजना Drive तक है। GitHub पर नया रूप तभी जाता है जब आप फिर से Save a copy in GitHub करें, यानी नया commit बने। Code और output एक ही file में साथ जाते हैं, इसलिए आधा-आधा मिलना संभव नहीं।"
+  },
+  {
+   "id": "q5",
+   "type": "numeric",
+   "q": "मान लीजिए Kaggle इस हफ़्ते 30 GPU घंटे देता है। आपने 5 दिन, रोज़ 2.5 घंटे GPU वाला session चालू रखा, पर हर दिन सिर्फ़ 45 मिनट training चली; बाक़ी समय आप पढ़ते रहे। कोटे में कितने घंटे बचे?",
+   "answer": 17.5,
+   "tolerance": 0,
+   "unit": "घंटे",
+   "why": "कोटा session के चालू रहने से कटता है, training चलने से नहीं: 5 × 2.5 = 12.5 घंटे गए और 30 - 12.5 = 17.5 बचे। अगर आपने 26.25 निकाला, तो सिर्फ़ training के 45 मिनट गिने। पढ़ने का काम GPU बंद करके कीजिए।"
+  },
+  {
+   "id": "q6",
+   "type": "predict",
+   "q": "यह code क्या छापेगा? पहले हर line के बाद लिखिए कि किस नाम में क्या है।",
+   "code": "fees = 15000\ntotal = fees + fees * 18 / 100\nfees = 30000\nprint(total)",
+   "answer": "17700.0",
+   "why": "`total` दूसरी line चलते समय बना, जब `fees` 15000 था: 15000 + 2700 = 17700। बाद में `fees` बदलने से `total` अपने-आप नहीं बदलता; यह Excel का formula नहीं है। नया total चाहिए तो वह line फिर चलानी होगी।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "q": "आपने ग़लती से client के ग्राहकों के phone numbers वाली file public repo में commit कर दी। दस मिनट बाद file delete करके फिर commit किया। अब क्या स्थिति है?",
+   "options": [
+    "सब ठीक है; delete वाला commit पुराने को भी साफ़ कर देता है",
+    "सब ठीक है; public repo में भी files सिर्फ़ मालिक खोल सकता है",
+    "Files की सूची से हटी है, इसलिए अब कोई उसे ढूँढ नहीं सकता",
+    "पुराने commit में file अब भी खुल सकती है; इसे data का leak मानकर client को बताना होगा"
+   ],
+   "answer": 3,
+   "why": "Commit इतिहास में जुड़ता है, पिछले को मिटाता नहीं; History से पुराना रूप खुल जाता है। Public repo को कोई भी देख सकता है, और दस मिनट में कोई copy ले चुका हो, यह भी संभव है। पहला काम: repo को private कीजिए, ताकि और लोग न देख सकें; जो copy बन चुकी, वह इससे वापस नहीं आती। इसीलिए ऐसी चीज़ को पहली बार में ही रोकना पड़ता है।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "q": "एक error पर आप 12 मिनट से खुद कोशिश कर रहे हैं। AI tutor contract के हिसाब से सबसे अच्छा अगला कदम कौन-सा है?",
+   "options": [
+    "AI से सही code माँगना और उसे देखकर हर line खुद type करना, क्योंकि type करना ही नियम है",
+    "अभी AI से कुछ न पूछना, क्योंकि contract में AI मना है",
+    "AI को error और अपना अंदाज़ा बताना, और कहना कि सिर्फ़ एक hint दे",
+    "AI से कहना कि notebook खुद ठीक कर दे, और बाद में बदलाव पढ़ लेना"
+   ],
+   "answer": 2,
+   "why": "Contract AI को मना नहीं करता; 10-15 मिनट की अपनी कोशिश के बाद hint लेना उसका हिस्सा है। पूरा हल देखकर type करना सबसे लुभावना धोखा है: उँगलियाँ चलती हैं, पर सोचने का काम AI कर चुका होता है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "q": "Colab में `!nvidia-smi` चलाने पर `command not found` आया। सबसे संभावित कारण क्या है?",
+   "options": [
+    "आपके laptop में graphics card नहीं है",
+    "इस runtime में GPU नहीं लगी; runtime type बदलना होगा",
+    "`!` ग़लती से लग गया; Python में यह निशान नहीं चलता",
+    "Notebook GitHub पर सहेजी नहीं गई"
+   ],
+   "answer": 1,
+   "why": "यह command उस computer से GPU का हाल पूछता है जहाँ code चल रहा है, यानी Colab का runtime। वहाँ GPU नहीं लगी तो command भी नहीं मिलता। Laptop का graphics card यहाँ बीच में आता ही नहीं। `!` सही है: वह बताता है कि line सीधे computer के लिए है।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "q": "आपका laptop चोरी हो गया, और उसी समय Colab का runtime भी बंद हो गया। किसी दोस्त को समझाइए कि आपके काम का क्या बचा, क्या गया, और नए laptop पर आप कैसे आगे बढ़ेंगे।",
+   "rubric": [
+    "Notebook Google Drive में है, laptop पर नहीं; इसलिए बची",
+    "आख़िरी commit तक का रूप और पुराना इतिहास GitHub पर बचा",
+    "Runtime की memory के नाम और वहाँ रखी, कहीं और न सहेजी files गईं",
+    "आगे का रास्ता: login, notebook खोलना, नए runtime पर Run all"
+   ],
+   "model": "मेरा code laptop पर था ही नहीं। Notebook Google Drive में है, और आख़िरी commit तक का रूप, पुराने रूपों समेत, GitHub पर है। गया वह जो सिर्फ़ runtime में था: `total` जैसे नाम, और वहाँ रखी कोई file जिसे मैंने कहीं और सहेजा नहीं था। नए laptop पर मैं browser में अपने Google account से login करूँगा/करूँगी, notebook खोलूँगा/खोलूँगी और Run all चलाऊँगा/चलाऊँगी। नया runtime मिलेगा और सारे नाम फिर बन जाएँगे। साथ ही चोरी हुए laptop से अपने accounts logout करके password बदलूँगा/बदलूँगी।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "q": "आपकी agency का एक नया कर्मचारी कहता है: \"AI से code लिखवाता हूँ तो अभ्यास दुगनी रफ़्तार से निपटता है, यानी मैं दुगना सीख रहा हूँ।\" उसे क्या जवाब देंगे? कम से कम एक study का सहारा लीजिए और उसकी सीमा भी बताइए।",
+   "rubric": [
+    "काम जल्दी निपटना और सीखना अलग चीज़ें हैं; सीख की परख AI हटाकर होती है",
+    "Study का सही सार: सादे AI से practice 48% बेहतर पर बाद की परीक्षा 17% कमज़ोर, या coding वाले quiz में 50% बनाम 67%",
+    "सीमा: एक स्कूल का गणित, या 52 लोगों का छोटा प्रयोग",
+    "AI छोड़ना हल नहीं: hint देने वाले tutor के साथ नुक़सान लगभग मिट गया, हालाँकि परीक्षा में बढ़त भी नहीं मिली",
+    "एक ठोस सुझाव, जैसे अगले दिन वही काम बिना AI के दोबारा करना"
+   ],
+   "model": "जल्दी निपटना और सीखना एक बात नहीं है। Turkey के एक स्कूल में लगभग 1,000 students पर प्रयोग हुआ: सादे AI के साथ practice के अंक 48% बेहतर रहे, पर AI हटाकर हुई परीक्षा में वे उनसे 17% पीछे रहे जिन्हें AI मिला ही नहीं था। यह एक स्कूल और एक विषय की बात है, इसलिए ठीक यही number आप पर लागू हो, ज़रूरी नहीं; पर चेतावनी साफ़ है। AI छोड़ने की ज़रूरत भी नहीं: hint देने वाले tutor के साथ यह नुक़सान लगभग मिट गया, हालाँकि परीक्षा में बिना AI वालों पर बढ़त भी नहीं मिली। पहले 10-15 मिनट खुद कोशिश करो, फिर hint लो, और कल यही काम ख़ाली notebook में बिना AI के करके देखो। बन जाए तो सीखा, न बने तो वह काम AI ने किया था।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Notebook की file में कौन-सी तीन चीज़ें साथ रहती हैं?",
+   "back": "Text, code और output।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Cell के नीचे output दिख रहा है, फिर भी `NameError` क्यों आ सकता है?",
+   "back": "Output file में बचा हुआ पुराना है; इस runtime में वह cell चली ही नहीं।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "Cells का असर किस क्रम से तय होता है?",
+   "back": "जिस क्रम में वे चलाई गईं; page पर ऊपर-नीचे होने से नहीं।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "Notebook किसी को भेजने से पहले आख़िरी जाँच क्या है?",
+   "back": "Session restart करके सारी cells ऊपर से नीचे चलाना।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "`fees` और `total` जैसे नाम कहाँ रहते हैं?",
+   "back": "Runtime की memory में, notebook की file में नहीं।",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "Runtime delete हुआ: क्या बचा, क्या गया?",
+   "back": "Notebook बची (Drive में)। याद रखे नाम और runtime पर रखी files गईं।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "Colab का code धीमा है। नया laptop लेने से तेज़ क्यों नहीं होगा?",
+   "back": "Code Google के computer पर चलता है; laptop सिर्फ़ screen दिखाता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "GPU neural network की training में तेज़ क्यों है?",
+   "back": "काम करोड़ों आज़ाद छोटे गुणा में बँटता है, और GPU के हज़ारों cores उन्हें एक साथ करते हैं।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "Training ख़त्म हुई, अब एक घंटा notes लिखने हैं। Kaggle की GPU का क्या करेंगे?",
+   "back": "तुरंत बंद। कोटा session चालू रहने से कटता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "Repository साधारण folder से किस बात में अलग है?",
+   "back": "उसमें हर सहेजे गए बदलाव का इतिहास भी रहता है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "Public repo से file delete करने पर भी वह ख़तरा क्यों बनी रहती है?",
+   "back": "पुराने commits में वह अब भी खुल सकती है।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "Drive का autosave और commit: मूल फ़र्क़ क्या है?",
+   "back": "Autosave अपने-आप होता है; commit आप सोचकर, message के साथ इतिहास में दर्ज करते हैं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k13",
+   "front": "Error पर अटके हैं। AI से पूछने से पहले क्या, और फिर क्या माँगेंगे?",
+   "back": "पहले 10-15 मिनट खुद कोशिश और अपना अंदाज़ा; फिर सिर्फ़ एक hint।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "सादे AI से practice के अंक बढ़े, फिर भी बिना AI की परीक्षा में students पीछे क्यों रहे?",
+   "back": "सोचने की मेहनत AI ने कर दी; वह सीख उन्हें नहीं मिली।",
+   "concept": "c8"
+  }
+ ],
+ "rebuild": {
+  "task": "नई Colab notebook में एक text cell, अपने काम का एक **नया** हिसाब और `!nvidia-smi` की table रखिए, उसे ऊपर से नीचे ताज़ा चलाइए और अपने message के साथ `ai-sadhana` में सहेजिए। हर बार जब यह काम लौटे, हिसाब बदलिए और notebook के नाम का आख़िरी number बढ़ाइए।",
+  "criteria": [
+   "AI, पुरानी notebooks और इस module के कदम देखे बिना",
+   "20 मिनट के अंदर",
+   "हिसाब का जवाब पहले कागज़ पर निकाला गया, और छपे हुए number से मिला",
+   "GitHub पर notebook खुलती है और commit का message बताता है कि क्या जुड़ा",
+   "GPU लौटा दी गई; Colab ने GPU न दी हो तो यह notebook में लिखा है"
+  ],
+  "minutes": 20
+ },
+ "checkpoint": {
+  "title": "औज़ार आपके हाथ में हैं या नहीं",
+  "tasks": [
+   "'शुरू से आख़िर तक, अकेले' वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes और बिना AI के दीजिए।",
+   "AI tutor contract के पाँचों नियम कागज़ देखे बिना लिखिए, और नियम 2 का कारण दो वाक्यों में।",
+   "बिना देखे एक-एक वाक्य: notebook और runtime का फ़र्क़; Drive में save और commit का फ़र्क़।"
+  ],
+  "pass": "Rebuild की notebook GitHub पर दिख रही है, quiz के 11 में से कम से कम 9 सवाल सही हैं, पाँचों नियम याद से लिखे गए, और दोनों फ़र्क़ सही हैं। Kaggle की phone verification SMS की वजह से अटकी हो तो वह इस checkpoint को नहीं रोकती, पर p1m1 से पहले पूरी होनी चाहिए।"
+ },
+ "tutorPrompts": [
+  "मैं Colab में यह cell चला रहा/रही हूँ और यह error आया है: [code और error यहाँ चिपकाइए]। मेरा अंदाज़ा है कि कारण यह है: [अपना अंदाज़ा]। हल मत बताइए। बताइए कि मेरा अंदाज़ा सही दिशा में है या नहीं, और सिर्फ़ एक hint दीजिए।",
+  "मुझसे notebook, cell और runtime पर एक-एक करके 5 छोटे सवाल पूछिए। हर सवाल में दो-तीन cells और उनके चलने का क्रम दीजिए और पूछिए कि क्या छपेगा। मेरे जवाब से पहले सही जवाब मत बताइए।",
+  "मैं 'commit' और 'Google Drive में save' का फ़र्क़ अपने शब्दों में लिख रहा/रही हूँ। बताइए कि क्या ग़लत है या क्या छूटा, पर पूरा सही जवाब खुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]",
+  "GitHub या Kaggle की screen मेरे course के निर्देशों से अलग दिख रही है। मेरा लक्ष्य यह है: [लक्ष्य, जैसे public repo बनाना]। मुझे screen पर ये विकल्प दिख रहे हैं: [विकल्पों के नाम]। बताइए कि इनमें से कौन-सा इस लक्ष्य के सबसे क़रीब है और क्यों। पक्का न हो तो साफ़ कहिए।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Cell का code बदलकर नीचे वाली cell चला देना, और पुराने number पर हैरान होना।",
+   "fix": "बदली हुई cell पहले चलाइए, फिर उस पर टिकी नीचे की cells। शक हो तो session restart करके Run all।"
+  },
+  {
+   "trap": "GPU चालू छोड़कर उठ जाना।",
+   "fix": "GPU सिर्फ़ तब लगाइए जब training या GPU की जाँच करनी हो। काम ख़त्म होते ही Colab में Disconnect and delete runtime, Kaggle में session बंद।"
+  },
+  {
+   "trap": "Public repo में client का data, password या API key (किसी सेवा की गुप्त चाबी) चला जाना।",
+   "fix": "सहेजने से पहले notebook के code और output, दोनों पर नज़र डालिए। चला जाए तो सिर्फ़ file delete करना काफ़ी नहीं। Password या key हो तो उसे तुरंत बदलिए, ताकि पुरानी किसी काम की न रहे। Client का data हो तो सबसे पहले repo की **Settings** में सबसे नीचे जाकर उसे private कीजिए, फिर client को बताइए। Private करने से आगे का दिखना रुकता है; जो copy पहले बन चुकी, वह वापस नहीं आती। उस repo को फिर public मत कीजिए, क्योंकि file इतिहास में अब भी है; साफ़ notebooks के लिए नई repo बनाइए।"
+  },
+  {
+   "trap": "Kaggle का SMS न आने पर पूरे दिन वहीं अटके रहना।",
+   "fix": "दो कोशिशें, फिर आगे बढ़िए। आज का GPU वाला काम Colab में हो जाएगा। Kaggle की GPU p1m1 में चाहिए, इसलिए छूटे हुए दोनों Kaggle वाले कदम उससे पहले पूरे कीजिए।"
+  },
+  {
+   "trap": "Setup में ही उलझे रह जाना: कौन-सा AI सबसे अच्छा, कौन-सा plan लें, notebook का रंग कैसा हो।",
+   "fix": "एक tutor चुनिए और एक महीने तक वही रखिए। इस module में कुछ भी paid ज़रूरी नहीं है।"
+  },
+  {
+   "trap": "GitHub पर खुली copy को असली मानकर उसी से (जैसे ऊपर लगे **Open in Colab** निशान से) दोबारा Colab खोलना, और फिर दो अलग-अलग रूप बन जाना।",
+   "fix": "काम हमेशा Drive वाली notebook में कीजिए, जो Colab की हाल की files में मिलती है। GitHub पर सिर्फ़ सहेजिए।"
+  }
+ ],
+ "refresh": "Screens सबसे तेज़ बदलती हैं: Colab में AI वाले विकल्प, Kaggle का panel, GitHub का form, और हर AI tutor में learning mode की जगह। यहाँ के नाम दिसंबर 2026 तक के हैं; हर कदम में लक्ष्य भी लिखा है, उसी को पकड़िए। Free GPU की सीमाएँ भी बदलती हैं: Kaggle का बचा कोटा अपने account में देखिए, और Colab की ताज़ा शर्तें उसके FAQ में (Colab के Help menu से)। Notebook, runtime, repo और commit के मतलब नहीं बदलते।"
+}

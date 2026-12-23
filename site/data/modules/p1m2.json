@@ -1,0 +1,724 @@
+{
+ "id": "p1m2",
+ "phase": "p1",
+ "title": "Python sprint A: बिल्कुल शुरू से",
+ "tagline": "चार छोटे programs, आपके अपने हाथ से, आपकी agency के काम के।",
+ "hours": 14,
+ "kind": "foundation",
+ "prereq": [
+  "p1m1"
+ ],
+ "outcomes": [
+  "खाली notebook से, AI के बिना, ऐसा program लिख सकेंगे जो कई services की invoice बनाए और GST को paise तक सही round करे।",
+  "List, loop, conditional और function वाले 15-20 lines के code को चलाने से पहले पढ़कर बता सकेंगे कि वह क्या छापेगा।",
+  "Traceback की आख़िरी line से गड़बड़ी की किस्म पहचानकर, और जहाँ error न आए वहाँ जाने हुए उदाहरण से परखकर, bug ढूँढ सकेंगे।",
+  "किसी नियम को (discount, budget का बँटवारा, client छाँटना) शब्दों से code में बदलकर उसे सीमा वाली values पर परख सकेंगे।"
+ ],
+ "why": "p1m1 में आपने model चलाया, पर code की ज़्यादातर lines अँधेरे में थीं। आगे का हर module Python में है, और अपना GPT भी Python में ही बनेगा, इसलिए इसकी नींव अभी डालनी है। पूरी Python नहीं सीखेंगे: सिर्फ़ वे 10 बातें जो हर program में लौटकर आती हैं, और वे भी agency के असली कामों से। सारे steps मिलाकर लगभग 15 घंटे का नया काम है। रोज़ के एक घंटे में नए काम के क़रीब 45 मिनट मिलते हैं, इसलिए तीन हफ़्ते से कुछ ज़्यादा मानकर चलिए; हर बैठक के आख़िर में कुछ चलता हुआ आपके हाथ में होगा।",
+ "project": {
+  "name": "Agency के 4 छोटे programs",
+  "brief": "आप चार programs बनाएँगे: GST वाली invoice, campaign budget बाँटने वाला, client की list छाँटने वाला, और एक quiz game। पहले दिन invoice और game का छोटा रूप चलेगा, फिर हर concept के साथ वे बेहतर होंगे, और आख़िर में invoice आप खाली notebook से दोबारा लिखेंगे।",
+  "deliverable": "GitHub पर दो notebooks: `p1m2-agency-programs` (invoice, budget, client list) और `p1m2-quiz-game` (अपने सवालों वाला game)। दोनों बिना error चलें और दिए गए परख वाले मामलों पर सही जवाब दें।",
+  "dataset": "कोई dataset नहीं। सारी रकमें और client के नाम बनाए हुए हैं; असली client की जानकारी इस्तेमाल मत कीजिए।",
+  "compute": "Colab का साधारण free runtime। GPU की ज़रूरत नहीं, उसे चालू मत कीजिए।",
+  "stretch": "Invoice में GST को दो हिस्सों में दिखाइए: एक ही राज्य के client के लिए CGST 9% और SGST 9%, दूसरे राज्य के लिए IGST 18%। हर हिस्सा अलग round कीजिए और ₹999.50 जैसी रकमों पर देखिए कि दोनों का जोड़ 18% वाले जवाब से एक paisa अलग क्यों आता है (पूरे रुपयों वाली रकमों पर यह फ़र्क़ नहीं आएगा)।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "पहला program: एक invoice का GST",
+     "minutes": 25,
+     "detail": "Colab में नई notebook खोलिए (**File** menu में नई notebook वाला विकल्प) और उसका नाम रखिए `p1m2-python`।\n\nपहली cell में नीचे का program **खुद type कीजिए**, copy-paste नहीं। छोटे-बड़े अक्षर, quotes `\"` और brackets बिल्कुल वैसे ही रखिए।\n\n```python\nservice = \"Instagram management\"\namount = 20000\ngst = amount * 18 / 100\ntotal = amount + gst\nprint(service)\nprint(\"GST:\", gst)\nprint(\"Total:\", total)\n```\n\nCell चलाइए (`Shift + Enter`)। नीचे ये तीन lines दिखेंगी:\n\n```\nInstagram management\nGST: 3600.0\nTotal: 23600.0\n```\n\nअब इतना जान लीजिए: `=` दाईं तरफ़ की चीज़ को बाईं तरफ़ का नाम देता है, `*` गुणा है, `/` भाग है, और `print(...)` चीज़ को screen पर छापता है। बाक़ी इसी module में खुलेगा।\n\nअब `20000` की जगह `35000` लिखिए। **चलाने से पहले** डायरी में लिखिए कि Total क्या आएगा, फिर चलाइए। एक सवाल भी लिख लीजिए: रकम `20000` थी, तो जवाब में `.0` कहाँ से आया? इसका जवाब s7 में मिलेगा।\n\n18% इसलिए कि digital marketing जैसी agency services पर GST की दर यही है (दिसंबर 2026 तक)। GST तभी जोड़ा जाता है जब आपका GST registration हो; अपने मामले की पुष्टि अपने CA से कीजिए।\n\nहो गया जब: ₹35,000 पर `Total: 41300.0` छपे और आपका अंदाज़ा उसके बगल में लिखा हो।",
+     "res": "colab",
+     "part": "नई notebook बनाना और code cell चलाना (p0m2 वाला तरीका)",
+     "tip": "Colab type करते समय AI से बना code हल्के रंग में सुझा सकता है। उसे बंद कीजिए: Tools → Settings में AI वाला हिस्सा देखिए (दिसंबर 2026 तक; नाम बदल सकता है)। न मिले तो सुझाव पर Tab मत दबाइए, Esc दबाकर हटा दीजिए। यहाँ हर line आपकी उँगलियों से निकलनी चाहिए।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "दूसरा program: खेलने लायक quiz game",
+     "minutes": 35,
+     "detail": "एक **अलग** notebook बनाइए: `p1m2-quiz-game`। (अलग इसलिए कि यह program आपके जवाब का इंतज़ार करता है और बाक़ी cells को रोके रखता है।) नीचे का program type कीजिए। `for`, `if` और `else` वाली lines के आख़िर में `:` है और उनके नीचे की lines दाईं तरफ़ खिसकी हुई हैं। `:` के बाद Enter दबाने पर Colab यह खिसकाव खुद दे देता है।\n\nवापस बाईं तरफ़ आना आपका काम है। `else:` लिखने से पहले Backspace से एक सीढ़ी बाएँ आइए, ताकि वह `if` की ठीक सीध में रहे। आख़िरी `print` को बिल्कुल बाएँ किनारे पर रखिए।\n\n```python\nquestions = [\n    \"1000 का 18% कितना?\",\n    \"400 का 20% कितना?\",\n    \"2 घंटे में कितने मिनट?\",\n]\nanswers = [\"180\", \"80\", \"120\"]\nscore = 0\n\nfor i in range(3):\n    reply = input(questions[i] + \" \")\n    if reply == answers[i]:\n        print(\"सही\")\n        score = score + 1\n    else:\n        print(\"ग़लत। सही जवाब:\", answers[i])\n\nprint(\"Score:\", score, \"/ 3\")\n```\n\nचलाइए। Cell के नीचे एक छोटा box खुलेगा: उसमें जवाब लिखकर Enter दबाइए। तीन सवाल, फिर score। Score हर सवाल के बाद छपे, तो आख़िरी line अब भी loop के अंदर है: उसे बाएँ किनारे पर लाइए।\n\nअब तीन बार खेलिए और हर बार **पहले अंदाज़ा** लिखिए:\n\n1. तीनों जवाब सही दीजिए।\n2. पहले सवाल पर `180 रुपये` लिखिए।\n3. पहले सवाल पर `180` के बाद एक space छोड़कर Enter दबाइए।\n\nतीसरी बार का नतीजा चौंकाएगा। अभी ठीक मत कीजिए; s8 में आप इसे खुद सुधारेंगे। यह program पूरा समझ में न आए, यह अभी ठीक है: इसमें list, loop, string और conditional सब हैं, और यही इस module का नक्शा है।\n\nहो गया जब: आपने तीन बार खेल लिया हो और डायरी में लिखा हो कि कौन-सा नतीजा अंदाज़े से अलग निकला।",
+     "tip": "Cell घूमती रहे और कुछ न छपे, तो शायद program जवाब का इंतज़ार कर रहा है: cell के नीचे box ढूँढिए। वह भी न मिले तो cell का stop बटन दबाकर दोबारा चलाइए। तीसरी बार भी 'सही' आए तो box ने space खुद हटा दी है; वही बात s8 में code से दिखेगी। Hindi type करने में देर लगे तो quotes के अंदर के वाक्य English में लिख दीजिए; program पर फ़र्क़ नहीं पड़ेगा।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "जान-बूझकर तोड़िए: 5 गड़बड़ियाँ",
+     "minutes": 30,
+     "detail": "Error से डर तब जाता है जब आप उसे खुद पैदा करें। `p1m2-python` में s1 वाला program एक नई cell में दोबारा लिखिए, रकम `20000` के साथ। फिर नीचे की गड़बड़ियाँ **एक-एक करके** डालिए, चलाइए, देखिए, और अगली से पहले पुरानी को ठीक कीजिए।\n\n1. पहली line का आख़िरी `\"` हटा दीजिए।\n2. तीसरी line में `amount` की जगह `amuont` लिखिए।\n3. दूसरी line में `20000` को quotes में रखिए: `\"20000\"`।\n4. दूसरी line के शुरू में दो space डाल दीजिए।\n5. तीसरी line से `/ 100` हटा दीजिए।\n\nProgram की ऐसी हर गड़बड़ी को **bug** कहते हैं। पहली चार पर लाल-सा लंबा संदेश आएगा; उसका नाम **traceback** है। वह डाँट नहीं है, वह बताता है कि program कहाँ और क्यों रुका। उसकी **सबसे नीचे वाली line** पढ़िए: `:` से पहले गड़बड़ी की किस्म है (जैसे `NameError`), बाद में कारण। फिर ऊपर वह line ढूँढिए जिसकी तरफ़ तीर `---->` या निशान `^` इशारा करता है।\n\nपाँचवीं सबसे ख़तरनाक है: कोई error नहीं आएगा, पर `GST: 360000` छपेगा, यानी ₹20,000 के काम पर ₹3,60,000 का GST। Python वही करता है जो लिखा है, वह नहीं जो आप चाहते थे।\n\nError log में पाँच lines की table बनाइए: 'मैंने क्या बिगाड़ा', 'आख़िरी line में क्या लिखा था', 'मेरे शब्दों में मतलब'। पाँचवीं के दूसरे खाने में लिखिए: 'कोई संदेश नहीं, पर GST ग़लत'।\n\nआख़िर में इसी page के **Concepts** tab में [[Bug]] और [[Traceback]] पढ़िए। वहाँ जो error अभी आपने नहीं देखा, वह आगे के steps में मिलेगा।\n\nहो गया जब: table की पाँचों lines भरी हों, program वापस ठीक हो, और `Total: 23600.0` छप रहा हो।",
+     "tip": "पहली चार में किस्में आएँगी: SyntaxError, NameError, TypeError और IndentationError। आगे के शब्द Python के version के हिसाब से थोड़े बदल सकते हैं; किस्म वही रहती है।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "predict",
+     "title": "Variable: डिब्बा नहीं, नाम की पर्ची",
+     "minutes": 30,
+     "detail": "[Python Tutor](res:python-tutor) खोलिए। यह program को एक-एक line करके चलाता है और बगल में दिखाता है कि इस पल कौन-सा नाम किस value पर है। Language में Python 3 चुनिए, code लिखिए, और चलाने वाला बटन दबाकर Next से आगे बढ़िए।\n\nचार टुकड़े हैं। हर एक के लिए **पहले** डायरी में लिखिए कि क्या छपेगा, **फिर** उसे चलाकर एक-एक क़दम देखिए।\n\n```python\nx = 5\ny = x\nx = 8\nprint(y)\n```\n\n```python\namount = 20000\namount = amount + 500\nprint(amount)\n```\n\n```python\namount = 20000\ngst = amount * 18 / 100\namount = 35000\nprint(gst)\n```\n\n```python\na = \"Instagram\"\nb = \"YouTube\"\na = b\nb = a\nprint(a, b)\n```\n\nतीसरा सबसे ज़रूरी है। Google Sheets में रकम बदलते ही formula वाला cell खुद बदल जाता है। Python में नहीं: `gst` वाली line एक बार चली, value तय हो गई, और बात ख़त्म। नई रकम का GST चाहिए तो वह line दोबारा चलनी होगी।\n\nचौथे में मक़सद दोनों नाम आपस में बदलना था। वह क्यों नहीं हुआ, यह चित्र में देखिए, फिर `c` नाम का एक तीसरा variable जोड़कर ठीक कीजिए।\n\nफिर **Concepts** tab में [[Variable]] पढ़िए और देखिए कि आपके चारों जवाब उससे मेल खाते हैं या नहीं।\n\nहो गया जब: चारों के आगे 'अंदाज़ा' और 'असल में' लिखा हो, और चौथा टुकड़ा `YouTube Instagram` छापे।",
+     "res": "python-tutor",
+     "part": "Code लिखने और एक-एक क़दम चलाने वाला मुख्य page",
+     "tip": "Site अंग्रेज़ी में है और उस पर एक AI chat भी है; उससे हल मत लीजिए, चित्र को ही शिक्षक मानिए। अगली बार Colab खोलने पर याद रखिए: notebook में code बचा रहता है, पर variables मिट चुके होते हैं। पहले ऊपर की cells दोबारा चलाइए, वरना NameError आएगा।"
+    },
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "Kaggle lesson 1: arithmetic और variables",
+     "minutes": 45,
+     "detail": "[Kaggle का Intro to Programming](res:kaggle-intro-programming) इस module की रीढ़ है, क्योंकि इसमें हर जवाब उसी समय अपने-आप जाँचा जाता है। पहला lesson खोलिए। Kaggle का हर lesson दो हिस्सों में है: एक छोटा पाठ (Tutorial) और एक अभ्यास की notebook (Exercise)। पाठ अंग्रेज़ी में है: 10-15 मिनट में पढ़िए, हर code के टुकड़े पर अंदाज़ा लगाइए, और जो शब्द अटके उसे डायरी में लिखकर आगे बढ़िए।\n\nफिर Exercise खोलिए:\n\n1. सबसे ऊपर वाली setup cell चलाइए। इसके बिना जाँच काम नहीं करती।\n2. सवाल की cell में अपना code लिखिए और चलाइए।\n3. जाँच वाली line (`q1.check()` जैसी) चलाइए। जवाब सही हो तो `Correct` लिखा आएगा; ग़लत हो तो `Incorrect`, और अक्सर यह भी कि कौन-सी चीज़ नहीं मिली।\n\nइस पहली exercise के शुरू के तीन सवाल सिर्फ़ तरीका सिखाते हैं, इसलिए वहाँ `Correct` की जगह आगे बढ़ने का एक वाक्य आएगा। तीसरा सवाल hint और solution खोलना ही सिखाता है। असली जवाब चौथे सवाल से लिखना है।\n\nHint और solution वाली lines के आगे `#` लगा होता है। `#` के बाद लिखी चीज़ comment है, यानी इंसानों के लिए नोट; Python उसे छोड़ देता है। नियम यह रखिए: 10 मिनट खुद, फिर hint का `#` हटाइए, और solution सबसे आख़िर में। Solution देखना पड़े तो उसे बंद करके जवाब दोबारा खुद लिखिए।\n\nइस course की हर exercise का आख़िरी, यानी पाँचवाँ सवाल मिर्च के निशान वाला होता है: Kaggle उसे खुद बाक़ियों से मुश्किल बताता है। इस module में ऐसे सवाल वैकल्पिक हैं। समय हो तो 10 मिनट दीजिए, फिर hint; न हो तो error log में उसका number लिखकर आगे बढ़िए। उस पर अटकना नाकामी नहीं है।\n\nहो गया जब: मिर्च वाले सवाल को छोड़कर बाक़ी चारों पूरे हों, चौथे पर जाँच `Correct` कहे, और चौथे में solution देखना पड़ा हो तो उसका number error log में हो।",
+     "res": "kaggle-intro-programming",
+     "part": "पहला lesson (Arithmetic and Variables): पाठ और exercise",
+     "tip": "45 मिनट में पूरा न हो तो जहाँ हैं वहीं रुकिए और अगली बार वहीं से शुरू कीजिए। Kaggle notebook दोबारा खोलने पर setup cell फिर चलानी पड़ती है।"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "Hinglish video: variables और data types",
+     "minutes": 30,
+     "detail": "अब वही बात Hinglish में सुनिए। दो अच्छे free courses हैं: [Apna College की Python playlist](res:apna-python) (अलग-अलग lectures) और [CodeWithHarry का एक लंबा Python video](res:cwh-python) (chapters में बँटा हुआ)। दोनों के शुरू के 3-3 मिनट देखिए और **एक** चुन लीजिए। पूरे module में वही रहेगा। दो courses साथ चलाने से समझ नहीं, सिर्फ़ देखने का समय बढ़ता है।\n\nचुने हुए course में सिर्फ़ variables और data types वाला हिस्सा देखिए। Install करने वाला हिस्सा छोड़ दीजिए: वे VS Code (computer पर install होने वाला editor) में लिखते हैं, आप वही code Colab में लिखेंगे। Video में दिखा हर छोटा उदाहरण रोककर खुद type कीजिए।\n\nदेखते समय इन दो सवालों के जवाब ढूँढिए:\n\n1. Variable का नाम रखने के कौन-से नियम बताए गए? `2nd_client` नाम क्यों नहीं चलेगा?\n2. `type(...)` क्या बताता है?\n\nहो गया जब: दोनों जवाब डायरी में हों और `2nd_client = 5` चलाकर आपने error खुद देख लिया हो।",
+     "res": "apna-python",
+     "part": "Variables और data types वाला lecture (या चुने हुए course में इसी topic का हिस्सा)",
+     "tip": "CodeWithHarry का video link से सीधे न खुले तो YouTube पर इसी नाम से खोजिए: 'Python Tutorial For Beginners in Hindi | Complete Python Course'। 30 मिनट पर रुक जाइए; बाक़ी topics तब देखिए जब उनका step आए।"
+    },
+    {
+     "id": "s7",
+     "type": "predict",
+     "title": "Data type, और पैसे का हिसाब paise में क्यों",
+     "minutes": 45,
+     "detail": "**पहला हिस्सा (20 मिनट).** `p1m2-python` में एक cell में एक line लिखिए। हर line से पहले अंदाज़ा, फिर चलाइए।\n\n```python\nprint(type(20000), type(3600.0), type(\"180\"))\nprint(\"20000\" * 2)\nprint(int(\"180\") + 5)\nprint(10 / 2)\nprint(7 // 2, 7 % 2)\nprint(0.1 + 0.2)\nprint(int(19.99 * 100))\nprint(round(1499.75 * 18 / 100, 2))\n```\n\n`int` पूरी संख्या है, `float` दशमलव वाली संख्या, और `str` यानी **string**: quotes के अंदर लिखा text। `/` का जवाब हमेशा float होता है, इसीलिए s1 में `.0` आया था। `//` भाग देकर सिर्फ़ पूरा हिस्सा रखता है और `%` बचा हुआ (शेष) देता है। Code में `%` का मतलब 'प्रतिशत' नहीं है। `round(..., 2)` संख्या को 2 दशमलव तक ले आता है।\n\n**आख़िरी तीन lines देखिए.** `0.1 + 0.2` ठीक 0.3 नहीं निकला, 19.99 रुपये 1998 paise बन गए, और ₹1,499.75 का GST ₹269.955 होता है, जो आम नियम से ₹269.96 बनना चाहिए, पर छपा 269.95। Computer float को दो के हिसाब (binary) में रखता है, और उसमें ज़्यादातर दशमलव संख्याएँ ठीक-ठीक नहीं बैठतीं, जैसे कागज़ पर 1/3 = 0.333... कहीं न कहीं काटना पड़ता है।\n\n**दूसरा हिस्सा (25 मिनट).** इलाज: रकम `int` में गिनिए, paise में (₹1 = 100 paise)। ₹1,499.75 यानी `149975` paise।\n\n```python\namount = 149975\ntax = (amount * 18 + 50) // 100\ntotal = amount + tax\nprint(tax, total)\nprint(total // 100, \"रुपये\", total % 100, \"paise\")\n```\n\n100 से भाग देने से पहले 50 जोड़ने का असर यह है कि आधा paisa या उससे ज़्यादा हो तो जवाब एक paisa ऊपर चला जाता है। इसका पूरा हिसाब इसी page के **गणित** tab में 'आधे paise को ऊपर करना' के नीचे है; उसका hand task अभी कागज़ पर कीजिए। फिर **Concepts** tab में [[Data type]] पढ़िए।\n\nहो गया जब: `26996 176971` छपे, और आप एक वाक्य में लिख सकें कि रकम को float में क्यों नहीं रखा।",
+     "tip": "Float ख़राब नहीं है। Model के weights float ही होते हैं, क्योंकि वहाँ इतने बारीक फ़र्क़ से नतीजा आम तौर पर नहीं बदलता। Invoice में एक paise का फ़र्क़ भी दिखता है और उसका जवाब देना पड़ता है।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "String: quiz game की space वाली गड़बड़ ठीक कीजिए",
+     "minutes": 35,
+     "detail": "s2 में `180` के बाद की space ने सही जवाब को ग़लत बना दिया था। कारण यह है: `input()` हमेशा string देता है, और Python के लिए `\"180\"` और `\"180 \"` दो अलग strings हैं।\n\n`p1m2-python` में अंदाज़ा लगाते हुए चलाइए:\n\n```python\nreply = \" Pune \"\nprint(len(reply))\nprint(reply.strip())\nprint(len(reply.strip()))\nprint(reply.strip().lower())\nprint(reply == \"Pune\")\nprint(reply.strip()[0])\n```\n\n`.strip()` और `.lower()` जैसी चीज़ें **method** कहलाती हैं: किसी value के साथ बिंदु लगाकर बुलाया गया काम। `.strip()` आगे-पीछे की ख़ाली जगह हटाता है, `.lower()` English के बड़े अक्षर छोटे करता है। `[0]` पहला अक्षर देता है, क्योंकि गिनती 0 से शुरू होती है।\n\nअब quiz game में `reply == answers[i]` वाली line को खुद बदलिए ताकि आगे-पीछे की space से फ़र्क़ न पड़े। s2 का तीसरा खेल दोबारा खेलिए।\n\nफिर एक काम की चीज़, **f-string**: `f` लगी string में `{ }` के अंदर लिखी चीज़ की value भर दी जाती है।\n\n```python\nclient = \"Asha Sweets\"\npaise = 176971\nprint(f\"{client} का बिल: ₹{paise // 100}.{paise % 100:02d}\")\n```\n\n`:02d` का मतलब है: कम से कम 2 अंक दिखाओ, कम हों तो आगे 0 लगाओ। `paise = 176905` रखकर एक बार `:02d` के साथ और एक बार उसके बिना चलाइए और फ़र्क़ लिखिए।\n\nआख़िर में **Concepts** tab में [[String]] पढ़िए।\n\nहो गया जब: quiz game `180` और space वाले जवाब को सही माने, और आपने लिख लिया हो कि `:02d` के बिना ₹1,769.05 कैसे ग़लत छपता है।",
+     "tip": "Method के बाद () भूल जाना आम ग़लती है। `reply.strip` लिखने से काम का नाम भर लिया जाता है, काम होता नहीं; `reply.strip()` से होता है।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "Function: एक बार लिखिए, हर invoice में चलाइए",
+     "minutes": 35,
+     "detail": "अब तक GST का हिसाब हर बार दोबारा लिखा गया। Function से उसे एक नाम दे देते हैं। `p1m2-python` में:\n\n```python\ndef gst_paise(amount_paise):\n    return (amount_paise * 18 + 50) // 100\n\ndef format_paise(paise):\n    return f\"₹{paise // 100}.{paise % 100:02d}\"\n```\n\nइस cell को चलाइए। **कुछ नहीं छपेगा**, और यही सही है: `def` ने सिर्फ़ काम सिखाया है, करवाया नहीं। करवाने के लिए नई cell में:\n\n```python\nprint(gst_paise(149975))\nprint(format_paise(gst_paise(149975)))\nprint(format_paise(gst_paise(2000000)))\n```\n\nतीसरी line का अंदाज़ा पहले लिखिए। अंदर वाला काम पहले होता है, फिर उसका जवाब बाहर वाले को मिलता है।\n\nअब सबसे ज़रूरी प्रयोग। ये दोनों functions इन्हीं नामों से type कीजिए, हर `print` का अंदाज़ा लिखिए, और तब चलाइए:\n\n```python\ndef tax_a(paise):\n    return (paise * 18 + 50) // 100\n\ndef tax_b(paise):\n    print((paise * 18 + 50) // 100)\n\nprint(10000 + tax_a(10000))\nprint(10000 + tax_b(10000))\n```\n\n`tax_a` जवाब **वापस देता है**, इसलिए उससे आगे हिसाब हो सकता है। `tax_b` जवाब सिर्फ़ screen पर **दिखाता है** और हाथ में कुछ नहीं देता; Python उस 'कुछ नहीं' को `None` कहता है, और रकम में `None` जुड़ नहीं सकता।\n\nयही code [Python Tutor](res:python-tutor) में चलाकर देखिए: function चलते समय उसके अपने variables का एक अलग खाना बनता है, जो काम ख़त्म होते ही बंद हो जाता है।\n\nआख़िर में **Concepts** tab में [[Function]] पढ़िए।\n\nहो गया जब: आपने `tax_b` वाला TypeError देख लिया हो और एक वाक्य में लिखा हो कि `return` और `print` में क्या फ़र्क़ है।",
+     "res": "python-tutor",
+     "part": "Function call को एक-एक क़दम चलाकर देखना"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "Kaggle lesson 2: functions",
+     "minutes": 45,
+     "detail": "[Intro to Programming](res:kaggle-intro-programming) का functions वाला lesson खोलिए। पहले 10-15 मिनट पाठ, फिर exercise। तरीका s5 वाला ही है: setup cell, अपना जवाब, जाँच।\n\nपाठ पढ़ते समय हर function के लिए तीन चीज़ें पहचानिए और डायरी में लिखिए: उसका नाम, वह क्या लेता है (brackets के अंदर), और वह क्या लौटाता है (`return` के बाद)।\n\nExercise में अटकें तो यह क्रम रखिए: पहले एक ठोस उदाहरण का जवाब कागज़ पर निकालिए (जैसे '2 कमरे हों तो कितना?'), फिर देखिए कि आपने कौन-से क़दम उठाए, फिर वही क़दम function में लिखिए। ज़्यादातर अटकन Python की नहीं, इस बात की होती है कि हिसाब खुद को ही साफ़ नहीं था।\n\nहो गया जब: मिर्च वाले सवाल को छोड़कर बाक़ी चारों पर जाँच `Correct` कहे, और आपने पाठ के किसी एक function की तीनों चीज़ें लिख ली हों।",
+     "res": "kaggle-intro-programming",
+     "part": "Functions वाला lesson: पाठ और exercise",
+     "tip": "`def` वाली line के बाद की हर line एक-सी खिसकी होनी चाहिए। IndentationError या SyntaxError आए तो पहले `:` और खिसकाव देखिए।"
+    },
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "Kaggle lesson 3: data types",
+     "minutes": 35,
+     "detail": "[Intro to Programming](res:kaggle-intro-programming) का data types वाला lesson। इसकी आधी बातें आप s7 और s8 में कर चुके हैं, इसलिए पाठ को इस तरह पढ़िए: हर code टुकड़े के नीचे का output हाथ से ढककर अंदाज़ा लगाइए, फिर देखिए।\n\nएक नई चीज़ पर रुकिए: इस पाठ में **boolean** मिलेगा, यानी `True` या `False`। यह चौथा type है और अगला पूरा step इसी पर है।\n\nExercise के पहले, दूसरे और चौथे सवाल में आपको code चलाकर देखना है कि क्या होता है। वहाँ जाँच वाली line आपका जवाब नहीं परखती, सीधे सही जवाब दिखा देती है। इसलिए पहले अपना जवाब डायरी में एक वाक्य में लिखिए, फिर वह line चलाइए।\n\nउसके बाद `p1m2-python` में ये तीन lines अंदाज़ा लगाकर चलाइए। पाठ और exercise, दोनों में दिखी बातें यहाँ काम आएँगी:\n\n```python\nprint(True + True + False)\nprint(3 * \"ha\")\nprint(int(4.99), round(4.99))\n```\n\nहो गया जब: मिर्च वाले सवाल को छोड़कर बाक़ी चारों पूरे हों, तीसरे पर जाँच `Correct` कहे, और आप बता सकें कि `int(4.99)` और `round(4.99)` अलग क्यों हैं।",
+     "res": "kaggle-intro-programming",
+     "part": "Data types वाला lesson: पाठ और exercise",
+     "tip": "`True` और `False` का पहला अक्षर हमेशा बड़ा होता है। `true` लिखने पर NameError आता है।"
+    },
+    {
+     "id": "s12",
+     "type": "predict",
+     "title": "Boolean और conditional: program फ़ैसला कैसे लेता है",
+     "minutes": 35,
+     "detail": "`p1m2-python` में, हर line पर पहले अंदाज़ा:\n\n```python\nprint(25000 >= 25000, 25000 > 25000)\nprint(\"180\" == 180)\nprint(5 > 3 and 2 > 4)\nprint(5 > 3 or 2 > 4)\nprint(not 5 > 3)\n```\n\n`=` नाम देता है; `==` पूछता है कि दोनों तरफ़ की value बराबर है या नहीं। दूसरी line `False` है, क्योंकि एक तरफ़ string है और दूसरी तरफ़ int।\n\nअब यह program type कीजिए। नियम यह होना चाहिए: ₹50,000 या ज़्यादा पर 10% discount, ₹20,000 या ज़्यादा पर 5%, वरना 0। **चलाने से पहले** लिखिए कि ₹60,000 पर क्या छपेगा।\n\n```python\nsubtotal = 60000\nif subtotal >= 20000:\n    discount = 5\nelif subtotal >= 50000:\n    discount = 10\nelse:\n    discount = 0\nprint(discount)\n```\n\nनतीजा नियम से मेल नहीं खाता, और कोई error भी नहीं आया। `if / elif / else` में Python ऊपर से नीचे जाता है और **पहली** सच शर्त पर रुक जाता है। Program को खुद ठीक कीजिए।\n\nफिर उसे 5 रकमों पर परखिए: 60000, 50000, 49999, 20000, 100। सीमा पर बैठी रकमें (50000 और 20000) सबसे पहले परखी जाती हैं, क्योंकि `>` और `>=` की ग़लती वहीं पकड़ी जाती है।\n\nआख़िर में quiz game के नीचे एक फ़ैसला जोड़िए: पूरे अंक पर एक संदेश, 2 अंक पर दूसरा, उससे कम पर तीसरा।\n\nफिर **Concepts** tab में [[Boolean]] और [[Conditional]] पढ़िए।\n\nहो गया जब: पाँच रकमों पर क्रम से 10, 10, 5, 5, 0 छपे, और quiz game score के हिसाब से संदेश दे।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "Kaggle lesson 4: conditions",
+     "minutes": 45,
+     "detail": "[Intro to Programming](res:kaggle-intro-programming) का conditions वाला lesson: 10-15 मिनट पाठ, फिर exercise।\n\nइस exercise में सवाल शब्दों में लिखे नियम देते हैं और आपको उन्हें `if / elif / else` में बदलना होता है। Code लिखने से पहले हर सवाल पर कागज़ पर दो काम कीजिए:\n\n1. नियम को सीढ़ी की तरह लिखिए: सबसे कड़ी शर्त सबसे ऊपर।\n2. हर सीढ़ी के लिए एक उदाहरण और उसका सही जवाब लिखिए, सीमा वाली संख्या के साथ।\n\nफिर code लिखिए, अपने उदाहरणों पर चलाइए, और तब जाँच चलाइए। यह आदत (पहले उदाहरण, फिर code) आगे हर model पर काम आएगी।\n\nहो गया जब: मिर्च वाले सवाल को छोड़कर बाक़ी चारों पर जाँच `Correct` कहे, और कम से कम एक सवाल के उदाहरण डायरी में लिखे हों।",
+     "res": "kaggle-intro-programming",
+     "part": "Conditions and Conditional Statements वाला lesson: पाठ और exercise",
+     "tip": "जाँच `Incorrect` कहे पर कारण न दिखे, तो function को अपने हर उदाहरण पर `print` से चलाइए। जिस उदाहरण पर जवाब अलग आए, गड़बड़ उसी सीढ़ी में है।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "List और loop: हर चक्कर को अपनी आँखों से देखिए",
+     "minutes": 45,
+     "detail": "**List** कई चीज़ों को क्रम से एक नाम में रखती है। **Loop** एक ही काम को हर चीज़ पर दोहराता है। [Python Tutor](res:python-tutor) में:\n\n```python\namounts = [15000, 8000, 5500]\ntotal = 0\nfor a in amounts:\n    total = total + a\nprint(total)\n```\n\nचलाने से पहले कागज़ पर तीन columns बनाइए: 'चक्कर', '`a`', '`total`'। तीनों चक्करों की values भरिए, फिर Python Tutor से मिलाइए। `total = 0` loop के **बाहर** है; उसे अंदर ले जाकर देखिए कि जवाब 28500 से 5500 क्यों हो जाता है।\n\nफिर `p1m2-python` में, अंदाज़े के साथ:\n\n```python\namounts = [15000, 8000, 5500]\nprint(len(amounts), amounts[0], amounts[2])\namounts.append(12000)\nprint(len(amounts), amounts[3])\nfor i in range(4):\n    print(i, amounts[i])\nprint(amounts[4])\n```\n\nआख़िरी line पर IndexError आएगा। List में 4 चीज़ें हैं। हर चीज़ की जगह का number **index** कहलाता है और वह 0 से शुरू होता है, इसलिए यहाँ index 0, 1, 2, 3 हैं और 4 है ही नहीं। `range(4)` भी यही चार numbers देता है: 0 से 3 तक।\n\nअब quiz game को पक्का कीजिए: `questions` और `answers` में अपने 2 नए सवाल जोड़िए। `range(3)` और `\"/ 3\"` की जगह `len(questions)` से काम चलाइए, ताकि अगली बार सवाल जोड़ने पर बाक़ी code न छूना पड़े।\n\nआख़िर में **Concepts** tab में [[List]] पढ़िए। [[Loop]] वाला हिस्सा s17 के लिए रहने दीजिए।\n\nहो गया जब: quiz game 5 सवाल पूछे, score `/ 5` के साथ छपे, और आपकी table Python Tutor से मिल गई हो।",
+     "res": "python-tutor",
+     "part": "Loop को एक-एक चक्कर चलाकर देखना",
+     "tip": "s12 वाले संदेशों की शर्तें 3 सवालों के लिए थीं। 'पूरे अंक' वाली शर्त में `len(questions)` रखिए और बीच वाली सीमा 5 सवालों के हिसाब से खुद तय कीजिए, फिर 5, 3 और 0 अंक लाकर तीनों संदेश परखिए।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "Kaggle lesson 5: lists",
+     "minutes": 40,
+     "detail": "[Intro to Programming](res:kaggle-intro-programming) का आख़िरी lesson, lists पर: पाठ, फिर exercise।\n\nपाठ में देखिए कि list में चीज़ जोड़ने, हटाने और लंबाई निकालने के लिए क्या लिखा जाता है, और list से जोड़ (`sum`), सबसे बड़ी (`max`) और सबसे छोटी (`min`) value कैसे निकलती है। हर एक को डायरी में एक-एक line के उदाहरण के साथ लिखिए।\n\nपाठ में list का टुकड़ा निकालना (**slicing**) भी है: `[:3]` पहली तीन चीज़ें देता है और `[-2:]` आख़िरी दो। Exercise के दूसरे सवाल में दोनों तरह के टुकड़े लगेंगे, इसलिए पहले `p1m2-python` में `amounts = [15000, 8000, 5500, 12000]` लिखकर दोनों को अंदाज़े के साथ चला लीजिए: `print(amounts[:3])` और `print(amounts[-2:])`। पूरा slicing p1m4 में तस्वीरों पर आएगा।\n\nदो नई चीज़ें exercise में ही मिलेंगी:\n\n- `.split(\",\")` एक string को हर comma पर काटकर list बना देता है।\n- `[i>=4 for i in ratings]` जैसी line एक list से दूसरी list बनाती है: यहाँ हर rating की जगह `True` या `False`। इसका नाम list comprehension है और यह p1m3 में खुलेगी। अभी वह line लिखी हुई मिलेगी; आपको सिर्फ़ उसके नतीजे से हिसाब करना है। अटकें तो s11 की `True + True + False` वाली line याद कीजिए।\n\nहो गया जब: मिर्च वाले सवाल को छोड़कर बाक़ी चारों पर जाँच `Correct` कहे। इसके साथ Intro to Programming के पाँचों lessons पूरे हो जाते हैं।",
+     "res": "kaggle-intro-programming",
+     "part": "Lists वाला lesson: पाठ और exercise"
+    },
+    {
+     "id": "s16",
+     "type": "predict",
+     "title": "p1m1 की 3 lines अब खुद पढ़िए",
+     "minutes": 20,
+     "detail": "p1m1 में आपने ये lines बिना समझे type की थीं। अब इन्हें पढ़िए। हर एक के हिस्सों पर नाम लिखिए: कौन-सी चीज़ variable है, कौन-सी function या method, `x` में किस type की value आएगी, कहाँ index है, और boolean कहाँ से निकलता है।\n\n1. `def is_cat(x): return x[0].isupper()`\n2. `learn = vision_learner(dls, resnet34, metrics=error_rate)`\n3. `learn.fine_tune(1)`\n\nपहली को बिना fastai के चलाकर परखिए। `.isupper()` बताता है कि English अक्षर बड़ा (capital) है या नहीं। चलाने से पहले तीनों के जवाब लिखिए:\n\n```python\ndef is_cat(x): return x[0].isupper()\n\nprint(is_cat(\"Bengal_12.jpg\"))\nprint(is_cat(\"beagle_7.jpg\"))\nprint(is_cat(\"my_cat.jpg\"))\n```\n\nतीसरा जवाब चौंकाएगा। यह function तस्वीर नहीं देखता, सिर्फ़ file के नाम का पहला अक्षर देखता है। Oxford Pets dataset में बिल्लियों की files के नाम बड़े अक्षर से शुरू होते हैं, इसलिए यह तरकीब वहाँ labels बना देती है। आपकी अपनी file पर यह ग़लत label देगी।\n\nअब अपने लिखे नाम मिलाइए:\n\n- **Line 1:** `is_cat` function है। `x` में file का नाम आता है, यानी एक string। `[0]` index है, और `.isupper()` method है जो boolean लौटाता है।\n- **Line 2:** `vision_learner` function है। उसने जो model बनाकर लौटाया, उसे `learn` नाम मिला, इसलिए `learn` variable है। Brackets में दी गई चीज़ें पहले से मौजूद हैं: `dls` आपने उससे पिछली line में बनाया था, बाक़ी दो fastai से आती हैं।\n- **Line 3:** `fine_tune` method है और `1` उसे दी गई value है, यानी कितने epoch।\n\nहो गया जब: तीनों lines के हिस्सों के नाम लिखे और मिलाए हों, और एक वाक्य हो कि `my_cat.jpg` का जवाब ऐसा क्यों आया।",
+     "tip": "दूसरी line में `metrics=error_rate` जैसी चीज़ का मतलब है: function को यह value इसी नाम के लिए दी जा रही है। तीसरी line में `learn` के साथ बिंदु लगाकर method बुलाया गया है, जैसे `reply.strip()` में।"
+    },
+    {
+     "id": "s17",
+     "type": "watch",
+     "title": "Hinglish video: while loop",
+     "minutes": 25,
+     "detail": "Loop दो तरह के होते हैं: `for`, जो आप s14 में लिख चुके हैं, और `while`, जो नया है: वह तब तक चलता है जब तक उसकी शर्त सच रहे। s6 में चुने हुए course का loops वाला हिस्सा खोलिए ([Apna College](res:apna-python) या [CodeWithHarry](res:cwh-python)) और आज सिर्फ़ `while` देखिए।\n\nVideo को कुल 15-20 मिनट दीजिए, रोकने और type करने का समय मिलाकर। हर उदाहरण रोककर Colab में type कीजिए। Apna College का lecture `while` से शुरू होता है और `for` काफ़ी बाद में आता है; वहाँ तक न पहुँचें तो भी रुक जाइए।\n\nबाक़ी 5-10 मिनट में video बंद करके दो काम कीजिए:\n\n1. अपना `while` loop लिखिए जो 1 से 5 तक गिनकर रुक जाए।\n2. डायरी में जवाब लिखिए: **`for` कब और `while` कब?** `for` का उदाहरण s14 से लीजिए, `while` का अपना सोचिए। फिर **Concepts** tab में [[Loop]] पढ़कर मिलाइए।\n\nहो गया जब: आपका `while` loop 1 से 5 तक गिनकर रुके, और सवाल का जवाब दोनों उदाहरणों के साथ डायरी में हो।",
+     "res": "apna-python",
+     "part": "Loops वाला lecture, शुरू से while वाला हिस्सा (या चुने हुए course में while वाला हिस्सा)",
+     "tip": "`while` की शर्त कभी झूठी न हो तो loop रुकता नहीं और cell चलती रहती है। Stop बटन से रोकिए और देखिए कि गिनती बढ़ाने वाली line loop के अंदर है या नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s18",
+     "type": "practice",
+     "title": "Program 1: पूरी invoice, ख़ाली जगहों के साथ",
+     "minutes": 45,
+     "detail": "नई notebook `p1m2-agency-programs` बनाइए; आगे के तीनों programs इसी में रहेंगे। नीचे का ढाँचा type कीजिए और हर `____` **s9 की cell देखे बिना** भरिए। रकमें paise में हैं: ₹15,000, ₹8,000 और ₹1,499.75।\n\n```python\nservices = [\"Instagram management\", \"Logo design\", \"Festival video\"]\namounts = [1500000, 800000, 149975]\n\ndef gst_paise(amount_paise):\n    return (amount_paise * ____ + ____) // ____\n\ndef format_paise(paise):\n    return f\"₹{paise ____ 100}.{paise ____ 100:02d}\"\n\nsubtotal = ____\nfor i in range(____):\n    print(services[i], format_paise(amounts[i]))\n    subtotal = ____\n\ntax = ____\nprint(\"Subtotal:\", format_paise(subtotal))\nprint(\"GST 18%:\", ____)\nprint(\"Total:\", ____)\n```\n\nसही भरने पर आख़िरी तीन lines ये होंगी:\n\n```\nSubtotal: ₹24499.75\nGST 18%: ₹4409.96\nTotal: ₹28909.71\n```\n\nLoop पर रुककर s17 वाला सवाल यहाँ लगाइए: ढाँचे में `for` क्यों है, `while` क्यों नहीं? एक वाक्य डायरी में लिखिए।\n\nआँकड़े न मिलें तो अंदाज़े से चीज़ें मत बदलिए। हर `____` के बाद का नतीजा `print` से देखिए और पहली ग़लत संख्या ढूँढिए। फिर चौथी service जोड़िए: `services` और `amounts` के अलावा कहीं कुछ न बदलना पड़े।\n\nहो गया जब: ऊपर के तीनों आँकड़े मिल जाएँ और चौथी service बाक़ी code छुए बिना जुड़ जाए।",
+     "tip": "GST यहाँ कुल रकम पर एक ही बार निकाला और round किया गया है। हर line पर अलग-अलग round करके जोड़ने से कभी-कभी एक-दो paise का फ़र्क़ आता है। असली invoice paise तक जाए या पूरे रुपये तक, और उसमें और क्या लिखना ज़रूरी है, यह अपने CA से तय कीजिए। नियम एक function में है, इसलिए बदलना एक line का काम रहेगा।"
+    },
+    {
+     "id": "s19",
+     "type": "practice",
+     "title": "Program 2: campaign budget बाँटने वाला",
+     "minutes": 50,
+     "detail": "Client ने ₹10,000 दिए और कहा: Instagram, Google Ads और YouTube में बराबर बाँट दो। Calculator कहता है 3,333.33 हर एक को। तीनों का जोड़ 9,999.99 है। एक paisa कहाँ गया? Client की sheet में कुल रकम मिलनी ही चाहिए।\n\nतरीका: हर channel को उसके हिस्से के **पूरे** paise दीजिए (एक paise से छोटा टुकड़ा छोड़ दीजिए), फिर जो paise बचें उन्हें पहले channel से शुरू करके एक-एक बाँट दीजिए। `weights` बताता है कि किसका हिस्सा कितना बड़ा है।\n\nCode से पहले इसी page के **गणित** tab में 'पूरा हिस्सा और शेष' पढ़िए और उसका hand task (₹20,000, 3 channels) कागज़ पर कीजिए। फिर `____` भरिए:\n\n```python\nbudget = 1000000\nchannels = [\"Instagram\", \"Google Ads\", \"YouTube\"]\nweights = [1, 1, 1]\n\ntotal_weight = ____(weights)\nshares = []\nfor w in weights:\n    shares.____(budget * w ____ total_weight)\n\nleft = budget - ____\nfor i in range(left):\n    shares[i] = ____\n\nfor i in range(len(channels)):\n    print(channels[i], shares[i] // 100, \"रुपये\", shares[i] % 100, \"paise\")\nprint(sum(shares) == budget)\n```\n\nचलाने से पहले कागज़ पर निकालिए कि ₹10,000 के बँटवारे में `left` कितना होगा, फिर चलाइए। उसके बाद ₹50,000 को `[5, 3, 1]` के अनुपात में बाँटिए। वहाँ हिस्से ₹27,777.78, ₹16,666.67 और ₹5,555.55 आने चाहिए।\n\nहो गया जब: दोनों बँटवारों पर आख़िरी line `True` छापे और दूसरे के तीनों हिस्से ऊपर वालों से मिलें।",
+     "tip": "`left` कभी channels की गिनती के बराबर या उससे ज़्यादा नहीं हो सकता, क्योंकि हर हिस्से में से एक paise से छोटा टुकड़ा ही छूटता है। इसीलिए `shares[i]` में IndexError नहीं आता।"
+    },
+    {
+     "id": "s20",
+     "type": "practice",
+     "title": "Program 3: आज किस client को call करें",
+     "minutes": 40,
+     "detail": "पाँच नक़ली leads हैं। (असली client का नाम और number अभी मत डालिए।) आज सिर्फ़ उन्हें call करना है जो Pune के हैं और जिनका महीने का budget ₹25,000 या ज़्यादा है। शहर अलग-अलग तरह से लिखे हैं, जैसे असली form में होता है।\n\n```python\nnames = [\"Asha Sweets\", \"Verma Gym\", \"Kiran Travels\", \"Nila Books\", \"Om Dental\"]\nbudgets = [30000, 12000, 45000, 25000, 60000]\ncities = [\"Pune\", \"Mumbai\", \" pune\", \"PUNE\", \"Delhi\"]\nreplied = [True, False, True, False, True]\n\ndef same_city(city, wanted):\n    return city.____().____() == wanted.lower()\n\ncall_today = []\nfor i in range(len(names)):\n    if budgets[i] ____ 25000 ____ same_city(____, \"Pune\"):\n        call_today.____(names[i])\n\nprint(call_today)\n```\n\nचलाने से पहले हाथ से छाँटिए: पाँच में से कौन-से नाम आने चाहिए? सूची लिखकर ही चलाइए।\n\nफिर दो बदलाव खुद कीजिए:\n\n1. नियम बदलिए: अब budget ₹25,000 से **ज़्यादा** होना चाहिए, ठीक ₹25,000 वाला नहीं चलेगा। पहले बताइए कि सूची से कौन-सा नाम बाहर होगा, फिर निशान बदलकर चलाइए। उसके बाद पुराना नियम वापस लगा दीजिए।\n2. एक दूसरी list `remind` बनाइए जिसमें call वालों में से सिर्फ़ वे हों जिन्होंने अब तक जवाब नहीं दिया (`replied` में `False`)। इसमें कौन आएगा, यह भी पहले कागज़ पर लिखिए।\n\nचार अलग lists को साथ-साथ रखना यहाँ चल गया, पर एक list में एक चीज़ छूट जाए तो सारे नाम खिसक जाएँगे। इसका बेहतर तरीका dictionary है, जो p1m3 में आएगा।\n\nहो गया जब: `call_today` आपकी हाथ वाली सूची से मिले, और `remind` में ठीक एक नाम हो, वही जो आपने कागज़ पर लिखा था।"
+    },
+    {
+     "id": "s21",
+     "type": "practice",
+     "title": "Kaggle Python: शुरुआत और functions",
+     "minutes": 45,
+     "detail": "अब [Kaggle का Python course](res:kaggle-python)। यह उन लोगों के लिए लिखा गया है जिन्होंने थोड़ी coding की है, और अब आप उनमें हैं। वही topics नए सवालों में आएँगे, और यही इसका फ़ायदा है।\n\nपहले दो lessons की **exercises** पर समय लगाइए: एक Python की शुरुआत पर (Hello, Python), दूसरी functions पर। पाठ पर कुल 10 मिनट से ज़्यादा नहीं; जो बातें पहले से आती हैं उन्हें सरसरी नज़र से पार कीजिए। Functions के पाठ में `help(...)` पर रुकिए: `help(round)` Colab में चलाकर देखिए कि Python अपनी जानकारी खुद कैसे देता है। उसी पाठ का default arguments वाला छोटा हिस्सा भी मत छोड़िए: function को पहले से दी हुई value, जो तब काम आती है जब बुलाने वाला कुछ न दे। Functions वाली exercise के तीसरे सवाल में वही लगेगा।\n\nनियम वही: 10 मिनट खुद, फिर hint, solution सबसे आख़िर में। 20 मिनट में पहली exercise पूरी न हो तो भी दूसरी शुरू कर दीजिए; दोनों का स्वाद लेना ज़्यादा ज़रूरी है।\n\nकुछ सवालों में जाँच की जगह `q2.solution()` जैसी line ही होती है; Kaggle उसके ऊपर लिखता है कि credit के लिए इसे चलाइए। वहाँ पहले अपना जवाब डायरी में लिखिए, फिर उसे चलाइए।\n\nहो गया जब: पहली exercise के कम से कम 3 सवाल, और functions वाली के दो सवाल (पहला और तीसरा), solution देखे बिना जाँच में `Correct` हों। कोई रह जाए तो उसका number और अटकने की वजह error log में हो।",
+     "res": "kaggle-python",
+     "part": "पहले दो lessons: Hello, Python और functions; मुख्य ध्यान exercises पर",
+     "tip": "पाठ अंग्रेज़ी में और छोटे-छोटे वाक्यों में है। एक वाक्य पर 3 मिनट से ज़्यादा अटकें तो `गुरु से पूछो` में पूछिए कि वह वाक्य क्या कह रहा है; सवाल का हल मत माँगिए।"
+    },
+    {
+     "id": "s22",
+     "type": "practice",
+     "title": "Kaggle Python: booleans और conditionals",
+     "minutes": 45,
+     "detail": "[Kaggle Python](res:kaggle-python) का तीसरा lesson, booleans और conditionals पर: 10 मिनट पाठ, फिर exercise।\n\nपाठ में देखिए कि `and`, `or` और `not` साथ आने पर किसका काम पहले होता है। एक आदत अभी से डालिए: शक हो तो brackets लगाइए, ताकि पढ़ने वाले को याद न करना पड़े।\n\nइस exercise में मिर्च के निशान वाले सवाल एक से ज़्यादा हैं: एक बीच में, बाक़ी आख़िर में। उन्हें वैकल्पिक मानिए; उन पर अटकना नाकामी नहीं है। दूसरे सवाल में s21 की तरह सिर्फ़ solution वाली line है, इसलिए पहले अपना बदला हुआ code चलाकर देखिए। हर सवाल में पहले एक उदाहरण कागज़ पर हल कीजिए।\n\nइसके बाद वाला lists का lesson और बाक़ी course p1m3 में खुलेंगे।\n\nहो गया जब: कम से कम 4 सवालों पर जाँच `Correct` कहे (5a, 5b और 5c को तीन गिनिए), और जिस सवाल ने सबसे ज़्यादा समय लिया उस पर error log में एक line हो: अटके कहाँ और खुला कैसे।",
+     "res": "kaggle-python",
+     "part": "तीसरा lesson: Booleans and Conditionals; पाठ और exercise"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s23",
+     "type": "build",
+     "title": "खाली notebook से: discount वाली invoice",
+     "minutes": 45,
+     "detail": "एक **बिल्कुल खाली** Colab notebook खोलिए और 45 मिनट का timer लगाइए। AI बंद, पुरानी notebooks बंद। सिर्फ़ [official Python tutorial](res:python-tutorial) देख सकते हैं (अंग्रेज़ी में; numbers, strings, lists, `if`/`for` और functions वाले हिस्से, और f-string के लिए 'Input and Output' अध्याय की शुरुआत)।\n\nबनाना यह है: services और उनकी रकमों की दो lists से invoice छापने वाला program।\n\n- सारा हिसाब paise में (`int`)। Discount और GST, **दोनों** पर एक ही rounding: आधा paisa या ज़्यादा हो तो ऊपर।\n- Subtotal ₹50,000 या ज़्यादा हो तो 10% discount। पहले discount निकालकर round कीजिए, फिर उसे घटाइए; GST (18%) बची हुई रकम पर लगेगा।\n- GST और रुपये-paise में दिखाने का काम functions करें। Paise हमेशा दो अंकों में छपें; इसका निशान `:02d` है (tutorial के उस अध्याय में यह सीधे नहीं मिलता, इसलिए यहाँ दिया है)।\n- हर service की एक line, फिर Subtotal, Discount, GST और Total।\n\nइन तीन मामलों पर परखिए (आपका program रकम में comma नहीं छापेगा, जैसे `₹58940.73`; वह ठीक है):\n\n1. SEO audit ₹18,000, Landing page ₹24,500, Reel editing ₹12,999.75: Subtotal ₹55,499.75, Discount ₹5,549.98, GST ₹8,990.96, Total **₹58,940.73**।\n2. सिर्फ़ पहली दो services: Total **₹50,150.00**।\n3. एक ही service, ठीक ₹50,000 की: Total **₹53,100.00**।\n\nपहले मामले में एक paise का भी फ़र्क़ आए तो ऊपर से नीचे मिलाइए: जो आँकड़ा सबसे पहले अलग है, गड़बड़ वहीं है।\n\nछोटे से शुरू कीजिए: पहले एक service बिना discount के, फिर loop, फिर functions, फिर discount। हर बदलाव के बाद चलाइए।\n\n45 मिनट पर रुक जाइए। पूरा न हुआ हो तो लिखिए कि कौन-सी चीज़ याद नहीं आई; अगले rebuild में वही सबसे पहले परखी जाएगी।\n\nहो गया जब: तीनों Total मिलें, या आपने साफ़ लिखा हो कि कौन-सा मामला नहीं मिला और किस हिस्से पर अटके।",
+     "res": "python-tutorial",
+     "part": "'An Informal Introduction to Python', 'More Control Flow Tools' (if, for और functions वाले हिस्से) और 'Input and Output' की शुरुआत (f-string), सिर्फ़ अटकने पर",
+     "aiFree": true
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s24",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI सब बंद। Code वाले सवालों में code चलाइए मत: कागज़ पर हर variable की value लिखते हुए नीचे तक आइए, जैसे Python Tutor दिखाता है।\n\nहर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s25",
+     "type": "explain",
+     "title": "अपना program किसी को पढ़कर सुनाइए",
+     "minutes": 15,
+     "detail": "AI बंद रखिए और s18 वाली invoice का code सामने रखिए। किसी ऐसे व्यक्ति को, जो coding नहीं जानता, ज़ोर से बोलकर ऊपर से नीचे समझाइए; कोई न मिले तो phone में record कीजिए। 'यहाँ Python यह करता है' से वाक्य शुरू कीजिए।\n\nइन पाँच शब्दों का मतलब बात-बात में आना चाहिए: variable, list, loop, function, `return`।\n\nफिर डायरी में लिखिए: किस line पर आप रुके या गोल-मोल बोले? वही line आपने अभी पूरी नहीं समझी। उससे जुड़ा concept **Concepts** tab में पढ़िए और उस line को एक वाक्य में दोबारा समझाइए।\n\nआख़िर में checkpoint का तीसरा काम: quiz game का code बंद करके डायरी में तीन वाक्य लिखिए कि उसमें list, loop और conditional कौन-सा काम कर रहे हैं। फिर code खोलकर मिलाइए।\n\nहो गया जब: कम से कम एक कमज़ोर line का नया, साफ़ वाक्य और quiz game वाले तीनों वाक्य डायरी में हों।",
+     "aiFree": true
+    },
+    {
+     "id": "s26",
+     "type": "review",
+     "title": "Cards, error log और GitHub",
+     "minutes": 15,
+     "detail": "तीन छोटे काम:\n\n1. इस module के cards Revision में जोड़िए और 2 cards खुद बनाइए: उन दो errors पर जिन्होंने आपका सबसे ज़्यादा समय लिया। आगे error की आख़िरी line, पीछे कारण।\n2. `p1m2-agency-programs` और `p1m2-quiz-game` को Colab के File menu से अपनी GitHub repo में सहेजिए, जैसे p0m2 में किया था।\n3. s3 की table खोलिए और देखिए कि उन पाँच किस्मों में से कौन-सी आपको इस module में सबसे ज़्यादा मिली।\n\nहो गया जब: दोनों notebooks GitHub पर दिखें और cards Revision में आ जाएँ।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Variable",
+   "hi": "नाम दी हुई value",
+   "oneLine": "किसी value को दिया गया नाम, ताकि आगे उसे उस नाम से बुलाया जा सके।",
+   "explain": "`amount = 20000` लिखकर आपने 20000 को `amount` नाम दिया। अब program में जहाँ भी `amount` आएगा, Python उसकी जगह 20000 इस्तेमाल करेगा। इसी को variable कहते हैं।\n\n`=` यहाँ maths वाला 'बराबर' नहीं है। Python पहले दाईं तरफ़ का हिसाब पूरा करता है, फिर नतीजे को बाईं तरफ़ का नाम देता है। इसीलिए `amount = amount + 500` चलता है: पुराने 20000 में 500 जुड़े और 20500 को वही नाम मिल गया। कागज़ पर यह समीकरण कभी सच नहीं हो सकता।\n\ns4 में आपने देखा कि `gst` निकालने के बाद `amount` बदलने पर `gst` नहीं बदला। Python किसी नाम के पीछे का formula याद नहीं रखता, सिर्फ़ value रखता है।\n\np1m1 की `learn = vision_learner(...)` में भी यही हुआ था: `learn` एक नाम है, और उसके पीछे की value एक पूरा model है। Value एक संख्या जितनी छोटी या model जितनी बड़ी हो सकती है; नाम देने का तरीका एक ही है।",
+   "analogy": "दुकान के मर्तबान पर चिपकी पर्ची। पर्ची पर 'चीनी' लिखा है, इसलिए आप चीनी माँगते ही सही मर्तबान तक पहुँचते हैं। वही पर्ची उतारकर दूसरे मर्तबान पर लगा दें, तो अगली बार उसी नाम पर नई चीज़ मिलेगी।",
+   "misconception": "ग़लतफ़हमी: `gst = amount * 18 / 100` लिखने के बाद `amount` बदलेंगे तो `gst` खुद बदल जाएगा, जैसे Google Sheets में। असल में `gst` की value उसी पल तय हो गई थी; नई रकम के लिए वह line दोबारा चलानी पड़ती है।",
+   "deep": [
+    {
+     "res": "kaggle-intro-programming",
+     "part": "पहला lesson: Arithmetic and Variables"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Data type",
+   "hi": "value की किस्म",
+   "oneLine": "Value की किस्म, जिससे तय होता है कि उसके साथ कौन-से काम हो सकते हैं और कैसे।",
+   "explain": "इस module में आपको चार types मिलेंगे: `int` (पूरी संख्या, जैसे `20000`), `float` (दशमलव वाली संख्या, जैसे `3600.0`), `str` (text, जैसे `\"180\"`) और `bool` (`True` या `False`, जो s11 में आएगा)। `type(...)` किसी भी value का type बता देता है।\n\nType इसलिए ज़रूरी है कि एक ही निशान अलग types पर अलग काम करता है। `5 * 2` का जवाब `10` है, पर `\"5\" * 2` का जवाब `\"55\"`: string दो बार दोहराई गई। और `\"180\" + 5` पर Python रुककर TypeError देता है, क्योंकि text और संख्या को जोड़ने का कोई एक साफ़ मतलब नहीं है। बदलना हो तो आप खुद कहते हैं: `int(\"180\")`।\n\n`int` और `float` का फ़र्क़ पैसे में दिखता है। Float ज़्यादातर दशमलव संख्याओं को लगभग रखता है, इसलिए `0.1 + 0.2` का जवाब `0.30000000000000004` आया। `int` ठीक-ठीक होता है, इसलिए हम रकम paise में गिनते हैं।\n\nNeural network के numbers float होते हैं। आगे वहाँ आपको float के भी कई आकार मिलेंगे, और p1m4 में तस्वीर के pixels का अपना type।",
+   "analogy": "रसोई में दूध लीटर में नापते हैं और अंडे गिनती में। '2 दूध' और '1.37 अंडे' दोनों अटपटे हैं, क्योंकि चीज़ की किस्म तय करती है कि उसके साथ कौन-सा हिसाब चलेगा।",
+   "misconception": "ग़लतफ़हमी: `\"180\"` और `180` एक ही चीज़ हैं, बस लिखने का फ़र्क़ है। Python के लिए पहला तीन अक्षरों का text है और दूसरा संख्या; `\"180\" == 180` का जवाब `False` है।",
+   "deep": [
+    {
+     "res": "kaggle-intro-programming",
+     "part": "Data types वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "String",
+   "hi": "text की लड़ी",
+   "oneLine": "Quotes के अंदर लिखा text; अक्षरों का एक क्रम, जिसमें space भी एक अक्षर है।",
+   "explain": "`\"Instagram management\"` एक string है। Quotes Python को बताते हैं कि अंदर की चीज़ text है, किसी variable का नाम नहीं। Quotes भूलने पर Python उसे नाम समझकर ढूँढता है।\n\nString अक्षरों का क्रम है, और space भी एक अक्षर है। इसीलिए `len(\" Pune \")` का जवाब 6 है और `\" Pune \" == \"Pune\"` का जवाब `False`। Quiz game में यही हुआ था। लोगों के लिखे text पर पहला काम सफ़ाई होता है: `.strip()` किनारों की ख़ाली जगह हटाता है, `.lower()` English के अक्षर छोटे करता है।\n\nदो बातें याद रखिए। `input()` हमेशा string लौटाता है, चाहे आपने 500 लिखा हो। और `.strip()` पुरानी string को नहीं बदलता, नई string लौटाता है; उसे इस्तेमाल करना या नाम देना आपका काम है: `city = city.strip()`।\n\nText में values भरने के लिए f-string है: `f\"Total: {total}\"`। आगे language model का कच्चा माल strings ही होंगी, और p1m3 में आप देखेंगे कि 'कि' जैसा अक्षर Python को दो अक्षर क्यों लगता है।",
+   "analogy": "माला के मोतियों का क्रम: हर मोती की अपनी जगह है और गिनती 0 से शुरू होती है। Space एक पारदर्शी मोती है: आँख को वह जगह ख़ाली लगती है, पर मोती वहाँ पिरोया हुआ है और गिनती में आता है।",
+   "misconception": "ग़लतफ़हमी: आँख को `\"Pune\"` और `\"Pune \"` एक-से दिखते हैं, तो Python भी एक मान लेगा। Python एक-एक अक्षर मिलाता है; आख़िर की space, या `P` और `p` का फ़र्क़ भी, जवाब को `False` बना देता है।",
+   "deep": [
+    {
+     "res": "python-tutorial",
+     "part": "'An Informal Introduction to Python' में text (strings) वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "List",
+   "hi": "क्रम वाली सूची",
+   "oneLine": "कई values का एक क्रम, जिसे एक नाम से रखा जाता है और index से खोला जाता है।",
+   "explain": "`amounts = [15000, 8000, 5500]` में तीन रकमें हैं और नाम एक। List न होती तो आपको `amount1`, `amount2`, `amount3` बनाने पड़ते, और चौथी service आते ही सारा हिसाब दोबारा लिखना पड़ता।\n\nहर चीज़ की जगह का number **index** कहलाता है और गिनती 0 से शुरू होती है: `amounts[0]` पहली रकम है। तीन चीज़ों की list में आख़िरी index 2 है। `amounts[3]` माँगने पर IndexError आएगा। `len(amounts)` गिनती देता है, `.append(12000)` आख़िर में नई चीज़ जोड़ता है, `sum(amounts)` जोड़ देता है।\n\n0 से गिनती अजीब लगती है, पर मतलब साफ़ है: index बताता है कि शुरू से कितने क़दम आगे जाना है। पहली चीज़ के लिए 0 क़दम।\n\nQuiz game में `questions` और `answers` साथ चलती हैं, और एक ही `i` दोनों में एक सवाल को पकड़ता है। s20 में ऐसी चार lists होंगी। Machine learning में भी यही ढाँचा है: एक list तस्वीरों की, दूसरी उनके labels की, और दोनों का क्रम मिलना ज़रूरी है।",
+   "analogy": "Train के डिब्बे: एक train, तय क्रम, हर डिब्बे का number। नया डिब्बा पीछे जुड़ जाता है (`append`)। फ़र्क़ बस इतना है कि Python की train में पहला डिब्बा 0 number का है।",
+   "misconception": "ग़लतफ़हमी: 5 चीज़ों की list में आख़िरी चीज़ `items[5]` है। असल में वह `items[4]` है, क्योंकि गिनती 0 से शुरू हुई थी; `items[5]` पर IndexError आएगा।",
+   "deep": [
+    {
+     "res": "kaggle-intro-programming",
+     "part": "Lists वाला lesson"
+    },
+    {
+     "res": "python-tutor",
+     "part": "List वाला code एक-एक क़दम चलाकर"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Boolean",
+   "hi": "हाँ या ना",
+   "oneLine": "ऐसी value जो सिर्फ़ `True` या `False` हो सकती है; हर तुलना का जवाब यही होता है।",
+   "explain": "`25000 >= 25000` एक सवाल है और उसका जवाब `True` है। जो value सिर्फ़ `True` या `False` हो सकती है उसे boolean कहते हैं। तुलना के छह निशान हैं: `==`, `!=` (बराबर नहीं), `>`, `<`, `>=`, `<=`।\n\nकई सवाल जोड़ने के लिए तीन शब्द हैं। `and` तभी `True` है जब दोनों तरफ़ सच हो। `or` तब `True` है जब कम से कम एक तरफ़ सच हो। `not` जवाब उलट देता है। जैसे शर्त यह हो: 'video तैयार है `and` client ने मंज़ूरी दे दी है', तभी post होगा। एक भी बात झूठ हो तो पूरा जवाब `False` है।\n\nBoolean को भी नाम दिया जा सकता है और function उसे लौटा सकता है। p1m1 का `is_cat` यही करता था: `x[0].isupper()` का जवाब `True` या `False` है, और वही तस्वीर का label बन गया।\n\nPython में `True` जोड़ में 1 गिना जाता है और `False` 0। इसलिए 'यह जवाब सही था या नहीं' वाली `True`/`False` की list को जोड़ने से सही जवाबों की गिनती मिल जाती है। Error rate और accuracy इसी तरकीब से निकाले जाते हैं; p1m4 में आप यह खुद करेंगे।",
+   "analogy": "Metro का gate card देखकर एक ही फ़ैसला करता है: खुलेगा या नहीं। 'Balance काफ़ी है `and` card चालू है', दोनों सच हों तभी `True`।",
+   "misconception": "ग़लतफ़हमी: `=` और `==` एक ही काम करते हैं। `=` नाम देता है (`x = 5`), `==` पूछता है (`x == 5`) और जवाब में `True` या `False` देता है।",
+   "deep": [
+    {
+     "res": "kaggle-python",
+     "part": "Booleans and Conditionals वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Conditional",
+   "hi": "शर्त पर फ़ैसला",
+   "oneLine": "`if`, `elif`, `else`: शर्त सच हो तभी code का एक हिस्सा चले।",
+   "explain": "अब तक आपका program ऊपर से नीचे हर line चलाता था। Conditional से वह रास्ता चुनने लगता है। `if` के बाद एक शर्त होती है जिसका जवाब [[Boolean]] है, फिर `:`, और नीचे दाईं तरफ़ खिसकी हुई lines। शर्त सच हो तो वे lines चलती हैं, वरना Python उन्हें छोड़ देता है।\n\n`elif` का मतलब है 'ऊपर वाली शर्त झूठी थी, तो यह देखो', और `else` यानी 'कोई भी सच नहीं हुई'। पूरी सीढ़ी में **सिर्फ़ एक** हिस्सा चलता है: पहली सच शर्त वाला। s12 में ₹60,000 पर 5% इसीलिए छपा: `>= 20000` पहले लिखा था, सच था, और Python वहीं रुक गया। सबसे कड़ी शर्त सबसे ऊपर रखने से यह ठीक हुआ।\n\nखिसकाव (indentation) सजावट नहीं है। Python उसी से जानता है कि कौन-सी line शर्त के अंदर है।\n\nMachine learning से फ़र्क़ यहीं है: conditional में नियम आप लिखते हैं। Model में नियम आप नहीं लिखते; वह उदाहरणों से numbers सीखता है। Discount के लिए `if` सही है, समोसा पहचानने के लिए नहीं।",
+   "analogy": "Courier का काउंटर: 'पहले देखो, 10 किलो से ऊपर है? हाँ तो भारी वाली line। नहीं तो देखो, 5 किलो से ऊपर है? हाँ तो बीच वाली line। दोनों नहीं तो छोटी वाली।' हर parcel एक ही line में जाता है, और जाँच का क्रम तय करता है कि किसमें।",
+   "misconception": "ग़लतफ़हमी: `if` और `elif` की जितनी शर्तें सच हों, सबका code चलेगा। असल में एक सीढ़ी में सिर्फ़ पहली सच शर्त का हिस्सा चलता है। सबको अलग-अलग जाँचना हो तो अलग-अलग `if` लिखने पड़ते हैं।",
+   "deep": [
+    {
+     "res": "kaggle-intro-programming",
+     "part": "Conditions and Conditional Statements वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Loop",
+   "hi": "दोहराव",
+   "oneLine": "एक ही code को कई बार चलाने का तरीका, अक्सर list की हर चीज़ पर एक बार।",
+   "explain": "`for a in amounts:` का मतलब है: list की हर रकम को बारी-बारी `a` नाम दो और नीचे की खिसकी हुई lines चलाओ। तीन रकमें, तीन चक्कर।\n\nजोड़ने वाला ढाँचा हर जगह मिलेगा: loop से **पहले** `total = 0`, loop के **अंदर** `total = total + a`। s14 की table में आपने देखा कि `total` 15000, 23000, 28500 हुआ। `total = 0` को अंदर रख दें तो हर चक्कर पिछला जोड़ मिटा देता है और आख़िर में सिर्फ़ 5500 बचता है।\n\nजब चीज़ के साथ उसकी जगह का number भी चाहिए, जैसे सवाल और उसका जवाब दो अलग lists में हों, तब `for i in range(len(questions)):` लिखते हैं। `range(5)` पाँच numbers देता है: 0 से 4।\n\n`while` दूसरा loop है: जब तक शर्त सच है, चलता रहता है। गिनती पहले से पता हो तो `for`, न पता हो (जैसे 'जब तक सही जवाब न मिले') तो `while`।\n\np1m1 के epochs भी loop ही थे: training की सारी तस्वीरों पर बार-बार चक्कर। Phase 3 में वह loop आप खुद लिखेंगे।",
+   "analogy": "Coach roll call लेता है: सूची का हर नाम एक बार पुकारता है और हाज़िरी की गिनती में 1 जोड़ता जाता है। गिनती शुरू होने से पहले 0 होती है, हर नाम पर दोबारा 0 नहीं होती।",
+   "misconception": "ग़लतफ़हमी: `range(5)` 1 से 5 तक गिनता है। असल में वह 0, 1, 2, 3, 4 देता है: कुल पाँच numbers, पर 5 उनमें नहीं है। यही गिनती list के index से ठीक मेल खाती है।",
+   "deep": [
+    {
+     "res": "python-tutor",
+     "part": "Loop को एक-एक चक्कर चलाकर देखना"
+    },
+    {
+     "res": "python-tutorial",
+     "part": "'More Control Flow Tools' में for और range वाले हिस्से"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Function",
+   "hi": "नाम दिया हुआ काम",
+   "oneLine": "काम के कुछ क़दमों को दिया गया नाम: कुछ लेता है, काम करता है, जवाब लौटाता है।",
+   "explain": "`def gst_paise(amount_paise):` से आपने Python को एक नया काम सिखाया। Brackets के अंदर का नाम **parameter** है: वह जगह जहाँ काम का सामान आएगा। बुलाते समय जो असली value देते हैं, `gst_paise(149975)` में 149975, वह **argument** है। `return` जवाब बुलाने वाले को वापस देता है।\n\n`def` वाली cell चलाने पर कुछ नहीं छपा था, क्योंकि सिखाना और करवाना दो अलग काम हैं। Function तभी चलता है जब नाम के आगे `()` लगाकर उसे बुलाया जाए।\n\ns9 में `tax_b` ने जवाब छापा, लौटाया नहीं; उसकी तरफ़ से मिला `None`, और आगे का जोड़ टूट गया। Program के अंदर इस्तेमाल होने वाले हिसाब में `return` चाहिए; `print` सिर्फ़ इंसान को दिखाने के लिए है।\n\nफ़ायदा मेहनत बचाने से बड़ा है। Rounding का नियम एक ही जगह लिखा है, इसलिए बदलना हो तो एक line बदलती है और हर invoice सही हो जाता है। आप functions पहले से चला रहे थे: `print`, `len`, और fastai के `vision_learner` भी।",
+   "analogy": "मोहल्ले का दर्ज़ी: आप कपड़ा और नाप देते हैं (argument), अंदर क्या हुआ यह देखना ज़रूरी नहीं, और सिला हुआ कुर्ता हाथ में मिलता है (`return`)। जो दर्ज़ी कुर्ता सिर्फ़ शीशे के पीछे से दिखा दे, हाथ में न दे, वह `print` है।",
+   "misconception": "ग़लतफ़हमी: Screen पर जवाब दिख गया, यानी function ने जवाब दे दिया। छापना और लौटाना अलग हैं: `return` न हो तो बुलाने वाले को `None` मिलता है, चाहे screen पर सही संख्या दिख रही हो।",
+   "deep": [
+    {
+     "res": "kaggle-intro-programming",
+     "part": "Functions वाला lesson"
+    },
+    {
+     "res": "kaggle-python",
+     "part": "Functions वाला lesson"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Bug",
+   "hi": "program की गड़बड़ी",
+   "oneLine": "Program में वह ग़लती जिससे वह रुक जाए या चुपचाप ग़लत जवाब दे।",
+   "explain": "s3 में आपने पाँच bugs खुद बनाए। वे तीन तरह के थे।\n\nपहला, **लिखावट की ग़लती**: quote बंद न करना या ग़लत खिसकाव। Python पूरी cell को पढ़ ही नहीं पाता और एक भी line नहीं चलती। दूसरा, **चलते समय की ग़लती**: `amuont` जैसा अनजाना नाम, या string को 100 से भाग देना। Program वहाँ तक चलता है और उस line पर रुक जाता है। तीसरा, **सोच की ग़लती**: `/ 100` छूट गया। Program पूरा चलता है, कोई संदेश नहीं, और जवाब ग़लत है।\n\nतीसरी किस्म सबसे महँगी पड़ती है, क्योंकि कोई आपको बताता नहीं। उससे सबसे भरोसेमंद बचाव यह है: चलाने से पहले किसी छोटे उदाहरण का सही जवाब खुद जानना। ₹100 पर ₹18, ₹50,000 की सीमा पर 10%, बँटवारे का जोड़ कुल के बराबर। इस module के हर 'पहले अंदाज़ा' का मक़सद यही है।\n\nMachine learning में यह और बढ़ जाता है। ग़लत labels वाला model भी बिना किसी error के train हो जाता है और बस ख़राब नतीजे देता है। अंदाज़ा लगाने की आदत वहाँ आपका सबसे काम का औज़ार बनेगी।",
+   "analogy": "बिजली का fuse उड़ जाए तो तुरंत पता चल जाता है। पर meter ही ग़लत गिने तो सब कुछ चलता रहता है और नुक़सान महीने के बिल में दिखता है। तीसरी किस्म का bug वही meter है।",
+   "misconception": "ग़लतफ़हमी: Error नहीं आया, यानी program सही है। Error न आने का मतलब सिर्फ़ यह है कि जो lines इस बार चलीं, वे बिना रुके चल गईं। `if` के जिस हिस्से की बारी नहीं आई, या जिस function को बुलाया नहीं गया, उसकी ग़लती अब भी छिपी हो सकती है। और जो चला उसका जवाब सही है या नहीं, यह जाने हुए उदाहरणों से ही पता चलता है।"
+  },
+  {
+   "id": "c10",
+   "term": "Traceback",
+   "hi": "error का पता बताने वाला संदेश",
+   "oneLine": "Program रुकने पर Python का छापा हुआ संदेश: कहाँ रुका और क्यों।",
+   "explain": "चलते समय error आने पर Python एक लंबा संदेश छापता है जिसे traceback कहते हैं। उसे नीचे से पढ़िए।\n\n**सबसे नीचे वाली line** में दो चीज़ें हैं: `:` से पहले किस्म और बाद में कारण। जैसे:\n\n```\nNameError: name 'amuont' is not defined\n```\n\nयानी `amuont` नाम की कोई चीज़ Python को नहीं मिली। **उसके ऊपर** वह line दिखती है जहाँ program रुका; Colab में उसके आगे तीर `---->` होता है।\n\nइस module की किस्में पहचान लीजिए। `NameError`: नाम ग़लत लिखा, या जिस cell में बना था वह इस session में चली नहीं। `TypeError`: value की किस्म उस काम के लायक नहीं। `IndexError`: list में उस number की जगह है ही नहीं।\n\nजहाँ program रुका, कारण हमेशा वहीं नहीं होता। `amount * 18 / 100` पर TypeError आया, पर ग़लती ऊपर थी, जहाँ `amount = \"20000\"` लिखा था। इसलिए रुकने की जगह से शुरू करके पीछे चलिए: इस value को यह नाम कहाँ मिला था? Functions के अंदर functions वाले लंबे traceback आप p1m3 में पढ़ेंगे।",
+   "analogy": "Parcel की tracking: आख़िरी entry बताती है कि parcel कहाँ और किस वजह से रुका ('पता अधूरा')। पता तो भेजते समय अधूरा लिखा गया था, इसलिए सुधार पीछे जाकर करना पड़ता है।",
+   "misconception": "ग़लतफ़हमी: लंबा लाल संदेश यानी मैंने कुछ बड़ा तोड़ दिया। Traceback से कुछ टूटता नहीं; वह program के रुकने की जगह और कारण बताता है। ज़्यादातर मामलों में आख़िरी line और तीर वाली line से शुरुआत हो जाती है।",
+   "deep": [
+    {
+     "res": "python-tutorial",
+     "part": "'Errors and Exceptions' अध्याय के शुरू के हिस्से, सिर्फ़ किस्में पहचानने के लिए"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "आधे paise को ऊपर करना, सिर्फ़ पूरी संख्याओं से",
+   "need": "हर invoice में GST paise तक ठीक आए और float की वजह से एक paisa इधर-उधर न हो।",
+   "explain": "रकम को paise में $P$ मानिए। 18% GST का असली मान $\\frac{18P}{100}$ paise है। यह अक्सर पूरी संख्या नहीं होता, और invoice में paise का टुकड़ा नहीं लिखा जाता। आम नियम है: आधा या ज़्यादा हो तो ऊपर, कम हो तो छोड़ दो।\n\n`//` हमेशा नीचे वाली पूरी संख्या देता है, यानी हर टुकड़ा छोड़ देता है। भाग से पहले भाजक का आधा, 50, जोड़ देने से काम बन जाता है:\n\n$$\\text{GST} = \\left\\lfloor \\frac{18P + 50}{100} \\right\\rfloor$$\n\n$\\lfloor\\ \\rfloor$ का मतलब है 'नीचे वाली पूरी संख्या', यानी code का `//`। $18P$ को 100 से भाग देने पर शेष 50 या ज़्यादा हो तो 50 जुड़ने से अगला सैकड़ा पूरा हो जाता है और जवाब 1 बढ़ता है। शेष 49 या कम हो तो कुछ नहीं बदलता।\n\nउदाहरण: ₹1,499.75 यानी $P = 149975$। $18P = 2699550$, यानी 26995 और शेष 50: ठीक आधा। 50 जोड़कर $2699600$, 100 से भाग देकर 26996 paise, यानी ₹269.96।\n\nरकम पूरे रुपयों में हो तो rounding की ज़रूरत ही नहीं पड़ती: ₹1 पर GST ठीक 18 paise है, तो ₹20,000 पर $20000 \\times 18 = 360000$ paise।\n\nप्रतिशत कोई भी हो, ढाँचा यही रहता है: 5% commission में 18 की जगह 5 आएगा, 50 और 100 वही रहेंगे।\n\nयह सूत्र 0 या उससे बड़ी रकमों के लिए है। Python का अपना `round` थोड़ा अलग चलता है: ठीक आधे पर वह सम (even) संख्या चुनता है, इसलिए `round(2.5)` का जवाब 2 है।",
+   "handTask": "कागज़ पर, calculator से सिर्फ़ गुणा करके: ₹2,499.25 की service पर 18% GST और Total निकालिए। चारों क़दम लिखिए: P, 18P, 50 जोड़कर, 100 से भाग देकर पूरा हिस्सा। फिर `gst_paise` से मिलाइए।",
+   "answer": "$P = 249925$ paise।\n\n$18P = 249925 \\times 18 = 4498650$।\n\n50 जोड़कर: $4498700$।\n\n100 से भाग देकर पूरा हिस्सा: $44987$ paise, यानी GST ₹449.87।\n\nTotal: $249925 + 44987 = 294912$ paise, यानी ₹2,949.12।\n\nजाँच: असली मान $44986.50$ paise था, ठीक आधा, इसलिए ऊपर जाकर 44987 हुआ।"
+  },
+  {
+   "id": "m2",
+   "topic": "पूरा हिस्सा और शेष: बँटवारे में बचे paise",
+   "need": "Campaign budget बाँटने पर सारे हिस्सों का जोड़ ठीक कुल रकम के बराबर रहे।",
+   "explain": "17 लड्डू 5 बच्चों में बराबर बाँटने पर हर एक को 3 मिलते हैं और 2 बचते हैं। Code में `17 // 5` का जवाब 3 और `17 % 5` का जवाब 2 है। दोनों को जोड़कर हमेशा पुरानी संख्या वापस मिलती है:\n\n$$17 = 5 \\times 3 + 2$$\n\nBudget में लड्डुओं की जगह paise हैं और बच्चों की जगह channels। हर channel को पूरा हिस्सा मिल जाने के बाद जो paise बचें, वे किसी को न दें तो client की sheet में जोड़ नहीं मिलेगा। इसलिए बचे paise एक-एक करके बाँट दिए जाते हैं।\n\nयही `//` और `%` s7 में रुपये और paise अलग करते हैं: $176971 // 100 = 1769$ रुपये, और $176971 \\% 100 = 71$ paise।",
+   "handTask": "₹20,000 को 3 channels में बराबर बाँटिए। कागज़ पर निकालिए: कुल paise, हर एक का पूरा हिस्सा, बचे paise, और तीनों के आख़िरी हिस्से रुपये-paise में। जोड़कर जाँचिए।",
+   "answer": "कुल: $20000 \\times 100 = 2000000$ paise।\n\nहर एक का पूरा हिस्सा: 3 से भाग देने पर $666666$ paise।\n\nबँट गए: $666666 \\times 3 = 1999998$, बचे: $2$ paise।\n\nपहले दो channels को 1-1 paisa: $666667$, $666667$, $666666$ paise, यानी ₹6,666.67, ₹6,666.67 और ₹6,666.66।\n\nजाँच: $666667 + 666667 + 666666 = 2000000$।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "predict",
+   "q": "Freelancer की दर बीच में बदली गई। क्या छपेगा?",
+   "code": "rate = 500\nhours = 4\nbill = rate * hours\nrate = 800\nprint(bill)",
+   "answer": "2000",
+   "why": "`bill` वाली line चलते समय `rate` 500 था, तो हिसाब का नतीजा 2000 निकला और उसी को `bill` नाम मिला। बाद में `rate` बदलने से वह line दोबारा नहीं चलती। 3200 का जवाब Google Sheets वाली सोच से आता है।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "q": "`budget = input(\"Budget? \")` पर client ने `1000` लिखा। अगली line `print(budget * 3)` है। क्या छपेगा?",
+   "options": [
+    "3000",
+    "100010001000",
+    "TypeError, क्योंकि string को गुणा नहीं कर सकते",
+    "3000.0"
+   ],
+   "answer": 1,
+   "why": "`input()` हमेशा string देता है, और string को 3 से गुणा करने पर वह तीन बार दोहराई जाती है। 3000 पाने के लिए `int(budget) * 3` चाहिए। TypeError तब आता जब string में संख्या जोड़ते या उसे भाग देते; पूरी संख्या से गुणा की इजाज़त है, इसलिए यह bug चुपचाप निकल जाता है।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "q": "Leads की संख्या में से 'बड़े दिन' गिने जा रहे हैं। क्या छपेगा?",
+   "code": "leads = [12, 30, 25, 8, 40]\nbig = 0\nfor n in leads:\n    if n > 25:\n        big = big + 1\nprint(big)",
+   "answer": "2",
+   "why": "25 से बड़े सिर्फ़ 30 और 40 हैं। `>` में 25 खुद शामिल नहीं होता; उसे भी गिनना हो तो `>=` लिखना पड़ता और जवाब 3 आता।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "q": "कल notebook ठीक चल रही थी। आज आपने उसे खोला, code में कुछ नहीं बदला, और सीधे चौथी cell चलाई। संदेश आया: `NameError: name 'services' is not defined`। सबसे संभावित कारण क्या है?",
+   "options": [
+    "`services` list ख़ाली हो गई है",
+    "चौथी cell में `services` की spelling ग़लत है",
+    "नई session में variables मिट चुके हैं और `services` बनाने वाली cell आज चली नहीं",
+    "Colab ने आपकी पहली cell का code मिटा दिया है"
+   ],
+   "answer": 2,
+   "why": "NameError कहता है कि Python को यह नाम पता ही नहीं। Notebook में code बचा रहता है, पर variables runtime की memory में रहते हैं और नई session में ख़ाली शुरू होते हैं। Spelling ग़लत होती तो कल भी न चलता। ख़ाली list भी एक value है; उस पर NameError नहीं आता।"
+  },
+  {
+   "id": "q5",
+   "type": "numeric",
+   "q": "एक service ₹999.75 की है। 18% GST निकालिए और नियम 'आधा paisa या ज़्यादा हो तो ऊपर' से 2 दशमलव तक round कीजिए। GST कितने रुपये होगा?",
+   "answer": 179.96,
+   "tolerance": 0.001,
+   "unit": "₹",
+   "why": "99975 paise का 18% है $17995.5$ paise, ठीक आधा, इसलिए ऊपर जाकर 17996 paise यानी ₹179.96। Code में: `(99975 * 18 + 50) // 100`। सिर्फ़ `99975 * 18 // 100` लिखने पर 17995 मिलता, क्योंकि `//` टुकड़ा छोड़ देता है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "q": "यह code चलाने पर क्या होगा?\n\n```python\ndef commission(amount):\n    print(amount * 10 // 100)\n\ntotal = 1000 + commission(1000)\nprint(total)\n```",
+   "options": [
+    "`1100` छपेगा",
+    "`100` छपेगा, फिर `1100` छपेगा",
+    "`100` छपेगा, फिर TypeError आएगा",
+    "कुछ नहीं छपेगा, क्योंकि function में `return` नहीं है"
+   ],
+   "answer": 2,
+   "why": "Function चलता है और 100 छापता है, पर लौटाता कुछ नहीं, इसलिए बुलाने वाले को `None` मिलता है। `1000 + None` पर TypeError आता है और आख़िरी `print` तक बात पहुँचती ही नहीं। इलाज: `print` की जगह `return`। `return` न होने से function का चलना नहीं रुकता, सिर्फ़ जवाब हाथ में नहीं आता।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "q": "एक agency का नियम: 100 या ज़्यादा leads पर 'शानदार', 50 या ज़्यादा पर 'ठीक', वरना 'कम'। Program ने 120 leads पर 'ठीक' छापा और कोई error नहीं आया। कौन-सा कारण इससे मेल खाता है?",
+   "options": [
+    "`>= 50` वाली शर्त `>= 100` वाली से पहले लिखी है",
+    "`else` के आगे शर्त लिखना छूट गया है",
+    "`>= 100` की जगह `> 100` लिखा है",
+    "`leads` एक string है"
+   ],
+   "answer": 0,
+   "why": "सीढ़ी में पहली सच शर्त पर बात ख़त्म हो जाती है; 120 पर `>= 50` भी सच है। `> 100` होता तो भी 120 पर 'शानदार' ही आता, सिर्फ़ ठीक 100 पर फ़र्क़ पड़ता। `else` के साथ शर्त होती ही नहीं, और string की संख्या से `>=` वाली तुलना पर TypeError आता।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "q": "₹1,000 को 3 channels में बाँटना है और client की sheet में जोड़ ठीक ₹1,000 आना चाहिए। कौन-सा तरीका हर रकम पर भरोसेमंद है?",
+   "options": [
+    "हर हिस्सा `round(1000 / 3, 2)` रखना",
+    "हर हिस्से को ऊपर की तरफ़ round करना, ताकि पैसा कम न पड़े",
+    "`1000 / 3` को बिना round किए sheet में भेजना",
+    "Paise में `//` से हिस्से निकालना और बचे हुए paise एक-एक करके बाँटना"
+   ],
+   "answer": 3,
+   "why": "₹1,000 यानी 100000 paise: हर एक को 33333, बचा 1 paisa, जो पहले को मिलता है। जोड़ पूरा 100000। Round करने पर 333.33 × 3 = 999.99 मिलता है, और ऊपर round करने पर 1,000.02। बिना round का float दिखने में 333.3333333333333 है, पर एक paise से छोटी रकम न दी जा सकती है, न sheet में मिलाई जा सकती है।"
+  },
+  {
+   "id": "q9",
+   "type": "predict",
+   "q": "Form में शहर के आगे-पीछे space आ गई है। क्या छपेगा?",
+   "code": "city = \" Mumbai \"\nprint(len(city), city.strip().lower() == \"mumbai\")",
+   "answer": "8 True",
+   "why": "Space भी अक्षर है: 1 + 6 + 1 = 8। `.strip()` किनारों की space हटाता है और `.lower()` `M` को छोटा करता है, इसलिए तुलना `True` है। `len(city)` पर इसका असर नहीं, क्योंकि method नई string देता है, पुरानी को नहीं बदलता।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "q": "आपका बनाया invoice program बिना किसी error के चलता है, पर client कहता है कि Total ग़लत है। समझाइए: Python ने आपको बताया क्यों नहीं, और आप गड़बड़ कैसे ढूँढेंगे?",
+   "rubric": [
+    "Python सिर्फ़ यह देखता है कि जो line चल रही है वह चल सकती है या नहीं; उसे नहीं पता कि सही जवाब क्या होना चाहिए",
+    "इसलिए यह सोच की ग़लती (logic bug) है, जिस पर traceback नहीं आता",
+    "एक छोटा उदाहरण लेना जिसका सही जवाब हाथ से निकाला हो",
+    "बीच की values (subtotal, discount, GST) को `print` से देखकर पहली ग़लत value ढूँढना",
+    "सीमा वाली रकमें या कोई ठोस संभावित कारण बताना, जैसे discount का क्रम या `/ 100` छूटना"
+   ],
+   "model": "Python को मेरा नियम नहीं पता; जो lines चलीं, उसने वैसे ही चलाईं जैसी लिखी थीं। Traceback तभी आता है जब कोई line चल ही न सके। यहाँ चलने वाली हर line चल गई, पर मेरी सोच और मेरे लिखे code में फ़र्क़ था। ढूँढने की शुरुआत ₹100 की एक service से होगी, जिसका GST ₹18 और Total ₹118 मुझे पहले से पता है। फिर subtotal, discount और GST को अलग-अलग print करके कागज़ से मिलाना है। जो value सबसे पहले ग़लत निकले, गड़बड़ उसी की line में या उससे ठीक पहले है। ₹100 सही निकले तो भी काम पूरा नहीं: उस रकम पर discount वाला हिस्सा चला ही नहीं था। इसलिए अगली परख ₹50,000 जैसी सीमा वाली रकम पर, जहाँ `>` और `>=` की ग़लती भी दिखती है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "q": "यह function किसी ऐसे दोस्त को समझाइए जो coding नहीं जानता, और बताइए कि `is_hot(50000, False)` क्या लौटाएगा और क्यों:\n\n```python\ndef is_hot(budget, replied):\n    return budget >= 50000 and replied\n```",
+   "rubric": [
+    "`is_hot` एक काम का नाम है जो दो चीज़ें लेता है: budget और जवाब आया या नहीं",
+    "`budget >= 50000` का जवाब True या False है, और ठीक 50000 पर True है",
+    "`and` के लिए दोनों का सच होना ज़रूरी है",
+    "`return` यह True/False बुलाने वाले को वापस देता है, छापता नहीं",
+    "`is_hot(50000, False)` का जवाब False है, क्योंकि दूसरी शर्त झूठी है"
+   ],
+   "model": "`is_hot` एक छोटा काम है जो तय करता है कि कोई client अभी ध्यान देने लायक है या नहीं। उसे दो बातें बतानी पड़ती हैं: महीने का budget और यह कि उसने जवाब दिया या नहीं। वह दो सवाल पूछता है: budget 50,000 या ज़्यादा है? और जवाब आया है? दोनों का जवाब हाँ हो तभी वह True लौटाता है, वरना False। वह कुछ छापता नहीं; जवाब उस जगह वापस देता है जहाँ से उसे बुलाया गया, ताकि आगे किसी `if` में काम आए। `is_hot(50000, False)` में पहला सवाल सच है, क्योंकि `>=` में 50000 खुद शामिल है, पर दूसरा झूठ है। `and` को दोनों चाहिए, इसलिए जवाब False है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "`a = 10`, फिर `b = a * 2`, फिर `a = 50`। अब `b` क्या है और क्यों?",
+   "back": "20। `b` की value उसी पल तय हो गई थी; Python formula याद नहीं रखता।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Code में `=` और `==` में क्या फ़र्क़ है?",
+   "back": "`=` value को नाम देता है; `==` पूछता है कि दोनों बराबर हैं या नहीं (`True`/`False`)।",
+   "concept": "c5"
+  },
+  {
+   "id": "k3",
+   "front": "`input()` से मिली value का type क्या होता है?",
+   "back": "हमेशा string; हिसाब के लिए `int(...)` में बदलिए।",
+   "concept": "c3"
+  },
+  {
+   "id": "k4",
+   "front": "Invoice की रकम float रुपयों में नहीं, `int` paise में क्यों रखते हैं?",
+   "back": "Float ज़्यादातर दशमलव संख्याओं को लगभग रखता है और एक paise का फ़र्क़ आ सकता है; `int` ठीक-ठीक रहता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "`17 // 5` और `17 % 5` क्या देते हैं?",
+   "back": "3 (पूरा हिस्सा) और 2 (शेष)।",
+   "concept": "c2"
+  },
+  {
+   "id": "k6",
+   "front": "Form से आए शहर की तुलना से पहले कौन-से दो string methods लगाएँगे?",
+   "back": "`.strip()` (किनारों की space) और `.lower()` (English के बड़े अक्षर छोटे)।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "6 चीज़ों की list में आख़िरी चीज़ का index क्या है?",
+   "back": "5, क्योंकि गिनती 0 से शुरू होती है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "`range(4)` कौन-से numbers देता है?",
+   "back": "0, 1, 2, 3। 4 शामिल नहीं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k9",
+   "front": "जोड़ निकालने वाले loop में `total = 0` loop से पहले क्यों लिखते हैं?",
+   "back": "अंदर लिखें तो हर चक्कर पिछला जोड़ मिटा देगा और सिर्फ़ आख़िरी चीज़ बचेगी।",
+   "concept": "c7"
+  },
+  {
+   "id": "k10",
+   "front": "`if / elif / else` की सीढ़ी में कई शर्तें सच हों तो कौन-सा हिस्सा चलेगा?",
+   "back": "सिर्फ़ पहली सच शर्त वाला।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "Function में `print` और `return` का फ़र्क़?",
+   "back": "`print` इंसान को दिखाता है; `return` value बुलाने वाले code को देता है ताकि आगे हिसाब हो सके।",
+   "concept": "c8"
+  },
+  {
+   "id": "k12",
+   "front": "Traceback आया। सबसे पहले कौन-सी line पढ़ेंगे और उसमें क्या मिलेगा?",
+   "back": "सबसे नीचे वाली: error की किस्म और कारण।",
+   "concept": "c10"
+  },
+  {
+   "id": "k13",
+   "front": "कल चली notebook की बीच वाली cell आज NameError दे रही है। पहला क़दम?",
+   "back": "ऊपर की cells क्रम से चलाइए; नई session में variables नहीं रहते।",
+   "concept": "c10"
+  },
+  {
+   "id": "k14",
+   "front": "Program बिना error चला। वह सही है, यह कैसे परखेंगे?",
+   "back": "ऐसे छोटे और सीमा वाले उदाहरणों पर, जिनका सही जवाब पहले से हाथ से निकाला हो।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Colab notebook से invoice program लिखिए: services और रकमों की lists, ₹50,000 या ज़्यादा के subtotal पर 10% discount, बची रकम पर 18% GST, सारा हिसाब paise में, discount और GST दोनों पर वही rounding (आधा paisa या ज़्यादा हो तो ऊपर), और GST तथा रुपये-paise दिखाने के लिए functions। Paise दो अंकों में छपें (`:02d`)।",
+  "criteria": [
+   "AI और पुरानी notebooks के बिना; सिर्फ़ official Python tutorial देखा जा सकता है",
+   "45 मिनट के अंदर",
+   "₹18,000 + ₹24,500 + ₹12,999.75 पर Discount ₹5,549.98, GST ₹8,990.96 और Total ₹58,940.73; ₹18,000 + ₹24,500 पर Total ₹50,150.00; ठीक ₹50,000 पर Total ₹53,100.00",
+   "नई service जोड़ने पर सिर्फ़ lists बदलनी पड़ें",
+   "आख़िर में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "बिना सहारे का पहला program",
+  "tasks": [
+   "s23 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, बिना notebook और बिना AI के दीजिए।",
+   "s25 में, अपने quiz game का code बंद करके डायरी में लिखिए कि उसमें list, loop और conditional कौन-सा काम कर रहे हैं: हर एक पर एक वाक्य।"
+  ],
+  "pass": "Rebuild के तीनों Total मिलते हैं, quiz में 11 में से कम से कम 9 सही हैं, और तीनों वाक्य आपके असली code से मेल खाते हैं। कम रहे तो जिन concepts पर चूके उन्हीं के steps दोहराइए, पूरा module नहीं।"
+ },
+ "tutorPrompts": [
+  "मैं Python बिल्कुल शुरू से सीख रहा/रही हूँ। यह error आया है। हल या सुधरा हुआ code मत दीजिए। पहले पूछिए कि आख़िरी line से मुझे क्या समझ आया, फिर एक-एक hint दीजिए: [पूरा traceback यहाँ चिपकाइए]",
+  "मुझे 5 छोटे code टुकड़े एक-एक करके दीजिए (हर एक 6 lines से कम, सिर्फ़ variable, list, loop, if और function)। मैं output का अंदाज़ा लिखूँगा/लिखूँगी; फिर बताइए कि कौन-सी line पर मेरी सोच भटकी।",
+  "यह मेरा program है। यह चलता है पर जवाब ग़लत है। गड़बड़ मत बताइए। मुझसे पूछिए कि मैं कौन-सा छोटा उदाहरण लेकर, कौन-सी value print करके इसे ढूँढ सकता/सकती हूँ: [code यहाँ चिपकाइए]",
+  "मैं `return` और `print` का फ़र्क़ अपने शब्दों में लिख रहा/रही हूँ। बताइए क्या ग़लत है या क्या छूटा, पर पूरी सही व्याख्या खुद मत लिखिए: [अपनी व्याख्या यहाँ लिखिए]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Notebook दोबारा खोलकर सीधे बीच की cell चलाना; NameError पर NameError आता है।",
+   "fix": "हर बैठक की शुरुआत में ऊपर की cells क्रम से चलाइए। Runtime menu में सारी cells एक साथ चलाने का विकल्प भी है। Quiz game अलग notebook में इसीलिए है कि वह जवाब के इंतज़ार में बाक़ी cells को न रोके।"
+  },
+  {
+   "trap": "Video देखकर लगना कि आ गया, और हाथ से कुछ न लिखना।",
+   "fix": "इस module में video कुल एक घंटे से भी कम है। हर उदाहरण रोककर type कीजिए। Video बंद करके वही 5 lines दोबारा न लिख पाएँ, तो अभी देखा है, सीखा नहीं।"
+  },
+  {
+   "trap": "Error आते ही code को इधर-उधर बदलकर चलाते जाना।",
+   "fix": "पहले आख़िरी line पढ़िए, फिर एक वाक्य में लिखिए कि आपके हिसाब से कारण क्या है, फिर **एक** चीज़ बदलिए।"
+  },
+  {
+   "trap": "AI या Colab के सुझाव से पूरी line भरवा लेना।",
+   "fix": "Code चल जाएगा, पर rebuild वाले दिन हाथ ख़ाली रहेंगे। सुझाव बंद रखिए (s1 का tip) और AI से सिर्फ़ hint माँगिए।"
+  },
+  {
+   "trap": "रकम को `\"20,000\"` जैसे comma के साथ लिखना।",
+   "fix": "`int(\"20,000\")` पर ValueError आता है। और quotes के बिना `20,000` लिखने पर Python उसे दो अलग संख्याएँ मानता है, 20 और 0, बिना कोई error दिए। Code में हमेशा `20000` लिखिए।"
+  },
+  {
+   "trap": "एक ही step पर दो-तीन दिन अटके रहना।",
+   "fix": "15 मिनट खुद, फिर hint, फिर solution पढ़कर बंद कीजिए और दोबारा खुद लिखिए। Error log में नाम लिखकर आगे बढ़िए; Revision उसे वापस लाएगा। Kaggle का पाठ बहुत रूखा लगे तो [futurecoder](res:futurecoder) के शुरू के अध्याय नरम रास्ता हैं (अंग्रेज़ी में, browser में)।"
+  }
+ ],
+ "refresh": "GST की दर (18%) दिसंबर 2026 तक की है; असली invoice से पहले अपने CA से या सरकारी GST portal पर देखिए। Colab के menu और AI सुझावों की setting की जगह, और Kaggle lessons के सवाल बदल सकते हैं: नाम या सवाल का number न मिले तो उसी topic का lesson और उसी बात का सवाल देखिए। Error के संदेशों के शब्द Python के version के साथ बदलते हैं, उनकी किस्में नहीं। Python की ये बुनियादी बातें सालों से वैसी ही हैं।"
+}

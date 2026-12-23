@@ -242,3 +242,37 @@ point at a real problem.
 - pandas here is version 3: old idioms such as chained assignment and `inplace=True` on a column no longer
   work the way old tutorials show. Write code that runs on pandas 3 and tell the learner when a linked
   tutorial shows an older idiom.
+
+## Traps the reviewers of Phase 0 and 1 found again and again
+
+Walk through your module once for each of these before you call it finished.
+
+1. **A changed line that changes nothing.** When a step says "change this and run again", say from which cell to run
+   again, and check that the change really reaches the result (`Resize` lives in the `DataBlock` cell, so rerunning
+   only the learner trains on the old pictures). Say when to put the old value back before the next experiment.
+2. **Old files stay.** A second run of a notebook that saves into a fixed folder mixes the old data into the new.
+   Give the folder a new name in the step.
+3. **Sessions die overnight.** The learner works one hour a day; tomorrow `dls`, `learn` and every variable are gone.
+   A step that continues yesterday's notebook starts with "run everything from the top" and has minutes for it.
+4. **A rebuild of something never practised.** Go through the `rebuild` task line by line: every line must have been
+   typed with understanding, filled in at a `____`, or be allowed to be copied. Loading files is the usual hole.
+5. **Fill-in tasks that answer themselves.** Read the text around the blanks, the tip and the done-check: none of
+   them may name the missing word, the order asked for, or the result to be worked out by hand.
+6. **Watching without doing.** Two `watch` steps never follow each other, and the step after a video uses exactly what
+   that part of the video showed. The assigned part must contain the answer to the question you set for it.
+7. **Dishonest minutes.** Video at 0.75x speed takes a third longer, pauses and typing come on top. English technical
+   reading goes at about 100 to 150 words a minute. A long run, a second full run and an expected error all cost time.
+8. **A done-check nobody can observe.** It asks for something the step really produces on the screen or on paper, also
+   for a learner who made no mistake, has no webcam, or got a different result.
+9. **A tip that describes the wrong symptom.** Make the mistake yourself, run it, and write what really appears
+   (a wrong axis usually gives an error, not a low accuracy).
+10. **Predict after the reveal.** The question comes before the code block or in a block of its own; what follows must
+    not already show the result. Then give the learner a way to find out whether the guess was right.
+11. **A concept no step uses.** Every concept term is met in a step before it is read, quizzed or put on a card, and
+    some step sends the learner to read it. Explain a word where it first appears on the learner's screen, also when
+    it is printed by code (`uint8`, `np.int64(7)`, two tables from `fine_tune(1)`).
+12. **Numbers of a lab or a file, from memory.** Import the lab's `model` or open the file and count.
+13. **Answers in `checkpoint.pass`.** The site shows it close to the tasks: say how to check the work, not the result.
+14. **What the screen looks like in another case.** Notebooks made for one example print its name (`Probability it's a
+    bird`); categories are sorted alphabetically; say what to change and how to read it.
+15. The page is called `डायरी`, never "diary".
