@@ -65,7 +65,7 @@ function makeCtx(root, opts) {
     /**
      * A round handle, 44 pixels wide, over one place of a canvas: dragged with a mouse or a finger, moved with the arrow
      * keys. The canvas around it gets free for scrolling the page. The canvas itself shows what can be held there.
-     * `onstart()` when a drag begins, `onmove(x, y)` with canvas pixels, `onkey(dx, dy)` with one step, up is dy = 1.
+     * `onstart()` when it is taken hold of, by finger, mouse or key, `onmove(x, y)` with canvas pixels, `onkey(dx, dy)` with one step, up is dy = 1.
      * Returns { el, place(x, y, onTop), say(text, now) }: `text` is its value for a screen reader, `now` one number of
      * it between `min` and `max`.
      */

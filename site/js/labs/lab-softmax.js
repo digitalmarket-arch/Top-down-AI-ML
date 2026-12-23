@@ -144,7 +144,6 @@ export function mount(root, ctx) {
     return { el, pick, z, b, p };
   });
   const head = (...names) => h('thead', null, h('tr', null, names.map((t) => h('th', { scope: 'col', text: t }))));
-  const foot = h('td');
 
   function choose(i) {
     chosen = i;
@@ -188,7 +187,6 @@ export function mount(root, ctx) {
     line.textContent = said.line;
     own.set(pct(probs[chosen]));
     total.set(pct(Math.round(probs.reduce((a, b) => a + b) * 1e9) / 1e9));
-    foot.textContent = '100%';
     rows.forEach((r, i) => {
       r.pick.setAttribute('aria-pressed', String(i === chosen));
       r.el.classList.toggle('on', i === chosen);
@@ -217,7 +215,7 @@ export function mount(root, ctx) {
   root.append(title, heard.el,
     ctx.caption('Language model को यह वाक्य पूरा करना है: “गर्मी बहुत है, एक गिलास …”। वह हर शब्द को एक कच्चा number देता है, जिसे score या logit कहते हैं। Score कुछ भी हो सकता है, minus में भी। Softmax नाम का नियम सारे scores को probabilities में बदलता है: हर एक 0% और 100% के बीच, और सबका जोड़ हमेशा 100%, यानी 1। (Scores यहाँ सीखने के लिए हमने चुने हैं।)'),
     h('table', { class: 'lab-odds' }, head('शब्द', 'Score', 'Probability', ''), h('tbody', null, rows.map((r) => r.el)),
-      h('tfoot', null, h('tr', null, h('th', { scope: 'row', colspan: '3', text: 'जोड़' }), foot))),
+      h('tfoot', null, h('tr', null, h('th', { scope: 'row', colspan: '3', text: 'जोड़' }), h('td', { text: '100%' })))),
     ctx.caption('Table में किसी शब्द को छूकर चुनिए, फिर उसका score बदलिए।'),
     ctx.controls(slider.el),
     line,
