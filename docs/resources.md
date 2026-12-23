@@ -313,7 +313,7 @@
 - ध्यान रखें: Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।
 
 **[Machine Learning Crash Course (2024 relaunch)](https://developers.google.com/machine-learning/crash-course)**, Google
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m2, p2m3, p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m2, p2m3, p2m4, p2m5, s2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google का छोटा ML course, English में, लगभग 15 घंटे का; नवंबर 2024 में इसे नए सिरे से जारी किया गया। 12 modules में regression, classification, data, neural networks, embeddings, LLMs और production ML आते हैं। छोटे videos, खुद बदलकर देखने वाले चित्र (interactive visualisations) और quizzes साथ हैं।
 - कैसे इस्तेमाल करें: fast.ai और Karpathy के बीच, classical ML की शब्दावली और data के concepts के लिए इसे छोटे, free reference की तरह रखिए। पूरा course मत कीजिए; जिस concept की ज़रूरत हो, सिर्फ़ उसका module कीजिए।
 - ध्यान रखें: पढ़ना ज़्यादा पड़ता है और तरीका नीचे से ऊपर (bottom-up) है। Course पहले से algebra, थोड़ा linear algebra और statistics, और Python, NumPy, pandas की तैयारी की सलाह देता है।
@@ -426,7 +426,7 @@
 - ध्यान रखें: Exercises नहीं हैं, इसलिए हाथ से अभ्यास साथ में कीजिए। Geometric नज़रिया NumPy के shapes नहीं सिखाता। Chapters की गिनती sources में अलग है (site पर 12 lessons, playlist उससे लंबी)। Official Hindi audio channel पर मौजूद है, पर हर chapter में है या नहीं, यह unconfirmed है।
 
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2, p2m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2, p2m3, s2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
@@ -1034,7 +1034,7 @@
 - ध्यान रखें: Rules और लागू होने की तारीख़ें बदलती रहती हैं। ताज़ा स्थिति खुद पक्की कीजिए, और client के contracts के लिए कानूनी सलाह लीजिए।
 
 **[DPDP Rules, 2025 Notified (backgrounder)](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2190655)**, Press Information Bureau, Government of India
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: s1। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: s1, s2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: भारत सरकार के Press Information Bureau का सार: DPDP Act के rules किसी business से क्या माँगते हैं, और कौन-सा हिस्सा कब से लागू है। Rules नवंबर 2025 में आए; मुख्य ज़िम्मेदारियाँ मई 2027 से हैं।
 - कैसे इस्तेमाल करें: किसी भी client या उसके ग्राहकों का data AI tool में डालने से पहले पढ़िए। सबसे पहले यह देखिए कि data लेने के लिए सहमति कैसे माँगनी है और data लीक होने पर क्या करना है।
 - ध्यान रखें: यह सरकारी सार है, क़ानून का पूरा text नहीं, और कानूनी सलाह भी नहीं। तारीख़ें बदल सकती हैं; मई 2027 के आसपास मौजूदा स्थिति दोबारा देखिए।
