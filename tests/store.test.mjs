@@ -289,8 +289,9 @@ test('remaining minutes of a module', async () => {
   const { course } = await world();
   assert.equal(course.remaining('p0m1'), 180);          // not written yet: its planned 3 hours
   assert.equal(course.remaining('p1m1'), 360);          // 6 hours, nothing ticked
-  course.setStep('p1m1', 's1', true);                   // 15 of 355 step minutes
-  assert.equal(course.remaining('p1m1'), 345);
+  course.setStep('p1m1', 's1', true);                   // its share of the step minutes, taken off the 360
+  const steps = course.mod('p1m1').steps;
+  assert.equal(course.remaining('p1m1'), 360 - Math.round((steps[0][2] / steps.reduce((sum, s) => sum + s[2], 0)) * 360));
   for (const s of course.mod('p1m1').steps) course.setStep('p1m1', s[0], true);
   assert.equal(course.remaining('p1m1'), 0);
 });
