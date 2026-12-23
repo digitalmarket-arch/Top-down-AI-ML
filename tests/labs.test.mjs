@@ -60,7 +60,25 @@ const CHECKS = {
       const r = m.bpeTrain(m.utf8(c.text), c.merges);
       same(r.table, c.table, `merges of ${c.text}`);
       same(r.ids, c.ids, `ids of ${c.text}`);
+      same(r.ids.flatMap((id) => m.bytesOf(id, r.table)), m.utf8(c.text), `the tokens of ${c.text} still hold every byte`);
     }
+    // Clusters: with the browser's own Intl.Segmenter, and with the fallback for a browser that has none.
+    for (const c of f.graphemes) {
+      assert.equal(m.graphemes(c.text).length, c.count, `clusters of ${c.text}`);
+      assert.equal(m.graphemes(c.text, null).length, c.count, `clusters of ${c.text}, fallback`);
+    }
+    assert.deepEqual(m.graphemes('क्षत्रिय AI', null), ['क्ष', 'त्रि', 'य', ' ', 'A', 'I']);
+    assert.deepEqual(m.graphemes('', null), []);
+
+    // nextPair(): the pair that the next merge takes, and how often it is there.
+    assert.deepEqual(m.nextPair([1, 2, 3, 1, 2]), { pair: [1, 2], count: 2 });
+    assert.deepEqual(m.nextPair([5, 6, 7]), { pair: [5, 6], count: 1 }, 'a tie goes to the first');
+    assert.equal(m.nextPair([5]), null);
+
+    // pieces(): whole characters as text, bytes of a cut character as numbers.
+    assert.deepEqual(m.pieces(m.utf8('त्र')), ['त्र']);
+    assert.deepEqual(m.pieces([...m.utf8('A्'), 224, 164]), ['A्', 224, 164]);
+    assert.deepEqual(m.pieces([141, 224, 164, 183]), [141, 'ष']);
   },
 
   'lab-pixels'(m, f) {

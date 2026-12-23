@@ -13,6 +13,7 @@
 .lab-slider output { font-family: var(--font-mono); color: var(--ink); font-weight: 700; }
 .lab-slider input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--neel); }
 .lab-choice { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.lab-choice .seg { align-self: flex-start; }
 .lab-choice .seg button { padding: 4px 11px; font-size: 15px; }
 .lab-caption { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); max-width: 70ch; }
 .lab-try { border-top: 3px solid var(--genda); padding-top: 8px; font-size: 16px; }
@@ -35,3 +36,28 @@
 .lab-steps thead th, .lab-steps td.names { font-family: var(--font-body); }
 .lab-steps thead th:last-child, .lab-steps td.names { width: 100%; }
 .lab-steps td.names, .lab-steps th:last-child { text-align: left; overflow-wrap: anywhere; }
+/* A second part inside one lab */
+.lab > .lab-part { border-top: 1px solid var(--line); padding-top: 14px; }
+.lab .btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.lab-wide { overflow-x: auto; }
+/* lab-tokenizer: every letter hangs from its own headline bar, with its code points and their bytes below */
+.lab-split { display: flex; flex-wrap: wrap; gap: 14px 16px; margin: 0; padding: 0; list-style: none; }
+.lab-split:empty { display: none; }
+.lab-split li { border-top: 4px solid var(--ink); min-width: 0; }
+.lab-split li > b { display: block; font: 700 30px/1.6 var(--font-display); }
+.lab-split li > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.lab-split li > div > span { display: flex; flex-direction: column; align-items: center; flex: 1 0 56px; padding: 3px 3px 0; border: 1px solid var(--line); }
+.lab-split small { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.lab-split i { font: 600 21px/1.6 var(--font-display); }
+.lab-split code { padding: 0; background: none; font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.lab-split .bytes { display: flex; flex-direction: column; align-self: stretch; margin: 2px -3px 0; padding: 3px 0; background: var(--code-bg); text-align: center; font: 500 13.5px/1.4 var(--font-mono); }
+.lab-toks { display: flex; flex-wrap: wrap; gap: 5px; }
+.lab-tok { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; min-height: 30px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--code-bg); line-height: 1.6; color: var(--ink); }
+.lab-tok b { font: 650 17px/1.6 var(--font-body); }
+.lab-tok small { font: 500 13px/1.6 var(--font-mono); }
+.lab-tok.new { background: var(--genda-soft); border-color: var(--genda); box-shadow: inset 0 -2px 0 var(--genda); }
+.lab-merges caption { padding-bottom: 4px; text-align: left; font: 600 14.5px/1.5 var(--font-body); color: var(--ink-2); }
+.lab-merges th { font-family: var(--font-body); }
+.lab-merges td, .lab-merges th { padding: 3px clamp(4px, 1.2vw, 8px); }
+.lab-merges td:nth-child(2), .lab-merges td:nth-child(3), .lab-merges th:nth-child(2), .lab-merges th:nth-child(3) { text-align: left; }
+.lab-merges .lab-tok { margin: 1px 0; }
