@@ -74,7 +74,7 @@ test('an empty url with a note passes', () => {
 });
 
 test('an empty url without a note does not pass', () => {
-  for (const beta of [{ url: '' }, { url: '', note: '  ' }, { url: '', note: ['x'] }, { url: '', ...DATE }, DATE]) {
+  for (const beta of [{ url: '' }, { url: '', note: '  ' }, { url: '', note: '\u200b' }, { url: '', note: '\u3164' }, { url: '', note: '- ?' }, { url: '', note: ['x'] }, { url: '', ...DATE }, DATE]) {
     const r = run({ alpha: DATE, beta });
     assert.equal(r.code, 1);
     assert.ok(listed(r.out, 'beta') && !listed(r.out, 'alpha'), r.out);
@@ -111,11 +111,20 @@ test('a url that is not a usable address is named', () => {
   const bad = ['https://', 'https://a b', 'https://alpha.example/a b', ' https://alpha.example/a', ['https://alpha.example/a'], null,
     'https:///x', 'https://.', 'https://...', 'https://-', 'https://a', 'https://localhost', 'https://-.-', 'https://alpha..example/a',
     'https://alpha.example:pw@other.example/a', 'https://alpha.example:99999/a',
-    'https://alpha\u200b.example/a', 'https://alpha.example/\u200ba', 'https://alpha.example/a\u200d', 'https://alpha.example/a\ufeff'];
+    'https://alpha\u200b.example/a', 'https://alpha.example/\u200ba', 'https://alpha.example/a\u200d', 'https://alpha.example/a\ufeff',
+    'https://alpha.example/a\ufe0f', 'https://alpha.example/\u3164', 'https://alpha.example/a\u2800'];
   for (const url of bad) {
     const r = run({ alpha: { url, ...DATE }, beta: BETA });
     assert.equal(r.code, 1, `url = ${JSON.stringify(url)}`);
     assert.match(r.out, /ERROR alpha: url/);
+  }
+});
+
+test('a record with an address on classcentral.com is named: the link rule would drop it', () => {
+  for (const url of ['https://www.classcentral.com/course/x', 'https://classcentral.com/x']) {
+    const r = run({ alpha: { url, ...DATE }, beta: BETA }, ['p0'], { alpha: { url: '' } });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /ERROR alpha: url.*classcentral\.com/);
   }
 });
 
@@ -178,23 +187,57 @@ test('an address may be empty in resources.json only where the link rule drops i
   assert.match(run({ alpha: DATE }, ['p0'], empty, doubt).out, stale);   // the date settles the doubt, so the address is shown
 });
 
-test('build-index.mjs copies url and checked of a fix record, and leaves its note out', () => {
+// Runs a copy of tools/build-index.mjs on made-up sources: id -> [raw entry, Hinglish entry or null, fix record or null].
+function build(sources) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'res-build-'));
   made.push(root);
   const put = (p, v) => {
     fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
-    fs.writeFileSync(path.join(root, p), v);
+    fs.writeFileSync(path.join(root, p), typeof v === 'string' ? v : JSON.stringify(v));
   };
-  put('tools/build-index.mjs', fs.readFileSync(path.join(path.dirname(SCRIPT), 'build-index.mjs')));
-  put('tools/authoring/briefs.json', JSON.stringify({ course: { name: 'x' }, phases: [], modules: [], labs: [] }));
-  put('tools/authoring/resources.raw.json', JSON.stringify([{ id: 'alpha', url: 'https://alpha.example/a' }]));
-  put('tools/authoring/resource-fixes.json', JSON.stringify({ alpha: { ...BETA, note: 'for authors' } }));
+  const rows = Object.entries(sources);
+  const column = (i) => rows.filter(([, row]) => row[i]).map(([id, row]) => [id, row[i]]);
+  put('tools/build-index.mjs', fs.readFileSync(path.join(path.dirname(SCRIPT), 'build-index.mjs'), 'utf8'));
+  put('tools/authoring/briefs.json', { course: { name: 'x' }, phases: [], modules: [], labs: [] });
+  put('tools/authoring/resources.raw.json', column(0).map(([id, r]) => ({ id, title: id, by: 'someone', ...r })));
+  put('tools/authoring/resources.hi/part1.json', column(1).map(([id, r]) => ({ id, title: id, by: 'someone', ...r })));
+  put('tools/authoring/resource-fixes.json', Object.fromEntries(column(2)));
   const r = spawnSync(process.execPath, [path.join(root, 'tools/build-index.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const [entry] = JSON.parse(fs.readFileSync(path.join(root, 'site/data/resources.json'), 'utf8'));
-  assert.equal(entry.url, BETA.url);
-  assert.equal(entry.checked, BETA.checked);
-  assert.ok(!('note' in entry));
+  return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, 'site/data/resources.json'), 'utf8')).map((e) => [e.id, e]));
+}
+
+test('build-index.mjs copies url and checked of a fix record, and leaves its note out', () => {
+  const { alpha } = build({ alpha: [{ url: 'https://alpha.example/a' }, null, { ...BETA, note: 'for authors' }] });
+  assert.equal(alpha.url, BETA.url);
+  assert.equal(alpha.checked, BETA.checked);
+  assert.ok(!('note' in alpha));
+});
+
+test('build-index.mjs: the link rule of the website design, B3', () => {
+  const A = 'https://a.example/a', B = 'https://b.example/b', doubt = 'may have moved';
+  const cases = [
+    ['the source address', [{ url: A }, { url: A }, null], A],
+    ['the address of a fix record wins', [{ url: A }, { url: A }, { url: B, ...DATE }], B],
+    ['also when it is empty', [{ url: A }, { url: A }, { url: '', note: 'gone' }], ''],
+    ['not https', [{ url: 'http://a.example/a' }, null, null], ''],
+    ['a catalogue page', [{ url: 'https://www.classcentral.com/a' }, null, DATE], ''],
+    ['in doubt', [{ url: A }, { url: B, urlConcern: doubt }, null], ''],
+    ['in doubt, with a record that has no date', [{ url: A }, { url: B, urlConcern: doubt }, { url: A, note: 'x' }], ''],
+    ['in doubt, then checked', [{ url: A }, { url: B, urlConcern: doubt }, DATE], B],
+  ];
+  const got = build(Object.fromEntries(cases.map(([id, row]) => [id, row])));
+  for (const [id, row, url] of cases) {
+    assert.equal(got[id].url, url, id);
+    assert.equal(got[id].checked, row[2]?.checked || '', id);
+    assert.ok(!('urlConcern' in got[id]), id);
+  }
+});
+
+test('build-index.mjs: seen follows the registry, and every entry has a search phrase', () => {
+  const got = build({ yes: [{ verified_by_search: true }, { search: 'own phrase' }, null], no: [{ verified_by_search: false }, null, null], unsaid: [{}, null, null] });
+  assert.deepEqual([got.yes.seen, got.no.seen, got.unsaid.seen], [true, false, false]);
+  assert.deepEqual([got.yes.search, got.no.search], ['own phrase', 'no someone']);
 });
 
 test('unreadable JSON is named', () => {

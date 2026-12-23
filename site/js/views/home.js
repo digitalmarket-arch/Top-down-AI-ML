@@ -134,6 +134,6 @@ export function home(el) {
   clear(el).append(page);
   const lab = ix.labs.find((l) => l.id === 'lab-first-model');
   let stop = null;
-  if (lab && lab.ready) mountLab('lab-first-model', labSlot, { hero: true }).then((s) => { stop = s; }).catch(() => {});
+  if (lab && lab.ready) mountLab('lab-first-model', labSlot, { hero: true, ready: lab.ready }).then((s) => { stop = s; }).catch(() => {});
   return () => { if (stop) stop(); };
 }

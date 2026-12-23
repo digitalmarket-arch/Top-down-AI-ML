@@ -39,8 +39,10 @@ if (!isObject(fixes)) fail(`${fixesFile}: the file must hold one object, { "<res
 const unknown = args.filter((id) => !phases.has(id));
 if (unknown.length) fail(`unknown phase id: ${unknown.join(', ')} (known: ${[...phases.keys()].join(', ')})`);
 
+// Spaces and everything that leaves no mark on the screen: control and zero-width characters, fillers, the empty Braille cell.
+const BLANK = /[\s\p{C}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const isAddress = (v) => {
-  if (typeof v !== 'string' || /[\s\p{C}]/u.test(v)) return false;   // \p{C}: control and zero-width characters
+  if (typeof v !== 'string' || BLANK.test(v)) return false;
   // The host is read from the text itself, since new URL() repairs typing errors ("https:///x" becomes the host x).
   const host = /^https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:[/?#:]|$)/i.exec(v)?.[1];
   try { return !!host && new URL(v).hostname === host.toLowerCase(); } catch { return false; }
@@ -72,6 +74,10 @@ for (const [id, rec] of Object.entries(fixes)) {
     errors.push(`${id}: url is not a usable address; it must start with https://, have a host with a dot in it, and hold no spaces or invisible characters (${JSON.stringify(rec.url)})`);
     continue;
   }
+  if (/classcentral\.com/i.test(rec.url ?? '')) {
+    errors.push(`${id}: url is on classcentral.com, a catalogue page that the site never links to; write the resource's own address, or "" and a note`);
+    continue;
+  }
   if (!entry) continue;
   const stale = [];
   if (!urlFits(id, rec, entry.url ?? '')) stale.push('url');
@@ -80,11 +86,13 @@ for (const [id, rec] of Object.entries(fixes)) {
 }
 if (errors.length) fail(errors.join('\nERROR '));
 
+// A note says something when a letter or a digit is left after the characters nobody can see (U+3164 counts as a letter).
+const isNote = (v) => typeof v === 'string' && /[\p{L}\p{N}]/u.test(v.replace(new RegExp(BLANK, 'gu'), ''));
 // An address that is empty needs a note, whether the record or the registry left it empty.
 const settled = (r) => {
   const rec = fixes[r.id];
   if (!rec || ('checked' in rec && !isDay(rec.checked))) return false;
-  return (rec.url ?? r.url) ? 'checked' in rec : typeof rec.note === 'string' && !!rec.note.trim();
+  return (rec.url ?? r.url) ? 'checked' in rec : isNote(rec.note);
 };
 const mods = new Set(args.flatMap((id) => phases.get(id).mods));
 const used = registry.filter((r) => r.mods.some((m) => mods.has(m)));

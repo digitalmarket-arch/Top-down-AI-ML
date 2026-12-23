@@ -8,7 +8,7 @@ import { labOpener } from '../labs/kit.js';
 import { renderQuiz } from './quiz.js';
 import { renderTutor } from './tutor.js';
 
-const LANG = { hinglish: 'Hinglish', hindi: 'Hindi', english: 'English', 'hindi-dub': 'English, Hindi audio के साथ', multi: 'कई भाषाएँ' };
+export const LANG = { hinglish: 'Hinglish', hindi: 'Hindi', english: 'English', 'hindi-dub': 'English, Hindi audio के साथ', multi: 'कई भाषाएँ' };
 
 export function resRow(resId, part, label = 'Resource') {
   const r = course.resMap.get(resId);
@@ -17,7 +17,7 @@ export function resRow(resId, part, label = 'Resource') {
   return h('div', { class: 'resrow' }, h('b', { text: label + ':' }), link, h('span', { class: 'chip', text: LANG[r.lang] || r.lang }), r.cost && r.cost !== 'free' ? h('span', { class: 'chip warn', text: r.cost === 'paid' ? 'Paid' : 'कुछ हिस्सा paid' }) : null,
     part ? h('span', { style: { 'flex-basis': '100%' } }, h('b', { text: 'कौन-सा हिस्सा: ' }), inline(part)) : null);
 }
-const labTitle = (id) => { const l = course.index.labs.find((x) => x.id === id); return l ? l.title : id; };
+const openerOf = (id) => { const l = course.index.labs.find((x) => x.id === id); return labOpener(id, l ? l.title : id, !!l && l.ready); };
 
 function pendingView(el, meta) {
   const terms = course.index.glossary.filter((g) => g.m === meta.id);
@@ -118,7 +118,7 @@ export async function moduleView(el, route) {
           filled = true;
           if (s.res) bodyEl.append(resRow(s.res, s.part));
           bodyEl.append(md(s.detail));
-          if (s.lab) { const lo = labOpener(s.lab, labTitle(s.lab)); stops.push(lo.stop); bodyEl.append(lo); }
+          if (s.lab) { const lo = openerOf(s.lab); stops.push(lo.stop); bodyEl.append(lo); }
           if (s.tip) bodyEl.append(h('div', { class: 'note tip' }, h('b', { text: 'Tip: ' }), inline(s.tip)));
         };
         const toggle = (force) => {
@@ -162,7 +162,7 @@ export async function moduleView(el, route) {
         h('h3', null, c.term, h('small', { text: c.hi })),
         inline(c.oneLine, h('p', { class: 'one' })),
         md(c.explain));
-      if (c.lab) { const lo = labOpener(c.lab, labTitle(c.lab)); stops.push(lo.stop); sec.append(lo); }
+      if (c.lab) { const lo = openerOf(c.lab); stops.push(lo.stop); sec.append(lo); }
       sec.append(h('div', { class: 'twocol' },
         h('div', null, h('h4', { text: 'मिसाल' }), inline(c.analogy, h('span'))),
         h('div', { class: 'mis' }, h('h4', { text: 'आम ग़लतफ़हमी' }), inline(c.misconception, h('span')))));
