@@ -61,7 +61,7 @@
 - ध्यान रखें: Linear algebra, calculus या statistics के courses Hindi में होने का कोई सबूत नहीं मिला; वे English में ही हैं।
 
 **[Machine Learning Crash Course (Hindi interface)](https://developers.google.com/machine-learning/crash-course?hl=hi)**, Google
-- भाषा: Hindi। खर्च: Free। दर्जा: B। Modules: p2m4, p2m5। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
+- भाषा: Hindi। खर्च: Free। दर्जा: B। Modules: p2m3, p2m4, p2m5। Search में दिखा था; link का पता अभी जाँचा नहीं गया।
 - क्या है: Google का Machine Learning Crash Course, Hindi interface में (text machine से अनुवाद किया हुआ है); लगभग 15 घंटे का शुरुआती course। इसमें regression, classification, data सँभालना, neural networks, embeddings और LLM का परिचय है; साथ में interactive visualisations (ऐसे चित्र जिन्हें आप खुद बदलकर देख सकते हैं) और Colab में exercises हैं।
 - कैसे इस्तेमाल करें: Projects के बीच-बीच में छोटी interactive जाँच और visualisations के लिए इस्तेमाल कीजिए। Text Devanagari में है, इसलिए अगर आप Hindi पढ़ने में सहज हैं तो यह आपके लिए ठीक बैठता है।
 - ध्यान रखें: अनुवाद machine से हुआ है, इसलिए भाषा कहीं-कहीं अटपटी लग सकती है। Videos Hindi में हैं, यह confirm नहीं हुआ: Google के support pages video subtitles या dubbing की भाषाओं में Hindi नहीं गिनाते। गहराई सिर्फ़ परिचय के स्तर की है।
@@ -127,7 +127,7 @@
 - कैसे इस्तेमाल करें: Phase 1 के NumPy module में इस्तेमाल कीजिए। पूरा guide लगभग 2-3 घंटे का है; उदाहरण खुद चलाकर देखिए।
 
 **[pandas: Getting started tutorials](https://pandas.pydata.org/docs/getting_started/intro_tutorials/index.html)**, pandas developers
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m1, p2m2, p2m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: pandas के official छोटे tutorials, जो शुरुआत करने वालों के लिए हैं: data पढ़ना, उसमें से हिस्सा चुनना (selecting), plot बनाना, grouping (समूह बनाकर हिसाब) और reshaping (table का रूप बदलना)।
 - कैसे इस्तेमाल करें: Phase 2 के pandas module में इस्तेमाल कीजिए। जब syntax पर शक हो, मौजूदा (pandas 3) syntax यहीं से देखिए।
 
@@ -295,7 +295,7 @@
 - ध्यान रखें: O'Reilly इसे intermediate से advanced स्तर की बताता है। लंबी है और coding से नए व्यक्ति के लिए पहला resource नहीं है। इसके notebooks free मिलते हैं या नहीं, यह confirm नहीं हो सका।
 
 **[Kaggle Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales) and Playground Series](https://www.kaggle.com/competitions/titanic)**, Kaggle
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m9, p2m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle की Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales), जो कम ML अनुभव वालों के लिए बनी हैं और जिनका leaderboard rolling है, यानी लगातार चलता रहता है। साथ में Playground Series है, जो synthetic (बनावटी) tabular data पर चलती है; इसका Season 6 साल 2026 में चला।
 - कैसे इस्तेमाल करें: पहली submission Titanic पर कीजिए, फिर एक live Playground episode में उतरिए (कुल लगभग 8-12 घंटे, अनुमान); मक़सद rank नहीं, पूरा workflow सीखना है। Digit Recognizer की CSV आगे NumPy में neural network बनाने वाले project में काम आती है, और Store Sales forecasting का stretch है।
 - ध्यान रखें: Titanic और House Prices के test answers public हैं, इसलिए leaderboard के ऊपर के scores का कोई मतलब नहीं; अपना model अपने cross-validation से परखिए। Playground का मौजूदा schedule किसी official page से confirm नहीं है।
@@ -307,7 +307,7 @@
 - ध्यान रखें: गहराई कम है। Intro to Deep Learning में TensorFlow/Keras इस्तेमाल होता है, इसलिए उसे छोड़ दीजिए। हर course में कितने घंटे लगते हैं, यह confirm नहीं हुआ।
 
 **[Kaggle Learn: Intermediate Machine Learning](https://www.kaggle.com/learn/intermediate-machine-learning)**, Kaggle
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m6, p2m7, p2m9। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m6, p2m7, p2m9, p2m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle Learn का intermediate स्तर का course। इसमें ये विषय आते हैं: missing values (data में खाली जगहें), categorical variables (श्रेणी वाले columns), pipelines, cross-validation (data के कई हिस्सों पर बारी-बारी परखना), XGBoost, और data leakage (जवाब की जानकारी का training data में रिस जाना)।
 - कैसे इस्तेमाल करें: Phase 2 के pipelines वाले और boosting वाले modules में इस्तेमाल कीजिए। पूरा course लगभग 4-6 घंटे का है।
 - ध्यान रखें: Kaggle ने इस course पर Legacy लिख दिया है (दिसंबर 2026 तक): अब इसकी देखरेख नहीं होती, और पुरानी libraries की वजह से कोई exercise अटक सकती है। Lessons अब भी मौजूद हैं; कोई code न चले तो पहले library के official docs में मौजूदा तरीका देखिए।
@@ -426,7 +426,7 @@
 - ध्यान रखें: Exercises नहीं हैं, इसलिए हाथ से अभ्यास साथ में कीजिए। Geometric नज़रिया NumPy के shapes नहीं सिखाता। Chapters की गिनती sources में अलग है (site पर 12 lessons, playlist उससे लंबी)। Official Hindi audio channel पर मौजूद है, पर हर chapter में है या नहीं, यह unconfirmed है।
 
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2, p2m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
@@ -518,7 +518,7 @@
 ## Datasets (12)
 
 **[Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing)**, Moro, Rita and Cortez (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m1, p2m2, s2, p5m8, p2m3, p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक Portuguese bank के phone पर चले campaigns का data (2008-2010)। इसमें 45,211 contacts दर्ज हैं (bank-full में; bank-additional में 41,188), और target यह है कि ग्राहक ने subscription के लिए हाँ कहा या ना। Licence CC BY 4.0 है और यह UCI ML Repository पर रखा है।
 - कैसे इस्तेमाल करें: Campaign response वाले project का मुख्य data यही है। आगे जब आप logistic regression को scratch से लिखेंगे, तब भी यही data काम आएगा।
 - ध्यान रखें: 'duration' column call ख़त्म होने के बाद ही पता चलता है; UCI के अपने notes भी इस पर चेताते हैं। असल हालात जैसा model बनाने के लिए इसे हटा दीजिए, पर leakage के उदाहरण के तौर पर, साफ़ label लगाकर, अलग से रखिए। Data 2008-2010 का और एक Portuguese bank का है।
