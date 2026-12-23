@@ -37,7 +37,7 @@ const main = {
     t.eq((await t.store('meta')).settings.minutes.u, before, 'choosing the same value again is not a change');
 
     await page.click('#pf-min-30');
-    await page.click('#pf-days-6');
+    await page.click('#pf-days-5');
     t.ok((await page.locator('#main .pace').textContent()).includes('हफ़्ते में लगभग 1 घंटा।'), 'the hours of a week, also when it is one');
     await page.click('#pf-min-120');
     await page.click('#pf-days-7');
