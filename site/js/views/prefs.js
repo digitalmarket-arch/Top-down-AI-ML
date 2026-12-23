@@ -72,7 +72,7 @@ function settingsPart() {
   const drawPace = () => {
     const p = paceLines(settings());
     clear(lines).append(...p.rows.map((r) => h('li', null, h('span', { text: r.label }), h('b', { text: r.text }))));
-    perWeek.textContent = `इस रफ़्तार में modules के काम के लिए हफ़्ते में लगभग ${fmtHours(Math.round((p.perWeek / 60) * 10) / 10)} मिलते हैं। रोज़ के 15 मिनट (cards और डायरी) और हफ़्ते का 30 मिनट का review इससे अलग हैं।`;
+    perWeek.textContent = `इस रफ़्तार से modules के काम का समय: हफ़्ते में लगभग ${fmtHours(Math.round((p.perWeek / 60) * 10) / 10)}। रोज़ के 15 मिनट (cards और डायरी) और हफ़्ते का 30 मिनट का review इससे अलग हैं।`;
   };
   const draw = () => {
     const s = settings();

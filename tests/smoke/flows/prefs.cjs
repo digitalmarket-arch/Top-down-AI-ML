@@ -36,6 +36,12 @@ const main = {
     await page.click('#pf-min-120');
     t.eq((await t.store('meta')).settings.minutes.u, before, 'choosing the same value again is not a change');
 
+    await page.click('#pf-min-30');
+    await page.click('#pf-days-6');
+    t.ok((await page.locator('#main .pace').textContent()).includes('हफ़्ते में लगभग 1 घंटा।'), 'the hours of a week, also when it is one');
+    await page.click('#pf-min-120');
+    await page.click('#pf-days-7');
+
     // Start date: only a whole date is stored; an emptied box shows the stored one again.
     await page.fill('#pf-start', '2027-06-01');
     t.eq((await t.store('meta')).settings.start.v, '2027-06-01', 'the start date is stored');
