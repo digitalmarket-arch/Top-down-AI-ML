@@ -565,7 +565,8 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
   error on a published page (B10).
 
 **B6.5 Articles: `article(el, route, name)` in `views/pages.js`.** `loadPage(name)`; `.page.narrow > .article`;
-blocks as in B3; `updated` shown under the title; a load failure shows the standard error note with a retry.
+blocks as in B3; `updated` shown under the title; a load failure shows the error
+page of the router (`errorPage` in `app.js`: the same words everywhere) with a retry.
 
 **B6.6 Diary: `journal(el)` in `views/journal.js`.**
 

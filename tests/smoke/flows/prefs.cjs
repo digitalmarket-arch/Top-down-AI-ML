@@ -450,7 +450,7 @@ const damaged = {
     for (const route of ['#today', '#prefs']) {
       await page.goto('about:blank');
       await t.go(route);
-      t.ok(!(await page.locator('#main').textContent()).includes('यह page नहीं खुल सका'), `${route} opens after a reload`);
+      t.ok(!(await page.locator('#main').textContent()).includes('यह page खुल नहीं पाया'), `${route} opens after a reload`);
     }
     t.eq([await pressed(page, 'pf-min'), await pressed(page, 'pf-days'), await pressed(page, 'pf-wk'), await pressed(page, 'pf-theme'), await page.inputValue('#pf-cards')], [['1 घंटा'], ['7 दिन'], ['नहीं'], ['अपने आप'], '6'], 'the usual values stand in for the bad ones');
     await page.click('#pf-min-90');

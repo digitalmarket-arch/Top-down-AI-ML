@@ -2,6 +2,7 @@
 import { h, clear, fmtMonth } from '../core.js';
 import { loadPage, loadResources } from '../course.js';
 import { md, inline } from '../md.js';
+import { errorPage } from '../app.js';
 
 /** Mini-markdown links to resources only. An article may also link to a page of the site: [Settings](#prefs). */
 function pageLinks(root) {
@@ -57,7 +58,7 @@ export async function article(el, route, name) {
       // The resources give the links their addresses; without them a link leads to the Resources page.
       [page] = await Promise.all([loadPage(name), loadResources().catch(() => null)]);
     } catch (e) {
-      if (location.hash === at) failed(e);
+      if (location.hash === at) errorPage(e, retry);
       return;
     }
     if (location.hash !== at) return;
@@ -69,12 +70,6 @@ export async function article(el, route, name) {
   const retry = async () => {
     await draw();
     if (location.hash === at) (el.querySelector('.note.bad ~ p button') || el).focus(); // the pressed button is gone
-  };
-  const failed = (e) => {
-    clear(el).append(h('div', { class: 'page narrow' },
-      h('div', { class: 'head' }, h('h1', { text: 'यह page नहीं खुल सका' })),
-      h('div', { class: 'note bad' }, h('p', { text: 'इस page की file load नहीं हुई। Internet जाँचकर दोबारा कोशिश कीजिए।' }), h('p', { class: 'small muted', text: String((e && e.message) || e) })),
-      h('p', { style: { 'margin-top': '18px' } }, h('button', { class: 'btn', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: retry }))));
   };
   await draw();
 }
