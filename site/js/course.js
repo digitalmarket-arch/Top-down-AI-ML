@@ -1,8 +1,9 @@
 // Course data (read-only files under data/) and everything derived from it together with the learner's
 // progress: what is done, what is due, what to do today, and when each phase would finish at their pace.
-import { dayKey, dayNum, numDay, addDays, norm } from './core.js';
+import { dayKey, dayNum, numDay, addDays, diffDays, norm } from './core.js';
 import { doc, peek, change, docIds, device } from './store.js';
 import * as srs from './srs.js';
+import { GAPS, QUIZ_GAP, QUIZ_REPEAT, rebuildEstimate, weeklyWork, simulate } from './plan.js';
 
 export const course = { index: null, resources: null, resMap: new Map(), glossary: new Map() };
 const modCache = new Map();
@@ -17,7 +18,7 @@ export const STAGES = [
 ];
 export const KIND = { project: 'Project', foundation: 'नींव', checkpoint: 'Checkpoint', sprint: 'Agency sprint' };
 export const STEP_TYPE = { setup: 'तैयारी', do: 'करके देखिए', watch: 'Video', read: 'पढ़िए', practice: 'अभ्यास', predict: 'पहले अंदाज़ा', build: 'बनाइए', explain: 'समझाइए', quiz: 'Quiz', review: 'दोहराव' };
-export const REBUILD_GAPS = [2, 7, 30, 90];
+export const REBUILD_GAPS = GAPS;
 
 const baseTerm = (t) => norm(String(t).replace(/\s*\([^)]*\)\s*$/, ''));
 
@@ -70,10 +71,8 @@ export function settings() {
 export function setSettings(patch) {
   change('meta', (d, now) => { const s = (d.settings ||= {}); for (const [k, v] of Object.entries(patch)) s[k] = { u: now, v }; });
 }
-/** Minutes of new work in a week at this pace: each study day keeps about 15 minutes for revision and diary. */
-export function weeklyMinutes(s = settings()) {
-  return Math.max(10, s.minutes - 15) * s.days + s.weekend * 60;
-}
+/** Minutes for modules in a week at this pace (steps, rebuilds, delayed quizzes): what cards, diary and the weekly review leave. */
+export const weeklyMinutes = (s = settings()) => weeklyWork(s.minutes, s.days, s.weekend);
 
 // ---------- steps and progress ----------
 export const stepDone = (mid, sid) => { const p = peek('prog-' + mid); return !!(p && p.steps && p.steps[sid] && p.steps[sid].d); };
@@ -120,6 +119,8 @@ export function remaining(mid) {
   const pr = progress(mid);
   return pr.status === 'done' ? 0 : Math.max(1, mod(mid).hours * 60 - doneMin(mid, pr));
 }
+/** Minutes for one rebuild from an empty notebook: from the module's file, or an estimate while it is not written. */
+export const rebuildMinutes = (mid) => mod(mid).rebuildMin || rebuildEstimate(mod(mid).hours);
 export function stageProgress(mid, si) {
   const m = mod(mid);
   const steps = (m.steps || []).filter((s) => s[1] === si);
@@ -144,25 +145,28 @@ export function overall() {
   return { minDone, minTotal, coreDone, coreTotal, modsDone, p: minTotal ? minDone / minTotal : 0 };
 }
 
-/** Where each module would finish at the learner's pace, counted from today on the work still left. */
-export function forecast(s = settings()) {
-  const perWeek = weeklyMinutes(s);
-  const today = dayKey();
+/**
+ * When each module, each phase and the course would be finished at this pace: the time model of plan.js on the work
+ * that is still open and the repeats that are already waiting. Days count from the start day, or from today.
+ */
+export function forecast(s = settings(), today = dayKey()) {
   const start = s.start && s.start > today ? s.start : today;
-  let cum = 0;
-  const out = { perWeek, mods: {}, phases: {} };
+  const open = [], due = [], firstPass = {}, rebuild = {};
   for (const id of order()) {
-    const pr = progress(id);
-    cum += mod(id).hours * 60 - doneMin(id, pr);
-    const weeks = cum / perWeek;
-    out.mods[id] = { weeks, day: addDays(start, Math.ceil((cum * 7) / perWeek)) };
+    firstPass[id] = remaining(id);
+    if (firstPass[id]) open.push(id);
+    rebuild[id] = rebuildMinutes(id);
+    const rb = rebuildDue(id), qz = quizDue(id);
+    if (rb) due.push({ day: diffDays(start, rb.due), minutes: rebuild[id], id, round: rb.round });
+    if (qz) due.push({ day: diffDays(start, qz.due), minutes: QUIZ_REPEAT, id, round: 0 });
   }
-  for (const ph of course.index.phases) {
-    const last = ph.mods[ph.mods.length - 1];
-    out.phases[ph.id] = out.mods[last];
-  }
-  out.end = out.mods[order()[order().length - 1]];
-  return out;
+  const { finish } = simulate({ order: open, firstPass, rebuild, minutes: s.minutes, days: s.days, weekend: s.weekend, due });
+  const none = { weeks: 0, day: today };
+  const mods = {};
+  for (const id of order()) mods[id] = id in finish ? { weeks: finish[id] / 7, day: addDays(start, finish[id]) } : none;
+  const latest = (ids) => ids.reduce((a, id) => (mods[id].day > a.day ? mods[id] : a), none); // the last module can be finished before an earlier one
+  const phases = Object.fromEntries(course.index.phases.map((ph) => [ph.id, latest(ph.mods)]));
+  return { perWeek: weeklyMinutes(s), mods, phases, end: latest(order()) };
 }
 
 /** The next steps not yet done, in learning order, to fill about `budget` minutes. */
@@ -250,7 +254,7 @@ export function quizDue(mid) {
   const a = quizAttempts(mid);
   if (!a.length) return null;
   const first = a[0].day || dayKey(a[0].t);
-  const due = addDays(first, 7);
+  const due = addDays(first, QUIZ_GAP);
   if (a.some((x) => (x.day || dayKey(x.t)) >= due)) return null;
   return { mid, due };
 }

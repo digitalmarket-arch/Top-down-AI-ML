@@ -11,8 +11,10 @@
 // Labels that start with [Dnn] are assertions that fail on the code as first written; nn is the defect
 // number used in the audit report (see DEFECTS below). Every other assertion passes on that code.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { clock, at, world, makeStorage, saved, files, real, closeTab, sleepTab, SITE } from './shim.mjs';
+import { rebuildEstimate } from '../site/js/plan.js';
 
 const DEFECTS = {
   D01: 'store.merge() invents a `u: 0` key in every map present on both sides (phantom card, diary entry, quiz attempt)',
@@ -177,19 +179,20 @@ await scenario('study day: the same rule in every time zone', async () => {
 });
 
 /* ================================================================== settings */
-await scenario('settings: defaults and the weekly minutes of new work', async () => {
+await scenario('settings: defaults and the weekly minutes of module work', async () => {
   go('2026-12-23');
   const { course: c, store } = await mini();
   const s = c.settings();
   check.same({ minutes: s.minutes, days: s.days, weekend: s.weekend, newCards: s.newCards }, { minutes: 60, days: 7, weekend: 0, newCards: 6 }, 'defaults: 60 minutes a day, 7 days a week, no weekend session, 6 new cards a day');
-  check.equal(c.weeklyMinutes(), 315, 'default pace: (60 - 15) * 7 = 315 minutes of new work a week');
-  for (const [minutes, days, weekend, want] of [[30, 5, 0, 75], [45, 6, 2, 300], [60, 7, 0, 315], [90, 7, 3, 705], [120, 5, 5, 825], [20, 7, 0, 70], [15, 5, 2, 170]]) {
+  check.equal(c.weeklyMinutes(), 285, 'default pace: (60 - 15) * 7 - 30 for the weekly review = 285 minutes of module work a week');
+  // Each study day leaves minutes - 15, at least 10; the last one adds the weekend hours and gives 30 to the review, never below 0.
+  for (const [minutes, days, weekend, want] of [[30, 5, 0, 60], [45, 6, 2, 270], [60, 7, 0, 285], [90, 7, 3, 675], [120, 5, 5, 795], [20, 7, 0, 60], [15, 5, 2, 140]]) {
     check.equal(c.weeklyMinutes({ minutes, days, weekend }), want, `weeklyMinutes: ${minutes} min x ${days} days + ${weekend} h weekend = ${want}`);
   }
   tick(); c.setSettings({ minutes: 90, weekend: 2 });
   check.equal(c.settings().minutes, 90, 'a saved setting is read back');
   check.equal(c.settings().days, 7, 'settings that were not touched keep their defaults');
-  check.equal(c.weeklyMinutes(), 75 * 7 + 120, 'weeklyMinutes() follows the saved settings');
+  check.equal(c.weeklyMinutes(), 75 * 7 + 120 - 30, 'weeklyMinutes() follows the saved settings');
   tick(); c.setSettings({ newCards: 10 });
   check.equal(c.settings().minutes, 90, 'a later change keeps the earlier choices');
   check.equal(c.settings().newCards, 10, 'new cards per day can be changed');
@@ -289,11 +292,20 @@ await scenario('the real course index: totals and the first module', async () =>
   check.equal(o.coreTotal, ix.totals.coreHours * 60, '[D12] index.json totals.coreHours is the same core path that overall() and the phase hours add up to');
   check.same(c.nextSteps(45).map((s) => `${s.mid}:${s.sid}`), ['p1m1:s1', 'p1m1:s2'], 'a 45-minute budget gives the first two steps of p1m1 (15 + 25)');
   check.equal(c.currentModule(), 'p1m1', 'the current module is the first one that has content and is not finished');
-  doAll(c, 'p1m1');
+  check.equal(c.rebuildMinutes('p1m1'), (await c.loadModule('p1m1')).rebuild.minutes, 'one rebuild of a written module takes the minutes its file says');
+  check.equal(c.rebuildMinutes('p1m1'), 45, '…45 for p1m1');
+  const unwritten = c.order().find((id) => !c.mod(id).ready);
+  check.equal(c.rebuildMinutes(unwritten), rebuildEstimate(c.mod(unwritten).hours), 'one rebuild of a module that is not written yet is estimated from its hours');
+  const steps = c.mod('p1m1').steps;
+  for (const s of steps.slice(0, -1)) { tick(); c.setStep('p1m1', s[0], true); }
+  const open = c.forecast(); // the rebuild step is done, so its first repeat is waiting before and after the last tick
+  check.ok(c.rebuildDue('p1m1') && open.mods.p1m1.day > '2026-12-23', 'one step before the end p1m1 still has work left');
+  tick(); c.setStep('p1m1', steps.at(-1)[0], true);
   check.equal(c.progress('p1m1').status, 'done', 'p1m1 can be finished');
   check.same(c.nextSteps(45), [], 'nothing is planned when every module with content is finished');
   const fc = c.forecast();
-  check.equal(fc.mods.p1m1.weeks, fc.mods.s1.weeks, '[D04] a finished p1m1 adds no remaining work to the forecast');
+  check.same(fc.mods.p1m1, { weeks: 0, day: '2026-12-23' }, '[D04] a finished p1m1 has no work left, although the modules before it are open');
+  check.same(fc.mods.s1, open.mods.s1, '…and finishing it does not move s1, which comes before it');
   check.ok(c.currentModule() !== 'p0m1', '[D09] with every available module finished, "where you are" is not the first module of the course (which has no content)', `got ${c.currentModule()}`);
   check.same(c.rebuildDue('p1m1'), { mid: 'p1m1', due: plus('2026-12-23', 2), round: 1 }, 'p1m1: the first rebuild repeat is due two days after its rebuild step');
   tick(); c.setCardsOn('p1m1', true);
@@ -303,48 +315,69 @@ await scenario('the real course index: totals and the first module', async () =>
 });
 
 /* ================================================================== forecast */
+// The day numbers here come from simulate() of tools/build-course-plan.py, run on the same minutes, not from the site.
 await scenario('forecast: finish dates from the work still left, at the weekly pace', async () => {
   go('2026-12-23');
   const { course: c } = await mini();
+  const daysTo = (f, from = '2026-12-23') => c.order().map((id) => (real.Date.parse(f.mods[id].day) - real.Date.parse(from)) / DAY);
   let f = c.forecast();
-  check.equal(f.perWeek, 315, 'default pace is 315 minutes a week');
-  check.same(Object.fromEntries(c.order().map((id) => [id, f.mods[id].weeks])), { a1: 60 / 315, a2: 180 / 315, b1: 300 / 315, b2: 420 / 315, z1: 600 / 315 }, 'weeks = cumulative minutes left, in learning order, over the weekly minutes');
-  check.same(Object.fromEntries(c.order().map((id) => [id, f.mods[id].day])), { a1: plus('2026-12-23', 2), a2: plus('2026-12-23', 4), b1: plus('2026-12-23', 7), b2: plus('2026-12-23', 10), z1: plus('2026-12-23', 14) }, 'dates = today + ceil(weeks * 7)');
-  check.same([f.phases.p0, f.phases.p1, f.phases.p5, f.end], [f.mods.a2, f.mods.b2, f.mods.z1, f.mods.z1], 'a phase ends with its last module; the course ends with the last module');
+  check.equal(f.perWeek, 285, 'default pace is 285 minutes a week');
+  check.same(daysTo(f), [1, 4, 7, 12, 18], 'dates: each module\'s hours in learning order, after the repeats that fall due on the way');
+  check.same(c.order().map((id) => f.mods[id].weeks), [1, 4, 7, 12, 18].map((n) => n / 7), 'weeks = those days over 7');
+  check.same([f.phases.p0, f.phases.p1, f.phases.p5, f.end], [f.mods.a2, f.mods.b2, f.mods.z1, f.mods.z1], 'in order, a phase ends with its last module and the course with the last module');
   tick(); c.setSettings({ minutes: 75 });
   f = c.forecast();
-  check.equal(f.perWeek, 420, '75 minutes a day is 420 minutes of new work a week');
-  check.same(c.order().map((id) => f.mods[id].day), [1, 3, 5, 7, 10].map((n) => plus('2026-12-23', n)), 'at 60 minutes of new work a day the dates are 1, 3, 5, 7 and 10 days away');
-  check.same(c.forecast({ ...c.settings(), minutes: 135 }).mods.z1.weeks, f.mods.z1.weeks / 2, 'twice the pace halves the time');
+  check.equal(f.perWeek, 390, '75 minutes a day is 390 minutes of module work a week');
+  check.same(daysTo(f), [0, 3, 5, 8, 12], 'at 60 minutes of module work a day the dates are 0, 3, 5, 8 and 12 days away');
+  check.same(daysTo(c.forecast({ ...c.settings(), minutes: 135 })), [0, 1, 2, 3, 5], 'forecast() takes another pace than the saved one: twice the minutes, sooner dates');
   tick(); c.setStep('a1', 's1', true); tick(); c.setStep('a1', 's2', true);
   f = c.forecast();
-  check.same(c.order().map((id) => f.mods[id].weeks), [30, 150, 270, 390, 570].map((m) => m / 420), 'done minutes come off the module and off everything after it');
+  check.same(daysTo(f), [0, 2, 4, 8, 12], 'done minutes come off the module and off what comes after it');
   doAll(c, 'a1');
   f = c.forecast();
-  check.equal(f.mods.a1.weeks, 0, 'a finished module has no work left');
-  check.equal(f.mods.a1.day, '2026-12-23', '…so its date is today');
-  check.equal(f.mods.a2.day, plus('2026-12-23', 2), 'the next module is two days of work away');
+  check.same(f.mods.a1, { weeks: 0, day: '2026-12-23' }, 'a finished module has no work left, so its date is today');
+  check.same(daysTo(f), [0, 1, 4, 7, 11], 'the next module is ready tomorrow');
+  check.same(c.forecast(c.settings(), '2027-03-01').mods.a1, { weeks: 0, day: '2027-03-01' }, 'forecast() can be asked for another day');
   tick(); c.setSettings({ start: '2027-02-01' });
-  check.equal(c.forecast().mods.a2.day, '2027-02-03', 'a start date in the future moves every date');
+  f = c.forecast();
+  check.same([f.mods.a2, f.mods.a1], [{ weeks: 2 / 7, day: '2027-02-03' }, { weeks: 0, day: '2026-12-23' }], 'a start date in the future moves every date of open work; a finished module stays finished');
   tick(); c.setSettings({ start: '2026-11-01' });
-  check.equal(c.forecast().mods.a2.day, plus('2026-12-23', 2), 'a start date in the past counts from today');
+  check.same(daysTo(c.forecast()), [0, 1, 4, 7, 11], 'a start date in the past counts from today');
   go('2026-12-30');
-  check.equal(c.forecast().mods.a2.day, plus('2026-12-30', 2), 'a week without work moves the dates by a week');
+  check.same(daysTo(c.forecast(), '2026-12-30'), [0, 2, 4, 7, 11], 'a week without work moves the dates by a week, and the repeat that is overdue by now comes first');
   doAll(c, 'b1'); doAll(c, 'b2');
   f = c.forecast();
-  check.equal(f.mods.b1.weeks, 120 / 420, 'with a1 and b1 finished only a2 (2 h, not written yet) is left before b1');
-  check.equal(f.mods.b2.weeks, f.mods.b1.weeks, '[D04] finishing b2 (110 step-minutes for a 2-hour module) leaves no work in b2');
-  check.equal(f.end.weeks, 300 / 420, '[D04] what is left of the course is a2 + z1 = 300 minutes');
+  check.same([f.mods.b1, f.mods.b2], [{ weeks: 0, day: '2026-12-30' }, { weeks: 0, day: '2026-12-30' }], '[D04] b1 and b2 (110 step-minutes for a 2-hour module) are finished: no work is left in them, although a2 before them is open');
+  check.same([f.mods.a2.day, f.phases.p0.day, f.phases.p1.day], [plus('2026-12-30', 2), plus('2026-12-30', 2), '2026-12-30'], '…only a2 is left before z1');
+  check.same(f.end, { weeks: 6 / 7, day: plus('2026-12-30', 6) }, '[D04] what is left of the course is a2 + z1 and the repeats that fall due before z1 ends');
+});
+
+await scenario('forecast: the learner\'s own repeats, and modules finished out of order', async () => {
+  go('2026-12-23');
+  const { course: c } = await mini();
+  const daysTo = () => { const f = c.forecast({ ...c.settings(), minutes: 45 }); return c.order().map((id) => (real.Date.parse(f.mods[id].day) - real.Date.parse('2026-12-23')) / DAY); };
+  doAll(c, 'a1');
+  check.same(daysTo(), [0, 4, 10, 17, 26], 'the rebuild of a1 that is due in two days takes its 15 minutes before new work');
+  tick(); c.addQuizAttempt('a1', { score: 1, total: 2 });
+  check.same(daysTo(), [0, 4, 10, 18, 26], 'its quiz comes back in a week and takes 15 more');
+  const other = (await mini()).course;
+  tick(); other.setSettings({ minutes: 75 });
+  doAll(other, 'b2');
+  const f = other.forecast();
+  check.same([f.mods.b1.day, f.mods.b2.day, f.phases.p1], [plus('2026-12-23', 5), '2026-12-23', f.mods.b1], 'a phase whose last module is finished still ends with the module that is open');
+  doAll(other, 'a1'); doAll(other, 'b1');
+  check.same(other.forecast().phases.p1, { weeks: 0, day: '2026-12-23' }, 'a phase with nothing left ends today');
 });
 
 await scenario('forecast: whole days, exactly', async () => {
   go('2026-12-23');
   files.clear();
   const { course: c, core } = await world();
-  const s = { ...c.settings(), minutes: 45, days: 7, weekend: 0 }; // 30 min x 7 = 210 a week; phases 0-4 are 27,420 min = 914 days exactly
-  const f = c.forecast(s);
-  check.equal(f.perWeek, 210, '45 minutes a day, seven days: 210 minutes of new work a week');
-  check.equal(core.diffDays('2026-12-23', f.phases.p4.day), (c.overall().coreTotal * 7) / 210, '[D10] 27,420 minutes at 30 a day is 914 days, not 915');
+  const b = JSON.parse(fs.readFileSync(new URL('./fixtures/forecast-reference.json', import.meta.url))).paces.find((p) => p.key === 'B');
+  const f = c.forecast({ ...c.settings(), minutes: 60, days: 7, weekend: 2 });
+  check.equal(f.perWeek, 405, 'an hour a day and two hours at the weekend: 405 minutes of module work a week');
+  check.equal(core.diffDays('2026-12-23', f.phases.p4.day), b.finish.p4m10, '[D10] the end of phase 4 is the day the course plan gives for this pace');
+  check.same(Object.fromEntries(c.order().map((id) => [id, core.diffDays('2026-12-23', f.mods[id].day)])), b.finish, '…and so is the date of every module');
 });
 
 /* ================================================================== nextSteps */
