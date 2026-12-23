@@ -266,7 +266,7 @@ export async function moduleView(el, route) {
   if (tab === 'concepts' || tab === 'steps') { /* scroll targets handled inside */ }
 
   const off = bus.on('data', (docId) => {
-    if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && docId !== 'own-cards') return;
+    if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && !docId.startsWith('own-cards-')) return;
     refreshHead();
     if (tab === 'steps' && refreshSteps) refreshSteps();
     else if (tab === 'cards' || tab === 'rebuild') { const a = document.activeElement; if (a && body.contains(a) && /TEXTAREA|INPUT/.test(a.tagName) && a.type !== 'checkbox') return; drawTab(); }

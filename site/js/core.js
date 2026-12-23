@@ -93,7 +93,8 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 const DAY = 86400000;
 const pad = (n) => String(n).padStart(2, '0');
 export function dayKey(ts = Date.now()) {
-  const d = new Date(ts - 3 * 3600000);
+  const d = new Date(ts);
+  if (d.getHours() < 3) d.setDate(d.getDate() - 1); // by the wall clock, so it is right on the nights the clocks change too
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 export const dayNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
@@ -118,7 +119,8 @@ export function fmtMin(m) {
   if (m < 60) return `${m} मिनट`;
   const hrs = Math.floor(m / 60);
   const r = m % 60;
-  return r ? `${hrs} घंटे ${r} मिनट` : `${hrs} ${hrs === 1 ? 'घंटा' : 'घंटे'}`;
+  const unit = hrs === 1 ? 'घंटा' : 'घंटे';
+  return r ? `${hrs} ${unit} ${r} मिनट` : `${hrs} ${unit}`;
 }
 export const fmtHours = (x) => `${Number.isInteger(x) ? x : x.toFixed(1)} ${x === 1 ? 'घंटा' : 'घंटे'}`;
 export function fmtIvl(days) {

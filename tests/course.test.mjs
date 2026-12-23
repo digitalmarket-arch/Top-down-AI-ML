@@ -596,7 +596,7 @@ await scenario('own cards: create, review, edit, delete', async () => {
   tick(); c.deleteOwnCard('c2');
   check.same(c.ownCards().map((x) => x.id), ['c1'], 'a deleted card is gone from the list');
   check.ok(!(await c.buildQueue()).some((x) => x.own === 'c2'), '…and from the queue');
-  check.same(store.peek('own-cards').cards.c2, { u: clock.now, del: 1 }, 'a delete is kept as a record, so that it can win against older copies');
+  check.same(store.peek('own-cards-2026-12').cards.c2, { u: clock.now, del: 1 }, 'a delete is kept as a record, so that it can win against older copies');
   tick(); c.rateCard({ key: 'own:c2', own: 'c2', st: null }, 3);
   check.ok(!c.ownCards().some((x) => x.id === 'c2'), 'rating a card from an old queue after it was deleted does not bring it back');
   tick(); store.importAll(JSON.parse(old));

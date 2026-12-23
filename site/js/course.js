@@ -1,7 +1,7 @@
 // Course data (read-only files under data/) and everything derived from it together with the learner's
 // progress: what is done, what is due, what to do today, and when each phase would finish at their pace.
 import { dayKey, dayNum, numDay, addDays, norm } from './core.js';
-import { doc, peek, change, docIds } from './store.js';
+import { doc, peek, change, docIds, device } from './store.js';
 import * as srs from './srs.js';
 
 export const course = { index: null, resources: null, resMap: new Map(), glossary: new Map() };
@@ -62,9 +62,13 @@ export const termEntries = (t) => course.glossary.get(baseTerm(t)) || null;
 
 // ---------- settings ----------
 const DEFAULTS = { minutes: 60, days: 7, weekend: 0, newCards: 6, theme: 'auto', onboarded: 0, start: '' };
-export function settings() { return { ...DEFAULTS, ...(peek('meta') && peek('meta').settings) }; }
+export function settings() {
+  const out = { ...DEFAULTS };
+  for (const [k, r] of Object.entries((peek('meta') && peek('meta').settings) || {})) if (r && typeof r === 'object' && 'v' in r) out[k] = r.v;
+  return out;
+}
 export function setSettings(patch) {
-  change('meta', (d, now) => { d.settings = { ...DEFAULTS, ...d.settings, ...patch, u: now }; });
+  change('meta', (d, now) => { const s = (d.settings ||= {}); for (const [k, v] of Object.entries(patch)) s[k] = { u: now, v }; });
 }
 /** Minutes of new work in a week at this pace: each study day keeps about 15 minutes for revision and diary. */
 export function weeklyMinutes(s = settings()) {
@@ -86,13 +90,20 @@ export function setStep(mid, sid, done) {
 }
 export function logActivity(day, add) {
   change('act-' + day.slice(0, 4), (d, now) => {
-    const cur = (d.days ||= {})[day] || { min: 0, steps: 0, cards: 0 };
-    d.days[day] = { u: now, min: Math.max(0, (cur.min || 0) + (add.min || 0)), steps: Math.max(0, (cur.steps || 0) + (add.steps || 0)), cards: Math.max(0, (cur.cards || 0) + (add.cards || 0)) };
+    const key = day + '@' + device; // one record per day and device; activity() adds them up, so no device overwrites another's count
+    const cur = (d.days ||= {})[key] || { min: 0, steps: 0, cards: 0 };
+    d.days[key] = { u: now, min: (cur.min || 0) + (add.min || 0), steps: (cur.steps || 0) + (add.steps || 0), cards: (cur.cards || 0) + (add.cards || 0) };
   });
 }
 export function activity(day) {
   const d = peek('act-' + day.slice(0, 4));
-  return (d && d.days && d.days[day]) || { min: 0, steps: 0, cards: 0 };
+  const out = { min: 0, steps: 0, cards: 0 };
+  for (const [k, v] of Object.entries((d && d.days) || {})) {
+    if (k !== day && !k.startsWith(day + '@')) continue;
+    out.min += v.min || 0; out.steps += v.steps || 0; out.cards += v.cards || 0;
+  }
+  out.min = Math.max(0, out.min); out.steps = Math.max(0, out.steps); out.cards = Math.max(0, out.cards);
+  return out;
 }
 export function progress(mid) {
   const m = mod(mid);
@@ -102,6 +113,13 @@ export function progress(mid) {
   const p = minTotal ? minDone / minTotal : 0;
   return { done, total: m.steps.length, minDone, minTotal, p, status: done === 0 ? 'todo' : done === m.steps.length ? 'done' : 'doing' };
 }
+/** Minutes of a module's planned hours that are done: its hours times the share of its step minutes that are ticked. */
+const doneMin = (id, pr = progress(id)) => (pr.total ? Math.round(pr.p * mod(id).hours * 60) : 0);
+/** Minutes of a module's planned hours still to do: 0 when it is done, never 0 while a step is open. */
+export function remaining(mid) {
+  const pr = progress(mid);
+  return pr.status === 'done' ? 0 : Math.max(1, mod(mid).hours * 60 - doneMin(mid, pr));
+}
 export function stageProgress(mid, si) {
   const m = mod(mid);
   const steps = (m.steps || []).filter((s) => s[1] === si);
@@ -110,7 +128,7 @@ export function stageProgress(mid, si) {
 export function phaseProgress(pid) {
   const ph = course.index.phases.find((p) => p.id === pid);
   let minDone = 0, minTotal = 0;
-  for (const id of ph.mods) { const pr = progress(id); minDone += pr.minDone; minTotal += mod(id).hours * 60; }
+  for (const id of ph.mods) { minDone += doneMin(id); minTotal += mod(id).hours * 60; }
   return { minDone, minTotal, p: minTotal ? minDone / minTotal : 0 };
 }
 export function overall() {
@@ -118,8 +136,9 @@ export function overall() {
   for (const id of order()) {
     const pr = progress(id);
     const t = mod(id).hours * 60;
-    minDone += pr.minDone; minTotal += t;
-    if (/^p[0-4]$/.test(mod(id).phase)) { coreDone += pr.minDone; coreTotal += t; }
+    const dm = doneMin(id, pr);
+    minDone += dm; minTotal += t;
+    if (/^p[0-4]$/.test(mod(id).phase)) { coreDone += dm; coreTotal += t; }
     if (pr.status === 'done') modsDone++;
   }
   return { minDone, minTotal, coreDone, coreTotal, modsDone, p: minTotal ? minDone / minTotal : 0 };
@@ -134,9 +153,9 @@ export function forecast(s = settings()) {
   const out = { perWeek, mods: {}, phases: {} };
   for (const id of order()) {
     const pr = progress(id);
-    cum += mod(id).hours * 60 - Math.min(pr.minDone, mod(id).hours * 60);
+    cum += mod(id).hours * 60 - doneMin(id, pr);
     const weeks = cum / perWeek;
-    out.mods[id] = { weeks, day: addDays(start, Math.ceil(weeks * 7)) };
+    out.mods[id] = { weeks, day: addDays(start, Math.ceil((cum * 7) / perWeek)) };
   }
   for (const ph of course.index.phases) {
     const last = ph.mods[ph.mods.length - 1];
@@ -164,8 +183,10 @@ export function nextSteps(budget, max = 4) {
   return out;
 }
 export function currentModule() {
-  for (const mid of order()) { const m = mod(mid); if (m.ready && progress(mid).status !== 'done') return mid; }
-  return order()[0];
+  const ids = order();
+  let last = -1;
+  for (let i = 0; i < ids.length; i++) { if (!mod(ids[i]).ready) continue; if (progress(ids[i]).status !== 'done') return ids[i]; last = i; }
+  return ids[Math.min(last + 1, ids.length - 1)]; // everything available is finished: the module that comes next in learning order
 }
 
 export function streak(today = dayKey()) {
@@ -217,7 +238,7 @@ function firstRebuildDay(mid) {
 export function rebuildDue(mid) {
   const first = firstRebuildDay(mid);
   if (!first) return null;
-  const ok = rebuilds(mid).filter((r) => r.ok && r.day >= first);
+  const ok = rebuilds(mid).filter((r) => r.ok && r.day > first); // the first build itself is not one of the four repeats
   if (ok.length >= REBUILD_GAPS.length) return null;
   const from = ok.length ? ok[ok.length - 1].day : first;
   return { mid, due: addDays(from, REBUILD_GAPS[ok.length]), round: ok.length + 1 };
@@ -245,14 +266,20 @@ export function dueWork(today = dayKey()) {
 export const cardsOn = (mid) => { const d = peek('srs-' + mid); return !!(d && d.on && d.on.v); };
 export function setCardsOn(mid, on) { change('srs-' + mid, (d, now) => { d.on = { u: now, v: on ? 1 : 0 }; }); }
 export const cardState = (mid, kid) => { const d = peek('srs-' + mid); return (d && d.cards && d.cards[kid]) || null; };
+// Own cards are kept one document per month (`own-cards-<yyyy-mm>`, like the diary), so that no document grows
+// without end: the database refuses a document over 256 KiB. A card stays in the document of the month it was made in.
+const OWN = 'own-cards-';
+const ownDocs = () => docIds().filter((id) => id.startsWith(OWN)).sort();
+const ownDoc = (id) => ownDocs().find((d) => { const c = peek(d).cards; return !!(c && c[id]); });
 export function ownCards() {
-  const d = peek('own-cards');
-  return Object.entries((d && d.cards) || {}).filter(([, c]) => !c.del).map(([id, c]) => ({ id, ...c }));
+  const out = [];
+  for (const d of ownDocs()) for (const [id, c] of Object.entries(peek(d).cards || {})) if (!c.del) out.push({ id, ...c });
+  return out;
 }
 export function saveOwnCard(id, front, back, mid) {
-  change('own-cards', (d, now) => { const cur = (d.cards ||= {})[id] || {}; d.cards[id] = { ...cur, u: now, front, back, mod: mid || cur.mod || '', del: 0 }; });
+  change(ownDoc(id) || OWN + dayKey().slice(0, 7), (d, now) => { const cur = (d.cards ||= {})[id] || {}; d.cards[id] = { ...cur, u: now, front, back, mod: mid || cur.mod || '', del: 0 }; });
 }
-export function deleteOwnCard(id) { change('own-cards', (d, now) => { if (d.cards && d.cards[id]) d.cards[id] = { u: now, del: 1 }; }); }
+export function deleteOwnCard(id) { const at = ownDoc(id); if (at) change(at, (d, now) => { d.cards[id] = { u: now, del: 1 }; }); }
 
 /** Counts for badges, from stored state only (no module files needed). */
 export function cardCounts(today = dayKey()) {
@@ -266,8 +293,9 @@ export function cardCounts(today = dayKey()) {
     if (!d || !d.on || !d.on.v || !m || !m.n) continue;
     const cards = d.cards || {};
     let seen = 0;
-    for (const c of Object.values(cards)) {
-      if (!c.s) continue;
+    for (const kid of m.cardIds || Object.keys(cards)) { // only cards the module still has; state of dropped cards is ignored, as in buildQueue
+      const c = cards[kid];
+      if (!c || !c.s) continue;
       seen++;
       if (c.due <= tn) due++;
       if (c.first === tn) introduced++;
@@ -313,7 +341,7 @@ export function rateCard(item, grade, today = dayKey()) {
   const tn = dayNum(today);
   const next = srs.review(item.st, grade, tn);
   const first = item.st && item.st.first ? item.st.first : tn;
-  if (item.own) change('own-cards', (d, now) => { const cur = (d.cards ||= {})[item.own] || {}; d.cards[item.own] = { ...cur, ...next, first, u: now }; });
+  if (item.own) { const at = ownDoc(item.own); if (at) change(at, (d, now) => { d.cards[item.own] = { ...d.cards[item.own], ...next, first, u: now }; }); } // a card that is in no document is not invented
   else change('srs-' + item.mid, (d, now) => { (d.cards ||= {})[item.kid] = { ...next, first, u: now }; });
   logActivity(today, { cards: 1 });
   return next;

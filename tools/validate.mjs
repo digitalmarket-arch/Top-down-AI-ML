@@ -103,8 +103,6 @@ function validate(file) {
     const lock = m.stages[4]?.steps || [];
     if (lock.filter((s) => s.type === 'quiz').length !== 1) E('lock stage: needs exactly one quiz step');
     if (!lock.some((s) => s.type === 'explain')) E('lock stage: needs at least one explain step');
-    const ids = [...stepIds].map((s) => +s.slice(1));
-    if (ids.some((v, i) => v !== i + 1)) W('step ids are not numbered s1..sN in order');
     const target = (m.hours || 0) * 60;
     if (Math.abs(total - target) > target * 0.1) E(`step minutes sum to ${total}; must be within 10% of ${target}`);
     if (watch > total * 0.36) E(`watch steps are ${watch} of ${total} minutes; video must stay at or under about one-third`);

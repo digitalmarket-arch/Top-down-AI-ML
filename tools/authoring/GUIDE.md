@@ -158,7 +158,9 @@ Not allowed: raw HTML, URLs, images, tables, headings (`#`), the dollar symbol f
 Field rules:
 
 - Step `type`: `setup` | `do` | `watch` | `read` | `practice` | `predict` | `build` | `explain` | `quiz` |
-  `review`. Step ids are `s1`, `s2`, … unique in the module, numbered in order across stages.
+  `review`. Step ids are `s1`, `s2`, … unique in the module. Ids are permanent: a learner's ticks, card states and
+  drafts are stored under them. Once a module is published never renumber or reuse the id of a step, card,
+  question or concept; a new one gets the next unused number, wherever it is placed.
 - The `lock` stage contains exactly one step of type `quiz` (the learner takes this module's quiz on the
   site) and at least one `explain` step.
 - Quiz: at least 3 `mcq` (exactly 4 options; `answer` is the 0-based index; distractors are real

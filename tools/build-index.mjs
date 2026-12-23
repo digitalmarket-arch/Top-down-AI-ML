@@ -45,6 +45,7 @@ for (const b of order) {
     meta.steps = mod.stages.flatMap((st, si) => st.steps.map((s) => [s.id, si, s.minutes, s.type, s.title]));
     totalSteps += meta.steps.length;
     meta.n = { concepts: mod.concepts.length, quiz: mod.quiz.length, cards: mod.cards.length, math: mod.math.length };
+    meta.cardIds = mod.cards.map((c) => c.id); // cardCounts() counts only cards the module still has
     meta.rebuildMin = mod.rebuild?.minutes || 45;
     const text = JSON.stringify(mod);
     for (const m of text.matchAll(/\(res:([a-z0-9-]+)\)/g)) use(resUse, m[1], b.id);
@@ -72,7 +73,7 @@ const phases = briefs.phases.filter((p) => p.id !== 's').map((p) => {
 const labsDir = path.join(ROOT, 'site/js/labs');
 const labs = briefs.labs.map((l) => ({ ...l, mods: labUse[l.id] || [], ready: fs.existsSync(path.join(labsDir, `${l.id}.js`)) }));
 
-const coreIds = order.filter((m) => ['p0', 'p1', 'p2', 'p3', 'p4'].includes(m.phase)).map((m) => m.id);
+const coreIds = order.filter((m) => /^p[0-4]$/.test(modules[m.id].phase)).map((m) => m.id); // by the phase a module is placed in: the sprints count
 const index = {
   built: new Date().toISOString().slice(0, 10),
   course: { name: briefs.course.name },   // the brief also describes the learner; that stays out of the published site
@@ -103,11 +104,13 @@ if (fs.existsSync(hiDir)) {
 const fixes = fs.existsSync(path.join(ROOT, 'tools/authoring/resource-fixes.json')) ? rd('tools/authoring/resource-fixes.json') : {};
 const lang = (s = '') => (/hinglish/i.test(s) ? 'hinglish' : /dub/i.test(s) && /hindi/i.test(s) ? 'hindi-dub' : /hindi/i.test(s) && /english/i.test(s) ? 'multi' : /hindi/i.test(s) ? 'hindi' : /english/i.test(s) ? 'english' : 'multi');
 const cost = (s = '') => (/^free(?!mium)/i.test(s.trim()) && !/paid|\bpro\b|subscription/i.test(s) ? 'free' : /^paid/i.test(s.trim()) ? 'paid' : /free/i.test(s) ? 'freemium' : 'paid');
+// The registry has a few kinds the site does not know; an entry without Hinglish text would carry them through.
+const KINDS = { 'video course': 'course', 'single video': 'video', project: 'code', reference: 'docs' };
 const resources = raw.map((r) => {
   const h = hi[r.id];
   const base = h
     ? { ...h }
-    : { id: r.id, title: r.title, by: r.by, url: r.url, kind: r.kind, lang: lang(r.lang_en), cost: cost(r.cost_en), costNote: r.cost_en || '', hours: null, tier: r.tier, what: r.covers_en || '', use: r.use_en || '', caveat: r.caveats_en || '', draft: true };
+    : { id: r.id, title: r.title, by: r.by, url: r.url, kind: KINDS[r.kind] || r.kind, lang: lang(r.lang_en), cost: cost(r.cost_en), costNote: r.cost_en || '', hours: null, tier: r.tier, what: r.covers_en || '', use: r.use_en || '', caveat: r.caveats_en || '', draft: true };
   base.cat = r.cat;
   base.tier = base.tier || r.tier;
   base.mods = resUse[r.id] || [];
