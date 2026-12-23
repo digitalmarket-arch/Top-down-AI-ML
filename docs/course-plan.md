@@ -800,7 +800,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 4. **करके सीखने लायक़:** सिर्फ़ देखने के लिए नहीं; अभ्यास, code या जाँच साथ हो।
 5. **Free पहले:** paid तभी, जब free में बराबर का कुछ न हो।
 
-कुल 225 resources रखे गए हैं, जिनमें से 187 सीधे किसी module में लगते हैं। 188 पूरी तरह free हैं। 20 Hinglish या Hindi में हैं (या उनका official Hindi audio है); बाक़ी English में। पूरी सूची, हर resource के विवरण और सावधानी के साथ, `docs/resources.md` में है।
+कुल 225 resources रखे गए हैं, जिनमें से 196 सीधे किसी module में लगते हैं। 188 पूरी तरह free हैं। 20 Hinglish या Hindi में हैं (या उनका official Hindi audio है); बाक़ी English में। पूरी सूची, हर resource के विवरण और सावधानी के साथ, `docs/resources.md` में है।
 
 **रीढ़: किस काम के लिए कौन**
 

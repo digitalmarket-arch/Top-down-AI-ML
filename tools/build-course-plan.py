@@ -220,6 +220,19 @@ def main():
             if rid not in raw:
                 sys.exit(f"{m['id']}: unknown resource id {rid}")
             used_in.setdefault(rid, []).append(m['id'])
+    # A written module can lead to more than its brief planned: count what its steps and concepts really use.
+    for m in order:
+        p = os.path.join(ROOT, 'site', 'data', 'modules', m['id'] + '.json')
+        if not os.path.exists(p):
+            continue
+        mod = load(p)
+        # the same places as tools/build-index.mjs: links in the text, steps, concepts, maths
+        found = re.findall(r'\(res:([a-z0-9-]+)\)', json.dumps(mod))
+        found += [s.get('res') for st in mod['stages'] for s in st['steps']]
+        found += [d.get('res') for c in mod['concepts'] for d in c.get('deep', [])] + [x.get('res') for x in mod['math']]
+        for rid in found:
+            if rid and m['id'] not in used_in.setdefault(rid, []):
+                used_in[rid].append(m['id'])
 
     def rebuild_min(m):
         p = os.path.join(ROOT, 'site', 'data', 'modules', m['id'] + '.json')

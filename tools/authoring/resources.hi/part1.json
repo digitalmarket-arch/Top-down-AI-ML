@@ -14,7 +14,7 @@
   "level": "beginner",
   "what": "Hinglish playlist, जो machine learning के काम का सिलसिला (lifecycle) सिखाती है: data को सँभालना और खँगालकर समझना (EDA), feature engineering, pipelines, और Day 13 पर शुरू से आख़िर तक का एक छोटा project। साथ में regression, classification और दूसरे classical algorithms आते हैं, maths और scikit-learn के code के साथ।",
   "use": "Classical ML वाले हिस्से में यह आपकी Hinglish रीढ़ है, पर इसे क्रम से पूरा मत देखिए: Day 13 के end-to-end project से शुरू कीजिए, फिर जिस project में जो ज़रूरत उठे, उसी का data-prep या algorithm वाला video देखिए। चुनकर देखने पर 25-35 घंटे का अंदाज़ा रखिए।",
-  "caveat": "Videos की गिनती unconfirmed है (अंदाज़ा लगभग 130 का है; एक aggregator site पूरी playlist को लगभग 80 घंटे की बताती है)। Recording 2021-22 की है, इसलिए pandas और scikit-learn के कुछ calls अब पुराने हैं। Playlist लंबी है और इससे पहले Python आना चाहिए।",
+  "caveat": "लगभग 134 videos हैं (playlists गिनने वाली एक दूसरी site के अनुसार, दिसंबर 2026 तक); एक aggregator site पूरी playlist को लगभग 80 घंटे की बताती है। Recording 2021-22 की है, इसलिए pandas और scikit-learn के कुछ calls अब पुराने हैं। Playlist लंबी है और इससे पहले Python आना चाहिए।",
   "urlConcern": ""
  },
  {
@@ -428,7 +428,7 @@
   "level": "intermediate",
   "what": "pandas बनाने वाले Wes McKinney की English किताब (3rd edition, 2022), online पढ़ने के लिए free: Python की बुनियाद का दोहराव, NumPy arrays, pandas के Series और DataFrames, data load करना, साफ़ करना और ढालना, groupby, time series और matplotlib से plotting।",
   "use": "इसे शुरू से आख़िर तक मत पढ़िए; यह reference की किताब है। जब किसी project को ज़रूरत पड़े और आप प्रामाणिक व्याख्या चाहें, तब सिर्फ़ वही हिस्सा पढ़िए: जैसे NumPy basics, pandas की शुरुआत, या groupby। मुख्य chapters के लिए 15-20 घंटे का अंदाज़ा है।",
-  "caveat": "Online version pandas 2.0 और Python 3.10 तक update हुआ है (दिसंबर 2026 तक), यानी pandas 3.0 से पहले का है (copy-on-write और नया string dtype उसके बाद आए)। Coding से नए व्यक्ति के लिए घनी और भारी है।",
+  "caveat": "Online version pandas 2.0 और Python 3.10 तक update हुआ है (दिसंबर 2026 तक), यानी pandas 3.0 से पहले का है (copy-on-write और नया string dtype उसके बाद आए)। किताब coding से नए व्यक्ति के लिए घनी और भारी है।",
   "urlConcern": ""
  },
  {
@@ -644,7 +644,7 @@
   "level": "beginner",
   "what": "Google का छोटा ML course, English में, लगभग 15 घंटे का; नवंबर 2024 में इसे नए सिरे से जारी किया गया। 12 modules में regression, classification, data, neural networks, embeddings, LLMs और production ML आते हैं। छोटे videos, खुद बदलकर देखने वाले चित्र (interactive visualisations) और quizzes साथ हैं।",
   "use": "fast.ai और Karpathy के बीच, classical ML की शब्दावली और data के concepts के लिए इसे छोटे, free reference की तरह रखिए। पूरा course मत कीजिए; जिस concept की ज़रूरत हो, सिर्फ़ उसका module कीजिए।",
-  "caveat": "पढ़ना ज़्यादा पड़ता है और तरीका नीचे से ऊपर (bottom-up) है। Course पहले से algebra, थोड़ा linear algebra और statistics, और Python, NumPy, pandas की तैयारी की सलाह देता है। Modules की मौजूदा सूची official page से confirm नहीं हुई।",
+  "caveat": "पढ़ना ज़्यादा पड़ता है और तरीका नीचे से ऊपर (bottom-up) है। Course पहले से algebra, थोड़ा linear algebra और statistics, और Python, NumPy, pandas की तैयारी की सलाह देता है।",
   "urlConcern": ""
  },
  {

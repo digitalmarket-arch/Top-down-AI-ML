@@ -74,7 +74,7 @@
  "campusx-ml": {"checked": "2026-12-23"},
  "kaggle-pandas": {"checked": "2026-12-23"},
  "mckinney-book": {"checked": "2026-12-23"},
- "corey-schafer-pandas": {"url": "https://www.youtube.com/@coreyms/playlists", "checked": "2026-12-23", "note": "Playlists page of his channel, which lists both series. The pandas playlist ID of the source entry was never shown as an address by search. Do not use list=PLSLQ7uyfNIItZf404-TviaeM01pnebr5K: its ID prefix is not his, probably someone else's copy."},
+ "corey-schafer-pandas": {"url": "https://www.youtube.com/@coreyms/playlists", "checked": "2026-12-23", "note": "Playlists page of his channel, which lists both series. The pandas playlist ID of the source entry was seen only through third-party links, not as a YouTube result. Do not use list=PLSLQ7uyfNIItZf404-TviaeM01pnebr5K: its ID prefix is not his, probably someone else's copy."},
  "statquest": {"checked": "2026-12-23"},
  "google-mlcc": {"checked": "2026-12-23"},
  "mlu-explain": {"checked": "2026-12-23"},

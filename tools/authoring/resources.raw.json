@@ -1637,7 +1637,7 @@
   "id": "lead-scoring-x",
   "cat": "data",
   "title": "X Education Lead Scoring dataset",
-  "by": "Origin: an Indian ed-tech course case study; community mirrors (e.g. shawhin on Hugging Face)",
+  "by": "Origin: an Indian ed-tech course case study; community copy on Kaggle (amritachatterjee09)",
   "url": "https://huggingface.co/datasets/shawhin/lead-scoring-x",
   "kind": "dataset",
   "lang_en": "English",
