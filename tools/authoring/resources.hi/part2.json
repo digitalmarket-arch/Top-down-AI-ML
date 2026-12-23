@@ -14,7 +14,7 @@
   "level": "advanced",
   "what": "Modern deep learning की theory समझाने वाली textbook, जिसके चित्र इसकी बड़ी ताक़त हैं। इसमें loss functions, optimisation, CNNs, transformers और diffusion जैसे विषय हैं, और साथ में Python notebooks मिलती हैं। किताब MIT Press की है और इसका PDF खुले licence के साथ मिलता है।",
   "use": "Advanced चरण में इसे theory की reference की तरह रखिए। जब भी आप कोई चीज़ scratch से बना लें, उसके बाद उसी विषय का chapter पढ़िए, ताकि maths पक्का हो जाए। पूरी किताब 80 घंटे से ज़्यादा की है, इसलिए चुनकर पढ़िए।",
-  "caveat": "Maths भारी है। जब तक आप खुद models न बना लें और calculus व linear algebra न दोहरा लें, यह किताब ठीक नहीं बैठेगी। किताब दिसंबर 2023 में छपी; PDF उसके बाद update हुआ है, पर ताज़ा तारीख़ unconfirmed है।",
+  "caveat": "Maths भारी है। जब तक आप खुद models न बना लें और calculus व linear algebra न दोहरा लें, यह किताब ठीक नहीं बैठेगी। किताब दिसंबर 2023 में छपी; PDF उसके बाद भी update होता रहा है: किताब की site पर 9 फ़रवरी 2026 वाला version है (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -32,7 +32,7 @@
   "level": "intermediate",
   "what": "Hugging Face का official course, जिसे पहले NLP Course कहा जाता था; 2025 में इसका नाम बदला और इसे बढ़ाया गया (chapters 11-12)। इसमें आप Transformers library, tokenizers और datasets के साथ काम करना, और models को fine-tune करना सीखते हैं। नए chapters LLMs की fine-tuning (chat templates, LoRA, evaluation) और reasoning models पर हैं।",
   "use": "अपना GPT scratch से बना लेने के बाद, applied-LLM वाले चरण में लीजिए। Colab या Kaggle पर एक open model को अपने data पर fine-tune कीजिए और उसे publish कीजिए। अनुमान से 30-50 घंटे लगेंगे।",
-  "caveat": "Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है।",
+  "caveat": "अच्छी Python आना ज़रूरी है (course खुद यही कहता है)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है। Chapter 1 का कुछ code पुराने version का है: Transformers v5 से summarization, translation और question-answering वाले pipelines हटा दिए गए हैं, इसलिए ये examples error देते हैं। इन्हें चलाना हो तो पुराना version लगाइए: pip install \"transformers<5\" (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
@@ -80,13 +80,13 @@
   "kind": "course",
   "lang": "english",
   "cost": "free",
-  "costNote": "",
+  "costNote": "Slides course की site पर free हैं। 2025 की recordings, course page के मुताबिक़, Canvas पर हैं, जो सिर्फ़ Stanford के enrolled students के लिए है (दिसंबर 2026 तक)।",
   "hours": 25,
   "tier": "B",
   "level": "advanced",
   "what": "Stanford का computer vision course (Spring 2025), जिसमें कुल 18 lectures हैं। इनमें ये विषय आते हैं: image classification, CNNs, training, detection, transformers, diffusion और vision-language models। Video लगभग 25 घंटे का है; assignments भी करें तो समय इससे कहीं ज़्यादा लगता है।",
   "use": "Advanced vision track में लीजिए। या सिर्फ़ चुने हुए lectures देखिए, ताकि CNNs और diffusion दूसरी बार, ज़्यादा कड़ाई से समझ में आएँ।",
-  "caveat": "University स्तर का maths और Python आना मानकर चलता है। Lectures के 2025 के आख़िर में public होने की ख़बर है, और public YouTube playlist की बात blogs से पता चली है; Stanford के किसी official page से इसकी पुष्टि नहीं हो सकी।",
+  "caveat": "University स्तर का maths और Python आना मानकर चलता है। Lectures YouTube पर 'Stanford CS231N Deep Learning for Computer Vision I 2025' नाम से खोजिए; course की site कहती है कि पिछले सालों की recordings वहाँ हैं। यह link 2025 वाले course का है; उसी site पर Spring 2026 का नया schedule और slides भी हैं (दिसंबर 2026 तक)।",
   "urlConcern": ""
  },
  {
