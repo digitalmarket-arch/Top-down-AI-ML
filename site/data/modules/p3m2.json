@@ -1,0 +1,708 @@
+{
+ "id": "p3m2",
+ "phase": "p3",
+ "title": "Backpropagation: chain rule हाथ से",
+ "tagline": "एक ही सवाल, 50,890 बार: यह number थोड़ा बढ़े तो loss कितना बदलेगा?",
+ "hours": 14,
+ "kind": "foundation",
+ "prereq": [
+  "p3m1"
+ ],
+ "outcomes": [
+  "2 inputs, 2 hidden neurons और 1 output वाले network का पूरा forward और backward pass काग़ज़ पर कर सकेंगे, और एक gradient को हिलाकर साबित कर सकेंगे।",
+  "Softmax और cross-entropy का gradient p − y कोरे काग़ज़ पर निकाल सकेंगे।",
+  "NumPy में 2-layer network का `backward` याद से लिख सकेंगे और हर line का नियम बता सकेंगे।",
+  "Gradient checking से चुपचाप वाली ग़लती पकड़ सकेंगे, और नतीजे से बता सकेंगे कि कौन-सी line बिगड़ी है।",
+  "नापकर दिखा सकेंगे कि sigmoid वाली कई layers में gradient पीछे जाते-जाते क्यों मिटता है।"
+ ],
+ "why": "p3m1 में आपका network सीख गया, पर सीख का असली हिसाब एक बंद डिब्बे में था। यहाँ वह डिब्बा खुलता है। इससे आगे CNN, attention और आपका अपना GPT, सब इसी एक तरीके से सीखते हैं; कोई model ठीक से न सीखे तो कारण भी यहीं ढूँढा जाता है। इस module में जल्दी मत कीजिए: numbers हाथ से निकलने चाहिए।",
+ "project": {
+  "name": "बंद डिब्बा खोलिए: अपना `backward`, काग़ज़ से code तक",
+  "brief": "पहले `backward` के जवाब को एक weight हिलाकर परखेंगे। फिर चार numbers की कड़ी से शुरू करके एक neuron, फिर 2-layer network का पूरा backward pass काग़ज़ पर (Milestone M2), और softmax का gradient (Milestone M3)। उसी काग़ज़ से `backward` की हर line लिखेंगे, उसका परीक्षक बनाएँगे, और उसे अंकों वाले असली network में लगाएँगे।",
+  "deliverable": "M2 और M3 के काग़ज़ की photos `ai-sadhana` repo में; Kaggle notebooks `p3m2-backprop` (backward और उसका परीक्षक), `p3m2-digits` (असली network आपके अपने `backward` से), `p3m2-layers` (दस layers में gradient की नाप) और `p3m2-khali` (खाली notebook से लिखा हुआ)।",
+  "dataset": "ज़्यादातर काम काग़ज़ वाले छोटे numbers पर। तीन steps (s1, s2, s19) में p3m1 वाला `Digit Recognizer` का `train.csv`।",
+  "compute": "सब कुछ CPU पर; Accelerator `None`, GPU नहीं चाहिए। सिर्फ़ NumPy, इसलिए Colab में भी चलेगा।",
+  "stretch": "`p3m1-khali` को फिर ख़ाली कीजिए और इस बार `backward` भी याद से लिखकर Digit Recognizer पर training कीजिए। या M2 वाले network में दूसरा example जोड़कर दोनों का औसत gradient काग़ज़ पर निकालिए और किसी एक weight को हिलाकर परखिए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "बंद डिब्बे से एक सवाल: यह weight बढ़े तो loss कितना बदलेगा?",
+     "minutes": 35,
+     "detail": "**पहले पाँच मिनट, दो चीज़ें सामने रखिए.** (1) p2m4 वाले Milestone M1 के काग़ज़ की photo, जो आपने `ai-sadhana` repo में चढ़ाई थी। वहाँ सीखने वाले numbers दो थे। (2) p3m1 के आख़िर में बनी पर्ची: `dW1`, `db1`, `dW2`, `db2` की shapes और आपका एक सवाल। इस module में उसका जवाब मिलना चाहिए।\n\np3m1 का `backward` अब तक बंद डिब्बा था। उसे खोलने से पहले एक बार परख लेते हैं कि वह सच बोलता है या नहीं।\n\nKaggle पर नई notebook `p3m2-digits` बनाइए, Accelerator `None`। `Digit Recognizer` जोड़िए और `p3m1-digits` से cells 1 से 4 इसमें copy करके चलाइए (data, शुरुआती numbers, `forward`, `backward`)। Training अभी नहीं।\n\nअब 50,890 में से **एक** weight उठाइए: वह जो बीच के pixel 406 को hidden neuron 20 से जोड़ता है। उसे 0.000001 बढ़ाइए और देखिए कि 100 तस्वीरों का loss कितना बदला। यह वही 'थोड़ा हिलाओ' है जो आपने p2m4 में किया था:\n\n```python\nXb, yb = X_train[:100], y_train[:100]\ni, j = 406, 20\n\nold = W1[i, j]\nbefore = loss(forward(Xb)[3], yb)\nW1[i, j] = old + 0.000001\nafter = loss(forward(Xb)[3], yb)\nW1[i, j] = old                      # number वापस अपनी जगह\nprint((after - before) / 0.000001)\n```\n\nछपा हुआ number कहता है: **यह number थोड़ा बढ़े तो loss कितना बदलेगा**, यानी loss का बदलाव उस बढ़त का कितना गुना होगा। Minus हो तो loss घटेगा। यही **gradient** है। अब बंद डिब्बे से पूछिए:\n\n```python\nZ1, A1, Z2, P = forward(Xb)\ndW1, db1, dW2, db2 = backward(Xb, yb, Z1, A1, P)\nprint(dW1[i, j])\n```\n\nदोनों lines के numbers मिलाइए। फिर `j` में 5, 30 और 50 रखकर दोनों cells फिर चलाइए। ठीक 0 आए, तो वह neuron इन 100 में से ऐसी हर तस्वीर पर चुप था जिसमें यह pixel जला है; दूसरा `j` लीजिए।\n\nहो गया जब: कम से कम तीन weights पर हिलाकर निकला number और `backward` का number शुरू के तीन अंकों तक मिलें, और तीनों डायरी में लिखे हों।",
+     "tip": "दोनों numbers में साफ़ फ़र्क़ हो तो देखिए कि `W1[i, j] = old` वाली line चली थी या नहीं। न चली हो तो network ज़रा बदल चुका है: cell 2 फिर चलाइए। दोनों cells हर बार साथ चलाइए, वरना नया `j` एक में होगा और पुराना दूसरे में। `3.1e-05` जैसा कुछ दिखे तो उसे 0.000031 पढ़िए।"
+    },
+    {
+     "id": "s2",
+     "type": "predict",
+     "title": "हिलाकर नापना बनाम backward: एक क़दम में कितना समय",
+     "minutes": 20,
+     "detail": "हिलाकर नापना इतना सीधा है, तो `backward` की ज़रूरत ही क्या है? समय नापकर देखिए। `p3m2-digits` में (नया session हो तो cells 1 से 4 और s1 की पहली cell पहले चलाइए)।\n\n**पहले हिसाब, काग़ज़ पर.** हर weight को अलग हिलाना पड़ता है, और हर बार पूरा `forward` और loss चलता है। 50,890 parameters का एक gradient पाने के लिए `forward` कितनी बार चलेगा? और p3m1 की तरह 2,000 क़दम चलने हों तो?\n\n```python\nimport time\n\nstart = time.time()\nfor k in range(200):\n    loss(forward(Xb)[3], yb)\none = (time.time() - start) / 200\n\nstart = time.time()\nfor k in range(200):\n    Z1, A1, Z2, P = forward(Xb)\n    backward(Xb, yb, Z1, A1, P)\nboth = (time.time() - start) / 200\n\nprint('एक forward और loss :', round(one * 1000, 2), 'millisecond')\nprint('forward + backward :', round(both * 1000, 2), 'millisecond')\n```\n\nCell चलाने से पहले **अंदाज़ा** लिखिए: 50,890 जवाब देने में `backward` को एक `forward` से कितने गुना समय लगेगा?\n\nअब अपने numbers से निकालिए:\n\n- हिलाकर: एक क़दम का gradient = `one` × 50,891 (एक बार असली loss, फिर हर parameter के लिए एक बार)। कितने seconds?\n- 2,000 क़दम: कितने घंटे?\n- `backward` से: `both` × 2,000 कितने seconds?\n\nएक ही जवाब, हज़ारों गुना का फ़र्क़। `backward` ऐसा क्या करता है जो एक-एक को हिलाने में नहीं होता? अभी एक वाक्य का अंदाज़ा लिख लीजिए; s10 में आप उसे अपने काग़ज़ पर देखेंगे।\n\nहो गया जब: दोनों समय छप गए हों, 'कितने घंटे' वाला हिसाब लिखा हो, और आपका एक वाक्य का अंदाज़ा दर्ज हो।",
+     "tip": "Computer पर और काम चल रहा हो तो समय ऊपर-नीचे होता है; cell दो-तीन बार चलाकर बीच वाला number लीजिए। यहाँ सटीक millisecond नहीं, 'कितने गुना' देखना है।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "Lab: तीन operations की एक कड़ी, आगे और फिर पीछे",
+     "minutes": 35,
+     "detail": "50,890 weights वाले network को छोड़िए। वही तरीका सिर्फ़ चार numbers पर देखिए। Lab का पहला graph यह है:\n\n```text\ne = a × b\nd = e + c\nL = d × f          a = 2,  b = -3,  c = 10,  f = -2\n```\n\n`L` को यहाँ loss मान लीजिए। ऐसे चित्र को **computational graph** कहते हैं: हर डिब्बा एक number, हर तीर बताता है कि कौन किससे बना।\n\n**1. आगे (5 मिनट).** Lab में क़दम चलाने से पहले `e`, `d` और `L` काग़ज़ पर निकालिए। फिर एक-एक क़दम चलाकर मिलाइए।\n\n**2. पीछे, अंदाज़े के साथ (15 मिनट).** अब gradients `L` से उल्टी तरफ़ आएँगे। हर क़दम से पहले रुकिए और लिखिए: 'यह number थोड़ा बढ़े तो `L` कितना बदलेगा?' शुरू के दो सवाल ये हैं:\n\n- `L = d × f` में `f` की जगह −2 है। `d` को 0.01 बढ़ाएँ तो `L` कितना बदलेगा?\n- `d = e + c` है। `e` को 0.01 बढ़ाएँ तो `d` कितना बदलेगा? और उससे `L`?\n\nक़दम चलाइए और अपने अंदाज़े से मिलाइए। हर क़दम पर lab तीन numbers लिखती है: `L` की तरफ़ से आया हुआ gradient, इसी एक operation का gradient, और दोनों का गुणा।\n\n**3. सच या झूठ? (10 मिनट)** Lab में किसी input को 0.01 बढ़ाकर देखने की जगह है। चारों inputs पर आज़माइए: `L` सच में कितना बदला, और gradient ने कितना कहा था?\n\n**4. बिगाड़कर देखिए (5 मिनट).** अंदाज़ा पहले: `f` को 0 कर दें, तो `a`, `b`, `c` और `f` में से किसका gradient 0 हो जाएगा और किसका नहीं? फिर करके देखिए।\n\nहो गया जब: काग़ज़ पर `a`, `b`, `c`, `f` चारों के gradients निशान समेत लिखे हों, और `f = 0` वाले अंदाज़े के आगे लिखा हो कि वह सही निकला या नहीं, और क्यों।",
+     "lab": "lab-backprop",
+     "tip": "Gradient का निशान उलझाए तो बोलकर पढ़िए: 'minus का मतलब है कि इसे बढ़ाने पर L घटता है।' Number छोटा या बड़ा होना और gradient छोटा या बड़ा होना अलग बातें हैं।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "practice",
+     "title": "वही कड़ी काग़ज़ पर: दो नियम, एक गुणा",
+     "minutes": 45,
+     "detail": "Lab ने हिसाब किया, आपने देखा। अब हिसाब आप करेंगे। चाहिए: काग़ज़, pen, calculator।\n\n**1. पढ़िए और दोहराइए (15 मिनट).** **गणित** tab का m1। Lab वाला ही graph वहाँ सूत्रों में है। हर line पर वही सवाल पूछिए: यह number थोड़ा बढ़े तो `L` कितना बदलेगा?\n\n**2. अभ्यास (20 मिनट).** m1 का अभ्यास, (क) से (घ)। काग़ज़ आड़ा रखिए और graph के डिब्बे बनाइए। हर डिब्बे में **ऊपर value, नीचे gradient** लिखिए: values बाएँ से दाएँ भरेंगे, gradients दाएँ से बाएँ। Lab भी यही करती है।\n\n**3. जाँच (5 मिनट).** जवाब खोलने से पहले code से मिलाइए। नई notebook `p3m2-backprop` बनाइए (Accelerator `None`, data नहीं चाहिए)। आगे के काग़ज़ वाले सारे हिसाब इसी में परखेंगे:\n\n```python\nimport numpy as np\n\ndef L(a, b, c):\n    e = a * b\n    d = e + c\n    return d ** 2\n\nh = 0.001\nprint((L(3 + h, -2, 4) - L(3, -2, 4)) / h)\nprint((L(3, -2 + h, 4) - L(3, -2, 4)) / h)\nprint((L(3, -2, 4 + h) - L(3, -2, 4)) / h)\n```\n\nतीनों lines क्रम से `a`, `b` और `c` के gradients हैं। काग़ज़ से 0.02 के अंदर मिलें तो ठीक है; बचा हुआ फ़र्क़ `h` के ठीक 0 न होने का है।\n\n**4. (5 मिनट) Concepts** में [[Computational graph]], [[Local gradient]] और [[Upstream gradient]] पढ़िए, इसी क्रम में।\n\nहो गया जब: तीनों gradients code से मिलें, और हर एक के नीचे दो numbers अलग-अलग लिखे हों: कौन-सा `L` की तरफ़ से आया और कौन-सा उसी operation का है।",
+     "tip": "सबसे आम फिसलन: गुणा वाले operation में अपना ही value लगा देना। `e = a × b` में `a` का local gradient `b` है, `a` नहीं। सोचिए: `a` को 1 बढ़ाएँ तो `e` में एक `b` और जुड़ता है।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "3Blue1Brown: backpropagation, बिना सूत्र के",
+     "minutes": 25,
+     "detail": "अब यही बात 784 inputs वाले network के पैमाने पर, बिना किसी सूत्र के। Video लगभग 13 मिनट का है; रोककर लिखने का समय जोड़कर 25।\n\nHindi audio के लिए player की settings में Audio track देखिए; न मिले तो अंग्रेज़ी में captions के साथ चलिए ([Hindi audio वाले videos](res:3b1b-hindi))।\n\nवहाँ network को '2' की तस्वीर दिखाई जाती है और पूछा जाता है: जो output neuron '2' का है, उसका number कैसे बढ़े? देखते हुए ये तीन जवाब लिखिए:\n\n1. किसी neuron का number बढ़ाने के तीन रास्ते कौन-से बताए गए हैं?\n2. पिछली layer के जो neurons ज़्यादा 'चमक' रहे हैं, उनसे जुड़े weights को बदलना ज़्यादा असरदार क्यों है? इसे अपने m1 से जोड़िए: गुणा में local gradient किसका value होता है?\n3. पिछली layer के एक ही neuron से '2' वाला output कुछ चाहता है और बाक़ी नौ outputs कुछ और। इन अलग-अलग माँगों का क्या किया जाता है?\n\nतीसरा जवाब सँभालकर रखिए: s7 में आप उसे numbers से करेंगे।\n\nहो गया जब: तीनों जवाब लिखे हों, और दूसरे के साथ m1 की वह line लिखी हो जिससे वह मेल खाता है।",
+     "res": "3b1b-nn-ch3",
+     "part": "पूरा video (लगभग 13 मिनट)",
+     "tip": "Video में 'cost' वही चीज़ है जिसे हम loss कहते हैं। वहाँ hidden layers दो हैं और activation sigmoid है; तर्क पर इसका असर नहीं पड़ता।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "एक neuron पीछे की तरफ़: तीन कड़ियाँ, और दो का घुल जाना",
+     "minutes": 40,
+     "detail": "p2m5 में आपने एक lead पर तीन कड़ियाँ चली थीं: `w` से `z`, `z` से `p`, `p` से loss। आज वही, नई भाषा में: हर कड़ी का एक local gradient, और loss की तरफ़ से आता हुआ upstream।\n\n**1. काग़ज़ पर (15 मिनट).** एक lead: `x = 3`, `y = 1`; अभी `w = -1`, `b = 1`। पहले आगे: `z`, `p` (sigmoid), `L = -ln(p)`। फिर `L` से पीछे, एक-एक कड़ी:\n\n- `p` थोड़ा बढ़े तो loss कितना बदलेगा? ($-\\ln p$ की ढलान: $-1/p$)\n- `z` थोड़ा बढ़े तो? पिछला जवाब × sigmoid की ढलान, यानी $p(1-p)$\n- `w` थोड़ा बढ़े तो? पिछला जवाब × `x`। और `b`? पिछला जवाब × 1\n\n**2. Code से मिलाइए (10 मिनट).** `p3m2-backprop` में:\n\n```python\nx, y = 3.0, 1\nw, b = -1.0, 1.0\n\nz = x * w + b\np = 1 / (1 + np.exp(-z))\nprint('आगे :', z, p, -np.log(p))\n\ndp = -1 / p\ndz = dp * p * (1 - p)\nprint('पीछे:', dp, dz, dz * x, dz * 1)\nprint('सीधा:', p - y)\n```\n\n`dp` नाम का मतलब है 'loss का gradient, `p` के लिए'। `dz`, `dW1` सब ऐसे ही नाम हैं।\n\n`dz` और आख़िरी line बराबर हैं। पहली कड़ी का $1/p$ और दूसरी का $p$ कट गए, और बचा `p - y`। Loss से `z` तक की दो कड़ियाँ घुलकर एक हो गईं।\n\n**3. घुलना सिर्फ़ सुंदरता नहीं है (5 मिनट).** अंदाज़ा लिखिए, फिर उसी cell में `w = -7.0` रखकर चलाइए, और उसके बाद `w = -267.0`। तीसरी बार क्या टूटा और क्या नहीं टूटा? इसीलिए असली code दोनों कड़ियाँ अलग-अलग नहीं चलता। देखने के बाद `w = -1.0` लौटाइए।\n\n**4. Lab का दूसरा graph (10 मिनट).** वहाँ भी एक neuron है; मोड़ `tanh` है, sigmoid का भाई जो −1 और 1 के बीच जवाब देता है। Backward pass आख़िर तक चलाकर `w1` का gradient लिखिए। फिर `b` को बढ़ाकर `n` को 0 से दूर ले जाइए और वही gradient फिर देखिए। `x1` नहीं बदला, तो gradient किस कड़ी में सिमटा?\n\nहो गया जब: `z`, `p`, loss और चारों gradients काग़ज़ और code में मिलें, और लिखा हो कि `w = -267` पर दो कड़ियों वाला रास्ता क्यों टूटा जबकि `p - y` नहीं।",
+     "lab": "lab-backprop",
+     "tip": "`w = -267` पर `RuntimeWarning` आएगी, और `inf` तथा `nan` छपेंगे। यह दिखाना ही मक़सद है। `inf` यानी अनंत, `nan` यानी 'यह कोई number नहीं'; अनंत × 0 का कोई तय जवाब नहीं होता।"
+    },
+    {
+     "id": "s7",
+     "type": "predict",
+     "title": "एक number, दो रास्ते: gradient क्या होगा?",
+     "minutes": 40,
+     "detail": "अब तक हर number एक ही जगह काम आया। असली network में ऐसा नहीं होता: एक hidden neuron का number दसों outputs में जाता है। तब उसका gradient क्या होगा?\n\n**1. सबसे छोटा उदाहरण, काग़ज़ पर (15 मिनट).** यहाँ `a` दो जगह जाता है:\n\n```text\nu = a × b\nv = a + c\nL = u × v          a = 2,  b = 3,  c = 1\n```\n\nGraph बनाइए; `a` से **दो** तीर निकलेंगे। `u`, `v`, `L` निकालिए, फिर `u` और `v` के gradients। अब `a` पर रुकिए:\n\n- `u` वाले रास्ते से कितना आया?\n- `v` वाले रास्ते से कितना आया?\n\n**अंदाज़ा लिखिए:** `a` का असली gradient क्या होगा: दोनों में से बड़ा, दोनों का औसत, दोनों का जोड़, या दोनों का गुणा? कारण भी लिखिए।\n\n**2. फ़ैसला (5 मिनट).** `p3m2-backprop` में:\n\n```python\ndef L(a, b, c):\n    u = a * b\n    v = a + c\n    return u * v\n\nh = 0.001\nprint((L(2 + h, 3, 1) - L(2, 3, 1)) / h)\n```\n\nकौन-सा अंदाज़ा सही निकला? सोचिए कि क्यों: `a` ज़रा बढ़े तो `u` और `v` **दोनों** हिलते हैं, और `L` दोनों का असर झेलता है।\n\n**3. वही बात network में (10 मिनट).** एक hidden neuron का number `a` तीन classes के scores में जाता है, weights 2, −1 और 0.5 से। Loss की तरफ़ से तीनों scores के gradients आ चुके हैं: 0.3, −0.7 और 0.4। `a` का gradient काग़ज़ पर निकालिए। फिर:\n\n```python\ndz = np.array([0.3, -0.7, 0.4])\nweights = np.array([2.0, -1.0, 0.5])\nprint(dz @ weights)\n```\n\nतीन गुणा और एक जोड़: यह तो dot product है, `forward` वाला ही औज़ार। s15 में यह बात पूरी table पर लौटेगी।\n\n**4. (5 मिनट)** s5 का तीसरा जवाब खोलिए और उसके आगे लिखिए: अलग-अलग outputs की 'माँगें' numbers में क्या हैं?\n\n**5. (5 मिनट) Concepts** में [[Chain rule]] पढ़िए। वहाँ एक रास्ते वाली और कई रास्तों वाली, दोनों बातें साथ मिलेंगी।\n\nहो गया जब: दोनों हिसाब code से मिलें, और यह नियम आपके शब्दों में लिखा हो: 'एक number कई रास्तों से loss तक पहुँचता हो, तो उसका gradient ___।'",
+     "tip": "पहले code में number 0.003 जितना ज़्यादा दिखे तो वह `h` के ठीक 0 न होने से है। `1.4999999999999998` को 1.5 पढ़िए। दो में से सिर्फ़ एक रास्ते का number मिल रहा हो तो graph में `a` से निकलने वाले तीर गिनिए।"
+    },
+    {
+     "id": "s8",
+     "type": "watch",
+     "title": "3Blue1Brown: वही कड़ियाँ, सूत्रों की भाषा में",
+     "minutes": 25,
+     "detail": "अब आपके हाथ में numbers हैं, इसलिए सूत्र डराएँगे नहीं। यह video लगभग 10 मिनट का है और अपने छोटे आकार के हिसाब से घना है। एक बार पूरा देखिए। फिर सिर्फ़ दो जगहें दोबारा, रोक-रोककर: जहाँ आख़िरी weight के gradient के तीन टुकड़े बनते हैं, और जहाँ आख़िर में जोड़ का निशान $\\sum$ आता है।\n\nशुरू में network ऐसा है कि हर layer में **एक ही** neuron है। वहाँ का $a^{(L-1)}$ पढ़ने का तरीका: 'पिछली layer के neuron का number'। ऊपर लिखा $(L-1)$ घात नहीं, layer का नंबर है। $C_0$ एक example का loss है।\n\nतीन जवाब लिखिए:\n\n1. आख़िरी weight के gradient में तीन टुकड़े गुणा होते हैं। हर टुकड़े के नीचे अपने s6 का साथी लिखिए: कौन-सा वहाँ का `x` है, कौन-सा sigmoid की ढलान, कौन-सा loss की?\n2. Bias वाले सूत्र में एक टुकड़ा 1 क्यों हो जाता है?\n3. आख़िर में हर layer में कई neurons आते हैं और पिछली layer के number के gradient में जोड़ का निशान $\\sum$ लग जाता है। यह s7 की कौन-सी बात है?\n\nदूसरी जगह दोबारा देखते हुए उनके जोड़ वाले सूत्र के नीचे s7 के तीनों गुणा (0.3 × 2 वाले) लिख दीजिए।\n\nहो गया जब: तीनों टुकड़ों के नीचे आपके अपने नाम लिखे हों, और $\\sum$ का कारण 'रास्ते' शब्द से समझाया हो।",
+     "res": "3b1b-nn-ch4",
+     "part": "पूरा video (लगभग 10 मिनट), फिर दो हिस्से दोबारा",
+     "tip": "यह अंग्रेज़ी में है; Hindi audio हो तो वह भी चलेगा, पर सूत्र देखने के लिए नज़र screen पर रखिए। वहाँ loss (a − y) का वर्ग है और activation sigmoid, इसलिए उनका सूत्र p2m5 से हूबहू नहीं मिलेगा; ढाँचा मिलाइए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Milestone M2, पहला हिस्सा: आगे का हिसाब और output layer",
+     "minutes": 50,
+     "detail": "यह course का दूसरा गणित-milestone है: एक पूरे network का backward pass, हाथ से। दो बैठकों में कीजिए। Notebook बंद; काग़ज़, pen, calculator।\n\n**1. गरम होइए (15 मिनट).** **गणित** tab का m2 खोलिए। पहले उसका हल किया हुआ छोटा network (1 input, 1 hidden neuron, 1 output) अपने हाथ से दोहराइए। हर number खुद निकालिए, फिर मिलाइए।\n\n**2. अब असली network बनाइए (10 मिनट).** अभ्यास वाला network काग़ज़ पर आड़ा बनाइए: बाएँ `x1` और `x2`, बीच में दो hidden neurons, दाएँ एक output, फिर loss। हर तीर पर उसका weight लिखिए, हर neuron के पास उसका bias। हर neuron के लिए दो डिब्बे रखिए: ऊपर value, नीचे gradient की ख़ाली जगह। गिनिए: सीखने वाले numbers 9 होने चाहिए।\n\n**3. आगे (10 मिनट).** Values भरिए, इसी क्रम में: `z1`, `z2`, `a1`, `a2`, `o` (output), `L`। छहों छोटे, साफ़ numbers हैं। लंबा दशमलव आए तो गुणा दोबारा देखिए।\n\n**4. पीछे, आधा रास्ता (15 मिनट).** हर बार पूछकर: यह number थोड़ा बढ़े तो loss कितना बदलेगा?\n\n1. `o` का gradient। (Loss वर्ग है; p2m4 का power rule।)\n2. `W2` के दोनों weights और `b2` के gradients।\n3. `a1` और `a2` के gradients: यही hidden layer तक पहुँचने वाला upstream है।\n\nयहीं रुकिए। छह gradients में से `a1` और `a2` वाले दो पर घेरा लगाइए: hidden layer को loss की तरफ़ से सिर्फ़ यही दो numbers चाहिए।\n\nहो गया जब: काग़ज़ पर छह values हों और `o`, दोनों `W2`, `b2`, `a1`, `a2` के gradients हों, हर एक के साथ 'upstream × local' लिखा हो।",
+     "aiFree": true,
+     "tip": "सारे gradients ठीक आधे निकल रहे हों तो वर्ग की ढलान का 2 छूटा है। `W2` के gradient में weight लगा दिया हो तो रुकिए: `a1 × W2[0]` में weight का साथी `a1` है, और `a1` का साथी weight।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "Milestone M2, दूसरा हिस्सा: hidden layer, एक क़दम, और जाँच",
+     "minutes": 50,
+     "detail": "कल का काग़ज़ सामने रखिए। **काग़ज़ पर (25 मिनट):**\n\n1. `z1` और `z2` के gradients: मोड़ से पीछे निकलना है। ReLU की ढलान चालू neuron पर कितनी होती है?\n2. `W1` के चारों weights और दोनों `b1`। हर weight का local gradient वह input है जिससे वह गुणा होता है।\n3. नौ gradients को एक सूची में लिखिए। Learning rate 0.01 से एक क़दम: नया = पुराना − 0.01 × gradient। नौ के नौ बदलिए।\n4. नए numbers से पूरा forward फिर चलिए। नया loss पहले से छोटा आना चाहिए।\n\n**एक gradient की गवाही (5 मिनट), यह भी काग़ज़ पर.** सारे पुराने numbers पर लौटिए और सिर्फ़ `W1` का वह weight, जो `x2` से पहले hidden neuron में जाता है, 1.5 से 1.501 कीजिए। Loss छह दशमलव तक निकालिए। (नया − पुराना) / 0.001 आपके gradient के पास आया?\n\n**अब एक neuron को सुलाइए (10 मिनट).** अभ्यास का (घ): दूसरे hidden neuron का bias −2 की जगह −4। पहले अंदाज़ा: नौ में से कितने gradients 0 हो जाएँगे? फिर निकालिए।\n\n**आख़िर में s2 का सवाल (5 मिनट).** अपनी सूची देखिए: `o` वाला gradient नौ में से कितनों के अंदर बैठा है, और आपने उसे कितनी बार निकाला? यही `backward` की बचत है। s2 में लिखा अपना अंदाज़ा इससे मिलाइए।\n\n**मिलान (5 मिनट).** m2 का हल खोलकर अपने numbers मिलाइए, और **Concepts** में [[Backpropagation]] पढ़िए।\n\nहो गया जब: नौ gradients हल से मिलें, नया loss पुराने से छोटा हो, हिलाकर निकला number एक दशमलव तक मिले, और काग़ज़ की photo ले ली हो।",
+     "aiFree": true,
+     "tip": "पहला ग़लत number ढूँढिए; उसके बाद के सब उसी से बिगड़े होंगे। `W1` में सबसे आम उलझन: `x1` से दूसरे neuron वाला और `x2` से पहले neuron वाला weight आपस में बदल जाना। हर gradient के पास लिखिए 'किस input से, किस neuron में'।"
+    },
+    {
+     "id": "s11",
+     "type": "watch",
+     "title": "CampusX: वही ढाँचा, Hinglish में",
+     "minutes": 30,
+     "detail": "M2 हाथ से हो चुका है। अब उसी ढाँचे को किसी और के हाथ से, Hinglish में देखिए। CampusX की deep learning playlist में **'Backpropagation in Deep Learning | Part 1 | The What?'** खोजिए। Nitish वहाँ छात्रों के CGPA और IQ से salary package का अंदाज़ा लगाने वाला छोटा network लेते हैं।\n\nपूरा video लगभग 54 मिनट का है; आपको पूरा नहीं देखना। शुरू की परिभाषाएँ और algorithm के क़दम छोड़ दीजिए। Video को आगे खिसकाकर वहाँ पहुँचिए जहाँ वे पहली बार **किसी एक weight का derivative** निकालते हैं; वहीं से देखना शुरू कीजिए। Output layer का एक derivative देख लेने के बाद रोकिए, अगला पहले खुद लिखिए, फिर चलाइए। उसके बाद hidden layer के किसी एक weight वाले derivative तक पहुँचिए; तीसरे सवाल के लिए वही चाहिए। 30 मिनट पूरे हों तो रुक जाइए; बाक़ी कभी भी देखा जा सकता है।\n\nतीन जवाब लिखिए:\n\n1. उनके network में कुल कितने सीखने वाले numbers हैं? आपके M2 से ज़्यादा, कम या बराबर?\n2. उनकी hidden layer में activation कौन-सा है? इसकी वजह से M2 की कौन-सी कड़ी वहाँ नहीं दिखती, या अलग दिखती है?\n3. किसी एक hidden weight का उनका सूत्र लिखिए और हर टुकड़े के नीचे अपने M2 का number रखिए: `o` का gradient, `W2` का weight, input।\n\nहो गया जब: तीनों जवाब लिखे हों, और कम से कम एक derivative आपने video रोककर उनसे पहले लिखा हो।",
+     "res": "campusx-dl",
+     "part": "'Backpropagation in Deep Learning | Part 1 | The What?': छोटे network के derivatives वाला हिस्सा",
+     "tip": "वे चूक को 'असली − अंदाज़ा' लिखें तो सूत्र के आगे एक minus दिखेगा; हमारे यहाँ 'अंदाज़ा − असली' है, जवाब एक ही आता है। यह वही बात है जो p2m4 में StatQuest के साथ थी। अगले video (Part 2, 'The How') में वे यही हिसाब Python में हाथ से लिखते हैं और फिर Keras से मिलाते हैं। उसे अभी मत देखिए: s15 में आप अपना code पहले खुद लिखेंगे।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "Milestone M3: softmax और cross-entropy का gradient, पहले नतीजा",
+     "minutes": 45,
+     "detail": "M2 में output एक था और loss वर्ग वाला। आपके अंकों वाले network में दस scores हैं, फिर softmax, फिर cross-entropy। देखने में यह सबसे उलझा हिस्सा है, और नतीजा सबसे सीधा।\n\n**1. पहले आँख से (15 मिनट).** `p3m2-backprop` में तीन classes, सही class बीच वाली। हर score को बारी-बारी हिलाइए:\n\n```python\ndef softmax(z):\n    e = np.exp(z - z.max())\n    return e / e.sum()\n\nz = np.array([2.0, 1.0, 0.0])\nright = 1\n\ndef L(z):\n    return -np.log(softmax(z)[right])\n\nh = 0.001\nfor k in range(3):\n    moved = z.copy()\n    moved[k] = moved[k] + h\n    print(k, round((L(moved) - L(z)) / h, 3))\nprint(softmax(z).round(3))\n```\n\nपहली तीन lines gradients हैं, आख़िरी line probabilities। दोनों को साथ रखकर देखिए। **नियम खुद ढूँढिए और लिखिए**, फिर आगे पढ़िए। `right` को 0 और 2 करके अपना नियम परखिए। तीनों gradients का जोड़ हर बार कितना है?\n\n**2. अब क्यों (20 मिनट).** **गणित** tab का m3, सिर्फ़ 'explain' वाला हिस्सा, अभ्यास अगले step में। उसमें दो ही औज़ार हैं: chain rule, और s7 वाला नियम कि कई रास्तों के हिस्से जुड़ते हैं। हर line अपने हाथ से दोहराइए।\n\n**3. एक वाक्य (5 मिनट).** p2m5 में sigmoid के साथ भी आख़िर में यही बचा था। क्या यह संयोग है? (इशारा: p3m1 के [[Softmax]] वाले concept में दो classes की बात।)\n\n**4. (5 मिनट) Concepts** में [[Softmax + cross-entropy का gradient]] पढ़िए।\n\nहो गया जब: नियम आपके शब्दों में लिखा हो, तीनों `right` पर सही निकला हो, और आप बिना देखे बता सकें कि सही class वाले score से loss तक दो रास्ते कौन-से हैं।",
+     "tip": "नियम न दिखे तो हर gradient में से उसके सामने वाली probability घटाकर देखिए। तीन में से दो जगह क्या बचता है, और तीसरी जगह क्या?"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "Milestone M3: नए scores पर, हाथ से",
+     "minutes": 35,
+     "detail": "Notebook बंद। Calculator और काग़ज़।\n\n**1. सबूत, कोरे काग़ज़ पर (15 मिनट).** m3 की explain बंद करके लिखिए कि $\\frac{\\partial L}{\\partial z_k} = p_k - y_k$ कहाँ से आता है। चार पड़ाव हैं: सही probability को $S$ (सारी $e$-घातों का जोड़) से लिखना, $\\ln$ से दो टुकड़े करना, `S` वाला रास्ता, सीधा रास्ता। अटकें तो जिस पड़ाव पर अटके वही देखिए, पूरा नहीं।\n\n**2. Numbers (20 मिनट).** m3 का अभ्यास, (क) से (ङ)। जवाब खोलने से पहले दो जाँच खुद कीजिए:\n\n- तीनों gradients का जोड़ 0 है (गोलाई के 0.001 तक)?\n- सही class का gradient minus में है और बाक़ी दोनों plus में?\n\nहो गया जब: सबूत की चारों lines कोरे काग़ज़ पर हों, अभ्यास के probabilities और gradients जवाब से तीन स्थान तक मिलें, और क़दम के बाद loss घटा हो।",
+     "aiFree": true,
+     "tip": "क़दम के बाद loss बढ़ गया हो तो घटाने की जगह जोड़ हो गया है। Minus वाला gradient घटाने पर score बढ़ता है: सही class का score ऊपर जाना चाहिए।"
+    },
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "एक तस्वीर से पूरी table: p3m1 का काग़ज़, उल्टी तरफ़",
+     "minutes": 45,
+     "detail": "p3m1 के s22 में आपने 2 तस्वीरों, 2 hidden neurons और 3 classes वाला पूरा forward pass काग़ज़ पर किया था। वही काग़ज़ निकालिए। न मिले तो सारे numbers m4 के अभ्यास में फिर दिए हैं।\n\nतब वहाँ से आगे गए थे। आज वहीं से पीछे आएँगे, और हर line `backward` की एक line होगी।\n\n**1. पढ़िए (15 मिनट).** **गणित** tab का m4: `backward` की पाँच lines, एक तस्वीर पर हल की हुई। हर line के आगे लिखिए कि वह कौन-सा नियम है जो आप हाथ से कर चुके हैं:\n\n- M3 का नियम\n- गुणा में साथी का value (m1)\n- कई रास्तों का जोड़ (s7)\n- सोया हुआ neuron कुछ पीछे नहीं भेजता (s10)\n\n**2. कीजिए (25 मिनट).** m4 का अभ्यास। काग़ज़ आड़ा, पाँच खाने: `D2`, `dW2` और `db2`, `D1`, `dW1`, `db1`। **हर खाने में पहले shape**, फिर numbers, तीन दशमलव तक। Shape का सीधा नियम: किसी table का gradient उसी shape का होता है, क्योंकि हर weight का एक gradient है।\n\n**3. (5 मिनट)** `D2` और `D1` के नामों का मतलब एक-एक वाक्य में लिखिए। (इशारा: एक `Z2` के numbers के लिए वही सवाल पूछती है, दूसरी `Z1` के numbers के लिए।)\n\nहो गया जब: पाँचों खाने भरे हों, हर gradient की shape अपनी table जैसी हो, `D2` की हर row का जोड़ 0 के पास हो, और हल से मिलान हो गया हो।",
+     "tip": "दूसरी तस्वीर के पहले neuron का `Z1` ठीक 0 है, यानी ReLU के कोने पर। हमारा code `Z1 > 0` पूछता है, इसलिए उसे सोया हुआ गिनिए। वह कोना s17 में लौटेगा।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: backward, line दर line",
+     "minutes": 45,
+     "detail": "अब काग़ज़ code बनेगा। `p3m2-backprop` में पहले p3m1 का `forward` और `loss` **याद से** लिखिए (अटकें तो `p3m1-khali` देख लीजिए; आज का काम वह नहीं है)। फिर s14 वाले numbers:\n\n```python\nX = np.array([[1, 2, 0], [0, 1, 1]])\ny = np.array([0, 2])\nW1 = np.array([[1, 0], [0, -1], [-1, 2]])\nb1 = np.array([1, 0])\nW2 = np.array([[1, 0, -1], [-1, 1, 0]])\nb2 = np.array([0, 1, 0])\n```\n\n`backward` की हर line के पीछे s14 का एक खाना है। काग़ज़ सामने रखकर भरिए, `p3m2-digits` वाली cell 4 बंद रखकर:\n\n```python\ndef backward(X, y, Z1, A1, P):\n    n = ____\n    D2 = P.copy()\n    D2[np.arange(n), ____] -= ____\n    D2 = D2 / ____\n    dW2 = ____ @ D2\n    db2 = D2.sum(axis=____)\n    D1 = (D2 @ ____) * (____)\n    dW1 = ____ @ D1\n    db1 = ____\n    return dW1, db1, dW2, db2\n\nZ1, A1, Z2, P = forward(X)\nfor g in backward(X, y, Z1, A1, P):\n    print(g.round(3))\n```\n\nकाग़ज़ से मिलाइए: क्रम `dW1`, `db1`, `dW2`, `db2`।\n\n**मिल गए? अभी भरोसा मत कीजिए.** यह काग़ज़ एक ग़लती छिपा सकता है। `dW2` वाली line में transpose हो तो हटाकर, न हो तो लगाकर चलाइए। जवाब बदला? `A1` को छापकर देखिए कि इस एक उदाहरण पर दोनों तरीके एक क्यों हैं। फिर line जैसी सही समझते हैं वैसी कीजिए और एक बड़े, random network पर परखिए। यह cell आगे भी काम आएगी:\n\n```python\nrng = np.random.default_rng(0)\nX = rng.normal(size=(8, 4))            # 8 examples, 4 inputs\ny = rng.integers(0, 5, size=8)         # हर एक की सही class: 0 से 4\nW1 = rng.normal(size=(4, 3))\nb1 = rng.normal(size=3)\nW2 = rng.normal(size=(3, 5))\nb2 = rng.normal(size=5)\n\nZ1, A1, Z2, P = forward(X)\nfor table, g in zip([W1, b1, W2, b2], backward(X, y, Z1, A1, P)):\n    print(table.shape, g.shape)\n```\n\nहर line में दोनों shapes एक होनी चाहिए, और कोई error नहीं। 4 inputs, 3 hidden neurons और 5 classes जान-बूझकर अलग-अलग हैं: चौकोर table पर ग़लत transpose भी चुपचाप चल जाता है, यहाँ वह error देगा।\n\nहो गया जब: छोटे network के चारों gradients काग़ज़ से दो स्थान तक मिलें, और बड़े वाले की चारों lines में shapes बराबर हों।",
+     "tip": "`matmul` वाला error आए तो बीच के दो numbers पढ़िए और लिखिए: बाईं table में row क्या है, दाईं में क्या। नतीजे की shape पहले से मालूम है (गिनती जितनी table की), इसलिए काग़ज़ पर देखिए कि बीच के दो numbers मिलाने के लिए किसे पलटना पड़ेगा। 10-15 मिनट खुद जूझिए, फिर `गुरु से पूछो` से hint लीजिए।"
+    },
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: gradient checking, यानी सूत्र का परीक्षक",
+     "minutes": 40,
+     "detail": "Shapes मिलना सबूत नहीं है: ग़लत numbers भी सही shape में बैठ सकते हैं। असली परीक्षक आप p2m4 में बना चुके हैं (`nudge_grad`)। आज वही, पर किसी भी network की किसी भी table के लिए, और ज़्यादा सटीक। इसका नाम **gradient checking** है।\n\nएक सुधार: अब number को सिर्फ़ आगे नहीं, **आगे और पीछे दोनों तरफ़** हिलाते हैं और दोनों loss का फ़र्क़ लेते हैं। Loss की रेखा मुड़ी हुई है, इसलिए एक तरफ़ का जवाब ज़रा ज़्यादा आता है और दूसरी तरफ़ का ज़रा कम; दोनों साथ लेने पर यह चूक काफ़ी हद तक कट जाती है।\n\n`p3m2-backprop` ऊपर से चलाकर (आख़िर में s15 वाला random network चले), भरिए। `table` की जगह `W1`, `b1`, `W2` या `b2` में से कोई भी जाएगी; `G` वह ख़ाली table है जिसमें नापी हुई ढलानें भरती जाएँगी:\n\n```python\ndef nudge(table, X, y, h=1e-5):\n    G = np.zeros(____)\n    for i in np.ndindex(table.shape):  # table की हर जगह, एक-एक करके\n        old = table[i]\n        table[i] = ____                # ज़रा आगे\n        up = loss(forward(X)[3], y)\n        table[i] = ____                # ज़रा पीछे\n        down = loss(forward(X)[3], y)\n        table[i] = ____                # जैसा था वैसा\n        G[i] = (____) / (____)\n    return G\n\ndef gap(g, n):\n    return np.abs(g - n).sum() / (np.abs(g) + np.abs(n)).sum()\n\ndef check(X, y, h=1e-5):\n    Z1, A1, Z2, P = forward(X)\n    grads = backward(X, y, Z1, A1, P)\n    for name, table, g in zip(['W1', 'b1', 'W2', 'b2'], [W1, b1, W2, b2], grads):\n        print(name, gap(g, nudge(table, X, y, h)))\n\ncheck(X, y)\n```\n\n`gap` फ़र्क़ को numbers के अपने आकार से तौलता है: 0 यानी हूबहू, 1 यानी कोई मेल नहीं। 0.001 का फ़र्क़ बड़ा है या छोटा, यह तभी पता चलता है जब मालूम हो कि gradients खुद कितने बड़े हैं। मोटा पैमाना: 0.0000001 (`1e-07`) से नीचे अच्छा, 0.001 से ऊपर कहीं ग़लती, बीच में हो तो देखिए।\n\n**अब `backward` को तीन बार बिगाड़िए.** हर बार पहले लिखिए कि चार में से **किन** tables का gap बिगड़ेगा, फिर `backward` और `check`, दोनों चलाइए, फिर सुधारिए:\n\n1. `* (Z1 > 0)` हटाकर।\n2. `D2 = D2 / n` हटाकर।\n3. `dW2` वाली line में `A1` की जगह `Z1` रखकर।\n\nहो गया जब: सही `backward` पर चारों gap `1e-07` से नीचे हों, और तीनों बिगाड़ के आगे लिखा हो कि कौन-सी tables पकड़ी गईं और उससे ग़लती की जगह कैसे पता चलती है।",
+     "tip": "चारों gap 0.33 के आसपास हों तो `backward` नहीं, परीक्षक ग़लत है: number कुल कितना हिला, इसे फिर गिनिए। Gap `1e-07` और 0.001 के बीच अटकें तो देखिए कि आपने हर number को सच में पुरानी जगह लौटाया या नहीं।"
+    },
+    {
+     "id": "s17",
+     "type": "do",
+     "title": "परीक्षक कब झूठ बोलता है: तीन जाल",
+     "minutes": 35,
+     "detail": "जाँच करने वाला औज़ार भी धोखा खा सकता है। तीन जगहें, तीनों को खुद देखिए। `p3m2-backprop` ऊपर से चलाइए।\n\n**1. काग़ज़ वाला network (10 मिनट).** s15 की वह cell फिर चलाइए जिसमें `X = np.array([[1, 2, 0], ...])` है, फिर `check(X, y)`। काग़ज़ पर तो सब मिला था। Gap कितने आए? अब `print(W1.dtype)` देखिए और यह:\n\n```python\nW1[0, 0] = 1.00001\nprint(W1[0, 0])\nW1[0, 0] = 0.99999\nprint(W1[0, 0])\nW1[0, 0] = 1                       # number वापस अपनी जगह\n```\n\n`int64` की table सिर्फ़ पूरे numbers रखती है और दशमलव वाला हिस्सा चुपचाप काट देती है। 1.00001 वापस 1 बन गया, यानी number हिला ही नहीं। 0.99999 सीधे 0 बन गया, यानी 'ज़रा पीछे' की जगह पूरे 1 का धक्का लगा। इसलिए परीक्षक की नापी हुई ढलानें बेतुकी हैं; `print(nudge(W1, X, y))` में हज़ारों वाले numbers दिखेंगे। **इलाज:**\n\n```python\nW1, b1, W2, b2 = [table.astype(float) for table in (W1, b1, W2, b2)]\ncheck(X, y)\n```\n\n**2. कोना (15 मिनट).** `W2` और `b2` अब ठीक हैं। `W1` और `b1` नहीं। `backward` ग़लत है क्या? दोनों को साथ छापिए:\n\n```python\nZ1, A1, Z2, P = forward(X)\nprint(Z1)\nprint(backward(X, y, Z1, A1, P)[0].round(3))\nprint(nudge(W1, X, y).round(3))\n```\n\n`Z1` में एक जगह ठीक 0 है: ReLU का **कोना**। एक तरफ़ ढलान 0, दूसरी तरफ़ 1। `backward` ने 0 चुना; परीक्षक ने दोनों तरफ़ झाँककर बीच का जवाब दिया। Table में ढूँढिए: कौन-सी जगहें नहीं मिलीं, और वे किस neuron की हैं? अब `b1[0] = 1.1` करके neuron को कोने से हटाइए और `check(X, y)` फिर चलाइए।\n\nअसली training में कोई number ठीक 0 पर कम ही बैठता है, और बैठे भी तो उस क़दम पर फ़र्क़ छोटा रहता है। पर जाँच में एक-दो जगह gap दिखे तो पहले `Z1` देखिए, फिर सूत्र पर शक कीजिए।\n\n**3. `h` कितना? (10 मिनट)** s15 वाली random network की cell चलाइए। अंदाज़ा पहले: `h` जितना छोटा, जाँच उतनी अच्छी?\n\n```python\nfor h in [1e-1, 1e-3, 1e-5, 1e-9, 1e-13]:\n    print('h =', h)\n    check(X, y, h)\n```\n\nहो गया जब: तीनों जालों के आगे एक-एक वाक्य में कारण लिखा हो, `b1[0] = 1.1` के बाद चारों gap `1e-07` से नीचे आए हों, और लिखा हो कि सबसे अच्छा `h` इन पाँच में से कौन-सा निकला और दोनों तरफ़ क्या बिगड़ता है।",
+     "tip": "`h` का बड़ा होना दो तरह से बिगाड़ता है: रेखा मुड़ी हुई है, और बड़ा धक्का किसी neuron को कोने के पार भेज सकता है। बहुत छोटा होने पर वही होता है जो p2m4 में `1e-16` पर हुआ था: computer के पास अंक ही नहीं बचते।"
+    },
+    {
+     "id": "s18",
+     "type": "watch",
+     "title": "Samson Zhang का बाक़ी video, अब परखने वाली नज़र से",
+     "minutes": 25,
+     "detail": "p3m1 में आपने इसी video का backward propagation वाला हिस्सा छोड़ा था और कहा गया था कि वह यहाँ काम आएगा। अब वही हिस्सा चलाइए: पहले जहाँ वे derivatives board पर लिखते हैं, फिर code में `backward_prop`।\n\nयाद रखिए: उनके यहाँ हर **column** एक तस्वीर है, इसलिए transpose दूसरी तरफ़ लगेगा और जोड़ की दिशा भी दूसरी होगी। `m` = तस्वीरों की गिनती, हमारा `n`।\n\nउनके `backward_prop` में से सिर्फ़ वे चार lines काग़ज़ पर उतारिए जो `dZ` और `db` से शुरू होती हैं, और हर एक के सामने अपने `backward` की line लिखिए (उनका `dZ2` हमारे `D2` की जगह पर है)। `dW` वाली दो lines में इतना देख लीजिए कि $1/m$ लगा है या नहीं। फिर तीन सवाल:\n\n1. हमारे `(Z1 > 0)` का काम उनके यहाँ कौन-सा function करता है?\n2. उन्होंने $1/m$ कहाँ-कहाँ लगाया, और हमने `/ n` कहाँ एक ही बार? दोनों का नतीजा एक क्यों है?\n3. **`db2` वाली line ध्यान से देखिए.** क्या वहाँ `np.sum` को कोई दिशा (`axis`) बताई गई है? न बताई हो तो कितने numbers निकलेंगे, और `b2` में कितने चाहिए?\n\nतीसरे का असर खुद देखिए। `p3m2-backprop` ऊपर से चलाकर, नई cell में:\n\n```python\nD2 = forward(X)[3].copy()\nD2[np.arange(len(y)), y] -= 1\nprint(D2.sum(axis=0))\nprint(D2.sum())\n```\n\nदूसरी line को M3 की 'जोड़ 0' वाली बात से समझाइए।\n\nहो गया जब: उनकी चार lines और आपकी lines काग़ज़ पर आमने-सामने लिखी हों, और लिखा हो कि सब जोड़कर एक number बना देने से output के biases को क्या सीख मिलेगी।",
+     "res": "samson-zhang-nn",
+     "part": "Backward propagation का गणित, और code में `backward_prop`",
+     "tip": "Video अंग्रेज़ी में और तेज़ है: 0.75x पर चलाइए और code वाली screen पर रोककर उतारिए। Code की दूसरी line में 0 की जगह `4.4e-16` जैसा कुछ छपे तो वह 0 ही है, सिर्फ़ computer की गोलाई के साथ।"
+    },
+    {
+     "id": "s19",
+     "type": "do",
+     "title": "अपना backward असली network में, और फिर उसका एक टुकड़ा हटाकर",
+     "minutes": 45,
+     "detail": "**अब बंद डिब्बा हटता है (10 मिनट).** `p3m2-digits` खोलिए, cells 1 से 3 चलाइए। **Cell 4 का code मिटाइए और वहाँ अपना `backward` याद से लिखिए।** फिर `gap` भी याद से: ऊपर दोनों जवाबों के फ़र्क़ का आकार, नीचे दोनों के अपने आकार का जोड़। लिख लेने के बाद `p3m2-backprop` वाले से मिलाइए।\n\n**1. जाँच, नमूने पर (10 मिनट).** 50,890 की पूरी जाँच लंबी चलेगी, इसलिए `W1` की 20 random जगहें। Pixels बीच वाले चुनते हैं, क्योंकि कोने वाले हर तस्वीर में 0 हैं और वहाँ मिलान बेमतलब है:\n\n```python\ndef sample_check(h=1e-5):\n    Xb, yb = X_train[:100], y_train[:100]\n    Z1, A1, Z2, P = forward(Xb)\n    dW1 = backward(Xb, yb, Z1, A1, P)[0]\n    pick = np.random.default_rng(0)\n    g, n = [], []\n    for k in range(20):\n        i, j = pick.integers(200, 600), pick.integers(0, 64)\n        old = W1[i, j]\n        W1[i, j] = old + h\n        up = loss(forward(Xb)[3], yb)\n        W1[i, j] = old - h\n        down = loss(forward(Xb)[3], yb)\n        W1[i, j] = old\n        g.append(dW1[i, j])\n        n.append((up - down) / (2 * h))\n    return gap(np.array(g), np.array(n))\n\nprint(sample_check())\n```\n\nGap छोटा हो तभी आगे बढ़िए।\n\n**2. Training (5 मिनट).** p3m1 की cell 6 (100-100 के batch, 5 चक्कर) यहाँ लाकर चलाइए। Accuracy p3m1 वाले नतीजे से मिलाइए। अब इस network की हर line आपकी है।\n\n**3. एक टुकड़ा हटाकर (15 मिनट).** `backward` में से `* (Z1 > 0)` हटाइए। **अंदाज़ा लिखिए:** training में error आएगा? Loss बढ़ेगा? Accuracy कितनी रहेगी? फिर `backward`, cell 2 (नई शुरुआत), और cell 6 चलाइए। आख़िर में cell 2 फिर चलाकर `print(sample_check())`।\n\nजो accuracy आई, उसे देखकर क्या कोई कहता कि code ग़लत है? और एक सवाल: p3m1 के s14 में यही टुकड़ा जान-बूझकर हटाया था, और वहाँ वह सही था। फ़र्क़ क्या है? (`forward` देखिए।)\n\n**4. सुधार (5 मिनट).** `* (Z1 > 0)` लौटाइए, `backward`, cell 2 और `print(sample_check())` चलाइए। फिर **Concepts** में [[Gradient checking]] पढ़िए।\n\nहो गया जब: दोनों accuracies और दोनों gaps साथ लिखे हों, code सुधरी हुई हालत में हो, और यह वाक्य पूरा हो: 'Loss का घटना यह साबित नहीं करता कि ___, इसलिए ___।'",
+     "tip": "`sample_check` हर बार cell 2 के ठीक बाद चलाइए, ताकि सही और बिगड़े हुए `backward`, दोनों की जाँच एक ही शुरुआत पर हो। सही code पर भी gap 0.001 के ऊपर आए तो `default_rng(0)` का 0 बदलकर दूसरी जगहें आज़माइए: शायद कोई neuron कोने के पास था।"
+    },
+    {
+     "id": "s20",
+     "type": "predict",
+     "title": "दस layers पीछे: gradient कहाँ गुम हो जाता है",
+     "minutes": 40,
+     "detail": "p2m5 में एक बात अधूरी छूटी थी: sigmoid को कई परतों में रखने पर सीखना रुक सकता है। अब आपके पास उसे नापने का औज़ार है।\n\n**1. काग़ज़ पर (5 मिनट).** Sigmoid की ढलान $p(1-p)$ सबसे ज़्यादा कितनी हो सकती है (p2m5)? पीछे जाते हुए हर layer पर gradient इससे गुणा होता है। अगर हर layer पर सबसे अच्छी हालत भी मिले, तो 10 layers पार करके कितना हिस्सा बचेगा? Calculator से निकालिए। (Weights का गुणा भी बीच में आता है; अभी उसे अलग रखिए।)\n\n**2. भरिए (10 मिनट).** नई notebook `p3m2-layers` बनाइए (Accelerator `None`, data नहीं चाहिए) और पहली cell में `import numpy as np` चलाइए। नीचे का function लंबा है और उसमें कोई नया नियम नहीं, इसलिए यहाँ अपवाद है: इसे copy कर सकते हैं। दोनों blanks खुद भरिए। 10 hidden layers, हर एक में 64 neurons, data बनाया हुआ। Backward का loop वही है जो आपने लिखा, बस दस बार। दो ही blanks हैं: दोनों मोड़ों की ढलान।\n\n```python\ndef flow(kind, size=0.18, layers=10, n=64):\n    rng = np.random.default_rng(0)\n    X = rng.normal(size=(200, n))\n    y = rng.integers(0, 10, size=200)\n    Ws = [rng.normal(size=(n, n)) * size for k in range(layers)]\n    W_out = rng.normal(size=(n, 10)) * size\n\n    A, inputs, slopes = X, [], []\n    for W in Ws:                               # आगे\n        inputs.append(A)\n        Z = A @ W\n        if kind == 'sigmoid':\n            A = 1 / (1 + np.exp(-Z))\n            slopes.append(____)\n        else:\n            A = np.maximum(0, Z)\n            slopes.append(____)\n\n    S = A @ W_out\n    E = np.exp(S - S.max(axis=1, keepdims=True))\n    D = E / E.sum(axis=1, keepdims=True)\n    D[np.arange(200), y] -= 1\n    D = D / 200 @ W_out.T\n\n    sizes = []\n    for k in reversed(range(layers)):          # पीछे\n        D = D * slopes[k]\n        sizes.append(np.abs(inputs[k].T @ D).mean())\n        D = D @ Ws[k].T\n    return sizes[::-1]                         # layer 1 से 10 के क्रम में\n```\n\n`sizes` में हर layer के weights के gradient का औसत आकार है (निशान हटाकर)।\n\n**3. अंदाज़ा, फिर चलाइए (10 मिनट).** Layer 1 (input के पास) और layer 10 में से किसका gradient छोटा होगा? कितने गुना छोटा?\n\n```python\nfor kind in ['sigmoid', 'relu']:\n    sizes = flow(kind)\n    print(kind)\n    for k, s in enumerate(sizes):\n        print('  layer', k + 1, f'{s:.1e}')\n    print('  आख़िरी / पहली =', round(sizes[-1] / sizes[0], 1))\n```\n\n`:.1e` number को `3.2e-03` की तरह लिखता है, यानी 0.0032।\n\n**4. मतलब (10 मिनट).** Learning rate सब layers की एक ही है। तो sigmoid वाले network की पहली layer आख़िरी वाली के मुक़ाबले कितनी तेज़ी से बदलेगी? फिर `flow('relu', size=0.05)` चलाइए और दसों numbers पढ़िए। ReLU ने layers को बराबर रखा, पर क्या अकेला ReLU काफ़ी है? Weights का शुरुआती आकार भी खेल में है; उसका नियम p3m5 में।\n\n**Concepts** में [[Vanishing gradient]] पढ़िए। (5 मिनट)\n\nहो गया जब: दोनों networks के 'आख़िरी / पहली' numbers लिखे हों, और एक वाक्य में लिखा हो कि sigmoid वाले में गिरावट किस कड़ी से आई।",
+     "tip": "`NameError` में `p` दिखे तो ठीक ऊपर वाली line देखिए: काग़ज़ वाला $p$ sigmoid का जवाब है, और इस function में उस जवाब का नाम कुछ और है। `NameError` में `____` दिखे तो कोई blank बचा है। चलाने के बाद दो जाँच: दोनों networks का 'आख़िरी / पहली' 1 के पास आए, तो sigmoid वाले blank में ReLU की ढलान भर गई है। ReLU वाली पहली layer का gradient आख़िरी वाली से कई गुना बड़ा आए, तो दूसरे blank में ढलान की जगह कुछ और है; ReLU की ढलान आप `backward` में लिख चुके हैं।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "practice",
+     "title": "कोरा काग़ज़: पूरा network, softmax समेत",
+     "minutes": 45,
+     "detail": "M2 और M3 अब एक साथ, बिना किसी हल के। Computer बंद, page की बाक़ी चीज़ें बंद; calculator चलेगा। AI नहीं।\n\n**Network:** 2 inputs, 2 hidden neurons (ReLU), 3 classes, softmax और cross-entropy। एक ही example:\n\n```text\nx  = [2, 1]                सही class: तीसरी (code में 2)\n\nW1 = [[1, -1],             b1 = [-1, 2]\n      [1,  1]]\n\nW2 = [[1,  0, 1],          b2 = [0, 1, -1]\n      [0, -1, 1]]\n```\n\nकाग़ज़ पर, इसी क्रम में:\n\n1. **आगे:** `Z1`, `A1`, `Z2`, `P`, loss।\n2. **पीछे:** `D2`, `dW2`, `db2`, `D1`, `dW1`, `db1`। हर एक की shape पहले।\n3. **एक क़दम:** learning rate 0.1 से सिर्फ़ `W2` और `b2` के नए numbers लिखिए।\n\nआख़िरी पाँच मिनट में लिखिए कि किस line पर रुकना पड़ा, और वह कौन-सा नियम था: साथी का value, जोड़ का 1, कई रास्तों का जोड़, या मोड़ की ढलान।\n\nजवाब यहाँ नहीं है, जान-बूझकर: अगले step में आपका अपना code इस काग़ज़ को जाँचेगा।\n\nहो गया जब: ग्यारहों चीज़ें काग़ज़ पर हों, `P` का जोड़ 1 और `D2` का जोड़ 0 आए (0.002 के अंदर), और अटकने वाली line लिखी हो।",
+     "aiFree": true,
+     "tip": "यहाँ example एक ही है, इसलिए `/ n` में n = 1 है। `W1` की पहली row `x` के पहले number से निकलने वाले weights हैं, पहला column पहले hidden neuron में आने वाले।"
+    },
+    {
+     "id": "s22",
+     "type": "build",
+     "title": "खाली notebook से: network, backward और उसका परीक्षक",
+     "minutes": 50,
+     "detail": "नई, बिल्कुल ख़ाली notebook `p3m2-khali`। Data नहीं चाहिए। 45 मिनट का timer।\n\nयाद से लिखिए:\n\n1. Random network: 8 examples, 4 inputs, 3 hidden neurons, 5 classes; `X`, `y` और चारों tables। दशमलव वाले numbers।\n2. `forward` और `loss`।\n3. `backward`।\n4. `nudge`, `gap` और `check`। `check(X, y)` के चारों gap `1e-07` से नीचे।\n5. s21 के numbers डालकर `forward`, `loss` और `backward` छापिए और काग़ज़ से मिलाइए। (याद रखिए कि s17 में पूरे numbers वाली table ने क्या किया था।)\n\n**मना है:** AI (chat, code सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks, यह page। **चलेगा:** NumPy के official docs और आपका s21 वाला काग़ज़।\n\nअटकें तो code छोड़कर shapes लिखिए: 8, 4, 3, 5। हर gradient की shape पहले से पता है; ज़्यादातर transpose उसी से तय हो जाते हैं। और परीक्षक पहले लिख लिया हो तो वही बताएगा कि कौन-सी table ग़लत है।\n\n45 मिनट पर रुकिए। आख़िरी 5 मिनट में error log: कौन-सी line याद नहीं आई, और काग़ज़ में पहला ग़लत number कौन-सा था।\n\nहो गया जब: चारों gap `1e-07` से नीचे हों और काग़ज़ code से दो स्थान तक मिले, या लिखा हो कि कौन-सी lines बाक़ी रहीं।",
+     "aiFree": true,
+     "tip": "सारे gap 1 के पास आएँ (0.9999 जैसे) तो tables का `dtype` देखिए। सिर्फ़ `W1` और `b1` के बिगड़ें तो `D1` वाली line देखिए; चारों बिगड़ें तो `D2`। s21 के numbers डालते समय `X` एक row वाली table हो और `y` एक number वाली सूची, वरना `len(y)` पर error आएगा।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s23",
+     "type": "explain",
+     "title": "दो बार समझाइए: दुकान की भाषा में, और network की भाषा में",
+     "minutes": 25,
+     "detail": "डायरी में, बिना कुछ देखे।\n\n**1. उस दोस्त को जिसने calculus नहीं पढ़ी (8-10 वाक्य).** 'Network को कैसे पता चलता है कि 50,890 numbers में से किसे कितना बदलना है?' ये चार बातें आएँ, शब्द आपके:\n\n- हर number से पूछा जाने वाला एक ही सवाल।\n- जवाब loss से शुरू करके पीछे की तरफ़ क्यों निकाले जाते हैं।\n- एक neuron कई जगह काम आता हो तो क्या होता है।\n- एक-एक को हिलाकर देखने से क्या दिक़्क़त थी (अपने s2 के numbers के साथ)।\n\n**2. उस साथी को जो p3m1 तक पहुँचा है (5-6 वाक्य).** `D1 = (D2 @ W2.T) * (Z1 > 0)` line के हर टुकड़े का मतलब, और वह टुकड़ा न हो तो क्या होगा।\n\n**3. अपनी पर्ची का सवाल.** p3m1 के आख़िर में लिखा सवाल और उसका जवाब। जवाब अब भी न मिला हो तो ईमानदारी से लिखिए और उसे `गुरु से पूछो` में hint के लिए रखिए।\n\nफिर **Concepts** से मिलाइए और 'सुधार:' लिखकर छूटी बातें जोड़िए।\n\nहो गया जब: चारों बातें सही अर्थ में हों, code वाली line के तीनों टुकड़े (`D2`, `W2.T`, `Z1 > 0`) समझाए हों, और पर्ची का सवाल बंद हो या आगे के लिए दर्ज हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s24",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 30,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना। काग़ज़ और calculator चलेंगे; code वाले सवाल का output चलाकर नहीं, हाथ से निकालिए।\n\nहर gradient वाले सवाल में पहले छोटा graph बनाइए, फिर विकल्प पढ़िए। ग़लत जवाब पर उससे जुड़ा concept दोबारा पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।",
+     "aiFree": true
+    },
+    {
+     "id": "s25",
+     "type": "review",
+     "title": "Cards, milestones की photo और अगला क़दम",
+     "minutes": 20,
+     "detail": "**1. (10 मिनट)** `p3m2-backprop`, `p3m2-digits`, `p3m2-layers` और `p3m2-khali` को सहेजिए (**Save Version**) और M2 तथा M3 के काग़ज़ की photos अपनी `ai-sadhana` repo में चढ़ाइए, M1 वाली के बगल में। README में दो lines: कौन-सा `backward` आपने लिखा, और उसका gap कितना आया।\n\n**2. (7 मिनट)** इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक M2 की अपनी फिसलन पर, एक s19 के अपने numbers पर ('ग़लत backward पर मेरी accuracy कितनी रही, और gap कितना?')।\n\n**3. (3 मिनट)** एक सवाल लिखकर छोड़िए। आज `backward` इसी एक network के लिए लिखा गया है; layer जोड़ें तो नई lines लिखनी पड़ेंगी। क्या कोई program graph देखकर ये lines खुद चला सकता है? p3m3 में आप वही program बनाएँगे।\n\nहो गया जब: चारों notebooks सहेजी हों, photos repo में browser से खुलें, और cards जुड़ गए हों।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Chain rule",
+   "hi": "कड़ी दर कड़ी गुणा",
+   "oneLine": "असर कई क़दमों से होकर पहुँचता हो तो हर क़दम की ढलान आपस में गुणा होती है।",
+   "explain": "s4 में `a` सीधे `L` को नहीं छूता था। वह `e` को बदलता था, `e` आगे `d` को, और `d` आख़िर में `L` को। हर कड़ी एक छोटा सवाल है: 'बाईं चीज़ 1 बढ़े तो दाईं कितनी बढ़ेगी?' पूरे रास्ते का जवाब इन छोटे जवाबों का **गुणा** है:\n\n$$\\frac{\\partial L}{\\partial a} = \\frac{\\partial L}{\\partial d} \\times \\frac{\\partial d}{\\partial e} \\times \\frac{\\partial e}{\\partial a}$$\n\nगुणा क्यों, जोड़ क्यों नहीं? मान लीजिए `a` के 1 बढ़ने से `e` 3 बढ़ता है, और `e` के 1 बढ़ने से `L` 2 बढ़ता है। तो `a` का 1 पहले 3 बना, और उन 3 में से हर एक ने `L` को 2 बढ़ाया: कुल 6।\n\n**निशान भी गुणा होते हैं।** एक कड़ी उल्टी दिशा वाली (minus) हो तो पूरा असर उल्टा; दो उल्टी हों तो असर वापस सीधा।\n\n**कोई एक कड़ी 0 हो तो पूरा रास्ता 0।** सोए हुए neuron में यही होता है; s10 में आप इसे काग़ज़ पर देखेंगे।\n\nऔर रास्ते एक से ज़्यादा हों, तो हर रास्ते का गुणा अलग निकालकर सबको **जोड़ते** हैं, जैसे s7 में। रास्ते के अंदर गुणा, रास्तों के बीच जोड़।\n\nBackpropagation में इससे आगे कोई नया calculus नहीं है।",
+   "analogy": "विदेश से आया सामान: USD का भाव 1% बढ़ा तो थोक का दाम 0.8% बढ़ा; थोक 1% बढ़े तो दुकान का दाम 0.5% बढ़ता है। भाव का दुकान पर असर 0.8 × 0.5 = 0.4%। हर बिचौलिया एक कड़ी है, और उसका अपना अनुपात उसकी ढलान। एक बिचौलिया दाम बिल्कुल न बदले (0), तो भाव का असर वहीं ख़त्म।",
+   "misconception": "ग़लतफ़हमी: कड़ियों की ढलानें जोड़ी जाती हैं। जोड़ सिर्फ़ तब होता है जब एक ही number अलग-अलग रास्तों से loss तक पहुँचे। एक ही रास्ते की कड़ियाँ गुणा होती हैं।",
+   "lab": "lab-backprop",
+   "deep": [
+    {
+     "res": "3b1b-calculus",
+     "part": "Chain rule और product rule को चित्रों से समझाने वाला अध्याय (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Computational graph",
+   "hi": "हिसाब का नक़्शा",
+   "oneLine": "किसी हिसाब को छोटे-छोटे operations में तोड़कर बनाया चित्र: कौन-सा number किससे बना।",
+   "explain": "$L = (a \\times b + c) \\times f$ एक लंबा सूत्र है। s3 में आपने उसे तीन छोटे operations में देखा: एक गुणा, एक जोड़, एक और गुणा। हर number एक डिब्बा, और हर तीर कहता है 'यह उसे बनाने में काम आया'।\n\nइस चित्र से दो चीज़ें मिलती हैं।\n\n**1. आगे चलने का क्रम।** कोई डिब्बा तभी भरेगा जब उसके पीछे के डिब्बे भर चुके हों। यही **forward pass** है।\n\n**2. पीछे लौटने का क्रम।** `L` से शुरू करके उन्हीं तीरों पर उल्टा। किसी number का पूरा gradient तब बनता है जब उससे निकलने वाले **सारे** तीरों की ख़बर लौट आए। एक number से दो तीर निकलें तो क्या होता है, यह आप s7 में खुद निकालेंगे।\n\nGraph में **सीखने वाले numbers और data दोनों** डिब्बे हैं। हिसाब की नज़र में `x` और `w` बराबर हैं। Training में हम बदलते सिर्फ़ weights और biases को हैं।\n\nआपका अंकों वाला network भी ऐसा ही graph है, बस एक-एक डिब्बे में पूरी table है: `X`, `W1` और `b1` से `Z1`, उससे `A1`, फिर `Z2`, `P`, loss। PyTorch भी अंदर ऐसा ही नक़्शा बनाता है; अपना छोटा रूप आप p3m3 में बनाएँगे।",
+   "analogy": "रसोई का काम: आटा और पानी से लोई, लोई और तवे से रोटी, रोटी और सब्ज़ी से थाली। हर चीज़ एक डिब्बा है, हर 'इससे बना' एक तीर। थाली ख़राब लगे तो आप उल्टे चलते हैं: रोटी से? लोई से? आटे से? नमक सब्ज़ी और आटे दोनों में पड़ा हो तो दोनों रास्ते देखने होंगे।",
+   "misconception": "ग़लतफ़हमी: computational graph और neural network का गोल-गोल neurons वाला चित्र एक ही चीज़ हैं। Neurons वाला चित्र मोटा नक़्शा है; computational graph में हर गुणा, हर जोड़ और हर मोड़ अलग डिब्बा होता है, और weights भी डिब्बे होते हैं।",
+   "lab": "lab-backprop",
+   "deep": []
+  },
+  {
+   "id": "c3",
+   "term": "Backpropagation",
+   "hi": "loss से पीछे की तरफ़ gradients निकालना",
+   "oneLine": "Chain rule को आख़िर से शुरू करके चलाना, ताकि एक ही वापसी में हर weight का gradient मिल जाए।",
+   "explain": "सवाल हर weight के लिए एक ही है: **यह number थोड़ा बढ़े तो loss कितना बदलेगा?** s2 में आपने देखा कि एक-एक को हिलाकर पूछना कितना महँगा है।\n\nअब M2 का अपना काग़ज़ देखिए। नौ gradients निकले, पर `o` वाला हिसाब **एक बार** हुआ और नौ के नौ में काम आया। `a1` वाला भी एक बार हुआ, और उस neuron के दोनों weights और bias में लगा। Loss से पीछे की तरफ़ चलने का फ़ायदा यही है: loss के पास वाला साझा हिसाब पहले हो जाता है, और हर weight उसे तैयार पाता है। किसी कड़ी को दोबारा नहीं गिनना पड़ता।\n\nइसीलिए forward और backward का समय मिलाकर भी कुछ ही forward pass जितना बैठता है, चाहे weights 9 हों या 50,890।\n\nइसकी एक क़ीमत है: **memory**। `dW2` के लिए `A1` चाहिए, `D1` के लिए `Z1`। इसलिए `forward` इन्हें लौटाता है, फेंकता नहीं।\n\nदो सीमाएँ याद रखिए। Backpropagation सिर्फ़ gradient **निकालता** है; weights को बदलना gradient descent का काम है। और gradient **अभी की** जगह की ढलान है: एक छोटे क़दम के लिए सच, बड़े के लिए नहीं।",
+   "analogy": "Agency का project देर से गया। Client की नाराज़गी (loss) पहले delivery वाले तक आती है। वह अपना हिस्सा पहचानकर बाक़ी को designer और writer तक पीछे भेजता है। हर कोई सिर्फ़ अपने से आगे वाले की बात सुनता है और अपना हिस्सा जोड़ता है। Client को हर एक से अलग बैठक नहीं करनी पड़ती: एक ही बात पीछे चलती हुई सब तक पहुँचती है।",
+   "misconception": "ग़लतफ़हमी: backpropagation में network उल्टा चलता है और output से input दोबारा बनाता है। पीछे की तरफ़ values नहीं, gradients चलते हैं। `D1` की shape `Z1` जैसी है, पर उसके numbers neurons के जवाब नहीं, loss की उनके प्रति ढलानें हैं।",
+   "lab": "lab-backprop",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch3",
+     "part": "पूरा video, इस module के बाद एक बार फिर (Hindi audio हो तो वह भी)"
+    },
+    {
+     "res": "kz2h-micrograd",
+     "part": "'Manual backpropagation' वाले दो हिस्से: एक छोटा expression और एक neuron (अंग्रेज़ी में; पूरा video p3m3 में)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Local gradient",
+   "hi": "एक operation की अपनी ढलान",
+   "oneLine": "सिर्फ़ इसी एक operation को देखकर: input थोड़ा बढ़े तो इसका output कितना बदलेगा?",
+   "explain": "हर operation एक छोटी दुकान है जो सिर्फ़ अपना हिसाब जानती है। गुणा वाले डिब्बे को पता नहीं कि आगे loss है या कुछ और। वह बस इतना बता सकता है: 'मेरा यह input 1 बढ़े तो मेरा output इतना बढ़ेगा।'\n\nइस module में सबसे ज़्यादा काम आने वाले operations ये हैं (softmax के टुकड़े M3 में अलग से मिलेंगे):\n\n- **जोड़** $d = e + c$: दोनों तरफ़ 1। Bias इसी में आता है।\n- **गुणा** $e = a \\times b$: `a` के लिए $b$, `b` के लिए $a$। यानी **साथी का value**।\n- **वर्ग** $L = e^2$: $2e$\n- **ReLU**: neuron चालू हो तो 1, सोया हो तो 0\n- **Sigmoid**: $p(1-p)$\n- **$-\\ln p$**: $-1/p$\n\nगुणा वाली line सबसे ज़्यादा काम आती है। `w × x` में `w` का local gradient `x` है। यानी जिस input का number बड़ा है, उससे जुड़े weight का असर बड़ा है; और जिस pixel में 0 है, उससे जुड़ा weight उस तस्वीर पर कुछ नहीं बदल सकता।\n\nध्यान दीजिए: इन सबको निकालने के लिए **forward pass के numbers** चाहिए (`x`, `a`, `p`, neuron चालू था या नहीं)। इसीलिए forward पहले चलता है।",
+   "analogy": "पुरानी साइकिल के gear: हर जोड़ी दाँतों को सिर्फ़ अपना अनुपात मालूम है, 'मैं 1 घूमूँ तो अगला 3 घूमता है'। उसे न pedal का पता है, न पहिए का। Local gradient वही एक जोड़ी का अनुपात है; pedal से पहिए तक का असर सारे अनुपातों के गुणा से निकलता है।",
+   "misconception": "ग़लतफ़हमी: `e = a × b` में `a` का local gradient `a` है, या 1 है। `a` को 1 बढ़ाकर देखिए: `e` में एक और `b` जुड़ता है। अपना value नहीं, साथी का value।",
+   "lab": "lab-backprop",
+   "deep": []
+  },
+  {
+   "id": "c5",
+   "term": "Upstream gradient",
+   "hi": "loss की तरफ़ से आया हुआ जवाब",
+   "oneLine": "इस operation का output थोड़ा बढ़े तो loss कितना बदलेगा: यह जवाब loss की तरफ़ से बना-बनाया आता है।",
+   "explain": "पीछे चलते हुए किसी भी डिब्बे पर आपके हाथ में दो चीज़ें होती हैं:\n\n- **Local gradient**: इस डिब्बे का अपना अनुपात।\n- **Upstream gradient**: इसके **output** का gradient, जो इससे पहले वाले क़दम में निकल चुका है।\n\n$$\\text{gradient} = \\text{upstream} \\times \\text{local}$$\n\nबस यही एक line हर डिब्बे पर दोहराई जाती है। जो gradient अभी निकला, वही उससे पीछे (inputs की तरफ़) वाले डिब्बे के लिए upstream बन जाता है। पूरी backward pass इसी रिले का नाम है।\n\nशुरुआत कहाँ से होती है? `L` से। 'L थोड़ा बढ़े तो L कितना बढ़ेगा?' उतना ही, यानी **1**। Lab में भी वापसी 1 से शुरू हुई थी।\n\np3m1 वाले `backward` में `D2` और `D1` नाम की tables यही upstream हैं। `D2` बताती है कि `Z2` का हर number बढ़े तो loss कितना बदलेगा; `D1` यही बात `Z1` के लिए। s14 में आप दोनों को काग़ज़ पर भरेंगे।\n\n'Upstream' शब्द उलझा सकता है, क्योंकि forward की दिशा में loss आख़िर में है। यहाँ नदी **gradients की** है: वह loss से निकलती है, इसलिए loss की तरफ़ वाला हिस्सा ऊपर है।",
+   "analogy": "Relay दौड़ का baton। हर धावक (operation) को baton उस साथी से मिलता है जो उससे पहले दौड़ चुका है (upstream), वह अपना हिस्सा दौड़ता है (local), और अगले को दे देता है। उसे पूरी दौड़ का हाल जानने की ज़रूरत नहीं। फ़र्क़ इतना कि यहाँ दौड़ loss से शुरू होकर inputs की तरफ़ जाती है, और हर धावक baton पर लिखे number को अपने अनुपात से गुणा करता है।",
+   "misconception": "ग़लतफ़हमी: upstream gradient सबसे आख़िरी layer के loss का value है। वह loss का value नहीं, उसकी ढलान है। Loss 5 हो या 0.5, वापसी `L` पर 1 से ही शुरू होती है।",
+   "lab": "lab-backprop",
+   "deep": []
+  },
+  {
+   "id": "c6",
+   "term": "Gradient checking",
+   "hi": "हिलाकर सूत्र की जाँच",
+   "oneLine": "हर number को ज़रा आगे-पीछे हिलाकर निकली ढलान से backward के जवाब मिलाना।",
+   "explain": "Backward code की ग़लतियाँ अक्सर error नहीं देतीं। s19 में एक टुकड़ा ग़ायब था और फिर भी training चलती रही। इसलिए सूत्र को ऐसे तरीके से जाँचते हैं जिसमें सूत्र है ही नहीं:\n\n$$\\text{ढलान} \\approx \\frac{L(w + h) - L(w - h)}{2h}$$\n\nफिर दोनों जवाबों का फ़र्क़ उनके आकार से तौलते हैं (`gap`)। दशमलव वाले सामान्य numbers (float64) और $h = 0.00001$ पर सही code का gap `1e-07` से काफ़ी नीचे आता है।\n\n**कौन-सी table बिगड़ी, यह पता देता है।** सिर्फ़ `W2` बिगड़े तो `dW2` की line। `W1` और `b1` बिगड़ें तो `D1`। चारों बिगड़ें तो `D2`, क्योंकि सब उसी से बनते हैं।\n\n**यह कब धोखा देता है** (s17):\n\n- Table में सिर्फ़ पूरे numbers रह सकते हों (`int64`): ज़रा-सा धक्का लग ही नहीं सकता।\n- कोई neuron ठीक ReLU के कोने पर हो: वहाँ एक तय ढलान है ही नहीं।\n- $h$ बहुत बड़ा या बहुत छोटा हो।\n\n**इससे training क्यों नहीं करते?** हर parameter पर दो forward pass। 50,890 parameters पर एक लाख से ज़्यादा, सिर्फ़ एक क़दम के लिए। इसलिए छोटे network पर एक बार जाँचिए, या बड़े में कुछ random जगहों पर; फिर `backward` पर भरोसा कीजिए।",
+   "analogy": "किराना दुकान का GST software। आप हर bill हाथ से नहीं जोड़ते; पर नया software लगाते समय दस-बीस bills calculator से मिलाते हैं। Software = `backward` (तेज़, पर ग़लत लिखा जा सकता है), calculator = हिलाकर नापना (धीमा, पर अलग तरीके से निकला), bills का नमूना = छोटा network।",
+   "misconception": "ग़लतफ़हमी: loss घट रहा है तो backward सही है। ग़लत gradient भी मोटे तौर पर सही दिशा में हो सकता है और loss घटा सकता है, बस उतना नहीं जितना घट सकता था। घटता loss सिर्फ़ इतना कहता है कि कुछ सीखा जा रहा है।",
+   "deep": []
+  },
+  {
+   "id": "c7",
+   "term": "Vanishing gradient",
+   "hi": "पीछे जाते-जाते gradient का मिट जाना",
+   "oneLine": "कई layers में बार-बार छोटे numbers से गुणा होने पर शुरू वाली layers तक लगभग 0 gradient पहुँचता है।",
+   "explain": "s20 में दोनों networks एक जैसे थे, फ़र्क़ सिर्फ़ मोड़ का था। Sigmoid वाले में पहली layer का gradient आख़िरी वाली के मुक़ाबले हज़ारों गुना छोटा निकला; ReLU वाले में दसों layers लगभग बराबर रहीं।\n\nकारण chain rule में ही है। पीछे जाते हुए हर layer पर दो गुणा होते हैं: मोड़ की ढलान से, और weights से। Sigmoid की ढलान $p(1-p)$ कभी 0.25 से ऊपर नहीं जाती। सबसे अच्छी हालत में भी दस मोड़ों का हिस्सा\n\n$$0.25^{10} \\approx 0.00000095$$\n\nरह जाता है। Weights इसे थोड़ा सँभाल सकते हैं, पर आम आकार के weights पूरा नहीं।\n\n**नतीजा:** शुरू की layers लगभग वहीं रहती हैं जहाँ random शुरुआत ने रखा था, और बाद वाली layers को उन्हीं अधपके numbers से काम चलाना पड़ता है।\n\nReLU चालू हो तो ढलान ठीक 1 है: मोड़ अपनी तरफ़ से कुछ नहीं काटता। पर वह पूरा इलाज नहीं है। Weights बहुत छोटे हों तो gradient फिर भी मिटता है, बहुत बड़े हों तो उल्टा फटने लगता है।\n\nयह पहली झलक है। Weights की सही शुरुआत p3m5 में, और दर्जनों layers को सँभालने वाला रास्ता (residual connection) p3m7 में।",
+   "analogy": "कान में फुसफुसाकर बात आगे बढ़ाने वाला खेल: दस लोग क़तार में, और हर कोई पिछली आवाज़ का एक-चौथाई ही बोलता है। दसवें तक कुछ नहीं पहुँचता। हर इंसान एक layer, आवाज़ gradient, और 'एक-चौथाई' sigmoid की सबसे अच्छी ढलान है। ReLU वह है जो सुनी हुई बात उसी आवाज़ में दोहराए, या बिल्कुल चुप रहे।",
+   "misconception": "ग़लतफ़हमी: gradient छोटा है मतलब layer ने सीख लिया है। छोटा gradient दो वजह से आ सकता है: loss सच में नीचे पहुँच गया, या रास्ते में गुणा होते-होते संकेत मिट गया। दूसरी हालत में layer ने लगभग कुछ नहीं सीखा; उस तक ख़बर नाममात्र की पहुँची।",
+   "deep": []
+  },
+  {
+   "id": "c8",
+   "term": "Softmax + cross-entropy का gradient",
+   "hi": "अंदाज़ा घटा सच",
+   "oneLine": "दोनों को साथ रखें तो हर score का gradient बस p − y है: मिली हुई probability घटा जो मिलनी चाहिए थी।",
+   "explain": "s12 में आपने इसे पहले numbers में देखा, फिर निकाला:\n\n$$\\frac{\\partial L}{\\partial z_k} = p_k - y_k$$\n\n$y_k$ सही class पर 1 है, बाक़ी पर 0। पढ़ने का तरीका:\n\n- **ग़लत class**: gradient $= p_k$, हमेशा plus। Gradient descent घटाता है, इसलिए उसका score नीचे जाएगा, और जितनी ज़्यादा probability उसने ली थी, उतना ज़्यादा।\n- **सही class**: gradient $= p_k - 1$, हमेशा minus। उसका score ऊपर जाएगा।\n- **जोड़ 0**: जितना सही class को ऊपर धकेला, उतना ही बाक़ियों को मिलाकर नीचे।\n\nNetwork पक्का और सही हो तो सारे numbers 0 के पास: यह example अब लगभग कुछ नहीं सिखाता। पक्का और **ग़लत** हो तो सही class पर gradient −1 के पास: सबसे बड़ा धक्का।\n\n`backward` की शुरुआत इसी नियम से होती है: `P` की नक़ल लेकर सिर्फ़ सही class वाली जगह से घटाना। s15 में ये lines आप खुद भरेंगे।\n\nSoftmax और $\\ln$ की ढलानें अलग-अलग भी निकाली जा सकती थीं। पर s6 में आपने देखा कि एक कड़ी अनंत और दूसरी 0 बन जाए तो `nan` मिलता है। घुला हुआ रूप छोटा भी है और टूटता भी नहीं। PyTorch का cross-entropy इसीलिए सीधे scores लेता है, probabilities नहीं (p3m4)। आपके GPT का loss भी यही होगा, बस classes हज़ारों होंगी।",
+   "analogy": "Exam में 1 number को दस विकल्पों में बाँटना है, जितना भरोसा उतना हिस्सा। Result आने पर हर विकल्प का सुधार = जो रखा − जो रखना चाहिए था। सही विकल्प पर 0.2 रखा था, 1 रखना था: −0.8, यानी 0.8 और रखना है। बाक़ी नौ पर जो कुल 0.8 रखा था, वह सब हटाना है। दोनों तरफ़ का जोड़ बराबर, इसलिए कुल 0।",
+   "misconception": "ग़लतफ़हमी: p − y ही loss है। Loss एक number है, −ln(सही class की probability); p − y हर score का gradient है, इसलिए उसमें जितनी classes उतने numbers हैं, और उनका जोड़ हर बार 0 होता है। एक example का loss 0 के पास पहुँचे तो उसके सारे gradients भी 0 के पास पहुँच जाते हैं।",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "Neural networks वाली playlist में cross-entropy के derivatives और backpropagation वाला video (अंग्रेज़ी में, धीमी रफ़्तार, अलग notation)"
+    },
+    {
+     "res": "matrix-calculus",
+     "part": "बाद के लिए, ज़रूरी नहीं: जिन्हें tables वाले derivatives को पूरी गणित की भाषा में देखना हो"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Chain rule: तीन operations की कड़ी, पीछे की तरफ़",
+   "need": "हर neural network ऐसी ही कड़ियों का लंबा जाल है। चार numbers पर यह हाथ में आ जाए, तो 50,890 पर सिर्फ़ गिनती बढ़ती है।",
+   "explain": "p2m4 में आपने $L = e^2$, $e = wx - y$ की दो कड़ियाँ गुणा की थीं। अब वही, lab वाले graph पर: $e = a \\times b$, $d = e + c$, $L = d \\times f$, जहाँ $a = 2, b = -3, c = 10, f = -2$।\n\n**आगे:** $e = -6$, $d = 4$, $L = -8$।\n\n**दो नियम** हर जगह काम आएँगे:\n\n- **जोड़**: $d = e + c$ में `e` 1 बढ़े तो `d` 1 बढ़ता है। ढलान **1**।\n- **गुणा**: $e = a \\times b$ में `a` 1 बढ़े तो `e` में एक `b` और जुड़ता है। ढलान **साथी का value**, यहाँ $b$।\n\n**पीछे**, `L` से। लिखने का तरीका: $\\frac{\\partial L}{\\partial d}$ पढ़िए 'd थोड़ा बढ़े तो L कितना बदलेगा'।\n\n- $\\frac{\\partial L}{\\partial d} = f = -2$ और $\\frac{\\partial L}{\\partial f} = d = 4$\n- $\\frac{\\partial L}{\\partial e} = -2 \\times 1 = -2$ और $\\frac{\\partial L}{\\partial c} = -2 \\times 1 = -2$\n- $\\frac{\\partial L}{\\partial a} = \\frac{\\partial L}{\\partial e} \\times b = -2 \\times (-3) = 6$\n- $\\frac{\\partial L}{\\partial b} = \\frac{\\partial L}{\\partial e} \\times a = -2 \\times 2 = -4$\n\nहर line में पहला number पिछले क़दम से, यानी `L` की तरफ़ से, **बना-बनाया** आया (upstream), दूसरा इसी operation का है (local)। $-2$ एक बार निकला और चार जगह काम आया।\n\n**परख:** `a` को 2 से 2.01 कीजिए। $e = -6.03$, $d = 3.97$, $L = -7.94$। बदलाव $0.06 = 6 \\times 0.01$।",
+   "res": "3b1b-calculus",
+   "part": "Chain rule और product rule को चित्रों से समझाने वाला अध्याय (अंग्रेज़ी में)",
+   "handTask": "$e = a \\times b$, $d = e + c$, $L = d^2$, जहाँ $a = 3$, $b = -2$, $c = 4$।\n\n(क) Graph बनाइए और $e$, $d$, $L$ निकालिए।\n\n(ख) पीछे चलकर `d`, `e`, `c`, `a`, `b` के gradients निकालिए। ($d^2$ की ढलान p2m4 वाले power rule से।)\n\n(ग) `a` को 3 से 3.01 करें तो gradient के हिसाब से $L$ कितना बदलना चाहिए? फिर सच में निकालकर मिलाइए।\n\n(घ) Learning rate 0.01 से `a`, `b`, `c` तीनों पर एक क़दम चलिए और नया $L$ निकालिए। क्या वह घटा?",
+   "answer": "**(क)** $e = 3 \\times (-2) = -6$; $d = -6 + 4 = -2$; $L = (-2)^2 = 4$।\n\n**(ख)**\n\n- $\\frac{\\partial L}{\\partial d} = 2d = -4$\n- $\\frac{\\partial L}{\\partial e} = -4 \\times 1 = -4$ और $\\frac{\\partial L}{\\partial c} = -4 \\times 1 = -4$\n- $\\frac{\\partial L}{\\partial a} = -4 \\times b = -4 \\times (-2) = 8$\n- $\\frac{\\partial L}{\\partial b} = -4 \\times a = -4 \\times 3 = -12$\n\n**(ग)** अंदाज़ा: $8 \\times 0.01 = 0.08$। असल में: $e = -6.02$, $d = -2.02$, $L = 4.0804$। बदलाव $0.0804$। बचा हुआ $0.0004$ इसलिए कि $L$ सीधी रेखा नहीं, मुड़ी हुई है।\n\n**(घ)** $a = 3 - 0.01 \\times 8 = 2.92$; $b = -2 - 0.01 \\times (-12) = -1.88$; $c = 4 - 0.01 \\times (-4) = 4.04$। अब $e = -5.4896$, $d = -1.4496$, $L \\approx 2.10$। हाँ, 4 से घटकर 2.10।\n\n`a` में $-12$ और `b` में $8$ आया हो, तो आपने साथी की जगह अपना value लगाया।"
+  },
+  {
+   "id": "m2",
+   "topic": "Milestone M2: पूरे 2-layer network का backward pass",
+   "need": "यही `backward` है, सिर्फ़ छोटा। इसे एक बार हाथ से कर लेने के बाद code की कोई line जादू नहीं लगती।",
+   "explain": "पहले सबसे छोटा 2-layer network: **1 input, 1 hidden neuron (ReLU), 1 output**। Output पर कोई activation नहीं, loss $= (o - y)^2$।\n\n$x = 2$, $y = 2$; $w_1 = 0.5$, $b_1 = 1$; $w_2 = 2$, $b_2 = -1$।\n\n**आगे:** $z = 2 \\times 0.5 + 1 = 2$; $a = \\max(0, 2) = 2$; $o = 2 \\times 2 - 1 = 3$; $L = (3 - 2)^2 = 1$।\n\n**पीछे**, हर line पर वही सवाल: यह number थोड़ा बढ़े तो loss कितना बदलेगा?\n\n- **o**: $2(o - y) = 2$\n- **w2**: $2 \\times a = 2 \\times 2 = 4$\n- **b2**: $2 \\times 1 = 2$\n- **a**: $2 \\times w_2 = 2 \\times 2 = 4$। यह hidden layer तक पहुँचा हुआ upstream है।\n- **z**: $4 \\times 1 = 4$। Neuron चालू है, ReLU की ढलान 1।\n- **w1**: $4 \\times x = 4 \\times 2 = 8$\n- **b1**: $4 \\times 1 = 4$\n\n**एक क़दम**, learning rate 0.01: $w_1 = 0.5 - 0.08 = 0.42$; $b_1 = 0.96$; $w_2 = 1.96$; $b_2 = -1.02$।\n\n**फिर आगे:** $z = 1.80$, $o = 1.80 \\times 1.96 - 1.02 = 2.508$, $L = 0.258$। 1 से 0.258।\n\nध्यान दीजिए: **चारों gradients पुराने numbers से निकले।** पहले सारे gradients, फिर सारे बदलाव। $w_2$ बदलकर उसी नए $w_2$ से $a$ का gradient निकालना ग़लत होगा।",
+   "res": "campusx-dl",
+   "part": "'Backpropagation in Deep Learning | Part 1 | The What?' (हाथ से करने के बाद, s11 में)",
+   "handTask": "**2 inputs, 2 hidden neurons (ReLU), 1 output**, output पर activation नहीं, loss $= (o - y)^2$। एक ही example:\n\n$$x = [1, 2], \\quad y = 6, \\quad W_1 = \\begin{bmatrix} 1 & 2 \\\\ 1.5 & 0.5 \\end{bmatrix}, \\quad b_1 = [-1, -2], \\quad W_2 = \\begin{bmatrix} 1.5 \\\\ -0.5 \\end{bmatrix}, \\quad b_2 = 1$$\n\n$W_1$ की पहली row $x_1$ से निकलने वाले weights हैं, दूसरी row $x_2$ से; पहला column पहले hidden neuron में जाता है, दूसरा दूसरे में (p3m1 जैसा)।\n\n(क) आगे: $z_1, z_2, a_1, a_2, o, L$।\n\n(ख) पीछे: नौ के नौ gradients, `W1` के 4, `b1` के 2, `W2` के 2, `b2` का 1।\n\n(ग) Learning rate 0.01 से एक क़दम, और नया loss। फिर पुराने network में सिर्फ़ $W_1$ का वह weight, जो $x_2$ से पहले hidden neuron में जाता है, $1.5$ से $1.501$ करके अपने gradient की जाँच। ($W_2$ में भी एक $1.5$ है; उसे मत छेड़िए।)\n\n(घ) पुराने network में दूसरे hidden neuron का bias $-2$ की जगह $-4$ कर दीजिए। अब नौ gradients क्या हैं? कितने 0 हैं और क्यों?",
+   "answer": "**(क)** $z_1 = 1 \\times 1 + 2 \\times 1.5 - 1 = 3$; $z_2 = 1 \\times 2 + 2 \\times 0.5 - 2 = 1$; $a_1 = 3$, $a_2 = 1$ (दोनों चालू); $o = 3 \\times 1.5 + 1 \\times (-0.5) + 1 = 5$; $L = (5 - 6)^2 = 1$।\n\n**(ख)**\n\n- `o`: $2(5 - 6) = -2$\n- `W2`: $-2 \\times 3 = -6$ और $-2 \\times 1 = -2$; `b2`: $-2$\n- `a1`: $-2 \\times 1.5 = -3$; `a2`: $-2 \\times (-0.5) = 1$\n- `z1`: $-3 \\times 1 = -3$; `z2`: $1 \\times 1 = 1$\n- `W1`: पहली row ($x_1 = 1$): $-3$ और $1$; दूसरी row ($x_2 = 2$): $-6$ और $2$\n- `b1`: $-3$ और $1$\n\n$$dW_1 = \\begin{bmatrix} -3 & 1 \\\\ -6 & 2 \\end{bmatrix}, \\quad db_1 = [-3, 1], \\quad dW_2 = \\begin{bmatrix} -6 \\\\ -2 \\end{bmatrix}, \\quad db_2 = -2$$\n\n**(ग)** $W_1 = \\begin{bmatrix} 1.03 & 1.99 \\\\ 1.56 & 0.48 \\end{bmatrix}$, $b_1 = [-0.97, -2.01]$, $W_2 = \\begin{bmatrix} 1.56 \\\\ -0.48 \\end{bmatrix}$, $b_2 = 1.02$।\n\nनया forward: $z = [3.18, 0.94]$, $o = 5.5296$, $L = 0.221$। 1 से 0.221।\n\nजाँच: $W_1$ वाला weight $1.501$ करने पर $z_1 = 3.002$, $a_1 = 3.002$, $o = 5.003$, $L = (-0.997)^2 = 0.994009$। $(0.994009 - 1) / 0.001 = -5.991$, हमारे $-6$ के पास।\n\n**(घ)** $z_2 = -1$, $a_2 = 0$, $o = 5.5$, $L = 0.25$, `o` का gradient $-1$।\n\n$$dW_1 = \\begin{bmatrix} -1.5 & 0 \\\\ -3 & 0 \\end{bmatrix}, \\quad db_1 = [-1.5, 0], \\quad dW_2 = \\begin{bmatrix} -3 \\\\ 0 \\end{bmatrix}, \\quad db_2 = -1$$\n\nनौ में से चार 0। सोए neuron में आने वाले दो weights और उसका bias: उन तक पहुँचते हुए ढलान 0 से गुणा हुआ। और उससे आगे जाने वाला weight: उसका साथी $a_2 = 0$ है। इसी को p3m1 में बड़े रूप में देखा था, जब `/ 255` हटाने पर neurons सो गए और loss जम गया।"
+  },
+  {
+   "id": "m3",
+   "topic": "Milestone M3: softmax और cross-entropy का gradient",
+   "need": "यह `backward` की पहली दो lines हैं, और हर उस network की जो classes में से एक चुनता है। आपका GPT भी अगला token ऐसे ही चुनता है।",
+   "explain": "**Numbers पहले.** Scores $z = [2, 1, 0]$, सही class **दूसरी**। $e$-घातें $7.389, 2.718, 1$; जोड़ $S = 11.107$; $p = [0.665, 0.245, 0.090]$; loss $= -\\ln(0.2447) = 1.408$ (गोल किए हुए 0.245 से 1.406 आएगा; फ़र्क़ सिर्फ़ गोलाई का)।\n\ns12 में हिलाकर gradients निकले: $[0.665, -0.755, 0.090]$। यानी $p - y$, जहाँ $y = [0, 1, 0]$।\n\n**अब क्यों.** सही class का score $z_c$ है। उसकी probability:\n\n$$p_c = \\frac{e^{z_c}}{S}, \\qquad S = e^{z_1} + e^{z_2} + e^{z_3}$$\n\nLoss में रखिए। भाग का $\\ln$ घटाव बनता है, और $\\ln(e^{z_c}) = z_c$:\n\n$$L = -\\ln p_c = \\ln S - z_c$$\n\nउलझा हुआ सूत्र दो सीधे टुकड़ों में बँट गया। अब सवाल: $z_k$ थोड़ा बढ़े तो $L$ कितना बदलेगा?\n\n- **$\\ln S$ वाला रास्ता** (हर score के लिए): $z_k$ बढ़े तो $S$ में बढ़त $e^{z_k}$ ($e^z$ की ढलान वही $e^z$); $S$ बढ़े तो $\\ln S$ में बढ़त $\\frac{1}{S}$। गुणा: $\\frac{e^{z_k}}{S} = p_k$।\n- **$-z_c$ वाला रास्ता** (सिर्फ़ सही class के लिए): ढलान $-1$।\n\nरास्ते जोड़ते हैं (s7)। ग़लत class: $p_k$। सही class: $p_c - 1$। दोनों को एक साथ लिखें तो:\n\n$$\\frac{\\partial L}{\\partial z_k} = p_k - y_k$$\n\n**जोड़ 0 क्यों:** सारे $p$ का जोड़ 1, सारे $y$ का जोड़ 1।",
+   "res": "statquest",
+   "part": "Neural networks वाली playlist में cross-entropy के derivatives और backpropagation वाला video (अंग्रेज़ी में)",
+   "handTask": "Scores $z = [0.5, 2, 1]$, सही class **तीसरी**।\n\n(क) तीनों probabilities और loss निकालिए (तीन दशमलव)।\n\n(ख) तीनों scores के gradients लिखिए।\n\n(ग) दो जाँच: जोड़ कितना है? कौन-सा score ऊपर जाना चाहिए, कौन-सा नीचे?\n\n(घ) दूसरा score 2 से 2.01 हो जाए तो loss लगभग कितना बदलेगा? बिना नया softmax निकाले बताइए।\n\n(ङ) मान लीजिए हम scores को ही सीधे बदल सकते हैं। Learning rate 1 से एक क़दम चलिए और नया loss निकालिए।",
+   "answer": "**(क)** $e$-घातें $1.649, 7.389, 2.718$; जोड़ $11.756$। $p = [0.140, 0.629, 0.231]$। Loss $= -\\ln(0.231) = 1.464$ (सीधे 0.231 से 1.465 आएगा; फ़र्क़ सिर्फ़ गोलाई का)।\n\n**(ख)** $y = [0, 0, 1]$, इसलिए $p - y = [0.140, 0.629, -0.769]$।\n\n**(ग)** जोड़ $0.140 + 0.629 - 0.769 = 0$। तीसरे (सही) का gradient minus है, तो घटाने पर वह ऊपर जाएगा; बाक़ी दोनों नीचे, और दूसरा सबसे ज़्यादा, क्योंकि सबसे ज़्यादा ग़लत भरोसा उसी पर था।\n\n**(घ)** $0.629 \\times 0.01 \\approx 0.0063$ बढ़ेगा।\n\n**(ङ)** नए scores $[0.5 - 0.140, \\; 2 - 0.629, \\; 1 + 0.769] = [0.360, 1.371, 1.769]$। नई $e$-घातें $1.433, 3.939, 5.865$; जोड़ $11.237$; सही class की probability $0.522$; loss $= 0.65$। 1.464 से 0.65, और अब सही class सबसे आगे है।\n\nअसली network में scores सीधे नहीं बदलते; उनका gradient पीछे weights तक जाता है। वही m4 है।"
+  },
+  {
+   "id": "m4",
+   "topic": "Backward pass tables में: code की हर line एक नियम",
+   "need": "M2 में एक example था और एक-एक number। Code एक साथ 100 तस्वीरों पर चलता है। यहाँ वही नियम tables में बदलते हैं।",
+   "explain": "p3m1 के m4 वाला हल किया हुआ network: $x = [2, 1]$, सही class दूसरी, $n = 1$। वहाँ निकला था: $Z_1 = [3, -1]$, $A_1 = [3, 0]$, $P = [0.876, 0.118, 0.006]$। और $W_2 = \\begin{bmatrix} 1 & 0 & -1 \\\\ 1 & 1 & 1 \\end{bmatrix}$।\n\n**1.** $D_2 = (P - Y) / n = [0.876, -0.882, 0.006]$, shape $(1, 3)$। M3 का नियम; $n$ से भाग इसलिए कि loss औसत है।\n\n**2.** $dW_2 = A_1^T D_2$, shape $(2, 3)$। हर weight: साथी का value × upstream। पहली row $3 \\times D_2 = [2.63, -2.65, 0.02]$; दूसरी row $0 \\times D_2 = [0, 0, 0]$।\n\n**3.** $db_2$ = $D_2$ के columns का जोड़ $= [0.876, -0.882, 0.006]$। जोड़ की ढलान 1।\n\n**4.** $D_1 = (D_2 W_2^T) * (Z_1 > 0)$, shape $(1, 2)$। पहले हर neuron के तीनों रास्तों का जोड़: पहला $0.876 \\times 1 - 0.882 \\times 0 + 0.006 \\times (-1) = 0.870$; दूसरा $0.876 - 0.882 + 0.006 = 0$ (जोड़ 0 वाली बात)। फिर सोए neuron को 0 से गुणा: $D_1 = [0.870, 0]$।\n\n**5.** $dW_1 = X^T D_1 = \\begin{bmatrix} 1.74 & 0 \\\\ 0.87 & 0 \\end{bmatrix}$ और $db_1 = [0.870, 0]$। वही line 2 और 3, एक layer पीछे।\n\n**Transpose क्यों?** $A_1^T D_2$ में हर जगह $(i, j)$ पर 'neuron $i$ का number × score $j$ का gradient' बैठता है, और तस्वीरें कई हों तो यही गुणा सब तस्वीरों पर जुड़ जाते हैं। एक weight हर तस्वीर में काम आया, यानी हर तस्वीर एक अलग रास्ता है; और रास्ते जुड़ते हैं।",
+   "res": "samson-zhang-nn",
+   "part": "Backward propagation वाला हिस्सा; वहाँ हर column एक तस्वीर है, इसलिए transpose की जगह अलग है",
+   "handTask": "p3m1 का आपका अपना काग़ज़ (step s22), अब उल्टी तरफ़। 2 तस्वीरें, सही classes पहली और तीसरी (code में 0 और 2):\n\n$$X = \\begin{bmatrix} 1 & 2 & 0 \\\\ 0 & 1 & 1 \\end{bmatrix}, \\quad Z_1 = \\begin{bmatrix} 2 & -2 \\\\ 0 & 1 \\end{bmatrix}, \\quad A_1 = \\begin{bmatrix} 2 & 0 \\\\ 0 & 1 \\end{bmatrix}, \\quad W_2 = \\begin{bmatrix} 1 & 0 & -1 \\\\ -1 & 1 & 0 \\end{bmatrix}$$\n\n$$P = \\begin{bmatrix} 0.721 & 0.265 & 0.013 \\\\ 0.042 & 0.844 & 0.114 \\end{bmatrix}$$\n\n$D_2$, $dW_2$, $db_2$, $D_1$, $dW_1$, $db_1$ निकालिए। हर एक की shape पहले। $n = 2$ है। आख़िर में $dW_1$ को ध्यान से देखिए: क्या कहीं ठीक 0 आया? जहाँ आया, वह किस pixel और किस neuron का weight है, और 0 क्यों?",
+   "answer": "**$D_2$**, $(2, 3)$: पहले $P - Y$, फिर 2 से भाग।\n\n$$D_2 = \\begin{bmatrix} -0.139 & 0.133 & 0.007 \\\\ 0.021 & 0.422 & -0.443 \\end{bmatrix}$$\n\n**$dW_2 = A_1^T D_2$**, $(2, 3)$: पहली row = $2 \\times$ पहली तस्वीर की row, दूसरी row = $1 \\times$ दूसरी तस्वीर की row।\n\n$$dW_2 = \\begin{bmatrix} -0.279 & 0.265 & 0.013 \\\\ 0.021 & 0.422 & -0.443 \\end{bmatrix}$$\n\n**$db_2$**, $(3,)$: columns का जोड़: $[-0.118, 0.555, -0.436]$।\n\n**$D_1$**, $(2, 2)$: पहले $D_2 W_2^T = \\begin{bmatrix} -0.146 & 0.272 \\\\ 0.464 & 0.401 \\end{bmatrix}$। $Z_1 > 0$ सिर्फ़ पहली row के पहले और दूसरी row के दूसरे पर सच है (0 को हमने सोया गिना):\n\n$$D_1 = \\begin{bmatrix} -0.146 & 0 \\\\ 0 & 0.401 \\end{bmatrix}$$\n\n**$dW_1 = X^T D_1$**, $(3, 2)$:\n\n$$dW_1 = \\begin{bmatrix} -0.146 & 0 \\\\ -0.292 & 0.401 \\\\ 0 & 0.401 \\end{bmatrix}$$\n\n**$db_1$**, $(2,)$: $[-0.146, 0.401]$।\n\nतीसरे स्थान पर 1 का फ़र्क़ गोलाई से आ सकता है।\n\n**0 कहाँ?** पहला pixel, दूसरा neuron: दूसरा neuron सिर्फ़ दूसरी तस्वीर पर चालू था, और वहाँ पहला pixel 0 है। तीसरा pixel, पहला neuron: पहला neuron सिर्फ़ पहली तस्वीर पर चालू था, और वहाँ तीसरा pixel 0 है। यानी weight को सीख तभी मिलती है जब **एक ही तस्वीर में** उसका pixel जला हो और उसका neuron भी चालू हो।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "numeric",
+   "concept": "c1",
+   "q": "एक agency का मोटा हिसाब: ads पर ₹1 ज़्यादा लगाने से 0.05 click ज़्यादा आते हैं, हर click से औसतन 0.04 lead बनती है, और हर lead से औसतन ₹600 की आमदनी होती है। ads का खर्च ₹1 बढ़े तो आमदनी लगभग कितने ₹ बढ़ेगी?",
+   "answer": 1.2,
+   "tolerance": 0.01,
+   "unit": "₹",
+   "why": "तीन कड़ियाँ, एक ही रास्ता, इसलिए गुणा: 0.05 × 0.04 × 600 = 1.2। 600.09 आया हो तो आपने ढलानें जोड़ दीं। यह अनुपात आज के खर्च के आसपास ही सच है; खर्च दस गुना कर दें तो clicks की दर बदल जाएगी, ठीक जैसे gradient सिर्फ़ छोटे क़दम के लिए सच होता है।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक graph में `e = a × b` है, `a = 5` और `b = 0.5`। Loss की तरफ़ से `e` का gradient −3 आया है। `a` का gradient क्या होगा?",
+   "options": [
+    "−15",
+    "−2.5",
+    "−1.5",
+    "0.5"
+   ],
+   "answer": 2,
+   "why": "Upstream −3 × local। गुणा में `a` का local gradient साथी का value है, यानी b = 0.5: −1.5। −15 तब आता है जब `a` का अपना value लगा दें; वह `b` का gradient है। −2.5 दोनों को जोड़ने से आता है। 0.5 सिर्फ़ local है, loss की तरफ़ से आया हिस्सा छूट गया।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c3",
+   "q": "दो examples, एक ReLU neuron, loss चूक के वर्गों का **जोड़** (औसत नहीं)। काग़ज़ पर निकालिए: क्या छपेगा?",
+   "code": "import numpy as np\n\nX = np.array([[1.0, 2.0], [2.0, -3.0]])\ny = np.array([1.0, 1.0])\nw = np.array([1.0, 1.0])\n\nz = X @ w\na = np.maximum(0, z)\nD = 2 * (a - y) * (z > 0)\nprint(X.T @ D)",
+   "answer": "[4. 8.]",
+   "why": "z = [3, −1], a = [3, 0]। पहले example में 2 × (3 − 1) × 1 = 4। दूसरे में neuron सोया है, इसलिए 0, चाहे उसकी चूक 0 नहीं है। अब 4 × [1, 2] = [4, 8]। [0. 14.] आया हो तो आपने `(z > 0)` छोड़ दिया।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "एक network में 10 लाख weights हैं और एक loss। Gradients निकालने के लिए loss से पीछे की तरफ़ चलना ही क्यों चुना जाता है, हर weight से आगे की तरफ़ चलना क्यों नहीं?",
+   "options": [
+    "आगे की तरफ़ chain rule लागू ही नहीं होता; वह सिर्फ़ उल्टी दिशा का नियम है",
+    "Loss की तरफ़ से निकले gradients ज़्यादा सटीक होते हैं, weights की तरफ़ से निकले सिर्फ़ अंदाज़े",
+    "पीछे चलते हुए weights भी साथ-साथ बदलते जाते हैं, इसलिए दूसरा चक्कर बचता है",
+    "Loss के पास वाली कड़ियाँ सब weights में साझी हैं; loss से चलने पर वे एक बार निकलती हैं और हर जगह काम आती हैं"
+   ],
+   "answer": 3,
+   "why": "हर weight का रास्ता आख़िर में उन्हीं कड़ियों से गुज़रता है। Loss से पीछे चलें तो वे एक बार निकलती हैं; हर weight से अलग चलें तो 10 लाख बार। Chain rule दोनों दिशाओं में सही है और जवाब भी एक ही आता है, फ़र्क़ मेहनत का है। Weights backward के दौरान नहीं बदलते; पहले सारे gradients, फिर क़दम।"
+  },
+  {
+   "id": "q5",
+   "type": "numeric",
+   "concept": "c8",
+   "q": "Support messages को चार विभागों में बाँटने वाला model एक message पर ये probabilities देता है: [0.10, 0.15, 0.05, 0.70]। सही विभाग पहला था। पहले score का gradient (cross-entropy loss के साथ) कितना है?",
+   "answer": -0.9,
+   "tolerance": 0.005,
+   "unit": "",
+   "why": "p − y = 0.10 − 1 = −0.90। Minus है, इसलिए gradient descent में यह score ऊपर जाएगा। बाक़ी तीन के gradients 0.15, 0.05 और 0.70 हैं; चारों का जोड़ 0। 2.30 आया हो तो वह loss है, gradient नहीं।"
+  },
+  {
+   "id": "q6",
+   "type": "numeric",
+   "concept": "c2",
+   "q": "एक hidden neuron का number `a` दो जगह जाता है: पहले output में weight 2 से, दूसरे output में weight 3 से। Loss की तरफ़ से पहले output का gradient 0.5 आया है और दूसरे का −0.2। `a` का gradient कितना होगा?",
+   "answer": 0.4,
+   "tolerance": 0.001,
+   "unit": "",
+   "why": "Graph में `a` से दो तीर निकलते हैं। हर रास्ते का गुणा: 0.5 × 2 = 1.0 और −0.2 × 3 = −0.6। रास्ते जुड़ते हैं: 0.4। सिर्फ़ 1.0 लिखा हो तो एक रास्ता छूट गया; दोनों ग़लत दिशा में खींच सकते हैं और एक-दूसरे को काटते हैं।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "आपने 2-layer network का `backward` लिखा और उसकी जाँच की। gap ये आए: W1 0.4, b1 0.3, W2 `2e-11`, b2 `3e-11`। सबसे पहले कहाँ देखेंगे?",
+   "options": [
+    "`D1` वाली line में: hidden layer तक पहुँचते हुए कुछ छूटा या ग़लत लगा है",
+    "`D2` वाली line में: वहीं से सारे gradients शुरू होते हैं",
+    "`dW2` वाली line में: आख़िरी layer के weights सबसे आख़िर में जाँचे गए हैं",
+    "Learning rate में: वह बड़ा है, इसलिए पहली layer बिगड़ रही है"
+   ],
+   "answer": 0,
+   "why": "W2 और b2 सही हैं, तो `D2` भी सही है: दोनों उसी से बनते हैं। W1 और b1 दोनों बिगड़े हैं और दोनों `D1` से बनते हैं, इसलिए पहला शक वहीं। `D2` में ग़लती होती तो चारों बिगड़ते। Gradient निकालने में learning rate आता ही नहीं।"
+  },
+  {
+   "id": "q8",
+   "type": "numeric",
+   "concept": "c6",
+   "q": "एक network में 5 inputs, 4 hidden neurons और 2 outputs हैं, दोनों layers में biases के साथ। Gradient check में हर parameter को आगे और पीछे दोनों तरफ़ हिलाना है। सिर्फ़ इस हिलाने में forward pass कितनी बार चलेगा? (`backward` के लिए पहले चलने वाला एक forward मत गिनिए।)",
+   "answer": 68,
+   "tolerance": 0,
+   "unit": "बार",
+   "why": "Parameters: 5 × 4 + 4 = 24, और 4 × 2 + 2 = 10; कुल 34। हर एक पर दो forward pass: 68। 56 आया हो तो biases छूट गए; 34 आया हो तो एक ही तरफ़ हिलाया। 69 आया हो तो आपने `backward` वाला forward भी गिन लिया।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "एक साथी ने 8 hidden layers वाला network बनाया, हर layer में sigmoid। Loss बहुत धीरे घटता है। वह layers के weights का औसत बदलाव छापता है: आख़िरी layer में साफ़ बदलाव, पहली layer में लगभग शून्य। वह कहता है: 'पहली layer सीख चुकी है।' सबसे सही जवाब?",
+   "options": [
+    "सही है: gradient छोटा होने का एक ही मतलब है कि वहाँ loss की ढलान ख़त्म हो गई",
+    "पहली layer तक संकेत पहुँचते-पहुँचते मिट गया होगा; हर layer के gradient का आकार छापिए और यही network ReLU के साथ नापिए",
+    "पहली layer कभी नहीं सीखती; वह सिर्फ़ inputs को आगे भेजती है",
+    "Learning rate 100 गुना कर दीजिए; तब सारी layers बराबर सीखेंगी"
+   ],
+   "answer": 1,
+   "why": "Sigmoid की ढलान ज़्यादा से ज़्यादा 0.25 है और हर layer पर गुणा होती है, इसलिए पहली layer का छोटा बदलाव 'सीख लिया' का सबूत नहीं। नापकर ही पता चलेगा। पहली layer के भी weights हैं और वे भी सीखते हैं। Learning rate सबका एक साथ बढ़ता है: पहली layer तक फिर भी बहुत कम पहुँचेगा और आख़िरी layer उछलने लगेगी।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "एक ReLU neuron इस batch की हर तस्वीर पर सोया रहा। इस क़दम में उसके अंदर आने वाले weights का क्या होगा (सादा gradient descent)?",
+   "options": [
+    "वे थोड़ा बढ़ेंगे, ताकि neuron जाग जाए",
+    "वे बिल्कुल नहीं बदलेंगे: loss की तरफ़ से जो भी आया, वह 0 से गुणा हो गया",
+    "वे 0 हो जाएँगे, क्योंकि neuron का output 0 है",
+    "वे बाक़ी weights की औसत रफ़्तार से बदलेंगे"
+   ],
+   "answer": 1,
+   "why": "ReLU की ढलान सोई हालत में 0 है। Upstream कितना भी बड़ा हो, 0 से गुणा होकर weights तक 0 पहुँचता है, और पुराना − lr × 0 = पुराना। Gradient 0 होने का मतलब weight 0 होना नहीं है। Network के पास 'जगाने' का कोई अलग इरादा नहीं; वह सिर्फ़ gradient पर चलता है। अगले batch की किसी तस्वीर पर neuron जागे तो सीख फिर शुरू हो सकती है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "एक freelancer ने आपके client के लिए NumPy में network लिखा है। वह कहता है: 'Loss हर चक्कर में घट रहा है और accuracy 91% है, इसलिए मेरा backward code सही है।' 5-6 वाक्यों में बताइए कि यह सबूत काफ़ी क्यों नहीं है, और आप उससे क्या माँगेंगे।",
+   "rubric": [
+    "ग़लत gradient भी मोटे तौर पर सही दिशा में हो सकता है, इसलिए loss घट सकता है",
+    "अपने s19 जैसा ठोस उदाहरण: एक टुकड़ा हटाने पर भी training चली, नतीजा सिर्फ़ कुछ कमज़ोर रहा",
+    "माँग: gradient checking, यानी छोटे network पर (या कुछ random weights पर) हिलाकर निकली ढलान से मिलान",
+    "मिलान का पैमाना: फ़र्क़ को numbers के आकार से तौलना, सही code पर वह बहुत छोटा (1e-07 से नीचे) आता है"
+   ],
+   "model": "घटता loss सिर्फ़ यह बताता है कि network कुछ सीख रहा है, यह नहीं कि gradient सही है। Gradient का एक हिस्सा ग़लत हो तब भी वह अक्सर मोटे तौर पर नीचे की तरफ़ ही इशारा करता है। मैंने खुद `backward` से `(Z1 > 0)` हटाकर देखा था: कोई error नहीं आया, loss घटता रहा, और accuracy बस सही code से कुछ कम रही। अकेले 91% देखकर कोई नहीं कह सकता कि सही code 94% देता। इसलिए मैं gradient check माँगूँगा/माँगूँगी: एक छोटा network, हर weight को ज़रा आगे-पीछे हिलाकर loss की ढलान, और उसका `backward` के जवाब से मिलान। फ़र्क़ को gradients के आकार से तौलकर दिखाना होगा, और सही code पर वह 1e-07 से नीचे आना चाहिए।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c3",
+   "q": "Training के बीच एक साथी `dW1[300, 5] = 0.4` देखकर कहता है: 'यानी यह weight अभी 0.4 बढ़ जाएगा।' इस वाक्य में दो ग़लतियाँ हैं। 4-5 वाक्यों में दोनों सुधारिए और बताइए कि 0.4 का सही मतलब क्या है। Learning rate 0.1 मानिए।",
+   "rubric": [
+    "0.4 का मतलब: यह weight थोड़ा बढ़े तो loss उस बढ़त का लगभग 0.4 गुना बढ़ेगा",
+    "दिशा की ग़लती: gradient plus है, इसलिए weight घटेगा",
+    "मात्रा की ग़लती: बदलाव = learning rate × gradient = 0.04, 0.4 नहीं",
+    "gradient सिर्फ़ अभी की जगह और इसी batch के लिए है; अगले क़दम पर दोबारा निकलेगा"
+   ],
+   "model": "0.4 weight का बदलाव नहीं, loss की ढलान है: यह weight थोड़ा बढ़े, जैसे 0.001, तो loss लगभग 0.0004 बढ़ेगा। Loss बढ़ना हमें नहीं चाहिए, इसलिए gradient descent इस weight को बढ़ाएगा नहीं, घटाएगा। और घटाएगा भी 0.4 से नहीं, learning rate × gradient से: 0.1 × 0.4 = 0.04। यह number सिर्फ़ इस batch और अभी के weights के लिए सच है। क़दम के बाद सब थोड़ा बदल चुका होगा, इसलिए अगली बार gradient फिर से निकाला जाता है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Gradient किस एक सवाल का जवाब है?",
+   "back": "यह number थोड़ा बढ़े तो loss कितना बदलेगा: उस बढ़त का कितना गुना, और किस दिशा में?",
+   "concept": "c3"
+  },
+  {
+   "id": "k2",
+   "front": "एक रास्ते की कड़ियाँ, और कई रास्ते: कब गुणा, कब जोड़?",
+   "back": "रास्ते के अंदर गुणा, रास्तों के बीच जोड़।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "`e = a × b` में `a` का local gradient?",
+   "back": "साथी का value: `b`।",
+   "concept": "c4"
+  },
+  {
+   "id": "k4",
+   "front": "हर डिब्बे पर दोहराई जाने वाली एक line?",
+   "back": "gradient = upstream × local",
+   "concept": "c5"
+  },
+  {
+   "id": "k5",
+   "front": "Backward pass `L` पर किस number से शुरू होता है, और क्यों?",
+   "back": "1 से: L जितना बढ़े, L उतना ही बढ़ता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k6",
+   "front": "Backward loss से शुरू होकर पीछे की तरफ़ क्यों चलता है?",
+   "back": "Loss के पास की कड़ियाँ सब weights में साझी हैं; इस दिशा में वे सिर्फ़ एक बार निकलती हैं।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "Softmax + cross-entropy: हर score का gradient?",
+   "back": "p − y। सही class पर p − 1, बाक़ी पर p। जोड़ 0।",
+   "concept": "c8"
+  },
+  {
+   "id": "k8",
+   "front": "p = [0.2, 0.5, 0.3], सही class पहली। तीनों scores के gradients?",
+   "back": "[−0.8, 0.5, 0.3]",
+   "concept": "c8"
+  },
+  {
+   "id": "k9",
+   "front": "`D1 = (D2 @ W2.T) * (Z1 > 0)` में आख़िरी टुकड़ा क्यों?",
+   "back": "ReLU की ढलान: चालू neuron पर 1, सोए पर 0। सोया neuron कुछ पीछे नहीं भेजता।",
+   "concept": "c3"
+  },
+  {
+   "id": "k10",
+   "front": "`forward` से `Z1` और `A1` क्यों लौटाते हैं?",
+   "back": "`dW2` को `A1` चाहिए और `D1` को `Z1`। Local gradients forward के numbers से बनते हैं।",
+   "concept": "c2"
+  },
+  {
+   "id": "k11",
+   "front": "Gradient check में W2, b2 सही और W1, b1 ग़लत। कहाँ देखें?",
+   "back": "`D1` वाली line। `D2` ग़लत होता तो चारों बिगड़ते।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "Loss घट रहा है, फिर भी gradient check क्यों?",
+   "back": "ग़लत gradient भी loss घटा सकता है, बस कम। Error कोई नहीं आता।",
+   "concept": "c6"
+  },
+  {
+   "id": "k13",
+   "front": "पूरे gradient check से training क्यों नहीं करते?",
+   "back": "हर parameter पर 2 forward pass: 50,890 पर एक क़दम के लिए 1,01,780।",
+   "concept": "c6"
+  },
+  {
+   "id": "k14",
+   "front": "Sigmoid वाली 10 layers में पहली layer लगभग क्यों नहीं सीखती?",
+   "back": "ढलान कभी 0.25 से ऊपर नहीं; दस बार गुणा होकर उस तक gradient का बहुत छोटा हिस्सा पहुँचता है।",
+   "concept": "c7"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook में, याद से: 8 examples, 4 inputs, 3 hidden neurons और 5 classes वाला random network; `forward`, `loss`, `backward`, और उसका परीक्षक (`nudge`, `gap`, `check`)। फिर s21 के काग़ज़ वाले numbers से `backward` चलाकर काग़ज़ मिलाइए। (एक हफ़्ते बाद दूसरी बार: hidden layer में 5 neurons और 3 classes रखकर।)",
+  "criteria": [
+   "AI, पुरानी notebooks और यह page बंद; NumPy के official docs और s21 का काग़ज़ चलेगा",
+   "45 मिनट के अंदर",
+   "हर gradient की shape अपनी table जैसी",
+   "`W1`, `b1`, `W2`, `b2` चारों के gap 1e-07 से नीचे",
+   "s21 के काग़ज़ के छहों gradients code से दो स्थान तक मिलें",
+   "`D1` वाली line के हर टुकड़े का कारण comment में, एक-एक वाक्य में"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "दो गणित-milestones और आपका अपना backward",
+  "tasks": [
+   "Milestone M2: नौ gradients, एक क़दम, नया loss और हिलाकर जाँच, काग़ज़ पर (steps s9 और s10)।",
+   "Milestone M3: p − y का सबूत और नए scores पर हिसाब, कोरे काग़ज़ पर (step s13)।",
+   "कोरे काग़ज़ वाला पूरा network (s21) और खाली notebook वाला rebuild (s22), नियमों के साथ।",
+   "Module quiz बिना notes और बिना AI के।"
+  ],
+  "pass": "s21 के काग़ज़ के gradients आपके अपने code से दो स्थान तक मिलते हैं (फिसलन हुई तो पहला ग़लत number आपने खुद ढूँढा); `p3m2-khali` में चारों gap 1e-07 से नीचे हैं; M3 का सबूत बिना देखे चार पड़ावों में लिखा है; quiz में 12 में से कम से कम 10 सही। एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा 2 दिन बाद नए numbers से दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मैं chain rule का अभ्यास कर रहा/रही हूँ। मुझे 3 से 5 operations वाला एक छोटा computational graph दीजिए (सिर्फ़ जोड़, गुणा, वर्ग या ReLU, छोटे पूरे numbers)। मैं हर gradient निकालूँगा/निकालूँगी। जवाब मत बताइए; ग़लती हो तो सिर्फ़ यह पूछिए कि उस डिब्बे पर upstream क्या था और local क्या। तीसरा graph ऐसा दीजिए जिसमें एक number दो जगह काम आए।",
+  "मेरा NumPy `backward` यह है: [code]। Gradient check के gap ये हैं: W1 [number], b1 [number], W2 [number], b2 [number]। सही code मत लिखिए। मुझसे सवाल पूछकर वहाँ पहुँचाइए कि इन चार numbers से कौन-सी line पर शक बनता है और क्यों।",
+  "आप एक सख़्त examiner हैं। मैं कोरे काग़ज़ से साबित करूँगा/करूँगी कि softmax और cross-entropy का gradient p − y है: [मेरी lines]। हर line पर पूछिए कि वह पिछली से कैसे निकली। जहाँ मैं नियम का नाम ग़लत लूँ या कोई क़दम छलाँग लगाकर पार करूँ, वहीं रोकिए।",
+  "मैं अपने शब्दों में समझाता/समझाती हूँ कि sigmoid वाली 10 layers में पहली layer लगभग क्यों नहीं सीखती: [मेरी explanation]। मुझसे तीन ऐसे सवाल पूछिए जिनसे पता चले कि मैं 'gradient छोटा है', 'weight छोटा है' और 'layer सीख चुकी है' को अलग-अलग समझता/समझती हूँ या नहीं।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "गुणा वाली कड़ी में साथी की जगह अपना ही value लगा देना।",
+   "fix": "हर बार एक बार बोलिए: 'इसे 1 बढ़ाऊँ तो जवाब में क्या जुड़ेगा?' `a × b` में `a` 1 बढ़े तो एक `b` जुड़ता है।"
+  },
+  {
+   "trap": "एक weight बदलकर उसी नए weight से अगला gradient निकालना।",
+   "fix": "पहले सारे gradients पुराने numbers से, फिर सारे बदलाव। Code में भी `backward` पूरा चलने के बाद ही update की lines आती हैं।"
+  },
+  {
+   "trap": "Gradient को weight का बदलाव समझना।",
+   "fix": "Gradient loss की ढलान है। बदलाव = −(learning rate) × gradient। Gradient plus हो तो weight घटता है।"
+  },
+  {
+   "trap": "Loss घटता देखकर `backward` को सही मान लेना।",
+   "fix": "नया या बदला हुआ `backward` पहले छोटे random network पर `check` से गुज़ारिए। Training उसके बाद।"
+  },
+  {
+   "trap": "पूरे numbers वाली table (`[1, 0]`) पर gradient check चलाना: दशमलव वाला हिस्सा चुपचाप कट जाता है, और number या तो हिलता नहीं या पूरे 1 से हिल जाता है।",
+   "fix": "Tables को `.astype(float)` से दशमलव वाली बनाइए, या शुरू से `1.0` लिखिए। शक हो तो `print(W1.dtype)`।"
+  },
+  {
+   "trap": "Shape सही आ गई तो gradient सही मान लेना। चौकोर table पर ग़लत transpose भी चल जाता है।",
+   "fix": "परखने वाले network में हर layer का आकार अलग रखिए (जैसे 4, 3, 5), और shape के बाद numbers की जाँच भी कीजिए।"
+  }
+ ],
+ "refresh": "Chain rule, `backward` और gradient checking का गणित पुराना नहीं पड़ता। बदल सकते हैं (दिसंबर 2026 तक): Kaggle के buttons, videos के पते, 3Blue1Brown के videos में Hindi audio की उपलब्धता, और CampusX के videos के नाम। समय के numbers (s2) हर computer पर अलग आएँगे; अपने नापे हुए ही लिखिए।"
+}
