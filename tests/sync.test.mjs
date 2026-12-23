@@ -1,0 +1,501 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world, clock, at, sleepTab, closeTab } from './shim.mjs';
+import { makeFake } from './fake-db.mjs';
+
+const breathe = () => new Promise((done) => { setImmediate(done); }); // everything that waits only for a promise runs
+/** Let `ms` go by, in steps, with the promises settling in between as they do in a browser. */
+async function pass(ms) {
+  await breathe();
+  for (let left = ms; left > 0; left -= 250) { clock.advance(Math.min(left, 250)); await breathe(); }
+}
+const capOf = (side) => async (name) => side[name] || null;
+
+/** A device with sync running against `side` (a fake, or fake.device()). */
+async function device(side, { deps = {}, ...opts } = {}) {
+  const w = await world(opts);
+  w.sync = await w.load('sync.js');
+  w.events = 0;
+  w.core.bus.on('sync', () => { w.events++; });
+  w.start = async () => { await w.sync.initSync({ cap: capOf(side), online: new EventTarget(), ...deps }); await breathe(); };
+  w.said = () => [w.sync.status(), w.sync.problem() && w.sync.problem().kind];
+  return w;
+}
+const writesTo = (fake, id) => fake.writes.filter((x) => x.doc === id);
+const DONE = ['synced', null];
+
+test('no host', async () => {
+  const fake = makeFake();
+  const w = await device(fake, { deps: { cap: async () => null } });
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(5000);
+  assert.deepEqual(w.said(), ['local', null]);
+  w.sync.retry();
+  await pass(5000);
+  assert.deepEqual([fake.writes, fake.opened], [[], 0]);
+});
+
+test('no identity', async () => {
+  const fake = makeFake();
+  fake.noIdentity();
+  const w = await device(fake);
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(5000);
+  assert.deepEqual([w.said(), fake.opened, fake.writes], [['local', null], 0, []]);
+});
+
+test('a late capability is still used', async () => {
+  const fake = makeFake();
+  let answer;
+  const later = new Promise((done) => { answer = done; });
+  const cap = async (name, ms) => (ms === Infinity ? later.then(() => fake[name]) : null);
+  const w = await device(fake, { deps: { cap } });
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(5000);
+  assert.deepEqual([w.said(), fake.opened], [['local', null], 0]);
+  answer();
+  await pass(3000);
+  assert.deepEqual(w.said(), DONE);
+  assert.ok(fake.remoteGet('prog-p1m1').steps.s1);
+});
+
+test('one listener for everything', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  for (let i = 0; i < 30; i++) w.store.change('prog-x' + i, (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  const paths = [];
+  const db = { collection: (path) => { paths.push(path); return fake.db.collection(path); } };
+  await device(fake); // a device that is not started opens nothing
+  await w.sync.initSync({ cap: async (name) => (name === 'db' ? db : fake.user), online: new EventTarget() });
+  await pass(20000);
+  assert.deepEqual([fake.listeners, fake.opened, paths], [1, 1, ['data/users/u1']]);
+  assert.deepEqual([fake.writes.length, w.said()], [30, DONE]);
+});
+
+test('no write before the first server snapshot', async () => {
+  const fake = makeFake();
+  fake.delay(5000);
+  const w = await device(fake);
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(4500);
+  assert.deepEqual([fake.writes, w.said()], [[], ['saving', null]]);
+  await pass(3000);
+  assert.ok(writesTo(fake, 'prog-p1m1').length === 1);
+  assert.deepEqual(w.said(), DONE);
+});
+
+test('a cached snapshot is not trusted', async () => {
+  const fake = makeFake();
+  fake.cacheOnlyFirst();
+  fake.delay(5000);
+  const w = await device(fake);
+  w.course.setStep('p1m1', 's1', true);
+  await w.start();
+  await pass(4500);
+  assert.deepEqual([fake.writes, w.said()], [[], ['saving', null]]);
+  await pass(3000);
+  assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
+});
+
+test('both sides are merged', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  w.course.setStep('p1m1', 's1', true);
+  fake.remoteSet('prog-p1m1', { u: 5, steps: { s2: { u: 5, d: 1, t: 5, day: '2026-12-22' } } });
+  await w.start();
+  await pass(3000);
+  assert.deepEqual(['s1', 's2'].map((s) => w.course.stepDone('p1m1', s)), [true, true]);
+  assert.deepEqual(writesTo(fake, 'prog-p1m1').map((x) => Object.keys(x.data.steps).sort()), [['s1', 's2']]);
+  const n = fake.writes.length;
+  await pass(10 * 60000);
+  assert.deepEqual([fake.writes.length, w.said()], [n, DONE]); // when nothing changes, nothing is written
+});
+
+test('offline on both sides', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  A.course.setStep('p1m1', 's1', true);
+  const day = A.core.dayKey();
+  A.course.logActivity(day, { min: 20 });
+  A.course.setSettings({ minutes: 90 });
+  await pass(1000);
+  B.course.setStep('p1m1', 's2', true);
+  B.course.logActivity(day, { min: 25 });
+  B.course.setSettings({ theme: 'dark' });
+  const alone = [A, B].map((w) => w.course.activity(day).min);
+  await A.start();
+  await pass(3000);
+  await B.start();
+  await pass(5000);
+  for (const w of [A, B]) {
+    assert.deepEqual(['s1', 's2'].map((s) => w.course.stepDone('p1m1', s)), [true, true]);
+    assert.deepEqual([w.course.settings().minutes, w.course.settings().theme], [90, 'dark']);
+    assert.equal(w.course.activity(day).min, alone[0] + alone[1]);
+    assert.deepEqual(w.said(), DONE);
+  }
+});
+
+test('an empty device erases nothing', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  A.course.saveOwnCard('c1', 'front', 'back', '');
+  await A.start();
+  await pass(3000);
+  B.course.deleteOwnCard('x');
+  await B.start();
+  await pass(5000);
+  for (const w of [A, B]) assert.deepEqual(w.course.ownCards().map((c) => c.id), ['c1']);
+});
+
+test('own cards of two months sync as two documents', async () => {
+  const fake = makeFake();
+  clock.set(at('2026-12-31', '22:00'));
+  const w = await device(fake);
+  w.course.saveOwnCard('c1', 'दिसंबर का card', 'हाँ', '');
+  clock.set(at('2027-01-01', '10:00'));
+  w.course.saveOwnCard('c2', 'जनवरी का card', 'हाँ', '');
+  await w.start();
+  await pass(3000);
+  const cards = (id) => writesTo(fake, id).map((x) => Object.keys(x.data.cards));
+  assert.deepEqual([cards('own-cards-2026-12'), cards('own-cards-2027-01')], [[['c1']], [['c2']]]);
+});
+
+test('a reset reaches a stale device', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  B.course.setStep('p1m1', 's1', true);
+  B.course.saveOwnCard('c1', 'front', 'back', ''); // device A never hears of this one
+  B.course.setSettings({ minutes: 90 });
+  await pass(1000);
+  A.course.setStep('p1m1', 's2', true);
+  await pass(1000);
+  A.store.wipeAll();
+  await A.start();
+  await pass(3000);
+  await B.start();
+  await pass(5000);
+  for (const w of [A, B]) {
+    assert.deepEqual(['s1', 's2'].map((s) => w.course.stepDone('p1m1', s)), [false, false]);
+    assert.deepEqual([w.course.ownCards(), w.course.settings().minutes === 90, w.said()], [[], false, DONE]);
+  }
+});
+
+test('a reset made elsewhere empties the documents that its snapshot does not name', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(3000);
+  fake.remoteSet('meta', { u: clock.now, reset: { u: clock.now, at: clock.now } }); // the other documents are still on their way
+  await pass(3000);
+  assert.deepEqual([w.course.stepDone('p1m1', 's1'), fake.remoteGet('prog-p1m1').steps, w.said()], [false, {}, DONE]);
+});
+
+test('a reset does not write every document at once', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  for (let i = 0; i < 40; i++) w.store.change('prog-x' + i, (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await w.start();
+  await pass(3000);
+  fake.writes.length = 0;
+  fake.slowWrites(300);
+  await pass(1000);
+  w.store.wipeAll();
+  await pass(15000);
+  assert.equal(fake.writes.length, 41); // the 40 and meta
+  assert.deepEqual([fake.maxInFlight, fake.overlapped, w.said()], [4, 0, DONE]);
+});
+
+test('frozen snapshot data never breaks a later change', async () => {
+  const fake = makeFake();
+  fake.remoteSet('prog-p1m1', { u: 5, steps: { s2: { u: 5, d: 1, t: 5, day: '2026-12-22' } } });
+  const w = await device(fake);
+  await w.start();
+  assert.equal(w.course.stepDone('p1m1', 's2'), true);
+  w.course.setStep('p1m1', 's2', false);
+  w.course.setStep('p1m1', 's3', true);
+  await pass(3000);
+  assert.deepEqual([w.course.stepDone('p1m1', 's2'), Object.keys(fake.remoteGet('prog-p1m1').steps).sort()], [false, ['s2', 's3']]);
+});
+
+test('the server never answers', async () => {
+  const fake = makeFake();
+  fake.cacheOnlyFirst();
+  fake.delay(60000);
+  const w = await device(fake);
+  w.course.setStep('p1m1', 's1', true);
+  await w.start();
+  await pass(9500);
+  assert.deepEqual(w.said(), ['saving', null]);
+  await pass(1000);
+  assert.deepEqual([w.said(), fake.writes, fake.listeners, fake.opened], [['error', 'unreachable'], [], 1, 1]);
+  w.sync.retry();
+  await breathe();
+  assert.equal(fake.opened, 1);            // the listener is alive: a second one would not help
+  await pass(55000);
+  assert.deepEqual([w.said(), fake.opened], [DONE, 1]);
+  assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
+});
+
+test('a listener that ends is opened again', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  await pass(3000);
+  fake.delay(2000);
+  fake.endListener({ code: 'unavailable' });
+  assert.deepEqual([w.said(), fake.listeners], [['error', 'unreachable'], 0]);
+  await pass(4500);
+  assert.equal(fake.opened, 1);
+  await pass(1000);
+  assert.equal(fake.opened, 2);
+  fake.endListener({ code: 'unavailable' }); // before it has answered: the next wait is longer
+  await pass(14500);
+  assert.deepEqual([fake.opened, w.said()], [2, ['error', 'unreachable']]);
+  await pass(1000);
+  assert.equal(fake.opened, 3);
+  await pass(2000);
+  assert.deepEqual([w.said(), fake.listeners], [DONE, 1]);
+});
+
+test('coming back online opens a listener at once', async () => {
+  const fake = makeFake();
+  const online = new EventTarget();
+  const w = await device(fake, { deps: { online } });
+  await w.start();
+  fake.endListener({ code: 'resource_exhausted' });
+  await pass(30000);
+  assert.equal(fake.opened, 1);              // a budget: the first wait is a minute
+  online.dispatchEvent(new Event('online'));
+  await pass(1000);
+  assert.deepEqual([fake.opened, w.said()], [2, DONE]);
+  await pass(60000);
+  assert.equal(fake.opened, 2);              // the timer that was waiting opens no other
+});
+
+test('a terminal code is not retried', async () => {
+  const fake = makeFake();
+  const online = new EventTarget();
+  const w = await device(fake, { deps: { online } });
+  await w.start();
+  fake.endListener({ code: 'revoked' });
+  assert.deepEqual(w.said(), ['error', 'stopped']);
+  w.course.setStep('p1m1', 's1', true);
+  online.dispatchEvent(new Event('online'));
+  await pass(10 * 60000);
+  assert.deepEqual([fake.opened, fake.writes, w.said()], [1, [], ['error', 'stopped']]);
+  w.sync.retry();
+  await pass(3000);
+  assert.deepEqual([fake.opened, w.said(), writesTo(fake, 'prog-p1m1').length], [2, DONE, 1]);
+});
+
+test('a capability that is taken away leaves the browser copy', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.failNextWrite(1, 'not_granted');
+  w.course.setStep('p1m1', 's1', true);
+  await pass(10 * 60000);
+  assert.deepEqual([w.said(), fake.listeners, fake.opened], [['local', null], 0, 1]);
+  assert.equal(w.course.stepDone('p1m1', 's1'), true);
+});
+
+test('a failed write is tried once more, then waits', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.failNextWrite(2);
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(2000);
+  assert.deepEqual([fake.writes.length, w.said()], [1, ['saving', null]]);
+  await pass(60000);                         // its own two failed writes have come back as snapshots meanwhile
+  assert.deepEqual([fake.writes.length, w.said()], [2, ['error', 'unreachable']]);
+  fake.remoteSet('prog-p1m2', { u: 5, steps: { s1: { u: 5, d: 1 } } });
+  await pass(1000);
+  assert.deepEqual([fake.writes.length, w.said()], [3, DONE]);
+});
+
+test('a connection that comes back sends what is waiting, even when it brings nothing new', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.failNextWrite(2);
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(10000);
+  assert.deepEqual([fake.writes.length, w.said()], [2, ['error', 'unreachable']]);
+  fake.blink();
+  await pass(1000);
+  assert.deepEqual([fake.writes.length, w.said()], [3, DONE]);
+});
+
+test('a field without a value does not keep a document waiting', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  w.store.change('prog-p1m1', (d, now) => { d.rebuild = { 1: { u: now, ok: 1, note: undefined } }; }); // JSON drops it
+  await pass(60000);
+  assert.deepEqual([fake.writes.length, w.said()], [1, DONE]);
+});
+
+test('a budget error pauses the queue', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.failNextWrite(1, 'resource_exhausted');
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(29000);
+  assert.deepEqual([fake.writes.length, w.said()], [1, ['saving', null]]);
+  await pass(4000);
+  assert.deepEqual([fake.writes.length, w.said()], [2, DONE]);
+});
+
+test('a full database is said until the document itself is saved', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  const tick = (id, step) => w.store.change(id, (d, now) => { (d.steps ||= {})[step] = { u: now, d: 1 }; });
+  fake.failNextWrite(1, 'quota_exceeded');
+  tick('prog-p1m1', 's1');
+  await pass(60000);
+  assert.deepEqual([fake.writes.length, w.said()], [1, ['error', 'full']]);
+  tick('prog-p1m2', 's1');                   // a document that the server has room for
+  await pass(60000);
+  assert.deepEqual([fake.writes.length, w.said()], [2, ['error', 'full']]);
+  w.sync.retry();
+  await pass(1000);
+  assert.deepEqual([fake.writes.length, w.said()], [3, DONE]);
+});
+
+test('a document that is refused is not sent again', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  const tick = (id, step) => w.store.change(id, (d, now) => { (d.steps ||= {})[step] = { u: now, d: 1 }; });
+  fake.failNextWrite(1, 'invalid_argument');
+  tick('prog-p1m1', 's1');
+  await pass(3000);
+  tick('prog-p1m1', 's2');
+  tick('prog-p1m2', 's1');
+  w.sync.retry();
+  await pass(60000);
+  assert.deepEqual(fake.writes.map((x) => x.doc), ['prog-p1m1', 'prog-p1m2']);
+  assert.deepEqual([w.said(), warn.mock.callCount()], [['error', 'stopped'], 1]);
+});
+
+test('one write in flight per document', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  fake.slowWrites(4000);
+  for (const step of ['s1', 's2', 's3']) { w.store.change('prog-p1m1', (d, now) => { (d.steps ||= {})[step] = { u: now, d: 1 }; }); await pass(2000); }
+  await pass(20000);
+  assert.deepEqual([fake.overlapped, w.said()], [0, DONE]);
+  assert.deepEqual(Object.keys(fake.writes.at(-1).data.steps), ['s1', 's2', 's3']);
+  assert.ok(fake.writes.length <= 3);
+});
+
+test('two devices write the same document at the same time', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  await A.start(); await B.start();
+  fake.slowWrites(3000);
+  A.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(1000);
+  B.store.change('prog-p1m1', (d, now) => { d.steps = { s2: { u: now, d: 1 } }; }); // sent before A's has arrived
+  await pass(30000);
+  assert.deepEqual(Object.keys(fake.remoteGet('prog-p1m1').steps).sort(), ['s1', 's2']);
+  for (const w of [A, B]) assert.deepEqual([Object.keys(w.store.peek('prog-p1m1').steps).sort(), w.said()], [['s1', 's2'], DONE]);
+});
+
+test('a write that another device overwrites before it is confirmed is sent again', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  const old = { u: 5, steps: { s2: { u: 5, d: 1 } } };
+  fake.remoteSet('prog-p1m1', old);
+  await pass(1000);
+  fake.slowWrites(1000, 1000);
+  w.store.change('prog-p1m1', (d, now) => { d.steps.s1 = { u: now, d: 1 }; });
+  await pass(3000);                          // the server has it, and this page has not heard so yet
+  fake.remoteSet('prog-p1m1', old);          // a device that knew only the old copy
+  await pass(15000);
+  assert.deepEqual([Object.keys(fake.remoteGet('prog-p1m1').steps).sort(), w.said()], [['s1', 's2'], DONE]);
+});
+
+test('two records of the same moment do not send each other in circles', async () => {
+  const fake = makeFake();
+  const A = await device(fake), B = await device(fake.device());
+  A.store.adopt('prog-p1m1', { u: 9, steps: { s1: { u: 9, d: 1 } } });
+  B.store.adopt('prog-p1m1', { u: 9, steps: { s1: { u: 9, d: 0 } } });
+  await A.start(); await B.start();
+  await pass(60000);
+  assert.ok(fake.writes.length <= 3, `${fake.writes.length} writes`);
+  assert.deepEqual(A.store.peek('prog-p1m1'), B.store.peek('prog-p1m1'));
+});
+
+test('waiting writes go out when the page is hidden', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  w.store.change('prog-p1m1', (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  await pass(500);
+  assert.equal(fake.writes.length, 0);
+  sleepTab(w);
+  assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
+});
+
+test('dirty documents survive a reload', async () => {
+  const fake = makeFake();
+  fake.delay(5000);
+  const w = await device(fake);
+  await w.start();
+  w.course.setStep('p1m1', 's1', true);
+  await pass(500);
+  closeTab(w);                               // the server had not answered yet, so nothing could be sent
+  assert.equal(fake.writes.length, 0);
+  assert.ok(JSON.parse(w.storage.getItem('aisadhana:v1:ui'))['sync:dirty'].includes('prog-p1m1'));
+  fake.delay(0);
+  const again = await device(fake, { storage: w.storage });
+  await again.start();
+  await pass(3000);
+  assert.equal(writesTo(fake, 'prog-p1m1').length, 1);
+  assert.deepEqual([again.said(), again.store.uiGet('sync:dirty', [])], [DONE, []]);
+});
+
+test('a document over the size cap is not sent', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  const text = 'डायरी '.repeat(650);          // one entry, under the input cap of 4,000 characters
+  w.store.change('journal-2026-12', (d, now) => { d.entries = {}; for (let i = 0; i < 30; i++) d.entries['e' + i] = { u: now, t: now, day: '2026-12-23', kind: 'diary', text }; });
+  const body = JSON.stringify(w.store.peek('journal-2026-12'));
+  assert.ok(body.length < 250000 && Buffer.byteLength(body) > 250000);
+  await pass(3000);
+  assert.deepEqual([writesTo(fake, 'journal-2026-12').length, w.sync.status(), w.sync.problem()], [0, 'error', { kind: 'too-big', doc: 'journal-2026-12' }]);
+  w.course.setStep('p1m1', 's1', true);
+  await pass(3000);
+  assert.deepEqual([writesTo(fake, 'prog-p1m1').length, w.said()], [1, ['error', 'too-big']]);
+  w.store.change('journal-2026-12', (d, now) => { for (const id of Object.keys(d.entries).slice(5)) d.entries[id] = { u: now, del: 1 }; });
+  await pass(3000);
+  assert.deepEqual([writesTo(fake, 'journal-2026-12').length, w.said()], [1, DONE]);
+});
+
+test('every change of the status is announced, and nothing else', async () => {
+  const fake = makeFake();
+  const w = await device(fake);
+  const seen = [];
+  w.core.bus.on('sync', () => seen.push(w.sync.status()));
+  await w.start();
+  await pass(3000);
+  w.course.setStep('p1m1', 's1', true);
+  w.course.setStep('p1m1', 's2', true);
+  await pass(3000);
+  fake.endListener({ code: 'revoked' });
+  assert.deepEqual(seen.slice(-3), ['saving', 'synced', 'error']);
+  assert.ok(seen.every((s, i) => s !== seen[i - 1]), seen.join(' '));
+});

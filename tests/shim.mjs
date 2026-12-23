@@ -170,17 +170,25 @@ export async function world({ storage = makeStorage(), boot = true, index = null
   globalThis.localStorage = storage;
   const n = ++worldSeq;
   worlds.set(n, { storage });
-  const before = new Map([...winListeners].map(([k, v]) => [k, new Set(v)]));
-  const u = (f) => pathToFileURL(path.join(SITE, 'js', f)).href + '?world=' + n;
-  const core = await import(u('core.js'));
-  const store = await import(u('store.js'));
-  const srs = await import(u('srs.js'));
-  const course = await import(u('course.js'));
   const mine = new Set();
-  for (const [type, set] of winListeners) for (const fn of set) if (!before.get(type)?.has(fn)) mine.add(fn);
+  /** Run `load`, and count the window and document listeners registered meanwhile as this world's. */
+  const own = async (load) => {
+    const before = new Map([...winListeners].map(([k, v]) => [k, new Set(v)]));
+    const got = await load();
+    for (const [type, set] of winListeners) for (const fn of set) if (!before.get(type)?.has(fn)) mine.add(fn);
+    return got;
+  };
+  const u = (f) => pathToFileURL(path.join(SITE, 'js', f)).href + '?world=' + n;
+  const load = (f) => own(() => import(u(f)));
+  const core = await load('core.js');
+  const store = await load('store.js');
+  const srs = await load('srs.js');
+  const course = await load('course.js');
   const heard = new Map(storage._map);
   const w = {
     n, core, store, srs, course, storage,
+    /** Load another file of site/js into this world, for example w.load('sync.js'). */
+    load,
     fire: (type, ev) => fire(type, ev, mine),
     /** Deliver the browser's "storage" events to this tab: one for every key that changed since it last heard. */
     hear() {

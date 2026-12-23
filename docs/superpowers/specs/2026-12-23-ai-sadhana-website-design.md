@@ -319,6 +319,9 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
      replaces the whole document. Documents changed meanwhile stay dirty. Once the server has answered, the
      queue runs; a later cached snapshot is merged like any other and does not stop it (the platform does not
      promise a further snapshot when only this flag changes, so waiting for one could stall).
+   - A page's own write shows in its snapshots before the server has it (`metadata.hasPendingWrites` of that
+     document is true) and is taken back when it fails. Such a document is merged, but it is not the server's
+     copy: nothing is compared with it, and taking it back does not count as a sign that the server is there.
    - A timer of 10 seconds starts with the subscription. If no server snapshot has come when it fires: status
      `error`, `problem()` `unreachable`. The listener stays, and the first server snapshot clears the problem.
      The page is never reloaded, and no second listener is opened while this one lives.
@@ -345,15 +348,19 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    (`visibilitychange` to hidden, or `pagehide`), waiting writes are sent at once, without the debounce and
    within the same limits. A rejected write, by `e.code`: `unavailable`, or a code not named here: one more try
    after 1 to 3 seconds (random); if that fails too the document stays dirty with `unreachable`, and is sent
-   again with the next server snapshot, the `online` event, `retry()` or its own next change.
-   `resource_exhausted`: the queue pauses for 30 seconds. `quota_exceeded`: `full`, not retried.
+   again with the next server snapshot that brings something new or ends a gap, the next write that succeeds, the
+   `online` event, `retry()` or its own next change.
+   `resource_exhausted`: the queue pauses for 30 seconds. `quota_exceeded`: `full`, sent again only with
+   `retry()` or a change of that document.
    `invalid_argument` or `transform_error` (also what a viewer who may not write gets): `stopped`, that document
    is not sent again in this visit, with a `console.warn`. `revoked` and the three lifecycle codes: as in step 3.
 6. `status()` is `local` as in step 1; `error` while `problem()` is not null; `saving` before the first server
    snapshot and while a document is dirty or being written; otherwise `synced`. Every change of either emits
-   `sync` on the `bus`. A problem ends with what cures it: a server snapshot or a write that succeeds
-   (`unreachable`, `full`, `stopped`), the document measuring under the cap again (`too-big`). Of several,
-   `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
+   `sync` on the `bus`. A problem ends with what cures it. A problem of the connection (`unreachable`,
+   `stopped`): a server snapshot. A problem of one document: `unreachable` when it is sent again, `too-big`
+   when it measures under the cap again, `full` and `stopped` when that document is saved (another document's
+   success does not end them: a full database still takes writes to documents that exist). Of several, `problem()` gives the first of `stopped`, `full`, `too-big`,
+   `unreachable`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
    `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. Settings shows the
    same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
