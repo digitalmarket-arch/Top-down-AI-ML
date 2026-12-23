@@ -1,0 +1,509 @@
+{
+ "id": "s3",
+ "phase": "s",
+ "title": "Agency sprint 3: Hindi reviews का sentiment dashboard",
+ "tagline": "बना-बनाया transformer, अपने हाथ की जाँच, और client के लिए ईमानदार dashboard।",
+ "hours": 5,
+ "kind": "sprint",
+ "prereq": [
+  "p3m4"
+ ],
+ "outcomes": [
+  "Hugging Face Hub पर किसी काम का बना-बनाया model ढूँढकर उसका card पढ़ सकेंगे (भाषाएँ, training data, labels, licence) और `pipeline` से उसे अपने text पर चला सकेंगे।",
+  "Pipeline को तीन हिस्सों में खोलकर दिखा सकेंगे: tokenizer के टुकड़े, model के logits, और softmax से बने scores।",
+  "50 random reviews पर पहले से तय नियम से, model देखे बिना labels लगाकर accuracy, confusion matrix और लिपि के हिसाब से ग़लतियाँ नाप सकेंगे।",
+  "Gradio से महीने-दर-महीने मिज़ाज और सबसे नाराज़ reviews वाला dashboard बनाकर client को link से live दिखा सकेंगे, और एक पन्ने में बता सकेंगे कि numbers क्या कहते हैं और क्या नहीं।"
+ ],
+ "why": "p3m1 से p3m4 तक आपने network अंदर से बनाया: weights, ढलान, training loop। अब top-down का दूसरा चक्कर: किसी और का बड़ा, बना-बनाया transformer सीधे काम पर लगाना, जैसे p1m1 में तस्वीरों वाला model लगाया था। Agency में यह रोज़ का काम होगा: reviews, comments, support के messages। पर वह model आपके client की Hinglish पर कितना सही है, यह कोई card नहीं बताता; वह आप 50 reviews खुद जाँचकर नापेंगे। ऐसा model अंदर से आप Phase 4 में बनाएँगे।",
+ "project": {
+  "name": "नमूना रसोई के reviews: कौन ख़ुश, कौन नाराज़",
+  "brief": "कल्पित client 'नमूना रसोई' (लखनऊ) के 100 Hindi, Hinglish और English reviews पर एक बना-बनाया multilingual [[Pretrained transformer|transformer]] `pipeline` से चलाइए, उसके 50 जवाब अपने हाथ के labels से जाँचिए, और मालिक के लिए छोटा dashboard और एक पन्ना बनाइए जिसमें model की ग़लतियाँ भी साफ़ लिखी हों।",
+  "deliverable": "Colab notebook `s3-reviews-sentiment` (100 reviews, model के labels, 50 पर हाथ की जाँच), Gradio dashboard का public link (Colab session चालू रहने तक चलने वाला; हर महीने का मिज़ाज और सबसे नाराज़ 5 reviews), client के लिए एक पन्ने का Google Doc, और 2 मिनट का voice note।",
+  "dataset": "100 कल्पित reviews: 50 इस page पर, 10 आपके लिखे, 40 AI chat से लिखवाए; किसी असली इंसान का नाम या data नहीं। असली client के reviews सिर्फ़ उसकी अनुमति से, reviewers के नाम हटाकर (sprint s1); किसी site को scrape मत कीजिए।",
+  "compute": "Google Colab, CPU काफ़ी है। Model की पहली download लगभग 1.1 GB। कोई ख़र्च नहीं।",
+  "stretch": "Hub की अपनी खोज से कोई दूसरा model लीजिए जिसका licence साफ़ हो, उन्हीं 50 labels पर नापिए (s3 के tip वाली `short` और `neg_score` की बात ध्यान में रखिए), और दोनों की लिपि वाली tables आमने-सामने रखिए। या dashboard को हमेशा चलने वाले link पर डालिए: [Streamlit Community Cloud](res:streamlit-cloud) पर, model के बिना, सिर्फ़ `df.to_csv` से बनी scored file पढ़ने वाला छोटा app ([Streamlit docs](res:streamlit-docs), अंग्रेज़ी में; free app 12 घंटे बिना traffic के सो जाता है, दिसंबर 2026 तक)।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "पहला transformer, चार वाक्य, बीस मिनट",
+     "minutes": 20,
+     "res": "colab",
+     "part": "नई notebook, Runtime menu और cell चलाना (p0m2 वाला)",
+     "detail": "**आज का client (कल्पित):** लखनऊ की 'नमूना रसोई' घर जैसी थाली और tiffin घर तक पहुँचाती है। मालिक फ़रहान जी का message:\n\n```text\nमहीने में 15-20 reviews आते हैं, Google पर भी और delivery app पर भी।\nपढ़ने का समय नहीं मिलता। आधे Hinglish में होते हैं, कुछ हिंदी में।\nबस इतना बताइए: लोग ख़ुश हैं या नाराज़, महीने-दर-महीने? और जो सबसे\nज़्यादा नाराज़ हैं, वे क्या कह रहे हैं?\n```\n\nइस sprint में आप पहली बार एक **बना-बनाया transformer** काम पर लगाएँगे। Transformer उस तरह के model का नाम है जिस पर आज के ज़्यादातर language models बने हैं, GPT भी। अभी उसे black box (बंद डिब्बा) की तरह चलाएँगे: क्या अंदर जाता है और क्या बाहर आता है, बस इतना। अंदर का हर हिस्सा आप Phase 4 में खुद बनाएँगे।\n\n**1. Notebook (3 मिनट).** Colab में नई notebook बनाइए और नाम रखिए `s3-reviews-sentiment`। GPU नहीं चाहिए; CPU वाला runtime काफ़ी है। पहली cell:\n\n```python\nimport transformers, torch\nprint(transformers.__version__, torch.__version__)\n```\n\nपहला number 5 से शुरू होना चाहिए (इस module का code transformers 5 पर जाँचा गया है)। 4 से शुरू हो, तो इस version वाली cell के **ऊपर**, notebook में सबसे पहले, एक नई cell जोड़िए; उसमें `!pip install -q -U transformers` लिखकर चलाइए, फिर **Runtime → Restart session**, और version वाली cell दोबारा। Install वाली cell सबसे ऊपर इसलिए कि अगली बैठकों में `Run all` नया version import से पहले लगा दे। वह नीचे रहती, तो पुराना version पहले import हो जाता, और Python बिना restart के उसी पुराने से चलता रहता।\n\n**2. पहले अंदाज़ा (3 मिनट).** नीचे के चार वाक्यों के आगे डायरी में लिखिए कि आपके हिसाब से model क्या कहेगा: negative, neutral या positive। और कौन-सा वाक्य उसे सबसे ज़्यादा उलझाएगा?\n\n**3. चलाइए (10 मिनट).** नई cell में खुद type कीजिए:\n\n```python\nfrom transformers import pipeline\n\nclf = pipeline('text-classification',\n               model='cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual')\n\ntests = ['खाना बहुत स्वादिष्ट था, फिर से मँगाएँगे।',\n         'khana bilkul thanda tha, paisa barbaad',\n         'The thali was okay, nothing special.',\n         'वाह, सिर्फ़ दो घंटे में खाना आ गया, कमाल है।']\n\nfor t, r in zip(tests, clf(tests)):\n    print(r['label'], round(r['score'], 2), '|', t)\n```\n\n`pipeline` Hugging Face की `transformers` library का औज़ार है: काम का नाम (`text-classification`, यानी text को तय खानों में छाँटना) और model का नाम दीजिए, बाक़ी वह जोड़ देता है। Model का नाम Hugging Face **Hub** का पता है: Hub वह site है जहाँ लाखों बने-बनाए models रखे हैं, और यह नाम हमने वहीं की एक खोज से चुना है। s4 में आप खुद ढूँढेंगे कि आज कौन-से विकल्प हैं।\n\nपहली बार cell चलने में एक-दो मिनट लगेंगे: model की लगभग 1.1 GB की file उतरती है और नीचे पट्टियाँ आगे बढ़ती दिखती हैं। Colab यह चेतावनी भी दिखा सकता है कि `HF_TOKEN` नहीं मिला; public model के लिए token की ज़रूरत नहीं, उसे छोड़ दीजिए।\n\n**4. पढ़िए (4 मिनट).** हर line में `label` (model का जवाब) और `score` (उस जवाब पर model का भरोसा, 0 से 1 के बीच) छपेगा। अपने अंदाज़े से मिलाइए। जो वाक्य उलटा पढ़ा गया, उसके आगे लिखिए कि model ने क्या नहीं पकड़ा होगा।\n\nहो गया जब: चार lines छपें, हर एक में `negative`, `neutral` या `positive` (छोटे या बड़े अक्षरों में) और एक score हो, और डायरी में चारों पर आपका अंदाज़ा और model का जवाब आमने-सामने लिखे हों।",
+     "tip": "Error की आख़िरी line पढ़िए। `OSError` में 'is not a valid model identifier' या `404` लिखा हो, तो model के नाम की spelling देखिए: हर `-` और `/` ज़रूरी है। `ValueError` में `Error parsing line` या `sentencepiece` का ज़िक्र हो, तो आपने शायद इसी team का पुराना model (`...-sentiment`, आख़िर में `-multilingual` के बिना) लिखा है; ऊपर वाला नाम ही लिखिए। Download बीच में अटक जाए या internet टूटे, तो कुछ मिनट बाद वही cell दोबारा चलाइए।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "100 reviews की file: 50 तैयार, 10 आपके, 40 AI से",
+     "minutes": 30,
+     "detail": "फ़रहान जी के असली reviews हमारे पास नहीं हैं, और होते भी तो उनकी अनुमति के बिना किसी AI tool में नहीं डालते (sprint s1)। इसलिए 100 कल्पित reviews बनेंगे।\n\n**1. तैयार 50 (3 मिनट).** नई cell की पहली line में `%%writefile reviews.csv` लिखिए (p1m3): तब cell चलाने पर उसका text code की तरह नहीं चलता, उसी नाम की file में लिख जाता है। उसके नीचे ये 51 lines copy करके चिपकाइए (data है, इसे type करना ज़रूरी नहीं):\n\n```text\ndate|text\n2026-07-03|दाल मखनी एकदम घर जैसी थी, रोटियाँ भी नरम। अब रोज़ यहीं से मँगाएँगे।\n2026-07-05|khana ekdum ghar jaisa, mummy ki yaad aa gayi\n2026-07-09|Thali was fresh and the portion is enough for one person.\n2026-07-12|पनीर की सब्ज़ी में नमक थोड़ा ज़्यादा था, बाक़ी सब ठीक।\n2026-07-18|Order 1 baje kiya tha, 1:40 pe aaya. Khana theek tha.\n2026-07-21|वाह क्या बात है, रायते में इतना पानी कि तैरकर पी लो।\n2026-07-26|Best rajma chawal in Gomti Nagar, no doubt.\n2026-07-29|आज के menu में क्या-क्या है, यह app पर नहीं दिख रहा।\n2026-08-02|bhai paneer butter masala mast tha, extra gravy bhi di\n2026-08-06|हर दिन वही आलू, थोड़ी variety रखिए।\n2026-08-10|Ordered the Sunday special thali. Kheer was too sweet for me but my father loved it.\n2026-08-14|tiffin ka monthly plan kitne ka hai?\n2026-08-17|रोटी ठंडी और कड़ी थी, सब्ज़ी अच्छी थी।\n2026-08-22|Superb packaging, kuch bhi leak nahi hua\n2026-08-27|Great, ek aur din bina namak ki dal. Shukriya.\n2026-08-30|खाना ठीक-ठाक है, दाम के हिसाब से चलेगा।\n2026-09-03|Pehli baar order kiya, chole bhature bahut tasty the.\n2026-09-07|मीठे में गुलाब जामुन मिले, बच्चे ख़ुश हो गए।\n2026-09-11|Food is good but why is there no option to pay by UPI on delivery?\n2026-09-15|dal me kankad nikla. dobara nahi mangwaunga\n2026-09-19|त्योहार वाली थाली शानदार थी, पूरा परिवार ख़ुश।\n2026-09-24|Delivery 35 minute me aayi. Packaging plastic ki hai.\n2026-09-28|kya baat hai, 2 ghante me khana aaya, bilkul garam... fridge jaisa garam\n2026-10-02|नई delivery service शुरू हुई है क्या? आज खाना 50 मिनट देर से आया।\n2026-10-05|Taste same as always, delivery thodi late thi\n2026-10-09|Food arrived cold. Not ordering again.\n2026-10-13|सब्ज़ी स्वादिष्ट थी पर रोटियाँ आपस में चिपकी हुई थीं।\n2026-10-16|order cancel ho gaya bina bataye, paisa abhi tak wapas nahi aaya\n2026-10-20|Navratri ki vrat thali badhiya thi, sabudana khichdi best\n2026-10-24|दिवाली वाले हफ़्ते में दो दिन रसोई बंद रहेगी, यह सूचना app पर देर से आई।\n2026-10-27|Delivery boy was polite, khana bhi garam tha is baar.\n2026-10-31|3 baar call kiya, kisi ne phone nahi uthaya\n2026-11-03|अच्छा हुआ जो आज खाना सिर्फ़ एक घंटा देर से आया, अब तो आदत हो गई है।\n2026-11-06|Quality ab pehle jaisi nahi rahi\n2026-11-09|Ordered 2 thalis, received 1. Support sent the second one after 30 minutes.\n2026-11-12|स्वाद अब भी वही है, बस delivery का कुछ कीजिए।\n2026-11-15|bahut badhiya, roz ka khana yahin se\n2026-11-18|kal ka khana mast tha, aaj ka bekaar. samajh nahi aata\n2026-11-21|Paneer was rubbery and the dal was watery.\n2026-11-24|ऑफ़िस में सबको यहाँ का खाना पसंद है।\n2026-11-27|delivery wale bhaiya ne neeche se call karke bola khud aakar le jao\n2026-11-30|Theek hai.\n2026-12-02|ठंड में गरम-गरम खिचड़ी मिली, मज़ा आ गया।\n2026-12-05|App me order track nahi hota, pata hi nahi chalta kab aayega\n2026-12-08|Bilkul bekaar nahi tha, accha laga\n2026-12-11|खाना ठीक था।\n2026-12-14|Thanks for the extra achaar, small thing but nice.\n2026-12-17|ek ghanta late, upar se roti kachchi. 1 star bhi zyada hai\n2026-12-20|सर्दियों वाला menu कब से शुरू होगा?\n2026-12-23|Pehle bahut accha tha, ab average ho gaya hai\n```\n\nहर line में तारीख़ और review के बीच `|` है। Comma यहाँ नहीं चलता, क्योंकि reviews के अंदर ख़ुद commas हैं।\n\n**2. आपके 10 (10 मिनट).** उसी cell में नीचे, उसी रूप में, 10 reviews खुद लिखिए: 4 Roman में Hinglish, अपनी spelling में (acha या accha, जैसे आप WhatsApp पर लिखते हैं); 2 ताने वाले (शब्द तारीफ़ के, मतलब शिकायत का); 2 मिले-जुले (एक बात अच्छी, एक बुरी); 2 देवनागरी में, बीच में English शब्दों के साथ। तारीख़ें जुलाई से दिसंबर 2026 में फैली हों, `2026-11-05` जैसे रूप में। किसी असली इंसान का नाम या number नहीं, और text में `|` या `\"` नहीं।\n\n**3. AI के 40 (12 मिनट).** यहाँ AI से code नहीं, नमूने का data लिखवा रहे हैं; जाँचना आपका काम है (sprint s1)। ChatGPT, Gemini या Claude की नई chat में:\n\n```text\nएक कल्पित cloud kitchen 'नमूना रसोई' (लखनऊ; घर जैसी थाली और tiffin)\nके लिए 40 छोटे customer reviews लिखिए। हर review एक line में, इसी रूप में:\n2026-08-14|review का text\n\nनियम:\n- तारीख़ें 2026-07-01 से 2026-12-23 के बीच, हर महीने 6 या 7 reviews।\n- लगभग आधे Roman में लिखी Hinglish (एक ही शब्द की अलग spellings, जैसे\n  acha, accha, achha), लगभग एक-तिहाई देवनागरी हिंदी (कहीं-कहीं English\n  शब्द), बाक़ी English में।\n- जुलाई से सितंबर में ज़्यादातर तारीफ़। अक्टूबर से delivery देर से आने और\n  ठंडे खाने की शिकायतें बढ़ें, पर स्वाद की तारीफ़ भी चलती रहे।\n- कम से कम 5 ताने वाले (शब्द तारीफ़ के, मतलब शिकायत), 6 मिले-जुले, और\n  6 सिर्फ़ जानकारी या सवाल वाले।\n- किसी इंसान का नाम, phone number या पता नहीं। Text में | या \" नहीं।\n- कोई numbering, शीर्षक, emoji या code block नहीं। सिर्फ़ 40 lines।\n```\n\nचिपकाने से पहले जाँचिए: 40 lines हैं; हर line तारीख़ और `|` से शुरू होती है; कोई तारीख़ ग़लत नहीं (जैसे `2026-11-31`); कोई नाम या number नहीं। फिर इन्हें भी उसी cell में सबसे नीचे चिपकाइए।\n\nएक ईमानदार बात: अक्टूबर वाला बदलाव हमने खुद data में रखा है, ताकि dashboard पर कुछ दिखे। असली client के data में पहले से कुछ पता नहीं होता।\n\n**4. File पढ़िए (5 मिनट).** Cell चलाइए; `Writing reviews.csv` छपेगा। नई cell:\n\n```python\nimport pandas as pd\n\ndf = pd.read_csv('reviews.csv', sep='|')\nprint(df.shape)\nprint(df['date'].str[:7].value_counts().sort_index())\n```\n\n`str[:7]` हर तारीख़ के पहले 7 अक्षर लेता है (`2026-08`), यानी महीना। `sort_index()` महीनों को क्रम में लगाता है।\n\nहो गया जब: `(100, 2)` छपे, और जुलाई से दिसंबर तक छहों महीनों के आगे कोई गिनती हो।",
+     "tip": "`ParserError` में 'Expected 2 fields in line 73, saw 3' जैसा कुछ आए, तो उस line में एक फ़ालतू `|` है (line की गिनती में ऊपर की `date|text` वाली line भी गिनी जाती है)। 100 से कम rows आएँ, तो कोई line किसी दूसरी से जुड़ गई है या AI ने 40 से कम दीं; ज़्यादा आएँ तो AI ने ज़्यादा दीं: फ़ालतू lines मिटाइए। `ParserError` में 'EOF inside string' जैसा कुछ आए, तो किसी review में `\"` है (अक्सर text के शुरू में): उसे हटाइए। सातवें अक्षर तक कुछ और दिखे (जैसे `14-08-2`), तो किसी line में तारीख़ उल्टे क्रम में है। यह file आगे मत बदलिए: s6 में reviews की गिनती इसी क्रम से होगी।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "सारे 100 reviews model से, और महीने-दर-महीने तस्वीर",
+     "minutes": 30,
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, model फिर से download होता है और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\n**1. सबको एक साथ (8 मिनट).** नई cell:\n\n```python\nout = clf(df['text'].tolist(), top_k=None, truncation=True, batch_size=16)\nprint(len(out))\nprint(out[0])\n```\n\n- `top_k=None`: हर review के **तीनों** labels के scores चाहिए, सिर्फ़ सबसे ऊपर वाला नहीं। ये सबसे बड़े score से नीचे की ओर लगे आते हैं।\n- `truncation=True`: कोई review model की सीमा से लंबा हो, तो error की जगह उसे उतने पर काट दिया जाए।\n- `batch_size=16`: एक बार में 16 reviews (p3m4 वाला batch)।\n\nCPU पर यह कुछ सेकंड से एक मिनट लेता है। `100` छपेगा, और पहले review के तीन dictionaries की सूची, जिनके scores का जोड़ लगभग 1 है।\n\n**2. छोटे नाम और नाराज़गी का score (8 मिनट).**\n\n```python\nshort = {'negative': 'neg', 'neutral': 'neu', 'positive': 'pos'}\ndf['label'] = [short[o[0]['label'].lower()] for o in out]\n\ndef score_of(result, name):\n    for d in result:\n        if d['label'].lower() == name:\n            return d['score']\n\ndf['neg_score'] = [score_of(o, 'negative') for o in out]\ndf['month'] = df['date'].str[:7]\n```\n\n`o[0]` हर review की सूची का पहला, यानी सबसे ऊँचे score वाला label है। `score_of` उसी सूची में से `negative` वाला score निकालता है, चाहे वह पहले नंबर पर हो या तीसरे।\n\n**3. महीने-दर-महीने (7 मिनट).**\n\n```python\nprint(pd.crosstab(df['month'], df['label']))\nshare = pd.crosstab(df['month'], df['label'], normalize='index')\nprint(share.round(2))\nshare.plot(kind='bar', stacked=True, figsize=(7, 4))\n```\n\n`pd.crosstab` दो columns की गिनती की table बनाता है: rows में महीने, columns में labels। `normalize='index'` हर row को उसके अपने जोड़ से भाग देता है, ताकि हर महीने के तीनों हिस्से मिलकर 1 हों। आख़िरी line उसी का खंभों वाला chart बनाती है।\n\n**अभी एक-एक review का label मत देखिए** (`df.head()` भी नहीं)। s6 में आप 50 reviews पर खुद label लगाएँगे; model का जवाब पहले दिख गया, तो हाथ अनजाने में उसी तरफ़ झुकेगा।\n\n**4. फ़रहान जी के लिए दो वाक्य (7 मिनट).** Chart देखकर डायरी में दो वाक्य लिखिए, जैसे आप उन्हें आज ही भेज रहे हों। फिर तीसरा वाक्य: इन दोनों में से किस बात पर आपको खुद शक है, और क्यों? आख़िर में Concepts में **Sentiment analysis** पढ़िए।\n\nहो गया जब: गिनती वाली table में छह rows हों, `share` की हर row का जोड़ 1 हो, chart बने, और डायरी में तीनों वाक्य हों।",
+     "tip": "`KeyError` में कोई label का नाम दिखे (जैसे `'label_2'` या `'very negative'`), तो आपने दूसरा model लिया है और उसके labels के नाम अलग हैं। नई cell में `print(clf.model.config.id2label)` चलाइए और `short` में बाईं तरफ़ के नाम उसी के छोटे अक्षरों वाले रूप में लिखिए। `short` ठीक करने के बाद `neg_score` भी देखिए: `score_of` सिर्फ़ ठीक `negative` नाम ढूँढता है। `label_0` जैसे नामों वाले model में वह हर review पर ख़ाली (`None`) देगा, और 5 labels वाले model में सिर्फ़ 'negative' का score लेगा, 'very negative' का नहीं; तब negative वाले सारे labels के scores जोड़िए, जैसे `score_of(o, 'very negative') + score_of(o, 'negative')`। `NameError: name 'clf' is not defined` आए, तो session नई है: **Runtime → Run all**।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "यही model क्यों? Hub पर खोज और model card",
+     "minutes": 25,
+     "res": "hf-hub",
+     "part": "Models वाला page: Tasks में Text Classification, नाम की खोज, और हर model का card",
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, model फिर से download होता है और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\n**1. सिर्फ़ English जानने वाला model (6 मिनट).** Hub पर बहुत ज़्यादा download होने वाला एक sentiment model सिर्फ़ English पर बना है। **पहले लिखिए:** s1 के चार वाक्यों पर वह क्या कहेगा? फिर:\n\n```python\neng = pipeline('text-classification',\n               model='distilbert/distilbert-base-uncased-finetuned-sst-2-english')\nprint(eng.model.config.id2label)\nfor t, r in zip(tests, eng(tests)):\n    print(r['label'], round(r['score'], 2), '|', t)\n```\n\n`id2label` model के अंदर के नंबरों और labels के नामों की सूची है। इस model में कितने खाने हैं, और 'okay, nothing special' वाले वाक्य का क्या हुआ? हिंदी वाक्यों के scores देखिए: क्या ऊँचा score सही जवाब की गारंटी है? (p1m1 में पढ़ा था: समोसा-कचौड़ी वाला model जलेबी की तस्वीर पर भी उन्हीं दो में से एक चुनता है, कई बार पूरे भरोसे से।)\n\n**2. Hub पर खोज (12 मिनट).** ऊपर का link खोलिए और Models वाले page पर जाइए। लक्ष्य: text classification के ऐसे models जो हिंदी पढ़ सकें। Tasks वाले हिस्से में **Text Classification** चुनिए, नाम की खोज में `sentiment hindi`, फिर `multilingual sentiment` लिखिए, और सूची को downloads के हिसाब से लगाइए। (दिसंबर 2026 तक ये विकल्प बाईं तरफ़ और सूची के ऊपर हैं; screen अलग हो तो 'Tasks', 'Sort' या 'Filter' ढूँढिए।) सूची रोज़ बदलती है, इसलिए यहाँ लिखे नाम आख़िरी सच नहीं हैं।\n\nदो model cards खोलिए: हमारा `cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual`, और `tabularisai/multilingual-sentiment-analysis`। Card यानी model के साथ लिखा उसका परिचय-पत्र; यह English में है, इसलिए सिर्फ़ ये पाँच चीज़ें ढूँढिए और दोनों के लिए डायरी में एक-एक पर्ची बनाइए:\n\n1. भाषाएँ: हिंदी लिखी है? Roman में लिखी हिंदी का कोई ज़िक्र?\n2. Training data: किस तरह का text (tweets, reviews, किसी AI का लिखा)?\n3. Labels: कितने खाने, और उनके नाम?\n4. Licence: क्या client के paid काम में इस्तेमाल हो सकता है? (card के ऊपर के tags या दाईं तरफ़ `License` देखिए)\n5. Downloads और आख़िरी बदलाव कब हुआ।\n\nफिर अपनी खोज से कोई तीसरा model, जो आपको ठीक लगे, उसकी भी पर्ची।\n\n**3. डिब्बे का आकार (5 मिनट).** **पहले अंदाज़ा:** p3m1 वाले network में 50,890 parameters थे। यह model उससे कितने गुना होगा? और s1 में उतरी लगभग 1.1 GB की file से आप खुद अंदाज़ा लगा सकते हैं, अगर हर number 4 bytes का हो (p3m4)। फिर:\n\n```python\nprint(type(clf.model).__name__)\nprint(isinstance(clf.model, torch.nn.Module), clf.model.training)\nprint(sum(p.numel() for p in clf.model.parameters()))\nprint(clf.model.roberta.embeddings.word_embeddings.weight.shape)\n```\n\n`clf.model` वही PyTorch `nn.Module` है जो आपने p3m4 में बनाया था, बस बहुत बड़ा, और `training` का `False` बताता है कि वह परख की हालत में है। आख़िरी line उस table का आकार है जिसमें हर token का अपना एक vector है (p4m2 में आप ऐसी table खुद बनाएँगे)। उसके दो numbers का गुणा कीजिए और कुल parameters से भाग दीजिए: model का कितना हिस्सा बस यही table है?\n\nआख़िर में Concepts में **Pretrained transformer** पढ़िए।\n\nहो गया जब: English model के चारों जवाब और उसके labels की गिनती लिखी हो, तीन पर्चियाँ भरी हों, और parameters की गिनती तथा table वाला हिस्सा डायरी में हो।",
+     "tip": "पर्चियाँ भर लेने के बाद मिलाइए। `tabularisai` वाले card पर (दिसंबर 2026 तक) 5 labels हैं (Very Negative से Very Positive), training data किसी LLM का लिखा कृत्रिम text बताया गया है, और licence `cc-by-nc-4.0` है: NC यानी non-commercial, तो client के paid काम में नहीं। Cardiff NLP (Cardiff University की team) वाले card पर training data के रूप में `cardiffnlp/tweet_sentiment_multilingual` लिखा है: 8 भाषाओं के tweets, हिंदी समेत (उस dataset के अपने page पर भाषाओं की सूची है), और labels तीन। उसका licence card पर साफ़ न मिले, तो डायरी में लिखिए 'licence साफ़ नहीं'; सीखने के इस कल्पित काम में चलेगा, असली client के काम से पहले पूछना होगा। गिनती: लगभग 27.8 करोड़ parameters, p3m1 वाले network के लगभग 5,500 गुना, और उनमें से लगभग 69% अकेली token table। `AttributeError` में `roberta` दिखे, तो आप दूसरा model चला रहे हैं; उस line को छोड़ दीजिए।"
+    },
+    {
+     "id": "s5",
+     "type": "predict",
+     "title": "Pipeline के अंदर: टुकड़े, कच्चे scores, softmax",
+     "minutes": 30,
+     "res": "hf-llm-course",
+     "part": "Chapter 2, 'Behind the pipeline': शुरू से 'Postprocessing the output' के आख़िर तक (अंग्रेज़ी में)",
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, दोनों models (s1 वाला और s4 वाला English) फिर से download होते हैं और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\n**1. पढ़िए (12 मिनट).** ऊपर का link खोलिए। यह Hugging Face का अपना free course है, English में, और यह page वही काम हाथ से खोलकर दिखाता है जो `pipeline` एक line में करता है। उनका model English वाला है; विचार वही है। Code के blocks सिर्फ़ देखिए, चलाने की ज़रूरत नहीं। तीन जवाब ढूँढिए:\n\n1. Pipeline कौन-से तीन क़दम एक साथ करता है?\n2. Model के आख़िर में लगे 'head' का काम क्या है?\n3. Model से निकले numbers सीधे probabilities क्यों नहीं हैं, और उन्हें probability कौन बनाता है?\n\n**2. टुकड़े (8 मिनट).** (बैठक की शुरुआत में चलाया `Run all` अब तक पूरा हो चुका होगा।)\n\n**पहले लिखिए:** `खाना बिल्कुल ठंडा था`, `khana bilkul thanda tha` और `khaana bilkul thnda tha`, तीनों कितने-कितने टुकड़ों (tokens) में कटेंगे? किसमें सबसे ज़्यादा? फिर:\n\n```python\nfor t in ['खाना बिल्कुल ठंडा था', 'khana bilkul thanda tha', 'khaana bilkul thnda tha']:\n    ids = clf.tokenizer(t)['input_ids']\n    print(len(ids), clf.tokenizer.convert_ids_to_tokens(ids))\n```\n\n`<s>` और `</s>` शुरू और आख़िर के ख़ास निशान हैं; `▁` बताता है कि यहाँ से नया शब्द शुरू हुआ। तीसरे वाक्य में spelling थोड़ी बदली है: उसके टुकड़े दूसरे से कितने अलग निकले?\n\n**3. कच्चे scores से score तक (8 मिनट).** **पहले लिखिए:** नीचे की `torch.softmax` वाली line जो तीन numbers छापेगी, उनका जोड़ कितना होगा, और क्या वे आख़िरी line के scores से मिलेंगे?\n\n```python\nenc = clf.tokenizer('khana bilkul thanda tha', return_tensors='pt')\nwith torch.no_grad():\n    logits = clf.model(**enc).logits\nprint(logits)\nprint(torch.softmax(logits, dim=-1))\nprint(clf.model.config.id2label)\nprint(clf('khana bilkul thanda tha', top_k=None))\n```\n\n- `return_tensors='pt'`: tokens के नंबर PyTorch tensor के रूप में चाहिए, क्योंकि model उसी रूप में लेता है।\n- `**enc`: `enc` एक dictionary है (`input_ids` और `attention_mask`); `**` उसके हर हिस्से को उसी नाम से model को दे देता है।\n- `torch.no_grad()` (p3m4): सिर्फ़ जवाब चाहिए, ढलान नहीं।\n\n`logits` के तीन numbers `id2label` के क्रम में हैं (0, 1, 2)। Softmax (p3m1) उन्हें probabilities में बदलता है। आख़िरी line में वही numbers हैं, बस ऊँचे से नीचे के क्रम में लगे।\n\nआख़िर में Concepts में **Pipeline (Hugging Face)** पढ़िए।\n\nहो गया जब: पढ़ाई वाले तीनों जवाब लिखे हों, तीनों वाक्यों के टुकड़ों की गिनती आपके अंदाज़े के सामने लिखी हो, और softmax वाले तीनों numbers pipeline के scores से (क्रम बदलकर) चौथे दशमलव तक मिल जाएँ।",
+     "tip": "जवाब लिख लेने के बाद मिलाइए: (1) tokenizer से text को नंबरों में बदलना, model चलाना, और उसके output को label और score में बदलना (post-processing)। (2) Head model का आख़िरी हिस्सा है, जो अंदर के numbers को इस काम के खानों (यहाँ 3 labels) के scores में बदलता है। (3) वे logits हैं: कोई भी number, उल्टा भी, और जोड़ 1 नहीं; softmax उन्हें 0 और 1 के बीच ऐसे numbers बनाता है जिनका जोड़ 1 हो। टुकड़ों की गिनती आपकी screen पर जो भी आए, वही लिखिए; वह model के अपने tokenizer पर टिकी है।"
+    },
+    {
+     "id": "s6",
+     "type": "do",
+     "title": "50 reviews पर अपने हाथ के labels, model देखे बिना",
+     "minutes": 25,
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, दोनों models (s1 वाला और s4 वाला English) फिर से download होते हैं और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\nअब तक आपने model पर भरोसा करके chart बनाया। अब नापेंगे कि भरोसा कितना बनता है। इसके लिए 50 reviews पर आप खुद label लगाएँगे, **model का जवाब देखे बिना**।\n\n**1. नियम पहले (3 मिनट).** डायरी में ये नियम उतारिए; label लगाते समय इन्हीं पर चलिए, बीच में मत बदलिए:\n\n- **mine:** पूरा review पढ़कर पूछिए, 'क्या यह ग्राहक दोबारा order करेगा?' हाँ लगे तो `pos`, नहीं लगे तो `neg`, पता न चले या सिर्फ़ जानकारी या सवाल हो तो `neu`।\n- **lang:** एक भी देवनागरी अक्षर हो तो `dev`; Roman में हिंदी (बीच में English शब्द भी हों) तो `hing`; सिर्फ़ English तो `eng`।\n- **note:** ताना हो तो `sarcasm`; एक बात तारीफ़ की और एक शिकायत की हो तो `mixed`; वरना ख़ाली।\n\n**2. 50 random reviews (2 मिनट).**\n\n```python\ncheck = df.sample(50, random_state=3)\nfor i in check.index:\n    print(f\"{i}|{df.loc[i, 'text']}\")\n```\n\nहर line में review का नंबर (`df` में उसकी row) और उसका text छपेगा।\n\n**3. Labels (17 मिनट).** नई cell बनाइए। पहली line `%%writefile labels.csv`, दूसरी `id|text|mine|lang|note`। फिर ऊपर छपी 50 lines copy करके नीचे चिपकाइए और हर line के आख़िर में अपने labels जोड़िए:\n\n```text\n%%writefile labels.csv\nid|text|mine|lang|note\n44|Bilkul bekaar nahi tha, accha laga|pos|hing\n26|सब्ज़ी स्वादिष्ट थी पर रोटियाँ आपस में चिपकी हुई थीं।|neg|dev|mixed\n```\n\n(ये दो lines सिर्फ़ रूप दिखाने के लिए हैं; ये दोनों reviews आपके 50 में नहीं आएँगे, और आपके नियम से इनका label अलग भी हो सकता है।) `note` ख़ाली हो, तो आख़िरी `|` भी मत लगाइए। Cell चलाइए।\n\n**4. जाँच (3 मिनट).**\n\n```python\nlab = pd.read_csv('labels.csv', sep='|', index_col='id')\nlab['note'] = lab['note'].fillna('-')\nprint(lab.shape)\nprint(lab['mine'].value_counts())\nprint(lab['lang'].value_counts())\n```\n\n`index_col='id'` से review का नंबर ही row का नाम बनता है। `fillna('-')` ख़ाली (`NaN`) खानों में `-` भर देता है। p2m1 में देखा था कि `groupby` `NaN` वाली rows चुपचाप छोड़ देता है; `-` भरने से s7 में बिना `note` वाले reviews भी गिनती में आएँगे। फिर Concepts में **Spot-check evaluation** पढ़िए।\n\nहो गया जब: `(50, 4)` छपे, `mine` में सिर्फ़ `pos`, `neg` और `neu` दिखें, और `lang` में सिर्फ़ `dev`, `hing` और `eng`।",
+     "tip": "`mine` में चौथा नाम दिखे (जैसे `pos ` आख़िर में ख़ाली जगह के साथ, या `Pos`), तो वह line ढूँढकर `labels.csv` वाली cell में ठीक कीजिए और cell फिर चलाइए; वरना आगे वह review हर हाल में 'ग़लत' गिना जाएगा। `ParserError` में 'saw 6' दिखे, तो उस line में एक `|` फ़ालतू है। `Run all` में `labels.csv` वाली cell भी फिर चलती है और file को आपकी उन्हीं लिखी lines से दोबारा लिख देती है; इसलिए labels सुरक्षित हैं, बशर्ते `reviews.csv` न बदले।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "आपके labels बनाम model: कहाँ चूका, और क्यों",
+     "minutes": 30,
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, दोनों models (s1 वाला और s4 वाला English) फिर से download होते हैं और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\n**1. कुल मिलान (8 मिनट).** **पहले लिखिए:** 50 में से कितनों पर model आपसे सहमत होगा? और किस `lang` पर सबसे कम? फिर:\n\n```python\nlab['model'] = df.loc[lab.index, 'label']\nlab['right'] = lab['mine'] == lab['model']\nprint('accuracy', lab['right'].mean(), '|', len(lab), 'में से', lab['right'].sum())\n\nfrom sklearn.metrics import confusion_matrix\nprint(confusion_matrix(lab['mine'], lab['model'], labels=['neg', 'neu', 'pos']))\n```\n\nConfusion matrix का नियम वही है जो p2m3 में था: **row = सच (आपका label), column = model का जवाब**, और क्रम `neg`, `neu`, `pos`। तिरछी line पर सही जवाब हैं। सबसे बड़ा ग़लत खाना कौन-सा है? जैसे: आपने `neu` कहा और model ने `neg`?\n\n**2. टुकड़ों में (7 मिनट).**\n\n```python\nprint(lab.groupby('lang')['right'].agg(['sum', 'count', 'mean']))\nprint(lab.groupby('note')['right'].agg(['sum', 'count', 'mean']))\n```\n\n`agg(['sum', 'count', 'mean'])` हर समूह की तीन चीज़ें एक साथ देता है: कितने सही (`True` को 1 गिनकर जोड़), उस समूह में कुल कितने reviews, और सही का हिस्सा। Count पर ध्यान दीजिए: 50 reviews में एक review का वज़न 2% है (1/50), पर 15 वाले समूह में लगभग 7% (1/15)।\n\n**3. ग़लत वाले, एक-एक करके (10 मिनट).**\n\n```python\nwrong = lab[~lab['right']]\nfor i in wrong.index:\n    r = wrong.loc[i]\n    print(r['mine'], r['model'], r['lang'], r['note'], '|', r['text'])\n```\n\n`~` यानी 'नहीं', तो `wrong` में वे reviews हैं जिन पर model आपसे सहमत नहीं था। हर line में पहले आपका label, फिर model का। हर ग़लत review के आगे डायरी में एक कारण लिखिए: **spelling** (Roman की spelling), **ताना**, **मिला-जुला**, **neutral की सीमा** (आपके नियम और model की समझ में फ़र्क़), या **मेरा label ही पक्का नहीं**। फिर हर कारण की गिनती।\n\n**4. क्या chart का बदलाव model की ग़लती से भी हो सकता है? (5 मिनट).**\n\n```python\ndf['dev'] = df['text'].str.contains('[\\u0900-\\u097F]')\nprint(pd.crosstab(df['month'], df['dev'], normalize='index').round(2))\n```\n\n`[\\u0900-\\u097F]` देवनागरी अक्षरों का पूरा दायरा है (p1m3 का Unicode), तो `dev` उन reviews पर `True` है जिनमें एक भी देवनागरी अक्षर है। अगर किसी महीने Roman वाले reviews का हिस्सा बहुत बदला है, और model Roman पर ज़्यादा चूकता है, तो उस महीने के chart में कुछ बदलाव model की ग़लती का भी हो सकता है। डायरी में एक वाक्य लिखिए: s3 के chart पर अब आप कितना भरोसा करते हैं, और क्यों। आख़िर में Concepts में **Code-mixed text** पढ़िए।\n\nहो गया जब: accuracy की line और 3 x 3 matrix छपे, दोनों `groupby` tables छपें, हर ग़लत review के आगे एक कारण और कारणों की गिनती हो, और chart पर भरोसे वाला वाक्य लिखा हो।",
+     "tip": "किसी समूह का count 5 से कम हो, तो उसका `mean` लगभग कुछ नहीं कहता: 3 में से 1 (33%) और 3 में से 2 (67%) के बीच सिर्फ़ एक review का फ़र्क़ है। नतीजा जो भी निकले, वही लिखिए; किसी को ज़्यादा सहमति मिलेगी, किसी को कम, क्योंकि 50 में से लगभग आधे reviews (आपके अपने और AI के लिखे) हर एक के अलग हैं, और label का नियम आपका अपना है। `KeyError` आए, तो `labels.csv` का कोई नंबर `df` में नहीं है: शायद `reviews.csv` बदल गई। तब s6 दोबारा कीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "भरिए: Gradio dashboard, फ़रहान जी के phone के लिए",
+     "minutes": 30,
+     "res": "gradio",
+     "part": "Guides में 'Building With Blocks' का पहला page, 'Blocks And Event Listeners' (अंग्रेज़ी में), अटकें तभी",
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, दोनों models (s1 वाला और s4 वाला English) फिर से download होते हैं और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए। (इस बार `labels.csv` वाली cell और s7 की `lab` वाली cells भी चलनी चाहिए; `Run all` उन्हें चला देगा।)\n\np1m5 में आपने `gr.Interface` से एक डिब्बा और एक जवाब वाला app बनाया था। Dashboard में कई चीज़ें ऊपर से नीचे रखनी हैं, इसलिए यहाँ `gr.Blocks` है: `with gr.Blocks() as demo:` के अंदर जो भी लिखा जाए, वह page पर उसी क्रम में दिखता है। `gr.Markdown` लिखावट दिखाता है (`##` बड़ा शीर्षक), `gr.Plot` chart, और `gr.Dataframe` table।\n\nनीचे का ढाँचा नई cell में type कीजिए और छहों `____` **ऊपर देखे बिना** भरिए:\n\n```python\nimport gradio as gr\nimport matplotlib.pyplot as plt\n\nshare = pd.crosstab(df['month'], df['label'], normalize=____)\nax = share.plot(kind='bar', stacked=____, figsize=(7, 4))\nax.set_ylabel('share of reviews')\nfig = ax.get_figure()\nplt.close(fig)\n\ntop5 = df.sort_values('neg_score', ascending=____).____(5)\ntop5 = top5[['date', 'text', 'neg_score']]\nprint(top5['neg_score'].iloc[0] == df['neg_score'].max())\n\nright = int(lab['right'].____())\nwith gr.Blocks() as demo:\n    gr.Markdown('## नमूना रसोई: हर महीने reviews का मिज़ाज')\n    gr.Plot(fig)\n    gr.Markdown(f'जाँच: हाथ से लगाए मेरे {len(lab)} labels में से {right} पर model सहमत था।')\n    gr.Markdown('### Model के हिसाब से सबसे नाराज़ 5 reviews')\n    gr.Dataframe(top5)\n\ndemo.launch(share=____)\n```\n\nChart के नाम English में इसलिए हैं कि Colab के chart में हिंदी अक्षरों की जगह ख़ाली डिब्बे आ सकते हैं (p2m1); `gr.Markdown` की हिंदी browser दिखाता है, वह ठीक आती है। `plt.close(fig)` chart को notebook में दोबारा छपने से रोकता है; वह dashboard में दिखेगा।\n\nअटकें तो पहले 5 मिनट खुद सोचिए, फिर सिर्फ़ उसी एक जगह के लिए s3, s7 या (छँटाई के लिए) p2m1 का code देखिए, और डायरी में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nचलाने पर `True` छपना चाहिए, और नीचे dashboard खुलेगा, साथ में `gradio.live` पर ख़त्म होने वाला public link। उसे अपने phone पर खोलिए: क्या फ़रहान जी को इसमें कुछ समझाना पड़ेगा?\n\nहो गया जब: `True` छपे; chart का हर खंभा ऊपर तक एक ही ऊँचाई पर पहुँचे; जाँच वाली line में आपकी s7 वाली गिनती दिखे; और phone पर link खुलकर पाँच reviews की table दिखाए।",
+     "tip": "`False` छपे, तो table सबसे कम नाराज़ reviews से शुरू हो रही है: छँटाई की दिशा देखिए। खंभे अलग-अलग ऊँचाई के हों, तो `normalize` में दिया शब्द हर महीने (row) को 1 नहीं बना रहा: `'columns'` हर label को 1 बनाता है, और `True` या `'all'` पूरी table को मिलाकर 1; `'rows'` लिखने पर `ValueError` आता है। खंभे एक-दूसरे के ऊपर चढ़ने की जगह अगल-बगल खड़े हों, तो `stacked` देखिए। `ModuleNotFoundError: No module named 'gradio'` आए, तो ऊपर नई cell में `!pip install -q gradio` चलाइए। Gradio का link ज़्यादा से ज़्यादा एक हफ़्ता चलता है, पर Colab में असली सीमा session की है: notebook खाली पड़ी रहे (कोई cell न चले, आप उस पर काम न कर रहे हों), तो free Colab लगभग 90 मिनट में session काट देता है, और एक session लगभग 12 घंटे से ज़्यादा नहीं चलता (reports के अनुसार; Google ये numbers publish नहीं करता; दिसंबर 2026 तक)। Session गया तो link भी गया। इसलिए असली client को यह link तभी भेजिए जब आप उसी समय notebook चालू रखकर उन्हें dashboard दिखा रहे हों, जैसे phone पर बात करते हुए। Hugging Face Spaces पर 'free में हमेशा के लिए' डालने वाले पुराने tutorials अब free account पर Gradio app के लिए error (402) पर अटकते हैं; हमेशा वाला link stretch में है। Link जिसके पास हो, वह dashboard देख सकता है: असली client के reviews पर उसे सिर्फ़ client को भेजिए।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "फ़रहान जी के लिए एक पन्ना: numbers क्या कहते हैं, क्या नहीं",
+     "minutes": 25,
+     "detail": "नई बैठक है तो सबसे पहले, आज के Revision से भी पहले, `s3-reviews-sentiment` में **Runtime → Run all** चला दीजिए। Colab रात भर में session बंद कर देता है और `clf`, `df` जैसी हर चीज़ मिट जाती है; `%%writefile` वाली cells files दोबारा बना देती हैं, दोनों models (s1 वाला और s4 वाला English) फिर से download होते हैं और पिछली सारी cells फिर चलती हैं। इसमें internet के हिसाब से कुछ मिनट लगते हैं: तब तक Revision के cards कीजिए, फिर यह step शुरू कीजिए।\n\n**1. दो दौर के numbers (5 मिनट).** फ़रहान जी 'पहले' और 'अब' की बात समझेंगे, छह महीनों की table नहीं:\n\n```python\nearly = df[df['month'] <= '2026-09']\nlate = df[df['month'] >= '2026-10']\nprint(len(early), early['label'].value_counts(normalize=True).round(2))\nprint(len(late), late['label'].value_counts(normalize=True).round(2))\n```\n\n`'2026-09'` जैसे महीने text हैं, पर इसी रूप में लिखे हैं, इसलिए `<=` उन्हें तारीख़ के क्रम में ही तौलता है।\n\n**2. ढाँचा भरिए (15 मिनट).** Google Docs में नया document, नाम `नमूना रसोई: reviews का हाल`। यह ढाँचा उतारिए और हर `____` अपनी notebook के numbers से भरिए:\n\n```text\n[पूरा नतीजा एक line में, शीर्षक की तरह] ____\n\nक्या दिखा (जुलाई से दिसंबर 2026, ____ reviews)\n- नाराज़ reviews का हिस्सा: जुलाई-सितंबर में लगभग ____ , अक्टूबर-दिसंबर में लगभग ____ ।\n- सबसे नाराज़ reviews में बार-बार आने वाली बात: ____\n\nइन numbers पर कितना भरोसा\n- मैंने 50 reviews खुद पढ़कर लिखा कि ग्राहक ख़ुश है या नाराज़, और model से मिलाया:\n  ____ में से ____ पर दोनों एक थे।\n- Roman में लिखी Hinglish पर: ____ में से ____ ; देवनागरी पर: ____ में से ____ ।\n- Model की ज़्यादातर ग़लतियाँ इस तरह की थीं: ____\n- हर महीने लगभग ____ reviews आते हैं, इसलिए एक review से उस महीने का हिस्सा लगभग ____% ऊपर-नीचे हो जाता है।\n\nयह क्या नहीं बताता\n- ____\n- ____\n\nएक फ़ैसला जो इससे लिया जा सकता है\n____ (कौन, कब तक, और कैसे पता चलेगा कि बात बनी)\n```\n\nRoman और देवनागरी वाली line के numbers s7 की `lang` वाली table से आएँगे: `count` में से `sum`। एक review वाला हिस्सा: 100 को महीने के reviews की गिनती से भाग दीजिए (16 reviews हों तो लगभग 6%)।\n\n'यह क्या नहीं बताता' के लिए सोचिए: review कौन लिखता है और कौन नहीं? Model एक review को एक ही label देता है, तो 'खाना अच्छा, delivery बुरी' का क्या होता है? बिक्री के numbers इसमें हैं क्या? और फ़ैसला ऐसा हो जो छोटा हो, जिसकी तारीख़ हो, और जिसका नतीजा अगले महीने इसी dashboard में या किसी दूसरे number में दिख सके।\n\n**3. कसौटी (5 मिनट).** पन्ने को ज़ोर से पढ़िए, जैसे phone पर सुना रहे हों। Accuracy, confusion, model card, transformer, token जैसा कोई शब्द बचा हो, तो उसे सादी भाषा में बदलिए। हर number notebook की किसी छपी line से मिलाइए (sprint s1 की आदत)।\n\nहो गया जब: पन्ना एक page में आए, कोई `____` न बचे, हर number का जोड़ीदार notebook में छपा हो, और फ़ैसले वाली line में कौन, कब तक और नापने का तरीका तीनों हों।",
+     "tip": "लिख लेने के बाद मिलाइए। 'नहीं बताता' की मिसालें: ज़्यादातर ग्राहक review लिखते ही नहीं, और लिखने वाले अक्सर बहुत ख़ुश या बहुत नाराज़ होते हैं; मिला-जुला review एक ही खाने में जाता है, इसलिए 'खाना ठीक, delivery ख़राब' अलग से नहीं दिखता; बिक्री या दोबारा order की गिनती इसमें नहीं है। फ़ैसले की मिसाल: 'अगले चार हफ़्ते हर order के निकलने और पहुँचने का समय लिखा जाए; 45 मिनट से ऊपर वाले orders का हिस्सा हर सोमवार देखेंगे; 1 फ़रवरी को यही dashboard और वह हिस्सा साथ रखकर तय करेंगे कि delivery का तरीका बदलना है या नहीं।' आपकी line अलग होगी; उसमें भी कौन, कब और नाप होने चाहिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s10",
+     "type": "build",
+     "title": "खाली notebook से: score, महीने, सबसे नाराज़ 5, और जाँच",
+     "minutes": 45,
+     "aiFree": true,
+     "detail": "Colab में बिल्कुल नई notebook, नाम `s3-khali`। पहले data वाली दो cells copy कर लीजिए (नीचे देखिए), और नीचे के 'खुद लिखिए' वाले पाँचों हिस्से एक-एक line में काग़ज़ पर उतार लीजिए (code नहीं, सिर्फ़ नाम); फिर AI, पुरानी notebook और यह page बंद, और 35 मिनट का timer। Step के बाक़ी 10 मिनट copy करने, आख़िर में numbers मिलाने और लिखने के हैं।\n\n**Copy कर सकते हैं:** सिर्फ़ data वाली दो cells, यानी `%%writefile reviews.csv` और `%%writefile labels.csv` (पुरानी notebook से, timer शुरू होने से पहले), और model का नाम। Hugging Face और pandas के official docs देख सकते हैं।\n\n**खुद लिखिए:**\n\n1. Version की जाँच और `pipeline` बनाना।\n2. सारे reviews पर तीनों labels के scores, फिर `label` (`neg`, `neu`, `pos`) और `neg_score` वाले columns, और `month`।\n3. हर महीने labels का हिस्सा (हर row का जोड़ 1), और उसका stacked chart।\n4. Model के हिसाब से सबसे नाराज़ 5 reviews, तारीख़ और score के साथ।\n5. Labels वाली file से accuracy, 3 x 3 confusion matrix (`neg`, `neu`, `pos` के क्रम में), और `lang` के हिसाब से सही का हिस्सा और गिनती।\n\nसमय बचे तो Gradio वाला dashboard भी।\n\n35 मिनट पर रुकिए, चाहे जहाँ हों। फिर पुरानी notebook खोलकर अपने numbers मिलाइए: एक ही model और एक ही data पर वे वही आने चाहिए। Page के ऊपर **खुद बनाओ** खोलकर तीन वाक्य लिखिए (क्या याद था, क्या देखना पड़ा, कहाँ अटके) और दर्ज कीजिए: **पूरा बन गया** या **अटक गए**।\n\nहो गया जब: पाँचों हिस्सों के आगे 'चला' या 'अधूरा' लिखा हो, जो चले उनके numbers पुरानी notebook से मिलाए जा चुके हों, और rebuild दर्ज हो।",
+     "tip": "अटकें तो error की आख़िरी line पढ़िए और पहले अंदाज़ा लिखिए कि क्या छूटा। Docs में सही page ढूँढना भी rebuild का हिस्सा है: pipeline के लिए Hugging Face docs में 'Pipelines', crosstab के लिए pandas docs में `crosstab`।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s11",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** खोलिए। Notes, notebook और AI के बिना। Code वाले सवालों का output पहले काग़ज़ पर निकालिए, फिर जवाब भरिए। लिखने वाले सवालों में पहले अपना जवाब पूरा लिखिए, फिर नमूना जवाब से मिलाइए। हर ग़लत जवाब की वजह पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो और हर ग़लत जवाब की एक line error log में हो। यही quiz एक हफ़्ते बाद Revision में लौटेगा।"
+    },
+    {
+     "id": "s12",
+     "type": "explain",
+     "title": "दो मिनट का voice note, पाँच वाक्य, और cards",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "**1. Voice note (8 मिनट).** फ़रहान जी को WhatsApp पर पढ़ने की आदत नहीं, सुनने की है। अपने पन्ने के बिना, phone के recorder पर 2 मिनट के अंदर बोलिए: chart क्या दिखाता है; उस पर कितना भरोसा है और क्यों (50 reviews वाली जाँच, Roman Hinglish वाली बात); और आप उनसे कौन-सा **एक** फ़ैसला चाहते हैं। Recording सुनिए। जहाँ कोई तकनीकी शब्द बिना समझाए निकला, या कोई number बिना 'कितनों में से' के, वह हिस्सा दोबारा बोलिए।\n\n**2. पाँच वाक्य (7 मिनट).** काग़ज़ पर, बिना देखे: 'मेरा एक line का `pipeline` अंदर क्या-क्या करता है, और वह Roman में लिखी Hinglish पर क्यों चूक सकता है?' इन शब्दों को सही अर्थ में लाइए: tokenizer, logits, softmax, pretrained, spelling। फिर Concepts से मिलाइए और जो छूटा, उसे दूसरे रंग में जोड़िए।\n\n**3. Cards और डायरी (5 मिनट).** इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक उस अंदाज़े पर जो सबसे ग़लत निकला, एक उस ग़लती पर जो model ने सबसे अजीब की। डायरी में एक असली काम लिखिए जहाँ यही तरीका लगेगा (आपकी agency के comments, किसी client के reviews), और उससे पहले की अनुमति वाली बात।\n\nहो गया जब: recording 2 मिनट के अंदर हो और उसमें एक फ़ैसला माँगा गया हो, पाँचों शब्द सही अर्थ में काग़ज़ पर हों, और Revision में इस module के cards दिखें। अगला module p3m5 है: वहाँ आप अपने बनाए network की training पर लौटेंगे और उसे काबू में रखना सीखेंगे।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Pretrained transformer",
+   "hi": "पहले से सीखा हुआ transformer",
+   "oneLine": "किसी और का बड़े text पर train किया हुआ transformer model, जिसे हम बिना अंदर खोले सीधे अपने काम पर चलाते हैं।",
+   "explain": "s1 में आपने एक नाम लिखा और लगभग 1.1 GB की file उतरी। s4 की गिनती से साफ़ हुआ कि उसमें लगभग 27.8 करोड़ numbers हैं, यानी weights (p1m6), हर एक 4 bytes का। यह model दो दौर में बना:\n\n1. **Pretraining:** Meta (तब Facebook) के researchers ने XLM-R नाम का model 100 भाषाओं के लगभग 2.5 TB web text पर train किया। काम था: वाक्य में छिपाया गया शब्द पहचानना। इसी से उसने भाषाओं की बनावट सीखी।\n2. **Fine-tuning:** Cardiff NLP (Cardiff University) की team ने उसे tweets पर आगे train किया, फिर 8 भाषाओं (हिंदी समेत) के उन tweets पर, जिन पर पहले से negative, neutral या positive के labels लगे थे।\n\nTransformer उस ढाँचे का नाम है जिसमें वाक्य का हर टुकड़ा दूसरे टुकड़ों को देखकर अपना मतलब तय करता है। हमारे model में हर टुकड़ा आगे और पीछे, दोनों तरफ़ के टुकड़े देखता है; GPT में सिर्फ़ अपने से पहले वाले, क्योंकि उसे अगला टुकड़ा खुद लिखना है। GPT भी इसी परिवार का है। अभी हम इसे black box की तरह बरत रहे हैं: input और output जानते हैं, अंदर नहीं। अंदर के हिस्से आप Phase 4 में खुद बनाएँगे: tokens p4m1 और p4m4 में, attention p4m5 में, पूरा block p4m6 में।\n\nयही top-down का दूसरा चक्कर है: p1m1 में तस्वीरों का बना-बनाया model पहले चलाया था और अंदर बाद में गए; text में भी वही।",
+   "analogy": "आपने एक अनुभवी कर्मचारी रखा जो बरसों कई भाषाओं के अख़बार पढ़ चुका है (pretraining), और पिछली नौकरी में शिकायत-पेटी की चिट्ठियाँ 'ख़ुश, नाराज़, सामान्य' में छाँटता था (fine-tuning)। आप उसके दिमाग़ में झाँके बिना उसे काम देते हैं (black box), और पहले हफ़्ते उसकी छाँटी 50 चिट्ठियाँ खुद पढ़कर देखते हैं कि आपकी दुकान की चिट्ठियों पर वह कैसा है।",
+   "misconception": "ग़लतफ़हमी: हर बार चलाने पर model आपके reviews से कुछ सीखता जाता है। नहीं; pipeline सिर्फ़ जवाब निकालता है (inference)। Weights वही रहते हैं, यह s4 के `training` वाले `False` में दिखा। अपने data से सिखाने के लिए fine-tuning अलग से करनी पड़ती है (p3m7 में तस्वीरों पर, p5m5 में language model पर)।",
+   "deep": [
+    {
+     "res": "hf-llm-course",
+     "part": "Chapter 1: 'How do Transformers work?' वाला हिस्सा (अंग्रेज़ी में, वैकल्पिक; Chapter 1 के summarization, translation और question-answering वाले code examples transformers 5 पर error देते हैं, उन्हें छोड़ दीजिए; दिसंबर 2026 तक)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Pipeline (Hugging Face)",
+   "hi": "तैयार कड़ी",
+   "oneLine": "Hugging Face का औज़ार जो tokenizer, model और post-processing को जोड़कर एक line में text से label और score देता है।",
+   "explain": "`pipeline('text-classification', model=...)` एक line में तीन चीज़ें जोड़ता है, और s5 में आपने तीनों अलग-अलग चलाईं:\n\n1. **Tokenizer:** text को टुकड़ों (tokens) में काटकर हर टुकड़े का नंबर देता है। `<s>` और `</s>` शुरू-आख़िर के निशान हैं।\n2. **Model:** नंबरों की सूची लेकर हर label का एक कच्चा score (logit) देता है। `clf.model` एक साधारण PyTorch `nn.Module` है (p3m4); pipeline उसे परख की हालत में और बिना ढलान के हिसाब के चलाता है।\n3. **Post-processing:** logits पर softmax (p3m1) लगाकर probabilities बनाता है और `config.id2label` से नंबर को नाम देता है।\n\nPipeline की settings इन्हीं हिस्सों पर असर डालती हैं: `truncation=True` tokenizer पर, `batch_size` model पर, `top_k=None` आख़िरी हिस्से पर।\n\nयह `pipeline` scikit-learn वाली `Pipeline` (p2m6) से अलग चीज़ है, बस विचार मिलता-जुलता है: कई क़दम, एक नाम।\n\nसावधानी: settings के नाम versions के साथ बदलते हैं। पुराने tutorials का `return_all_scores=True` transformers 5 में चुपचाप अनदेखा हो जाता है: कोई error नहीं, बस हर review का एक ही label आता है। नए version पर पहले एक review का पूरा output छापकर देखिए।",
+   "analogy": "रेलवे का reservation counter। आप हिंदी या English में भरा form देते हैं (text); clerk उसे computer के codes में चढ़ाता है (tokenizer); अंदर का system हिसाब लगाता है (model, logits); printer उसे पढ़ने लायक़ ticket में छापता है, 'CNF' या 'WL 12' (post-processing, label और score)। आप सिर्फ़ form और ticket देखते हैं, बीच का हिस्सा नहीं।",
+   "misconception": "ग़लतफ़हमी: pipeline demo का कोई हल्का खिलौना है और असली काम में कोई दूसरा model चलता है। असल में `clf.model` और `clf.tokenizer` वही पूरे model और tokenizer हैं; s5 में आपने उन्हें अलग चलाकर वही scores पाए। Pipeline बस उन्हें सही क्रम में जोड़ता है।",
+   "deep": [
+    {
+     "res": "hf-llm-course",
+     "part": "Chapter 2: 'Behind the pipeline' (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Sentiment analysis",
+   "hi": "मिज़ाज की पहचान",
+   "oneLine": "Text से यह अंदाज़ा लगाना कि लिखने वाले का मिज़ाज negative, neutral या positive है।",
+   "explain": "हमारे model में sentiment analysis तीन खानों वाला classifier है: negative, neutral, positive। s3 में हर review के तीनों scores आए, जिनका जोड़ 1 है; सबसे बड़ा जिसका, वही `label`।\n\nतीन बातें जो अक्सर छूटती हैं:\n\n- **Score भरोसे का नाप है, ग़ुस्से का नहीं।** `neg_score` 0.97 का मतलब यह नहीं कि ग्राहक बहुत ज़्यादा नाराज़ है; मतलब है कि model के हिसाब से यह review negative होने की बहुत संभावना है। s8 के dashboard वाले 'सबसे नाराज़ 5' असल में वे 5 होंगे जिन पर model को negative का सबसे ज़्यादा यक़ीन है, और यह यक़ीन भी ग़लत हो सकता है।\n- **Label की परिभाषा किसी और की है।** Model ने tweets पर पहले से लगे labels से सीखा, जो किसी और ने अपने नियम से लगाए थे। आगे s6 में आप अपना नियम तय करेंगे। 'खाना ठीक था' को कोई neutral कहेगा, कोई positive; ऐसे मतभेद हर बार model की ग़लती नहीं होते।\n- **पूरा review, एक label।** 'खाना बढ़िया, delivery बेकार' में दो राय हैं, पर model एक ही label देता है। खाने और delivery पर अलग-अलग राय निकालना aspect-based sentiment analysis कहलाता है; यह model वह नहीं करता।\n\nClient के लिए इसका मतलब: महीने का हिस्सा बताता है कि हवा किधर है, यह नहीं कि क्यों।",
+   "analogy": "दुकान से निकलते ग्राहकों के चेहरे देखकर गिनती करना: मुस्कान, नाराज़गी, सपाट चेहरा। इससे दिन का मिज़ाज पता चलता है, पर यह नहीं कि नाराज़गी दाम से थी या देरी से, और व्यंग्य भरी मुस्कान भी 'ख़ुश' में गिनी जा सकती है।",
+   "misconception": "ग़लतफ़हमी: positive reviews का हिस्सा ही ग्राहकों की संतुष्टि है। वह सिर्फ़ उन लोगों का मिज़ाज है जिन्होंने review लिखा, और वह भी model की नज़र से। ज़्यादातर ग्राहक कुछ लिखते ही नहीं, और लिखने वाले अक्सर बहुत ख़ुश या बहुत नाराज़ होते हैं।",
+   "deep": [
+    {
+     "res": "hf-llm-course",
+     "part": "Chapter 1: 'Transformers, what can they do?' में sentiment-analysis वाला उदाहरण (अंग्रेज़ी में, वैकल्पिक; उसी page के summarization, translation और question-answering वाले examples transformers 5 पर error देते हैं, उन्हें छोड़ दीजिए; दिसंबर 2026 तक)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Code-mixed text (Hinglish)",
+   "hi": "मिली-जुली भाषा का text",
+   "oneLine": "एक ही वाक्य में दो भाषाएँ या दो लिपियाँ मिलाकर लिखा text, जैसे 'delivery late थी' या 'khana thanda tha'।",
+   "explain": "Code-mixing यानी एक ही वाक्य में दो भाषाएँ मिलाना। भारत में reviews, WhatsApp और comments का बड़ा हिस्सा ऐसा ही है। इसके दो रूप हैं, और model के लिए दोनों अलग मुश्किल हैं:\n\n- **लिपि में मिलावट:** देवनागरी वाक्य में English शब्द, जैसे 'बस delivery का कुछ कीजिए'।\n- **Roman में हिंदी:** 'khana thanda tha'। इसकी कोई तय spelling नहीं: acha, accha, achha, तीनों एक ही शब्द। s5 में आपने देखा कि spelling ज़रा बदलते ही tokenizer के टुकड़े बदल जाते हैं; model के लिए वह लगभग नया शब्द हो जाता है।\n\nModel कमज़ोर क्यों पड़ सकता है? सीखने का data। XLM-R के pretraining text में Roman में लिखी हिंदी का हिस्सा छोटा था (लगभग 0.5 GB, कुल 2.5 TB में), और जो चीज़ training में कम दिखी, उस पर model आम तौर पर कम भरोसेमंद होता है। कई अध्ययनों में multilingual models Roman, code-mixed text पर कमज़ोर पाए गए हैं।\n\nताना अलग समस्या है: 'वाह, दो घंटे में खाना आ गया' में शब्द तारीफ़ के हैं, मतलब शिकायत का। यह हर भाषा में मुश्किल है।\n\nइसलिए नियम: अपने data को लिपि और भाषा के हिसाब से बाँटकर नापिए, जैसे s7 में किया; कुल number पर मत रुकिए।",
+   "analogy": "लखनऊ का एक bank clerk हिंदी और English, दोनों के form आराम से पढ़ता है। पर WhatsApp पर 'kal tak ho jayega kya' आए तो रुकता है, अंदाज़ा लगाता है, और कभी ग़लत समझता है। दो भाषाएँ जानना और उनकी मिली-जुली, बिना तय spelling वाली लिखावट का अभ्यास होना, दो अलग बातें हैं।",
+   "misconception": "ग़लतफ़हमी: model हिंदी और English दोनों जानता है, तो Hinglish अपने-आप आ जाएगी। Hinglish दोनों का जोड़ नहीं, अपनी अलग लिखावट है, और training में वह कम दिखती है। कितना फ़र्क़ पड़ता है, यह सिर्फ़ आपके अपने data पर लिपि के हिसाब से नापकर पता चलता है।"
+  },
+  {
+   "id": "c5",
+   "term": "Spot-check evaluation",
+   "hi": "नमूने की जाँच",
+   "oneLine": "Model के जवाबों में से कुछ को random चुनकर, पहले से तय नियम से, model देखे बिना खुद label करना और मिलाना।",
+   "explain": "s6 में आपने इसका पहला हिस्सा किया, और s7 में मिलान होगा। चार नियम इसे ईमानदार बनाते हैं:\n\n1. **Random चुनाव:** `df.sample(50, random_state=3)`। अपनी पसंद से चुनेंगे तो अनजाने में आसान या मुश्किल reviews चुन लेंगे।\n2. **पहले नियम, फिर labels:** 'दोबारा order करेगा?' वाला नियम label लगाने से पहले लिखा गया।\n3. **Model देखे बिना:** जो जवाब पहले दिख जाए, आँख उसी को सही ठहराने लगती है।\n4. **टुकड़ों में भी:** कुल accuracy के साथ लिपि और ताने वाले समूहों का नाप, और confusion matrix (p1m5, p2m3), ताकि दिखे कि ग़लती किस तरफ़ झुकी है।\n\nछोटे नमूने की सीमा: 50 reviews में एक review का वज़न 2% है (1/50); 15 वाले समूह में लगभग 7% (1/15)। इसलिए नतीजा मोटा अंदाज़ा है: 'Roman reviews पर साफ़ कमज़ोर' कहना ठीक, दशमलव तक का number बोलना नहीं।\n\nआपके 40 reviews AI के लिखे थे, जो अक्सर असली reviews से ज़्यादा साफ़-सुथरे होते हैं; असली data पर नतीजा इससे बुरा भी हो सकता है। यह जाँच हर नए client, नए महीने के data और नए model पर दोबारा होती है। इसका बड़ा, पक्का रूप (golden dataset) p5m4 में आएगा।",
+   "analogy": "किराना दुकान पर नए supplier का चावल का बोरा आया। मालिक ऊपर, बीच और नीचे से मुट्ठी भर निकालता है (random), पहले तय करता है कि टूटा दाना और कंकड़ किसे कहेगा (नियम), supplier की राय पूछे बिना गिनता है (model देखे बिना), और टूटे दाने और कंकड़ अलग-अलग गिनता है (समूह)। पूरा बोरा कोई नहीं छानता, पर बिना छाने कोई पैसे भी नहीं देता।",
+   "misconception": "ग़लतफ़हमी: model card पर accuracy लिखी है, तो मेरे data पर भी लगभग वही होगी। Card का number उसके अपने test data पर नापा गया है, हमारे model के लिए tweets पर। Food delivery के Hinglish reviews, आपके label के नियम और ताने वाली भाषा अलग दुनिया हैं; आपके data पर number सिर्फ़ आपकी जाँच से आता है।"
+  }
+ ],
+ "math": [],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "आपने `clf` से 100 reviews चलाए, और फिर उसी session में वही 100 दोबारा। दूसरी बार के जवाबों के बारे में क्या सच है?",
+   "options": [
+    "Model ने पहली बार के reviews से सीख लिया है, इसलिए दूसरी बार जवाब थोड़े बेहतर होंगे",
+    "जवाब वही रहेंगे: pipeline सिर्फ़ जवाब निकालता है, weights नहीं बदलते",
+    "जवाब हर बार थोड़े random तरीके से बदलेंगे, क्योंकि model के अंदर dropout है",
+    "हर बार चलाने पर pipeline Hub से नए weights लाता है, इसलिए जवाब बदल सकते हैं"
+   ],
+   "answer": 1,
+   "why": "Pipeline सिर्फ़ inference करता है: model परख की हालत में है (`training` False) और ढलान का हिसाब नहीं होता, इसलिए weights नहीं बदलते और वही input वही जवाब देता है। सीखना अलग से fine-tuning में होता है। परख की हालत में dropout बंद रहता है (p3m4)। Weights session में एक बार उतरते हैं, हर बार नहीं।"
+  },
+  {
+   "id": "q2",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "एक पुराने tutorial का `clf(texts, return_all_scores=True)` आपने transformers 5 पर चलाया। कोई error नहीं आया, पर हर review का सिर्फ़ एक label और एक score आया। Dashboard के लिए हर review का `negative` वाला score चाहिए। सबसे ठीक क़दम क्या है?",
+   "options": [
+    "Model बदलिए, क्योंकि यह model तीनों scores देता ही नहीं",
+    "कुछ मत बदलिए; हर review का एक label dashboard के लिए काफ़ी है",
+    "Softmax खुद लगाइए, क्योंकि pipeline probabilities नहीं देता",
+    "`top_k=None` लिखिए और एक review का पूरा output छापकर देखिए कि तीनों labels आए"
+   ],
+   "answer": 3,
+   "why": "Transformers 5 में `return_all_scores` चुपचाप अनदेखा होता है; तीनों scores `top_k=None` से आते हैं, और एक output छापकर देखना पक्का करता है कि setting लगी। Model तीनों scores देता है (s3 में आए थे), pipeline softmax खुद लगाता है, और सिर्फ़ ऊपर वाला label होने पर 'सबसे नाराज़ 5' नहीं निकल सकते।"
+  },
+  {
+   "id": "q3",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "`clf('khana thanda tha')` के अंदर काम किस क्रम में होता है?",
+   "options": [
+    "Model सीधे अक्षर पढ़कर label चुनता है, फिर tokenizer label को छोटा करके छापता है",
+    "Tokenizer हर शब्द को positive और negative शब्दों की सूची से मिलाता है, फिर model उनके अंक जोड़ता है",
+    "Tokenizer text को टुकड़ों के नंबरों में बदलता है, model हर label का कच्चा score (logit) देता है, फिर softmax और `id2label` से score और नाम बनते हैं",
+    "पहले softmax text को probabilities में बदलता है, फिर model उनमें से सबसे बड़ी चुनता है"
+   ],
+   "answer": 2,
+   "why": "s5 में आपने यही तीन क़दम अलग-अलग चलाए: tokenizer के `input_ids`, model के `logits`, और softmax के बाद वही scores जो pipeline ने दिए। Model अक्षर नहीं, नंबर लेता है; उसमें शब्दों की कोई तय सूची नहीं, सीखे हुए weights हैं; और softmax model के बाद लगता है, उसके output पर।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "आपकी साथी ने पहले dashboard और model के labels देखे, फिर 50 reviews के आगे 'सहमत' या 'असहमत' लिखा। उसे 50 में से 47 सहमति मिली। इस नतीजे की सबसे बड़ी कमज़ोरी क्या है?",
+   "options": [
+    "Model का जवाब पहले देख लेने से उसका फ़ैसला उसी तरफ़ झुका होगा; बिना देखे जाँच में सहमति शायद कम निकले",
+    "50 reviews बहुत कम हैं, इसलिए 47 का कोई मतलब ही नहीं",
+    "50 में से 47 यानी 94%, तो model client के लिए तैयार है; कमज़ोरी कोई नहीं",
+    "उसने confusion matrix नहीं बनाई, सिर्फ़ इसलिए नतीजा ग़लत है"
+   ],
+   "answer": 0,
+   "why": "जो जवाब पहले दिख जाए, इंसान उसी को सही ठहराने लगता है, इसलिए spot-check में label model देखे बिना लगते हैं। 50 छोटा नमूना है पर बेकार नहीं; मोटी तस्वीर देता है। Confusion matrix उपयोगी है, पर वह इस झुकाव को ठीक नहीं करती। और झुकी हुई जाँच से 'तैयार है' नहीं कहा जा सकता।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "Dashboard की 'सबसे नाराज़ 5' table में पहले review का `neg_score` 0.98 है और पाँचवें का 0.91। फ़रहान जी को इसके बारे में कौन-सा वाक्य सही है?",
+   "options": [
+    "पहला ग्राहक पाँचवें से ज़्यादा नाराज़ है",
+    "आपके 98% ग्राहक नाराज़ हैं",
+    "इन पाँच reviews के 98% शब्द शिकायत वाले हैं",
+    "इन पाँचों पर model को सबसे ज़्यादा यक़ीन है कि ये शिकायत वाले हैं; कौन कितना नाराज़ है, यह score नहीं बताता"
+   ],
+   "answer": 3,
+   "why": "`neg_score` model के हिसाब से review के negative होने की संभावना है, यानी उसका भरोसा, ग़ुस्से की मात्रा नहीं। वह एक review का number है, सारे ग्राहकों का हिस्सा नहीं, और शब्दों की गिनती भी नहीं। 0.91 वाला ग्राहक ज़्यादा नाराज़ भी हो सकता है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "किसी दूसरे client के dashboard में नवंबर में negative हिस्सा 20% से 45% हो गया। उसी महीने Roman में लिखे Hinglish reviews 30% से 70% हो गए, और आपकी spot-check में model Roman reviews को अक्सर negative कह देता था जहाँ आपका label neutral था। Client को क्या कहेंगे?",
+   "options": [
+    "ग्राहक सच में बहुत नाराज़ हुए हैं; chart साफ़ बता रहा है",
+    "Chart झूठा है; client को इस बारे में कुछ मत बताइए",
+    "इस बढ़त का कुछ हिस्सा model की Roman वाली ग़लती से हो सकता है; नवंबर के reviews का एक नमूना हाथ से जाँचकर ही पक्की बात कहिए",
+    "Roman reviews हटा दीजिए; बचे हुए reviews से chart सही हो जाएगा"
+   ],
+   "answer": 2,
+   "why": "जब model की ग़लती किसी एक तरह के text पर ज़्यादा हो और उसी तरह का text किसी महीने बढ़ जाए, तो chart का बदलाव असली भी हो सकता है और ग़लती से बना भी; हाथ की जाँच फ़र्क़ बताती है। Roman reviews हटाने से ग्राहकों का एक बड़ा हिस्सा ग़ायब हो जाता है और नतीजा दूसरी तरफ़ झुकता है। Chart को झूठा कहना भी बिना जाँच का दावा है।"
+  },
+  {
+   "id": "q7",
+   "type": "predict",
+   "concept": "c4",
+   "q": "यह code क्या छापेगा?",
+   "code": "reviews = ['खाना अच्छा था', 'khana accha tha', 'Food was good', 'delivery late थी', 'OK']\ndev = [any('\\u0900' <= ch <= '\\u097F' for ch in r) for r in reviews]\nprint(dev)\nprint(len(dev), 'में से', sum(dev))",
+   "answer": "[True, False, False, True, False]\n5 में से 2",
+   "why": "`'\\u0900'` से `'\\u097F'` तक देवनागरी का दायरा है, और `any` पूछता है कि review में एक भी अक्षर इस दायरे में है या नहीं। 'delivery late थी' में 'थी' है, इसलिए `True`। 'khana accha tha' हिंदी है पर Roman में, इसलिए `False`, ठीक English वाले की तरह। यानी लिपि से भाषा का पूरा पता नहीं चलता; इसीलिए s6 में `lang` हाथ से भी लिखा।"
+  },
+  {
+   "id": "q8",
+   "type": "predict",
+   "concept": "c2",
+   "q": "एक review के लिए model ने ये logits दिए। यह code क्या छापेगा?",
+   "code": "import numpy as np\nid2label = {0: 'negative', 1: 'neutral', 2: 'positive'}\nlogits = np.array([0.5, 0.2, 2.1])\np = np.exp(logits) / np.exp(logits).sum()\nprint(p.round(2))\nprint(id2label[int(p.argmax())])",
+   "answer": "[0.15 0.11 0.74]\npositive",
+   "why": "Softmax हर logit का $e^x$ लेकर कुल जोड़ से भाग देता है, इसलिए नतीजों का जोड़ 1 है और सबसे बड़ा logit सबसे बड़ी probability बनता है। सबसे बड़ा 2.1 है, index 2 पर, और `id2label` में 2 का नाम `positive` है। Pipeline का post-processing यही करता है।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "50 reviews की spot-check का confusion matrix (rows = आपका label, columns = model; क्रम neg, neu, pos) यह है: पहली row 11, 3, 2; दूसरी row 2, 6, 3; तीसरी row 3, 4, 16। Accuracy कितने प्रतिशत है?",
+   "answer": 66,
+   "tolerance": 0,
+   "unit": "%",
+   "why": "सही जवाब तिरछी line पर हैं: $11 + 6 + 16 = 33$। कुल $16 + 11 + 23 = 50$। तो $33 / 50 = 0.66$, यानी 66%।"
+  },
+  {
+   "id": "q10",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "ऊपर वाले उसी matrix में: model ने जितने reviews को `neg` कहा, उनमें से कितने प्रतिशत पर आपका label भी `neg` था?",
+   "answer": 68.75,
+   "tolerance": 0.5,
+   "unit": "%",
+   "why": "Model का `neg` पहला column है: $11 + 2 + 3 = 16$ reviews। उनमें आपका भी `neg` सिर्फ़ 11 पर है: $11 / 16 = 0.6875$, यानी लगभग 69%। यह p2m3 वाला precision है। Dashboard की 'नाराज़' गिनती में लगभग हर तीन में से एक review असल में नाराज़ नहीं था; यह बात client के पन्ने पर जानी चाहिए।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c4",
+   "q": "फ़रहान जी पूछते हैं: 'आपका model तो 100 भाषाएँ जानता है, फिर मेरे Hinglish reviews पर क्यों चूकता है? और फिर इस dashboard पर कितना भरोसा करूँ?' उन्हें 4-6 सादे वाक्यों में जवाब दीजिए।",
+   "rubric": [
+    "Roman में लिखी हिंदी की तय spelling नहीं होती, इसलिए model को एक ही शब्द कई अनजाने रूपों में दिखता है",
+    "Model ने सीखते समय ज़्यादातर साफ़ हिंदी, English और tweets देखे; Roman Hinglish और खाने के reviews कम",
+    "ताना और मिले-जुले reviews हर भाषा में मुश्किल हैं, और model एक review को एक ही label देता है",
+    "अपनी जाँच का number 'कितनों में से' के साथ देता है, लिपि के हिसाब से, और छोटे नमूने की बात कहता है",
+    "भरोसे की हद बताता है: रुझान देखने के लिए ठीक, फ़ैसले से पहले कुछ reviews खुद पढ़ना"
+   ],
+   "model": "Model ने 100 भाषाएँ ज़्यादातर उनकी अपनी लिपि में पढ़ी हैं। Roman में लिखी हिंदी की कोई तय spelling नहीं, 'acha' और 'achha' उसके लिए दो अलग चीज़ें हैं, और ऐसा text उसने सीखते समय कम देखा। ताना ('वाह, दो घंटे में खाना आ गया') तो इंसान को भी कभी-कभी उलझाता है, और 'खाना अच्छा, delivery बुरी' को model एक ही खाने में डालता है। मैंने 50 reviews खुद पढ़कर मिलाए: देवनागरी वालों पर model ज़्यादातर मुझसे सहमत था, Roman वालों पर कम (यहाँ अपने s7 वाले numbers, 'कितनों में से' के साथ); नमूना छोटा है, इसलिए यह मोटी तस्वीर है। तो chart को हवा का रुख़ देखने के लिए इस्तेमाल कीजिए, और किसी बड़े फ़ैसले से पहले उस महीने के कुछ reviews हम खुद पढ़ेंगे।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c5",
+   "q": "एक नया client कहता है: 'Model card पर accuracy लिखी हुई है। आप 50 reviews हाथ से क्यों जाँच रहे हैं? यह तो समय की बर्बादी है।' उसे समझाइए कि यह जाँच क्यों ज़रूरी है और इसे ईमानदार कैसे बनाया जाता है।",
+   "rubric": [
+    "Card का number model के अपने test data पर नापा गया है (जैसे tweets), client के reviews पर नहीं",
+    "Client के data में भाषा, लिपि, विषय और ताना अलग हैं, और label का मतलब भी अलग हो सकता है",
+    "जाँच के reviews random चुने जाते हैं, नियम पहले तय होता है, और label model देखे बिना लगते हैं",
+    "जाँच बताती है कि ग़लतियाँ कहाँ हैं (लिपि, ताना, किस तरफ़ झुकाव), सिर्फ़ एक कुल number नहीं",
+    "ग़लत फ़ैसले की क़ीमत के मुक़ाबले एक घंटे की जाँच सस्ती है"
+   ],
+   "model": "Card पर लिखा number उस data पर नापा गया है जिस पर model बना था; हमारे model के लिए वह tweets थे, आपके food delivery के Hinglish reviews नहीं। भाषा, लिपि, विषय और ताने का अंदाज़ बदलते ही model का प्रदर्शन बदल सकता है, और 'positive' का आपका मतलब भी उनके मतलब से अलग हो सकता है। इसलिए मैं आपके ही 50 reviews random चुनता हूँ, पहले तय करता हूँ कि किसे नाराज़ गिनूँगा, और model का जवाब देखे बिना label लगाता हूँ। फिर मिलाकर देखता हूँ कि model कहाँ चूकता है, जैसे Roman में लिखे reviews पर या ताने पर, और किस तरफ़ झुकता है। यह लगभग एक घंटे का काम है; इसके बिना ग़लत chart पर लिया गया फ़ैसला कहीं महँगा पड़ता।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Hugging Face `pipeline` के अंदर कौन-से तीन काम होते हैं?",
+   "back": "Tokenizer (text से token नंबर), model (हर label का logit), post-processing (softmax और `id2label`)।",
+   "concept": "c2"
+  },
+  {
+   "id": "k2",
+   "front": "Text-classification pipeline में `top_k=None` लिखने से क्या मिलता है?",
+   "back": "हर text के सभी labels के scores, सबसे ऊँचे से नीचे के क्रम में।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "पुराने tutorial का `return_all_scores=True` transformers 5 में क्या करता है?",
+   "back": "चुपचाप अनदेखा होता है: कोई error नहीं, बस एक ही label आता है। उसकी जगह `top_k=None`।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "Pipeline से हज़ार reviews चलाने पर भी model के weights क्यों नहीं बदलते?",
+   "back": "Pipeline सिर्फ़ inference करता है: परख की हालत, बिना ढलान। अपने data से सीखना अलग fine-tuning है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k5",
+   "front": "XLM-R base वाले sentiment model के लगभग 27.8 करोड़ parameters का सबसे बड़ा हिस्सा कहाँ है?",
+   "back": "Token embedding table में (250,002 x 768), लगभग 69%।",
+   "concept": "c1"
+  },
+  {
+   "id": "k6",
+   "front": "Code-mixed text के दो रूप कौन-से हैं?",
+   "back": "देवनागरी वाक्य में English शब्द ('delivery late थी'), और Roman में लिखी हिंदी ('khana thanda tha')।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "Roman में लिखी Hinglish पर multilingual models अक्सर क्यों चूकते हैं?",
+   "back": "तय spelling नहीं, tokens बदल जाते हैं, और training में ऐसा text कम दिखा।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "`neg_score` 0.97 का सही मतलब क्या है?",
+   "back": "Model के हिसाब से review के negative होने की बहुत संभावना; ग्राहक के ग़ुस्से की मात्रा नहीं।",
+   "concept": "c3"
+  },
+  {
+   "id": "k9",
+   "front": "Spot-check में अपने labels model का जवाब देखने से पहले क्यों लगाते हैं?",
+   "back": "पहले दिखा जवाब अपनी तरफ़ खींचता है; तब सहमति असल से ज़्यादा दिखती है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "50 reviews की spot-check में एक review accuracy को कितना हिला देता है?",
+   "back": "2% (1/50)। 15 reviews वाले समूह में लगभग 7% (1/15)।",
+   "concept": "c5"
+  },
+  {
+   "id": "k11",
+   "front": "नए client के reviews पर नया model लगाने से पहले पहला काम क्या है?",
+   "back": "नियम लिखकर 50 random reviews खुद label करना, फिर model से मिलाना, लिपि के हिसाब से भी।",
+   "concept": "c5"
+  },
+  {
+   "id": "k12",
+   "front": "Chart में किसी महीने negative हिस्सा उछला। Client को बताने से पहले कौन-सी दो जाँचें?",
+   "back": "उस महीने कितने reviews थे, और Roman या देवनागरी का मेल बदला या नहीं; फिर कुछ reviews हाथ से।",
+   "concept": "c4"
+  },
+  {
+   "id": "k13",
+   "front": "Model card पर licence `cc-by-nc-4.0` लिखा है। Client के paid काम में इसका क्या करेंगे?",
+   "back": "इस्तेमाल नहीं; NC यानी non-commercial। साफ़ licence वाला दूसरा model चुनिए।",
+   "concept": "c1"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Colab notebook से, AI के बिना: reviews और labels की data cells copy करके, `pipeline` से सारे reviews के तीनों scores, `label` और `neg_score` columns, हर महीने labels का हिस्सा और उसका chart, model के हिसाब से सबसे नाराज़ 5 reviews, और labels वाली file से accuracy, confusion matrix तथा लिपि के हिसाब से सही का हिस्सा। अगली बार किसी दूसरे model के साथ, उन्हीं दो data cells पर: उसके `id2label` के हिसाब से `short` बदलकर, और `neg_score` में उसके negative वाले सारे labels के scores जोड़कर (जैसे 5 labels वाले model में `very negative` और `negative`)।",
+  "criteria": [
+   "35 मिनट के अंदर; AI और पुरानी notebook के बिना; सिर्फ़ दो data cells और model का नाम copy; official docs देख सकते हैं",
+   "हर महीने की row का जोड़ 1 है, और chart stacked है",
+   "सबसे नाराज़ 5 की पहली row का `neg_score` पूरे data का सबसे बड़ा है",
+   "Confusion matrix में rows आपके labels हैं और क्रम `neg`, `neu`, `pos` है",
+   "आख़िर में पुरानी notebook से numbers मिलाए गए और तीन वाक्य लिखे गए"
+  ],
+  "minutes": 35
+ },
+ "checkpoint": {
+  "title": "Client को भेजने लायक़ dashboard",
+  "tasks": [
+   "खाली notebook वाला rebuild (s10) AI के बिना, 35 मिनट में कीजिए।",
+   "Module quiz बिना notes और बिना AI के दीजिए।",
+   "फ़रहान जी के लिए एक पन्ना और 2 मिनट का voice note पूरा कीजिए (s9 और s12)।"
+  ],
+  "pass": "Rebuild की notebook के numbers पुरानी notebook से मिलते हैं (या साफ़ लिखा है कि कौन-सा हिस्सा अधूरा रहा)। Client के पन्ने का हर number notebook की किसी छपी line से मिलता है, उसमें model की जाँच 'कितनों में से' के साथ और लिपि के हिसाब से है, 'नहीं बताता' वाली दो बातें हैं, और फ़ैसले में कौन, कब तक और नाप तीनों हैं। Voice note 2 मिनट के अंदर है और उसमें कोई बिना समझाया तकनीकी शब्द नहीं। Quiz के 12 में से कम से कम 9 सही हैं (लिखने वाला सवाल तब सही गिनिए जब rubric के कम से कम 3 बिंदु जवाब में हों)।"
+ },
+ "tutorPrompts": [
+  "मैं Hugging Face `pipeline` से reviews का sentiment निकाल रहा/रही हूँ और यह error आया है। हल सीधे मत बताइए। पहले पूछिए कि error की आख़िरी line से मुझे क्या लगता है, फिर एक-एक hint दीजिए: [error यहाँ चिपकाइए]",
+  "मेरी spot-check के ये नतीजे हैं: [accuracy, confusion matrix और lang वाली table यहाँ]। मुझसे तीन सवाल पूछिए जिनसे पता चले कि मैं इनसे सही निष्कर्ष निकाल रहा/रही हूँ या ज़्यादा भरोसा कर रहा/रही हूँ। निष्कर्ष खुद मत लिखिए।",
+  "आप एक व्यस्त restaurant मालिक हैं जिन्हें technology नहीं आती। मेरा client वाला पन्ना पढ़िए और उसे दोबारा मत लिखिए। सिर्फ़ बताइए: कौन-सा शब्द समझ नहीं आया, किस number पर आप 'कितनों में से' पूछेंगे, और पढ़कर आप कल क्या करेंगे: [पन्ना यहाँ; असली client का नाम या data नहीं]",
+  "मैं समझा रहा/रही हूँ कि pipeline के अंदर tokenizer, model और softmax क्या करते हैं। मेरी व्याख्या में क्या ग़लत है या क्या छूटा, सिर्फ़ इतना बताइए; पूरा सही जवाब मत लिखिए: [व्याख्या यहाँ]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "पुराने tutorial से `return_all_scores=True` लिख देना; transformers 5 में error नहीं आता, बस हर review का एक ही label आता है और `neg_score` नहीं बनता।",
+   "fix": "`top_k=None` लिखिए, और किसी भी नए version पर पहले `print(out[0])` से एक review का पूरा output देखिए।"
+  },
+  {
+   "trap": "पुराना model `cardiffnlp/twitter-xlm-roberta-base-sentiment` (आख़िर में `-multilingual` के बिना) लेने पर `Error parsing line` या `sentencepiece` वाला error।",
+   "fix": "इस module वाला `-multilingual` model लीजिए; उसके साथ tokenizer की तैयार file आती है। पुराने model के साथ वह file नहीं आती, और transformers 5 उसका tokenizer बनाते समय ही अटक जाता है (reports के अनुसार, दिसंबर 2026 तक)। उसे चलाने के लिए अलग notebook में पुराना version (`!pip install -q \"transformers<5\"`, फिर Restart session) लगाना पड़ता है; इस sprint में उसकी ज़रूरत नहीं।"
+  },
+  {
+   "trap": "Labels लगाने से पहले `df.head()` या dashboard में model के जवाब देख लेना।",
+   "fix": "पहले नियम, फिर model देखे बिना labels; देख ही लिए हों, तो किसी दूसरे seed (`random_state=4`) से नए 50 reviews लीजिए।"
+  },
+  {
+   "trap": "अगले दिन बीच की cell चलाना और `NameError: name 'clf' is not defined` या `'lab'` पाना।",
+   "fix": "हर नई बैठक की शुरुआत में, Revision से पहले, **Runtime → Run all**। Models दोबारा download होते हैं और सारी cells फिर चलती हैं (internet के हिसाब से कुछ मिनट); data cells files फिर से बना देती हैं।"
+  },
+  {
+   "trap": "16 reviews वाले एक महीने के उछाल को client के सामने 'ग्राहक नाराज़ हो रहे हैं' कहना।",
+   "fix": "महीने के reviews की गिनती और लिपि का मेल साथ देखिए, दो-तीन महीनों को मिलाकर बोलिए, और बड़े फ़ैसले से पहले उस महीने के reviews हाथ से पढ़िए।"
+  },
+  {
+   "trap": "Model card पर लिखी accuracy को client के data का सच मानकर report में लिख देना।",
+   "fix": "Report में सिर्फ़ अपनी spot-check का number, 'कितनों में से' और लिपि के हिसाब से; card वाला number हो तो साथ लिखिए कि वह tweets पर नापा गया था।"
+  }
+ ],
+ "refresh": "इस module में सबसे जल्दी बदलने वाली चीज़ें (दिसंबर 2026 तक): Hub पर models की सूची और उनके cards (नाम हट या बदल सकते हैं; तब Hub पर 'multilingual sentiment' फिर खोजिए और card की पाँच चीज़ें देखिए), transformers के version और उसकी settings के नाम (`return_all_scores` का अनदेखा होना v5 की बात है), Colab में पहले से लगे versions, Gradio के share link की अवधि (लगभग एक हफ़्ता, पर सिर्फ़ Colab session चालू रहने तक) और free Colab के session की सीमाएँ (खाली पड़े रहने पर लगभग 90 मिनट, कुल लगभग 12 घंटे), और free hosting के नियम (Hugging Face पर free account से Gradio Spaces अब नहीं बनते; Streamlit Community Cloud के app 12 घंटे बाद सो जाते हैं)। इस module का code transformers 5.27.1, PyTorch 2.16, pandas 3.0.5, scikit-learn 1.10.0 और Gradio 6.34.0 पर चलाया गया, पर असली model के weights यहाँ download नहीं हो सकते थे: pipeline वाला हर हिस्सा उसी ढाँचे (XLM-RoBERTa) के छोटे, random weights वाले model पर चला। इसलिए असली model के जवाब, tokens के टुकड़े और समय आपकी screen पर ही दिखेंगे; parameters की गिनती (278,045,955) उसी आकार का ढाँचा बनाकर निकाली गई है। कोई line न चले तो Hugging Face के docs में 'Pipelines' वाला page अपने version के लिए देखिए।"
+}
