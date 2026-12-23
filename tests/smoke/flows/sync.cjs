@@ -27,6 +27,11 @@ module.exports = [{
     await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
     t.eq(await rail(page), ['error', 'Sync रुका है'], 'the rail when sync has stopped');
     await t.shot('sync-stopped');
+    // Settings draws the same state from the same sync.js (its own flows use a stand-in for it).
+    await page.evaluate(() => { location.hash = '#prefs'; });
+    await page.waitForSelector('#pf-sync');
+    t.eq(await page.$eval('#pf-sync', (el) => el.dataset.s), 'error', 'Settings knows that sync has stopped');
+    t.ok((await page.locator('#pf-sync-problem').textContent()).startsWith('Sync रुक गया है।'), 'and says what it means');
     const again = page.locator('#sync button');
     t.eq(await again.count(), 1, 'the text is a button');
     await again.focus();
