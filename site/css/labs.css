@@ -12,6 +12,7 @@
 .lab-slider { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 150px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
 .lab-slider output { font-family: var(--font-mono); color: var(--ink); font-weight: 700; }
 .lab-slider input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--neel); }
+.lab-slider input[type="range"]:focus-visible { outline: 3px solid var(--genda); outline-offset: 2px; } /* app.css takes the ring off every input and colours its border instead, but a slider has no border */
 .lab-choice { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
 .lab-choice .seg { align-self: flex-start; }
 .lab-choice .seg button { padding: 4px 11px; font-size: 15px; }

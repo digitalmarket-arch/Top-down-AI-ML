@@ -8,6 +8,8 @@ const EDGE = 3.4;     // half the width of the square that is drawn
 const GRID = 44;      // the output is worked out at 45 × 45 places
 const STEPS = 1500;   // enough for every set of points here, with settings that suit it
 const RUN_MS = 14000; // how long the training is spread out, so that the change can be watched
+const MAX_UNITS = 8;
+const GOOD_RATE = 1;  // the learning rate that suits every set of points here
 const FRAME_MS = 6;   // training time in one frame at most, so that a slow phone stays smooth
 
 /** Each activation with its slope, written in terms of its output h. */
@@ -103,6 +105,23 @@ const KINDS = {
   spiral: ['Spiral', 'दोनों तरह के points एक-दूसरे में लिपटे हुए हैं। इन तीनों में यह सबसे कठिन है।'],
 };
 
+/**
+ * Why training ended short of all the points, in the order in which it is worth checking. The network itself is only
+ * blamed at the rate that suits it: at any other rate the loss curve cannot tell a bad rate from too few units.
+ */
+export function whyNot({ activation, rate, units }, losses) {
+  if (activation === 'linear') return 'Activation के बिना हर hidden unit सिर्फ़ गुणा और जोड़ करता है। ऐसे units कितने भी हों, सब मिलकर एक सीधी रेखा ही बना पाते हैं।';
+  if (rate > GOOD_RATE) {
+    return `Learning rate ${rate} पर हर कदम बहुत लंबा हो सकता है: weights सही जगह को लाँघकर आगे निकल जाते हैं। `
+      + (activation === 'relu' ? 'ReLU वाले units हर point पर 0 देना भी शुरू कर सकते हैं, और तब वे कुछ नहीं सीखते। ' : '')
+      + `Learning rate ${GOOD_RATE} चुनकर फिर train कीजिए।`;
+  }
+  if (rate < GOOD_RATE) return `Learning rate ${rate} छोटा है: हर कदम पर weights बहुत थोड़े बदलते हैं, इसलिए ${STEPS} कदम कम पड़ सकते हैं। Learning rate ${GOOD_RATE} चुनकर फिर train कीजिए।`;
+  return (losses.at(-200) - losses.at(-1) > 0.005 ? 'Loss अब भी थोड़ा गिर रहा था, पर कदम पूरे हो गए। ' : 'Loss अब लगभग नहीं गिर रहा, यानी training यहाँ अटक गई। ')
+    + 'हर hidden unit सिर्फ़ एक रेखा जोड़ता है। '
+    + (units < MAX_UNITS ? 'Hidden units बढ़ाकर देखिए, या नए weights से शुरू कीजिए।' : 'नए weights से शुरू करके देखिए: दूसरी शुरुआत का नतीजा अलग हो सकता है।');
+}
+
 export function mount(root, ctx) {
   const { h } = ctx;
   let data, net, grads, losses, elapsed, sinceDraw, frames, broken;
@@ -151,7 +170,7 @@ export function mount(root, ctx) {
   const kind = ctx.choice({ id: 'lnn-data', label: 'Points', options: Object.entries(KINDS).map(([k, [name]]) => [k, name]), value: 'circle', onchange: reset });
   const activation = ctx.choice({ id: 'lnn-act', label: 'Activation', options: [['tanh', 'tanh'], ['relu', 'ReLU'], ['linear', 'कोई नहीं']], value: 'tanh', onchange: reset });
   const rate = ctx.choice({ id: 'lnn-lr', label: 'Learning rate', options: [0.01, 0.1, 1, 10].map((v) => [v, String(v)]), value: 1, onchange: reset });
-  const units = ctx.slider({ id: 'lnn-units', label: 'Hidden units:', min: 1, max: 8, value: 4, oninput: reset });
+  const units = ctx.slider({ id: 'lnn-units', label: 'Hidden units:', min: 1, max: MAX_UNITS, value: 4, oninput: reset });
   const go = ctx.button('', () => {
     if (loop.running) loop.stop();
     else if (stepsDone() === STEPS || broken) { reset(); return; }
@@ -234,13 +253,6 @@ export function mount(root, ctx) {
     map.redraw();
     chart.redraw();
   }
-  /** Why training ended short of all the points, in the order in which it is worth checking. */
-  function whyNot() {
-    if (activation.value === 'linear') return 'Activation के बिना हर hidden unit सिर्फ़ गुणा और जोड़ करता है। ऐसे units कितने भी हों, सब मिलकर एक सीधी रेखा ही बना पाते हैं।';
-    if (losses.at(-200) - losses.at(-1) > 0.005) return 'Loss अब भी गिर रहा था, पर कदम पूरे हो गए। Learning rate छोटा हो, तो हर कदम पर weights बहुत थोड़े बदलते हैं।';
-    return 'Loss अब लगभग नहीं गिर रहा, यानी training यहाँ अटक गई। हर hidden unit सिर्फ़ एक रेखा जोड़ता है। '
-      + (units.value < 8 ? 'Hidden units बढ़ाकर देखिए, या नए weights से शुरू कीजिए।' : 'नए weights से शुरू करके देखिए: दूसरी शुरुआत का नतीजा अलग हो सकता है।');
-  }
   function paint() {
     const n = stepsDone(), ok = count();
     const state = loop.running ? 'running' : broken ? 'broken' : n === 0 ? 'raw' : n < STEPS ? 'paused' : ok === POINTS ? 'done' : 'short';
@@ -251,7 +263,7 @@ export function mount(root, ctx) {
       running: () => 'हर कदम पर network देखता है कि सारे points पर loss कितना है, फिर हर weight को थोड़ा उस तरफ़ खिसकाता है जिधर loss घटे। इसी को gradient descent कहते हैं।',
       paused: () => `अभी ${n} कदम हुए हैं और ${POINTS} में से ${ok} points सही हैं।`,
       done: () => 'देखिए, मोटी रेखा मुड़ी हुई है, जबकि हर hidden unit की अपनी रेखा सीधी है। Network ने कई सीधी रेखाएँ मिलाकर यह आकार बनाया।',
-      short: whyNot,
+      short: () => whyNot({ activation: activation.value, rate: rate.value, units: units.value }, losses),
       broken: () => `${n} कदम बाद weights इतने बड़े हो गए कि हिसाब टूट गया। Learning rate घटाकर फिर train कीजिए।`,
     }[state]();
     about.textContent = KINDS[kind.value][1];

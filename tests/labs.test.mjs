@@ -110,7 +110,21 @@ const CHECKS = {
       near(small[10].train, 0, 1e-6, `set ${set}: degree 11 goes through all 12 points`);
       assert.ok(large[10].train > 1, `set ${set}: it cannot go through 40`);
       assert.ok(Math.min(...large.slice(3).map((r) => r.held)) < large[0].held / 1.5, `set ${set}: a straight line is too stiff`);
+
+      // The heading: a curve that goes through all its points is never praised, however small its validation error is.
+      const said = (rows) => { const best = rows.reduce((a, r) => (r.held < a.held ? r : a)); return rows.map((r) => m.state(r, best)); };
+      assert.ok(['wild', 'lucky'].includes(said(small)[10]), `set ${set}: degree 11 learned the 12 points by heart, not ${said(small)[10]}`);
+      assert.equal(said(large)[10], 'good', `set ${set}: with 40 points it did not`);
+      for (const rows of [small, large]) said(rows).forEach((state, i) => {
+        assert.equal(state === 'stiff', i < 3, `set ${set}: degree ${i + 1} is ${state}`);
+        if (state === 'good') assert.ok(rows[i].held <= 1.3 * Math.min(...rows.map((r) => r.held)), `set ${set}: degree ${i + 1} is not among the best`);
+      });
     }
+    const row = (degree, train, held) => ({ degree, train, held });
+    assert.equal(m.state(row(5, 3.5, 5.2), row(4, 3.7, 5)), 'good');
+    assert.equal(m.state(row(9, 0.1, 5), row(9, 0.1, 5)), 'lucky', 'the smallest validation error, but learned by heart');
+    assert.equal(m.state(row(4, 5, 8), row(7, 4, 5)), 'close', 'below the best degree, and clearly worse than it');
+    assert.equal(m.state(row(9, 2.5, 8), row(4, 4, 5)), 'wild');
     // What the page says about the first set: validation error falls, then rises; more points bring it down again.
     const { few, many, held } = m.sales(rng(file.FIRST_SET));
     const at = m.errors(few, held, 11).map((r) => r.held);
@@ -138,7 +152,7 @@ const CHECKS = {
     }
   },
 
-  'lab-nn-playground'(m, f) {
+  'lab-nn-playground'(m, f, { whyNot }) {
     near(m.forward(f.net, f.X), { hidden: f.hidden, p: f.p }, 1e-6, 'forward');
     const r = m.lossGrads(f.net, f.X, f.y);
     near(r, { loss: f.loss, grads: f.grads }, 1e-6, 'lossGrads');
@@ -166,8 +180,9 @@ const CHECKS = {
       const { X, y } = m.points(kind, rng(1));
       let net = m.init(units, activation, rng(start));
       let last;
-      for (let i = 0; i <= 1500; i++) { last = m.lossGrads(net, X, y); if (i < 1500) net = m.sgdStep(net, last.grads, lr); }
-      return { right: m.right(m.forward(net, X).p, y), of: y.length, loss: last.loss };
+      const losses = [];
+      for (let i = 0; i <= 1500; i++) { last = m.lossGrads(net, X, y); losses.push(last.loss); if (i < 1500) net = m.sgdStep(net, last.grads, lr); }
+      return { right: m.right(m.forward(net, X).p, y), of: y.length, loss: last.loss, why: whyNot({ activation, rate: lr, units }, losses) };
     };
     for (let start = 1; start <= 3; start++) {
       assert.ok(train('circle', 2, 'tanh', 1, start).right < 100, 'two lines cannot go round the circle');
@@ -178,6 +193,30 @@ const CHECKS = {
       assert.equal(train('xor', 4, 'tanh', 1, start).right, 100);
       assert.ok(train('circle', 4, 'tanh', 0.01, start).loss > 5 * train('circle', 4, 'tanh', 1, start).loss, 'a small learning rate is slow');
     }
+
+    // Why a run ended short. Each of these settings gets all the points at learning rate 1, so only the rate may be blamed.
+    const blames = (why, { long = false, short = false, units = false, weights = false }, msg) => {
+      for (const [part, wanted] of [[/हर कदम बहुत लंबा/, long], [/हर कदम पर weights बहुत थोड़े बदलते हैं/, short], [/Learning rate 1 /, long || short], [/Hidden units बढ़ाकर/, units], [/नए weights से/, weights]]) {
+        assert.equal(part.test(why), wanted, `${msg}: ${part} in “${why}”`);
+      }
+    };
+    for (const [kind, activation, units, lr] of [
+      ['circle', 'relu', 4, 10], ['circle', 'relu', 8, 10], ['spiral', 'tanh', 8, 10], ['xor', 'relu', 6, 10], // stuck, or loss jumping about
+      ['spiral', 'tanh', 8, 0.01], ['circle', 'tanh', 4, 0.01], ['spiral', 'tanh', 8, 0.1], // hardly moved, or still falling
+    ]) {
+      const name = `${kind}, ${activation}, ${units} units, rate ${lr}`, run = train(kind, units, activation, lr, 1);
+      assert.ok(run.right < 100, `${name}: ends short`);
+      assert.equal(train(kind, units, activation, 1, 1).right, 100, `${name}: rate 1 gets them all`);
+      blames(run.why, lr > 1 ? { long: true } : { short: true }, name);
+    }
+    assert.match(train('circle', 4, 'relu', 10, 1).why, /ReLU/, 'units that give 0 for ever are named');
+    assert.doesNotMatch(train('spiral', 8, 'tanh', 10, 1).why, /ReLU/);
+    // At rate 1 the network itself is the reason, whether loss stands still or still falls; 8 units is the most there is.
+    blames(train('circle', 2, 'tanh', 1, 1).why, { units: true, weights: true }, 'two units');
+    blames(train('spiral', 6, 'tanh', 1, 5).why, { units: true, weights: true }, 'loss still falls');
+    blames(train('spiral', 8, 'relu', 1, 1).why, { weights: true }, 'eight units');
+    // Without an activation no rate helps.
+    for (const lr of [0.01, 1, 10]) assert.match(train('circle', 8, 'linear', lr, 1).why, /एक सीधी रेखा/);
   },
 };
 

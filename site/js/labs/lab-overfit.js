@@ -58,6 +58,17 @@ export const model = {
     const coeffs = model.polyfit(train.xs, train.ys, i + 1);
     return { degree: i + 1, coeffs, train: Math.sqrt(model.mse(train.xs, train.ys, coeffs)), held: Math.sqrt(model.mse(held.xs, held.ys, coeffs)) };
   }),
+
+  /**
+   * What the errors of one degree say, next to those of the degree with the smallest validation error. A validation
+   * error near the best is not enough to praise a curve: with few points it can be small by luck.
+   */
+  state(now, best) {
+    if (now.degree < 4) return 'stiff'; // two busy times need a curve with three turns, so at least degree 4
+    const byHeart = now.train < now.held / 3; // far closer to its own points than to the others
+    if (now.held <= 1.3 * best.held) return byHeart ? 'lucky' : 'good';
+    return !byHeart && now.degree < best.degree ? 'close' : 'wild';
+  },
 };
 
 export function mount(root, ctx) {
@@ -154,12 +165,14 @@ export function mount(root, ctx) {
   }
   function paint() {
     const now = rows[degree.value - 1];
-    // Two busy times need a curve with three turns, so at least degree 4.
-    const state = now.degree < 4 ? 'stiff' : now.held <= 1.3 * best.held || now.degree < best.degree ? 'good' : 'wild';
-    title.textContent = { stiff: 'रेखा कम मुड़ती है: underfitting', good: 'रेखा ने pattern पकड़ लिया', wild: 'रेखा points रट रही है: overfitting' }[state];
+    const state = model.state(now, best);
+    const rote = 'रेखा points रट रही है: overfitting';
+    title.textContent = { stiff: 'रेखा कम मुड़ती है: underfitting', good: 'रेखा ने pattern पकड़ लिया', close: 'रेखा pattern के क़रीब है', lucky: rote, wild: rote }[state];
     status.textContent = {
       stiff: `दोनों errors बड़े हैं: training पर ${cups(now.train)} cup, validation पर ${cups(now.held)} cup। रेखा इतनी नहीं मुड़ पाती कि सुबह और शाम, दोनों की भीड़ दिखा सके। Degree बढ़ाइए।`,
       good: `Validation error ${cups(now.held)} cup है, ${now === best ? 'इन सब degrees में सबसे कम' : `सबसे कम वाले (degree ${best.degree}) के आसपास`}। रेखा ने जो सीखा, वह उन points पर भी काम आता है जो उसने नहीं देखे।`,
+      close: `Validation error ${cups(now.held)} cup है। सबसे कम वह degree ${best.degree} पर है: ${cups(best.held)} cup। Validation points सिर्फ़ 12 हैं, इसलिए इतना फ़र्क़ संयोग से भी आ सकता है।`,
+      lucky: `Training error सिर्फ़ ${cups(now.train)} cup है, पर validation error ${cups(now.held)} cup। रेखा ने training points रट लिए हैं, उनका noise भी, यानी वह उतार-चढ़ाव जो pattern का हिस्सा नहीं है। इस बार validation error ज़्यादा नहीं बढ़ा, पर यह संयोग है। नए आँकड़े लेकर देखिए।`,
       wild: `Training error ${cups(now.train)} cup रह गया, पर validation error ${cups(now.held)} cup है। Degree ${best.degree} पर वह ${cups(best.held)} था। ${now.train < 0.05 ? 'रेखा हर training point से होकर गुज़रती है, पर' : 'रेखा training points के पास आ रही है, पर'} नए points पर चूकती है।`,
     }[state];
     onTrain.set(`${cups(now.train)} cup`);
