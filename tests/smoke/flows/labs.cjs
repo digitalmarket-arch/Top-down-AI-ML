@@ -686,4 +686,74 @@ const backprop = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, loading];
+const optimizers = {
+  name: 'labs-optimizers',
+  viewport: { width: 390, height: 664 },
+  init: COUNT_FRAMES,
+  async run(page, t) {
+    await t.go('#lab-optimizers');
+    await page.locator('#lop-run').waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const back = page.locator('#lop-back');
+    t.eq([await readouts(page), await back.isVisible()], [['12.00', '12.00', '12.00', '+0.18', '−1.8'], false], 'one place for all three');
+
+    // One step by the keyboard; the slider moves the same race at once.
+    await page.focus('#lop-step');
+    await page.keyboard.press('Enter');
+    t.eq(await title(), '1 कदम बाद सबसे कम loss: SGD और Momentum', 'their first step is the same');
+    t.ok((await page.locator('.lab-out').textContent()).startsWith('Gradient: x में −1.82, y में −16\n'), 'the sum of the next step');
+    t.ok(await back.isVisible(), 'a way back');
+
+    // The run moves by itself, stops at the button and at 40 steps, and then stands still.
+    await page.click('#lop-run');
+    await page.waitForFunction(() => document.querySelector('.lab h3').textContent.startsWith('3 कदम'));
+    await page.click('#lop-run');
+    const stopped = await title(), before = await frames(page);
+    await page.waitForTimeout(500);
+    t.eq([await title(), await frames(page)], [stopped, before], 'stopped by the button');
+    await page.click('#lop-run');
+    await page.waitForFunction(() => document.querySelector('.lab h3').textContent.startsWith('40 कदम'));
+    t.eq([await title(), (await readouts(page)).slice(0, 3)], ['40 कदम बाद सबसे कम loss: SGD', ['0.0011', '0.035', '0.093']], 'after 40 steps');
+    t.ok((await hidden(page))[0].includes('SGD: loss 0.0011, Momentum: loss 0.035, Adam: loss 0.093'), 'the end is read out');
+    const still = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq(await frames(page), still, 'no frames after the end');
+
+    // Picture, numbers, slider and button are on a phone screen together.
+    const fit = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, need: box('#lop-run').bottom - box('.lab canvas').top };
+    });
+    t.ok(fit.need <= fit.room, `390 x 664: ${JSON.stringify(fit)}`);
+
+    // The slider changes who is ahead; the one that runs away stops alone.
+    await slide(page, '#lop-rate', 0.02);
+    t.eq(await title(), '40 कदम बाद सबसे कम loss: Momentum', 'at 0.02');
+    await slide(page, '#lop-rate', 0.12);
+    t.eq([await title(), (await readouts(page))[0]], ['40 कदम बाद सबसे कम loss: Adam', 'बेक़ाबू'], 'at 0.12');
+    t.ok((await page.locator('.lab-out').textContent()).includes('रुक चुका है'), 'no next step for the one that ran away');
+    await page.click('#lop-whose-adam');
+    t.ok((await page.locator('.lab-out').textContent()).includes('आम आकार'), 'the sum of Adam');
+    await back.click();
+    t.eq([(await readouts(page)).slice(0, 3), await back.isVisible(), await page.evaluate(() => document.activeElement.id)], [['12.00', '12.00', '12.00'], false, 'lop-run'], 'back to the start');
+
+    // With reduced motion the race is there at once; leaving while it runs stops it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#labs');
+    await t.go('#lab-optimizers');
+    await page.click('#lop-run');
+    t.ok((await title()).startsWith('40 कदम'), 'without motion');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await t.go('#labs');
+    await t.go('#lab-optimizers');
+    await page.click('#lop-run');
+    await page.waitForTimeout(400);
+    await t.go('#labs');
+    await page.waitForTimeout(300);
+    const left = await frames(page);
+    await page.waitForTimeout(500);
+    t.eq(await frames(page), left, 'nothing runs on after leaving');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, loading];

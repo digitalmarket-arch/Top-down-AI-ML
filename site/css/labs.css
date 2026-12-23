@@ -218,3 +218,10 @@ ul.lab-caption { padding-left: 1.3em; }
   .lab-graph[data-graph="chain"] > :is(div, button) { align-self: center; }
   .lab-graph[data-graph="neuron"] { grid-template-columns: 100px minmax(0, 1fr) 130px; grid-template-rows: repeat(10, 31px); gap: 6px 48px; }
 }
+/* lab-optimizers: the marks of the three walkers, and how each one went */
+.lab-legend svg, .lab-ways svg { flex: none; }
+.lab-ways { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lab-ways li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+.lab-ways svg { margin-top: 4px; }
+.lab-ways b { display: block; font-size: 15.5px; line-height: 1.5; }
+.lab-ways span { display: block; font-size: 15px; line-height: 1.55; color: var(--ink-2); }

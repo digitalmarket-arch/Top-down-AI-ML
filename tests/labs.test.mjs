@@ -814,6 +814,86 @@ const CHECKS = {
     assert.ok(isStart(chain, { ...chain.start }, 0));
     assert.ok(!isStart(chain, { ...chain.start }, 1) && !isStart(chain, { ...chain.start, a: 3 }, 0));
   },
+
+  'lab-optimizers'(m, f, file) {
+    const { NAMES, START, STEPS, LIMIT, RATE, BETA, B1, B2, EPS, VIEW, tellRace, tellOne, tellSum, lossText } = file;
+    near(m.grad(f.start), f.grad_at_start);
+    near(m.sgd(f.start, m.grad(f.start), f.sgd.lr), f.sgd.after1);
+    let s = m.begin(f.start);
+    for (const p of f.momentum.after) { s = m.momentum(s, m.grad(s.p), f.momentum.lr, f.momentum.beta); near(s.p, p, 1e-6, 'momentum'); }
+    s = m.begin(f.start);
+    for (const p of f.adam.after) { s = m.adam(s, m.grad(s.p), f.adam.lr, f.adam.b1, f.adam.b2, f.adam.eps); near(s.p, p, 1e-6, 'adam'); }
+    assert.deepEqual(f.start, [1, 1], 'nothing changes the place it was given');
+    for (const p of [[-2, 1], [0.3, -0.7]]) near(m.grad(p), [0, 1].map((i) => { const at = (e) => m.loss(p.map((v, j) => v + (i === j ? e : 0))); return (at(1e-5) - at(-1e-5)) / 2e-5; }), 1e-6, 'the gradient is the slope of the loss');
+    assert.deepEqual([BETA, B1, B2, EPS], [0.9, 0.9, 0.999, 1e-8]);
+
+    // Loss as the page writes it: never a plain 0, and small numbers keep two digits.
+    assert.deepEqual([12, 1000.4, 0.8999, 0.0331, 0.00113, 0.0000094].map(lossText), ['12.00', '1,000', '0.90', '0.033', '0.0011', '0.0000094']);
+
+    const RATES = Array.from({ length: Math.round((RATE.max - RATE.min) / RATE.step) + 1 }, (_, i) => Math.round(100 * (RATE.min + i * RATE.step)) / 100);
+    const crossed = (track) => track.filter((v, i) => i && v.p[1] * track[i - 1].p[1] < 0).length;
+    const N = '(−?[\\d,.]*\\d)', back = (words) => Number(words.replace(/,/g, '').replace('−', '-'));
+    // Every rate of the slider and every step: who is ahead, who has run away, how each one went, and the sum of its next step.
+    for (const rate of RATES) for (let n = 0; n <= STEPS; n++) {
+      const race = m.race(rate, n), said = tellRace(race, rate, n);
+      const name = `rate ${rate}, step ${n}`, alive = Object.entries(race).filter(([, t]) => t.at(-1).loss <= LIMIT);
+      assert.ok(race.adam.length === n + 1, `${name}: Adam never stops`);
+      assert.doesNotMatch(said.title + said.line, /NaN|undefined|Infinity|-\d/, name);
+      for (const [key, track] of Object.entries(race)) {
+        const end = track.at(-1), out = end.loss > LIMIT, msg = `${name}: ${tellOne(key, track)}`;
+        assert.ok(out || track.length === n + 1, `${msg}: stops only when it has run away`);
+        assert.ok(track.slice(0, -1).every((v) => v.loss <= LIMIT), msg);
+        assert.equal(said.line.includes(`${NAMES[key]} कदम ${track.length - 1} पर बेक़ाबू`), out, `${name}: ${said.line}`);
+        if (!n) continue;
+        const text = tellOne(key, track);
+        assert.doesNotMatch(text, /NaN|undefined|Infinity|-\d/, msg);
+        assert.equal(/बेक़ाबू/.test(text), out, msg);
+        const [from, to] = read(text, new RegExp(`Loss ${N} से ${N}`), msg);
+        assert.deepEqual([from, to], [lossText(12), lossText(end.loss)], msg);
+        if (out) { assert.ok(text.includes(`${track.length - 1} कदम`), msg); continue; }
+        assert.equal(Number(text.match(/घाटी को (\d+) बार/)?.[1] ?? 0), crossed(track), msg);
+        const far = Math.max(...track.map((v) => v.p[0]));
+        assert.equal(/आगे निकल/.test(text), far > 0.05, msg);
+        if (far > 0.05) wrote(read(text, new RegExp(`सही जगह से ${N} आगे निकल`), msg)[0], far, msg);
+        wrote(read(text, new RegExp(`अब लंबाई में ${N} दूर`), msg)[0], Math.abs(end.p[0]), msg);
+        assert.equal(/चित्र से बाहर/.test(text), end.p[0] < VIEW.x[0] || end.p[0] > VIEW.x[1] || Math.abs(end.p[1]) > VIEW.y[1], msg);
+
+        // The next step written out: the numbers are read back, and lead to the place where the next step really ends.
+        const sum = tellSum(key, end, rate), next = m.next[key](end, rate).p;
+        assert.doesNotMatch(sum, /NaN|undefined|Infinity|-\d/, sum);
+        ['x', 'y'].forEach((axis, i) => near(back(read(sum, new RegExp(`नया ${axis} = .* = ${N}(?:\\n|$)`), sum)[0]), next[i], 0.00051 + 0.05 * Math.abs(next[i]) * (Math.abs(next[i]) < 0.01), sum));
+      }
+      if (!n) { assert.match(said.title, /एक ही जगह/); continue; }
+      const least = Math.min(...alive.map(([, t]) => t.at(-1).loss)), first = alive.filter(([, t]) => lossText(t.at(-1).loss) === lossText(least)).map(([k]) => NAMES[k]);
+      assert.ok(said.title.startsWith(`${n} कदम बाद सबसे कम loss: ${first.join(' और ')}`), `${name}: ${said.title}`);
+      assert.doesNotMatch(said.title + said.line, /बेहतर|सबसे अच्छा/, 'no one is called better');
+      assert.equal(/जीतने वाला बदल/.test(said.line), n === STEPS, name);
+    }
+
+    // What the learner is to see.
+    const end = (rate, key) => m.race(rate, STEPS)[key].at(-1), ahead = (rate) => Object.keys(NAMES).reduce((a, k) => (end(rate, k).loss < end(rate, a).loss ? k : a));
+    assert.equal(new Set(RATES.map(ahead)).size, 3, 'each of the three is ahead at some rate');
+    const own = Object.keys(NAMES).map((k) => RATES.reduce((a, r) => (end(r, k).loss < end(a, k).loss ? r : a)));
+    assert.equal(new Set(own).size, 3, `the best rate of each differs: ${own}`);
+    // Adam's first steps are as long in one direction as in the other, SGD's follow the slope.
+    const [a0, a1] = m.race(RATE.value, 1).adam, [s0, s1] = m.race(RATE.value, 1).sgd;
+    near(a1.p.map((v, i) => Math.abs(v - a0.p[i])), [RATE.value, RATE.value], 1e-6, 'Adam');
+    for (const rate of RATES) m.race(rate, STEPS).adam.forEach((s, i, all) => s.p.forEach((v, k) => assert.ok(!i || Math.abs(v - all[i - 1].p[k]) <= rate * (1 + 1e-6), 'and its later steps are not longer')));
+    near(m.race(0.2, 1).momentum[1].p, m.race(0.2, 1).sgd[1].p, 1e-12, 'the first step of momentum is that of SGD');
+    near(Math.abs((s1.p[1] - s0.p[1]) / (s1.p[0] - s0.p[0])), 10, 1e-6, 'SGD: ten times as far down the steep side');
+    // “इसे आज़माइए” 1: at 0.09 SGD jumps across at every step; at 0.01 never, and most of the length is left.
+    assert.equal(crossed(m.race(0.09, STEPS).sgd), STEPS);
+    assert.equal(crossed(m.race(0.01, STEPS).sgd), 0);
+    assert.ok(end(0.01, 'sgd').p[0] < 0.6 * START[0]);
+    // 2: at 0.10 SGD does not get lower than its first jump, at 0.11 it runs away alone, at 0.20 momentum too.
+    assert.ok(end(0.1, 'sgd').loss > 9.9 && end(0.1, 'sgd').loss < 10.1);
+    assert.match(tellOne('sgd', m.race(0.1, STEPS).sgd), /न नीचे उतरता है, न ऊपर चढ़ता है/);
+    const away = (rate) => Object.keys(NAMES).filter((k) => end(rate, k).loss > LIMIT);
+    assert.deepEqual([0.1, 0.11, 0.18, 0.2].map(away), [[], ['sgd'], ['sgd'], ['sgd', 'momentum']]);
+    // 3: three rates, three winners.
+    assert.deepEqual([0.02, 0.05, 0.12].map(ahead), ['momentum', 'sgd', 'adam']);
+    assert.equal(START.length, 2);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
