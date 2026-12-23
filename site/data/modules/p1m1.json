@@ -11,17 +11,17 @@
  "outcomes": [
   "Kaggle notebook में GPU चालू करके fastai का image classifier शुरू से आख़िर तक चला सकेंगे।",
   "अपनी चुनी हुई दो चीज़ों (जैसे समोसा और कचौड़ी) की तस्वीरों पर model train करके नई तस्वीर पर उसका जवाब निकाल सकेंगे।",
-  "Training की table पढ़ सकेंगे: epoch, train_loss, valid_loss और error_rate का मोटा मतलब बता सकेंगे।",
+  "Training की table पढ़ सकेंगे: epoch, train_loss, valid_loss और error_rate का मोटा मतलब, और train_loss व valid_loss का फ़र्क़ बता सकेंगे।",
   "समझा सकेंगे कि pretrained model और fine-tuning की वजह से इतना कम data क्यों काफ़ी पड़ता है।"
  ],
- "why": "ज़्यादातर courses महीनों तक theory पढ़ाते हैं और model सबसे आख़िर में आता है। यहाँ उल्टा है: आप पहले ही हफ़्ते में एक असली image classifier बनाएँगे। अभी हर line समझ में नहीं आएगी, और यह ठीक है। इस module का काम आपको पूरा खेल एक बार खेलकर दिखाना है; आगे के modules इसी खेल के एक-एक हिस्से को खोलेंगे।",
+ "why": "कई courses पहले महीनों तक theory पढ़ाते हैं और model सबसे आख़िर में आता है। यहाँ उल्टा है: p0m1 में आपने बिना code के model बनाया था, और अब Python सीखने से भी पहले code से एक असली image classifier चलाएँगे। अभी हर line समझ में नहीं आएगी, और यह ठीक है। इस module का काम आपको पूरा खेल एक बार खेलकर दिखाना है; आगे के modules इसी खेल के एक-एक हिस्से को खोलेंगे।",
  "project": {
   "name": "समोसा या कचौड़ी? अपना पहला classifier",
-  "brief": "आप दो ऐसी चीज़ें चुनेंगे जो आपको आसानी से अलग दिखती हैं (समोसा और कचौड़ी, गेंदा और गुलाब, auto और taxi)। Internet से हर एक की कुछ दर्जन से लेकर सौ-दो सौ तस्वीरें आएँगी और आप एक [[Pretrained model]] को उन पर fine-tune करेंगे।",
+  "brief": "आप दो ऐसी चीज़ें चुनेंगे जो आपको आसानी से अलग दिखती हैं (समोसा और कचौड़ी, गेंदा और गुलाब, auto और taxi)। Internet से हर एक की कुछ दर्जन से लेकर कुछ सौ तस्वीरें आएँगी और आप एक [[Pretrained model]] को उन पर fine-tune करेंगे।",
   "deliverable": "एक Kaggle notebook जो ऊपर से नीचे तक बिना error चलती है और आपकी दी हुई नई तस्वीर पर जवाब और उसकी probability छापती है।",
-  "dataset": "Notebook खुद image search से तस्वीरें लाती है। Search न चले तो अपने phone से हर चीज़ की 30-40 तस्वीरें खींचकर upload करना भी चलेगा।",
+  "dataset": "Notebook खुद image search से तस्वीरें लाती है। Search न चले तो अपने phone से हर चीज़ की 50-60 तस्वीरें खींचकर upload करना भी चलेगा; पूरा तरीका step s5 में है।",
   "compute": "Kaggle का free GPU (T4)। इस आकार की training कुछ ही मिनट में हो जाती है।",
-  "stretch": "तीसरी category जोड़िए, या ऐसी दो चीज़ें चुनिए जो आपको भी मुश्किल से अलग दिखती हों (जैसे पूरी और भटूरा), और देखिए error rate कितना बढ़ता है।"
+  "stretch": "ऐसी दो चीज़ें चुनिए जो आपको भी मुश्किल से अलग दिखती हों (जैसे पूरी और भटूरा), और देखिए कि error rate कितना बढ़ता है।"
  },
  "stages": [
   {
@@ -32,39 +32,50 @@
      "type": "setup",
      "title": "Kaggle पर नई notebook, GPU और Internet चालू",
      "minutes": 15,
-     "detail": "Kaggle में **Create → New Notebook** चुनिए। दाईं तरफ़ की panel में **Session options** खोलिए: **Accelerator** में `GPU T4 x2` और **Internet** को `On` कीजिए। (ये दोनों विकल्प तभी दिखते हैं जब आपका phone number verify हो चुका हो; यह आपने p0m2 में किया था।) Notebook का नाम रखिए `p1m1-pehla-classifier`।\n\nहो गया जब: ऊपर दाईं तरफ़ session चालू दिखे और Accelerator में GPU लिखा हो।",
+     "detail": "Kaggle में **Create → New Notebook** चुनिए। दाईं तरफ़ के panel में **Session options** खोलिए: **Accelerator** में `GPU T4 x2` और **Internet** को `On` कीजिए। (ये दोनों विकल्प तभी दिखते हैं जब आपका phone number verify हो चुका हो; यह आपने p0m2 में किया था।) Notebook का नाम रखिए `p1m1-pehla-classifier`।\n\nहो गया जब: ऊपर दाईं तरफ़ session चालू दिखे और Accelerator में GPU लिखा हो।",
      "res": "kaggle-notebooks",
-     "part": "Notebook editor की Session options panel",
-     "tip": "GPU का हफ़्ते का free कोटा सीमित है (दिसंबर 2026 तक लगभग 30 घंटे)। काम ख़त्म होते ही session बंद कर दीजिए।"
+     "part": "Notebook editor का Session options panel",
+     "tip": "GPU का हफ़्ते का free कोटा सीमित है (दिसंबर 2026 तक लगभग 30 घंटे बताया जाता है; अपना असली कोटा Kaggle की Settings में देखिए)। काम ख़त्म होते ही ऊपर के menu में **Run → Stop Session** से session बंद कर दीजिए; सिर्फ़ browser का tab बंद कर देने के भरोसे मत रहिए।"
     },
     {
      "id": "s2",
      "type": "do",
-     "title": "छह lines में पहला model: बिल्ली या कुत्ता",
+     "title": "आठ lines में पहला model: बिल्ली या कुत्ता",
      "minutes": 25,
-     "detail": "पहली cell में नीचे का code **खुद type कीजिए** (copy-paste नहीं) और चलाइए। यह fastai की किताब का पहला model है। अभी समझना ज़रूरी नहीं; बस देखिए कि क्या-क्या होता है।\n\n```python\nfrom fastai.vision.all import *\n\npath = untar_data(URLs.PETS)/'images'\n\ndef is_cat(x): return x[0].isupper()\n\ndls = ImageDataLoaders.from_name_func(\n    path, get_image_files(path), valid_pct=0.2, seed=42,\n    label_func=is_cat, item_tfms=Resize(224))\n\nlearn = vision_learner(dls, resnet34, metrics=error_rate)\nlearn.fine_tune(1)\n```\n\nCell चलने पर तस्वीरें download होंगी और फिर एक छोटी table छपेगी जिसमें `epoch`, `train_loss`, `valid_loss`, `error_rate` और `time` के columns होंगे।\n\nहो गया जब: table की आख़िरी line में `error_rate` दिखे। उसे अपनी diary में लिख लीजिए।",
+     "detail": "नई notebook की पहली cell में Kaggle का अपना कुछ code पहले से लिखा मिलता है; उसे मिटा दीजिए। उसकी जगह नीचे का code **खुद type कीजिए** (copy-paste नहीं) और चलाइए। यह fastai की किताब का पहला model है। अभी समझना ज़रूरी नहीं; बस देखिए कि क्या-क्या होता है।\n\n```python\nfrom fastai.vision.all import *\n\npath = untar_data(URLs.PETS)/'images'\n\ndef is_cat(x): return x[0].isupper()\n\ndls = ImageDataLoaders.from_name_func(\n    path, get_image_files(path), valid_pct=0.2, seed=42,\n    label_func=is_cat, item_tfms=Resize(224))\n\nlearn = vision_learner(dls, resnet34, metrics=error_rate)\nlearn.fine_tune(1)\n```\n\n`is_cat` वाली line की वजह: इस dataset में बिल्लियों की तस्वीरों के file-नाम बड़े अक्षर (capital letter) से शुरू होते हैं और कुत्तों के छोटे अक्षर से। Model को यही label मिलता है।\n\nCell चलने पर तस्वीरें download होंगी, फिर एक के बाद एक **दो** छोटी tables छपेंगी, हर एक में एक line। Columns होंगे `epoch`, `train_loss`, `valid_loss`, `error_rate` और `time`। दो tables क्यों, यह आप Fine-tuning वाले concept में पढ़ेंगे। अभी सिर्फ़ `error_rate` देखिए: परखने के लिए अलग रखी तस्वीरों में से कितने हिस्से पर जवाब ग़लत था। 0.01 यानी 100 में से 1।\n\nअब नई cell में `learn.show_results()` चलाइए। हर तस्वीर के ऊपर दो शब्द दिखेंगे: ऊपर वाला असली label, नीचे वाला model का जवाब। `True` यानी बिल्ली, `False` यानी कुत्ता।\n\nहो गया जब: दूसरी table का `error_rate` आपकी डायरी में लिखा हो और आपने अपने model के जवाब तस्वीरों पर देख लिए हों।",
      "res": "fastbook",
-     "part": "Chapter 1 का 'Your First Model' वाला हिस्सा",
+     "part": "Chapter 1 (01_intro.ipynb): 'Running Your First Notebook' वाला हिस्सा",
      "tip": "`ModuleNotFoundError` आए तो ऊपर एक नई cell में `!pip install -Uqq fastai` चलाकर दोबारा कोशिश कीजिए।"
     },
     {
      "id": "s3",
      "type": "watch",
-     "title": "fast.ai Lesson 1: शुरू का हिस्सा",
-     "minutes": 30,
-     "detail": "Lesson 1 का video शुरू से उस जगह तक देखिए जहाँ Jeremy Howard 'Is it a bird?' वाला model बनाकर दिखाते हैं। Video अंग्रेज़ी में है: captions चालू रखिए, रफ़्तार 0.75x कर सकते हैं, और हर 8-10 मिनट पर रोककर एक line में लिखिए कि अभी क्या हुआ।\n\nदेखते समय तीन बातें ढूँढिए: (1) यह काम कुछ साल पहले तक कितना मुश्किल माना जाता था, (2) model को कितनी तस्वीरें दी गईं, (3) training में कितना समय लगा।\n\nहो गया जब: इन तीनों के जवाब आपकी diary में हों।",
+     "title": "fast.ai Lesson 1: पहला demo और उसके मायने",
+     "minutes": 20,
+     "detail": "Video शुरू से चलाइए। पहले कुछ मिनट में ही Jeremy Howard 'Is it a bird?' वाला model बनाकर दिखाते हैं, और उसके बाद कुछ उदाहरण कि deep learning आज क्या-क्या कर सकती है। जब वे यह बताने लगें कि course कैसे पढ़ाया जाएगा, तब रुक जाइए।\n\nVideo अंग्रेज़ी में है: captions चालू रखिए, और कोई बात छूटे तो कुछ सेकंड पीछे जाकर दोबारा सुनिए। Code अभी समझना नहीं है; अगले step में आप यही notebook खुद चलाएँगे।\n\nदेखते समय तीन बातें ढूँढिए: (1) यह काम कुछ साल पहले तक कितना मुश्किल माना जाता था, (2) model को कितनी तस्वीरें दी गईं, (3) training में कितना समय लगा।\n\nहो गया जब: इन तीनों के जवाब आपकी डायरी में हों।",
      "res": "fastai-lesson1",
-     "part": "शुरू से 'Is it a bird?' model के demo तक"
+     "part": "शुरू से वहाँ तक, जहाँ Jeremy Howard बताने लगते हैं कि यह course कैसे पढ़ाया जाएगा",
+     "tip": "Video 0.75x पर देखना हो तो देखिए, पर तब इस step को दो बैठकों में बाँट लीजिए।"
     },
     {
      "id": "s4",
      "type": "do",
-     "title": "'Is it a bird?' notebook को अपनी दो चीज़ों पर चलाना",
-     "minutes": 45,
-     "detail": "Kaggle पर Lesson 1 की notebook **'Is it a bird? Creating a model from your own data'** खोजिए और **Copy & Edit** दबाइए। GPU और Internet फिर से चालू कीजिए। पहले उसे जैसी है वैसी ऊपर से नीचे चलाइए।\n\nफिर `searches = 'forest','bird'` वाली line में अपनी दो चीज़ें लिखिए, जैसे `'samosa','kachori'`, और notebook दोबारा चलाइए। आख़िर में अपनी एक तस्वीर पर `learn.predict(...)` चलाइए।\n\nहो गया जब: आपकी अपनी दो चीज़ों पर `error_rate` छपे और एक नई तस्वीर पर model का जवाब दिखे।",
+     "title": "'Is it a bird?' notebook को जैसी है वैसी चलाना",
+     "minutes": 25,
+     "detail": "Kaggle की search में **'Is it a bird? Creating a model from your own data'** लिखिए और वह notebook खोलिए जिसके लेखक **Jeremy Howard** (`jhoward`) हैं; इसी नाम की कई नक़लें भी मिलेंगी। **Copy & Edit** दबाइए, फिर GPU और Internet चालू कीजिए।\n\nचलाने से पहले install और import वाली cells देखिए। वहाँ `duckduckgo_search` लिखा हो तो library का यह पुराना नाम है। Install वाली line में उसकी जगह `ddgs` लिखिए और import वाली line को `from ddgs import DDGS` कीजिए।\n\nअब ऊपर से नीचे एक-एक cell चलाइए। तस्वीरें लाने वाली cell कुछ मिनट लेती है; उसमें `sleep(10)` जानबूझकर रखा है ताकि search वाली site पर बोझ न पड़े।\n\nError आए तो यह आपकी ग़लती नहीं है: notebook पुरानी है और अप्रैल 2026 में इसके टूटने की ख़बर भी थी। Error की **आख़िरी line** पढ़िए:\n\n1. `Ratelimit` या `No results found`: code ठीक है, search ने अभी मना किया है। 10-15 मिनट रुकिए, फिर वही cell दोबारा चलाइए। (तस्वीरें जमा करने वाली cell हो तो पहले नीचे का नियम पढ़िए।)\n2. `numpy` का ज़िक्र: install वाली line के अंत में `\"numpy<2\"` जोड़िए, **Run** menu से session restart कीजिए और ऊपर से चलाइए।\n3. फिर भी न चले: Kaggle पर **'[Updated 2025/11/25] Is it a bird?'** नाम की notebook खोजिए। यह इसी notebook की, लोगों की सुधारी हुई नक़ल है।\n\n**एक नियम, जो आगे के हर step में भी चलेगा:** जिस cell में `searches` और `path` लिखे हैं, उसे दोबारा चलाने से पहले `path` में folder का नया नाम लिखिए, जैसे `Path('bird_or_not_2')`। Error आने से पहले कुछ तस्वीरें पुराने folder में आ चुकी होती हैं। नाम वही रहेगा तो वही तस्वीरें दूसरी बार भी जमा हो जाएँगी। फिर एक ही तस्वीर सीखने में भी आ सकती है और परखने में भी, और `error_rate` असल से अच्छा दिखेगा; कोई error नहीं आएगा।\n\nहो गया जब: forest और bird पर `error_rate` छपे, या 15 मिनट की कोशिश के बाद आप तय कर लें कि अगले step में अपनी खींची तस्वीरें इस्तेमाल करेंगे।",
      "res": "fastai-lesson1",
      "part": "Lesson के साथ दी गई Kaggle notebook",
-     "tip": "Image search वाली cell में error आए तो यह library का नाम बदलने की वजह से हो सकता है: install वाली line में `duckduckgo_search` की जगह `ddgs` लिखिए और import को `from ddgs import DDGS` कीजिए। फिर भी न चले तो अटकिए मत: अपने phone से हर चीज़ की 30-40 तस्वीरें खींचकर दो folders में upload कीजिए और आगे बढ़िए।"
+     "tip": "Install करते समय लाल रंग में version की चेतावनियाँ आ सकती हैं। आगे की cells चल रही हों तो उन्हें छोड़ दीजिए।"
+    },
+    {
+     "id": "s5",
+     "type": "do",
+     "title": "वही notebook अपनी दो चीज़ों पर",
+     "minutes": 35,
+     "detail": "तस्वीरें लाने वाली cell में **दो** lines बदलिए:\n\n```python\nsearches = 'samosa','kachori'\npath = Path('samosa_kachori')\n```\n\nदूसरी line ज़रूरी है। `path` उस folder का नाम है जिसमें तस्वीरें जमा होती हैं, और s4 वाले folder (`bird_or_not` या उसका नया नाम) में जंगल और चिड़िया की तस्वीरें अब भी पड़ी हैं। नाम नहीं बदलेंगे तो model चार चीज़ें सीखेगा और समोसे को `forest` भी कह सकता है। यहाँ भी बीच में `Ratelimit` आए तो 10-15 मिनट रुकिए और cell दोबारा चलाने से पहले `path` को फिर एक नया नाम दीजिए, जैसे `Path('samosa_kachori_2')`।\n\nइस cell से लेकर `fine_tune` वाली cell तक सब दोबारा चलाइए। फिर नई cell में `dls.vocab` चलाइए। यह श्रेणियों की सूची है; इसमें सिर्फ़ आपकी दो चीज़ें दिखनी चाहिए।\n\nNotebook की आख़िरी prediction वाली cell चिड़िया के लिए लिखी है। उसे मिटाकर यह लिखिए:\n\n```python\nfrom fastdownload import download_url\n\ndownload_url(search_images('kachori plate', max_images=1)[0], 'test.jpg', show_progress=False)\njawab, index, probs = learn.predict('test.jpg')\nprint(jawab, probs[index])\nprint(dls.vocab, probs)\nImage.open('test.jpg').to_thumb(256,256)\n```\n\nपहली line में model का जवाब और उसकी probability (संभावना, 0 से 1 के बीच) छपेगी; `tensor(0.97)` जैसा दिखे तो उसे 0.97 पढ़िए। दूसरी line में दोनों श्रेणियों की probabilities हैं, `dls.vocab` के क्रम में। यह क्रम अंग्रेज़ी वर्णमाला का है: पहले kachori, फिर samosa।\n\n**तस्वीरें download न हों तो अपनी तस्वीरें लीजिए:**\n\n1. हर चीज़ की 50-60 तस्वीरें खींचिए (iPhone की HEIC तस्वीरों को पहले JPG में बदलिए)। Laptop पर `samosa` और `kachori` नाम के दो folders में रखकर दोनों का एक zip बनाइए।\n2. Kaggle notebook के दाईं तरफ़ **Input** वाले हिस्से में **Upload** से zip को नया dataset बनाइए। जाँच वाली एक तस्वीर अलग dataset में चढ़ाइए, इन folders में नहीं।\n3. Search, download और `verify_images` वाली cells छोड़ दीजिए। नई cell में `from fastai.vision.all import *` और `path = Path('/kaggle/input/...')` चलाइए। Quotes के अंदर उस folder का रास्ता आएगा जिसमें आपके दोनों folders हैं; इसे Input वाले हिस्से से copy कीजिए।\n4. `DataBlock` वाली cell में `.dataloaders(path)` को `.dataloaders(path, bs=8)` कीजिए। `bs` यानी एक बार में कितनी तस्वीरें। fastai अपने-आप 64 लेता है; 100 तस्वीरों में ऐसा एक ही समूह बनता है और model बहुत कम सीख पाता है।\n5. Prediction में `download_url` वाली दोनों lines हटाइए और `'test.jpg'` की जगह जाँच वाली तस्वीर का रास्ता लिखिए।\n\nहो गया जब: `dls.vocab` में सिर्फ़ आपकी दो चीज़ें हों, `error_rate` छपे, और एक नई तस्वीर पर model का जवाब और उसकी probability दिखे।",
+     "res": "fastai-lesson1",
+     "part": "Lesson के साथ दी गई Kaggle notebook",
+     "tip": "जाँच की तस्वीर download न हो तो `'kachori plate'` की जगह दूसरे शब्द लिखकर cell फिर चलाइए। Model को अपने phone की तस्वीर भी दिखाइए: ऊपर के बिंदु 2 और 5 वाला तरीका यहाँ भी चलता है।"
     }
    ]
   },
@@ -72,38 +83,38 @@
    "key": "study",
    "steps": [
     {
-     "id": "s5",
+     "id": "s6",
      "type": "predict",
      "title": "हर line से पहले अंदाज़ा: यह क्या करेगी?",
      "minutes": 30,
-     "detail": "अपनी notebook की इन 7 चीज़ों को एक-एक करके देखिए। हर एक के लिए **पहले** diary में एक वाक्य लिखिए कि आपके हिसाब से यह क्या करती है, **फिर** cell चलाकर या उसका output देखकर जाँचिए।\n\n1. `searches = 'samosa','kachori'`\n2. `download_images(...)`\n3. `verify_images(...)` और `failed.map(Path.unlink)`\n4. `RandomSplitter(valid_pct=0.2, seed=42)`\n5. `dls.show_batch(max_n=6)`\n6. `vision_learner(dls, resnet18, metrics=error_rate)`\n7. `learn.fine_tune(3)`\n\nग़लत अंदाज़ा बुरा नहीं है। जिस जगह अंदाज़ा ग़लत निकला, वही जगह सबसे अच्छी तरह याद रहती है।\n\nहो गया जब: सातों के आगे 'मेरा अंदाज़ा' और 'असल में' दोनों लिखे हों।",
-     "tip": "किसी function के बारे में जानना हो तो नई cell में `doc(vision_learner)` या `vision_learner?` चलाइए।"
-    },
-    {
-     "id": "s6",
-     "type": "watch",
-     "title": "fast.ai Lesson 1: बाक़ी हिस्सा",
-     "minutes": 30,
-     "detail": "Video का बचा हुआ हिस्सा देखिए: machine learning आम programming से कैसे अलग है, और images के अलावा यही तरीका और कहाँ चलता है। फिर से हर 8-10 मिनट पर रोककर एक line लिखिए।\n\nहो गया जब: आप बिना देखे दो वाक्यों में लिख सकें कि आम program और machine learning model में क्या फ़र्क़ है।",
-     "res": "fastai-lesson1",
-     "part": "'Is it a bird?' demo के बाद से आख़िर तक"
+     "detail": "अपनी s5 वाली notebook खोलिए। नया दिन या नया session है तो पहले उसे ऊपर से नीचे पूरा चलाइए, क्योंकि session बंद होते ही `path`, `dls` और `learn` मिट जाते हैं।\n\nअब इन 10 चीज़ों को एक-एक करके देखिए। हर एक के लिए डायरी में एक वाक्य लिखिए कि आपके हिसाब से यह क्या करती है। चौथी से आठवीं तक की चीज़ें `DataBlock(...)` के हिस्से हैं। `DataBlock` तस्वीरों से training का data तैयार करने का नुस्ख़ा है: उसमें लिखा होता है कि input और output किस तरह के हैं, तस्वीरें कहाँ से आएँगी, बँटवारा कैसे होगा और label कहाँ से आएगा।\n\n1. `searches = 'samosa','kachori'`\n2. `download_images(...)`\n3. `verify_images(...)` और `failed.map(Path.unlink)`\n4. `blocks=(ImageBlock, CategoryBlock)`\n5. `get_items=get_image_files`\n6. `splitter=RandomSplitter(valid_pct=0.2, seed=42)`\n7. `get_y=parent_label`\n8. `item_tfms=[Resize(192, method='squish')]`\n9. `vision_learner(dls, resnet18, metrics=error_rate)`\n10. `learn.fine_tune(3)`\n\n**दसों अंदाज़े लिख लेने के बाद ही** नीचे का मिलान पढ़िए:\n\n1. दो खोज-शब्द। हर शब्द का अपना folder बनता है।\n2. Links की सूची से तस्वीरें उतारकर folder में रखता है।\n3. जो तस्वीरें खुलती नहीं, उन्हें ढूँढकर मिटाता है।\n4. Input तस्वीर है और output एक category (श्रेणी)।\n5. Folder के अंदर की सारी तस्वीरों की सूची लाता है।\n6. 20% तस्वीरें परखने के लिए अलग रखता है।\n7. तस्वीर जिस folder में रखी है, उसी का नाम उसका label बनता है।\n8. हर तस्वीर को 192x192 pixels (तस्वीर के छोटे-छोटे रंगीन बिंदु) का कर देता है, ज़रूरत पड़े तो दबाकर (squish)।\n9. पहले से सीखा हुआ model और आपका data जोड़ता है। यहाँ training नहीं होती।\n10. असली training यहीं होती है।\n\nग़लत अंदाज़ा बुरा नहीं है। पहले अंदाज़ा लगाकर तुरंत सही जवाब देखने से बात आम तौर पर सिर्फ़ पढ़ लेने से बेहतर याद रहती है, अंदाज़ा ग़लत निकले तब भी।\n\nहो गया जब: दसों के आगे 'मेरा अंदाज़ा' और 'असल में' दोनों लिखे हों।",
+     "tip": "नई cell में `doc(vision_learner)` चलाने पर उस औज़ार की अंग्रेज़ी जानकारी खुलती है। उसमें बहुत कुछ अभी समझ नहीं आएगा; सिर्फ़ वह एक वाक्य पढ़िए जो बताता है कि यह करता क्या है।"
     },
     {
      "id": "s7",
-     "type": "do",
-     "title": "तीन छोटे प्रयोग: एक बार में एक बदलाव",
-     "minutes": 25,
-     "detail": "Diary में एक table बनाइए: 'क्या बदला', 'मेरा अंदाज़ा', 'error_rate'। अब तीन प्रयोग कीजिए, हर बार सिर्फ़ **एक** चीज़ बदलकर और `vision_learner` वाली line से दोबारा चलाकर:\n\n1. `fine_tune(3)` की जगह `fine_tune(1)`, फिर `fine_tune(6)`।\n2. `Resize(192, ...)` की जगह `Resize(64, ...)`।\n3. `resnet18` की जगह `resnet34`।\n\nहर प्रयोग से पहले अंदाज़ा लिखिए कि error rate बढ़ेगा, घटेगा या वैसा ही रहेगा।\n\nहो गया जब: table की तीनों lines भरी हों और हर एक के आगे एक वाक्य हो कि नतीजा अंदाज़े से मिला या नहीं।",
-     "tip": "नतीजे हर बार थोड़े अलग आ सकते हैं, क्योंकि training में कुछ चीज़ें random होती हैं। छोटे फ़र्क़ से बड़ा नतीजा मत निकालिए।"
+     "type": "watch",
+     "title": "fast.ai Lesson 1: वही notebook, line दर line",
+     "minutes": 30,
+     "detail": "जिन lines पर आपने अभी अंदाज़े लगाए, उन्हें Jeremy Howard से समझिए। पहले बीच की जगह ढूँढिए, जहाँ वे notebook दोबारा खोलकर एक-एक line समझाते हैं। Video को YouTube पर खोलिए, फिर:\n\n1. Video के नीचे description में chapters (हिस्सों के नाम) देखिए। 'Bird or not bird?' से शुरू होने वाला chapter चुनिए। 'Is it a bird' नाम का chapter शुरू का demo है; वह आप s3 में देख चुके हैं।\n2. Chapters न दिखें तो description में से transcript (बोली हुई बातें, लिखी हुई) खोलिए और उसमें `data block` खोजिए, दो अलग शब्दों में; न मिले तो `datablock` लिखकर देखिए। यह पहली बार शुरू के demo में आता है; आपको उसके काफ़ी बाद वाली जगह चाहिए।\n\nवहाँ से तब तक देखिए जब तक वे `predict` दिखाकर segmentation (तस्वीर के हर pixel को श्रेणी देना) पर न चले जाएँ।\n\nहर 8-10 मिनट पर रोककर एक line लिखिए: अभी क्या समझाया गया, और s6 में आपका अंदाज़ा उससे मिला या नहीं।\n\nपूरा video लगभग डेढ़ घंटे का है। बाक़ी हिस्सा (images के अलावा दूसरे काम) इस module के लिए ज़रूरी नहीं; मन हो तो छुट्टी के दिन देखिए।\n\nहो गया जब: आप बिना देखे लिख सकें कि `DataBlock` के चार हिस्से `blocks`, `get_items`, `splitter` और `get_y` क्या-क्या बताते हैं।",
+     "res": "fastai-lesson1",
+     "part": "जहाँ Jeremy Howard bird वाली notebook दोबारा खोलकर DataBlock, vision_learner, pretrained model और predict समझाते हैं"
     },
     {
      "id": "s8",
+     "type": "do",
+     "title": "चार छोटे प्रयोग: एक बार में एक बदलाव",
+     "minutes": 25,
+     "detail": "नया session है तो पहले s5 वाली notebook ऊपर से नीचे पूरी चलाइए। सारे प्रयोग एक ही session में कीजिए, ताकि तस्वीरें और उनका बँटवारा वही रहे।\n\nडायरी में एक table बनाइए: 'क्या बदला', 'मेरा अंदाज़ा', 'error_rate'। पहली line में आज का शुरुआती नतीजा लिखिए (`resnet18`, `Resize(192, ...)`, `fine_tune(3)`)।\n\nअब चार प्रयोग कीजिए। हर बार सिर्फ़ **एक** चीज़ बदलिए, और अगले प्रयोग से पहले उसे वापस पुरानी हालत में कर दीजिए:\n\n1. `fine_tune(1)`: `vision_learner` वाली cell से दोबारा चलाइए, ताकि हर बार नया model बने।\n2. `fine_tune(6)`: फिर वही cell।\n3. `Resize(64, method='squish')`: यह line `DataBlock` के अंदर है, इसलिए **पहले `DataBlock` वाली cell**, फिर `vision_learner` वाली cell चलाइए। सिर्फ़ दूसरी चलाएँगे तो training पुरानी 192 वाली तस्वीरों पर ही होगी। बाद में 192 वापस लिखकर `DataBlock` वाली cell फिर चलाइए।\n4. `resnet34`: `vision_learner` वाली cell से। यह हो जाए तो `resnet18` वापस लिख दीजिए, क्योंकि आगे के steps यही notebook इस्तेमाल करेंगे।\n\nहर प्रयोग से पहले अंदाज़ा लिखिए कि error rate बढ़ेगा, घटेगा या वैसा ही रहेगा।\n\nहो गया जब: table में पाँचों lines भरी हों (शुरुआती नतीजा और चार प्रयोग) और हर प्रयोग के आगे एक वाक्य हो कि नतीजा अंदाज़े से मिला या नहीं।",
+     "tip": "नतीजे हर बार थोड़े अलग आ सकते हैं, क्योंकि training में कुछ चीज़ें random होती हैं। Validation में 80 तस्वीरें हों तो एक तस्वीर का फ़र्क़ ही error_rate को 0.0125 बदल देता है। छोटे फ़र्क़ से बड़ा नतीजा मत निकालिए।"
+    },
+    {
+     "id": "s9",
      "type": "read",
-     "title": "fastbook chapter 1 के दो हिस्से",
+     "title": "fastbook chapter 1: 'What Is Machine Learning?'",
      "minutes": 20,
-     "detail": "fastbook के chapter 1 में सिर्फ़ ये दो हिस्से पढ़िए: 'Your First Model' और 'What Is Machine Learning?'। किताब अंग्रेज़ी में है; जो शब्द समझ न आए उसे diary में लिखिए और इस module के Concepts वाले हिस्से में ढूँढिए।\n\nहो गया जब: आपने 3 नए शब्द और उनके अपने शब्दों में मतलब लिख लिए हों।",
+     "detail": "Link खोलने पर files की सूची दिखेगी। उसमें `01_intro.ipynb` पर click कीजिए; यही chapter 1 है। नीचे जाकर सिर्फ़ 'What Is Machine Learning?' वाला हिस्सा पढ़िए। पढ़ते समय एक सवाल का जवाब ढूँढिए: आम program में नियम कौन लिखता है, और machine learning में वे कहाँ से आते हैं?\n\nकिताब अंग्रेज़ी में है। जो शब्द समझ न आए उसे डायरी में लिखिए और इस module के Concepts वाले हिस्से या शब्दकोश में ढूँढिए।\n\nहो गया जब: 3 नए शब्द आपके अपने शब्दों वाले मतलब के साथ लिखे हों, और आप बिना देखे दो वाक्यों में लिख सकें कि आम program और machine learning model में क्या फ़र्क़ है।",
      "res": "fastbook",
-     "part": "Chapter 1: 'Your First Model' और 'What Is Machine Learning?'"
+     "part": "Chapter 1 (01_intro.ipynb): 'What Is Machine Learning?'"
     }
    ]
   },
@@ -111,18 +122,20 @@
    "key": "fill",
    "steps": [
     {
-     "id": "s9",
-     "type": "practice",
-     "title": "ख़ाली जगह भरिए: DataBlock और training",
-     "minutes": 25,
-     "detail": "एक नई cell में नीचे का ढाँचा type कीजिए और `____` वाली सातों जगहें **बिना पुरानी notebook देखे** भरिए। फिर चलाकर जाँचिए।\n\n```python\ndls = DataBlock(\n    blocks=(ImageBlock, ____),        # input तस्वीर है; output क्या है?\n    get_items=____,                    # तस्वीरों की सूची कौन लाएगा?\n    splitter=RandomSplitter(valid_pct=____, seed=42),\n    get_y=____,                        # label कहाँ से आएगा?\n    item_tfms=[Resize(192, method='squish')]\n).dataloaders(path, bs=32)\n\nlearn = vision_learner(dls, ____, metrics=____)\nlearn.____(3)\n```\n\nअटकें तो पहले 5 मिनट खुद सोचिए, फिर सिर्फ़ उसी एक जगह के लिए पुरानी notebook देखिए और diary में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nहो गया जब: cell बिना error चले और training की table छपे।"
-    },
-    {
      "id": "s10",
      "type": "practice",
-     "title": "तीन categories पर वही notebook",
+     "title": "ख़ाली जगह भरिए: सफ़ाई, DataBlock और training",
      "minutes": 25,
-     "detail": "अब `searches` में तीन चीज़ें रखिए (जैसे `'samosa','kachori','jalebi'`) और notebook चलाइए। `dls.show_batch(max_n=9)` से देखिए कि तस्वीरें और उनके labels सही जुड़े हैं या नहीं। फिर हर category की एक नई तस्वीर पर `learn.predict(...)` चलाइए।\n\nPrediction के output में तीन चीज़ें आती हैं: चुनी हुई category, उसका index, और हर category की probability। तीनों को पहचानिए।\n\nहो गया जब: आप बता सकें कि model सबसे ज़्यादा किन दो चीज़ों में उलझता है।"
+     "detail": "नया session है तो पहले s5 वाली notebook ऊपर से नीचे पूरी चलाइए। फिर उसी notebook के सबसे नीचे एक नई cell में यह ढाँचा type कीजिए और `____` वाली आठों जगहें **ऊपर देखे बिना** भरिए। भरकर चलाइए।\n\n```python\nfailed = ____(get_image_files(path))   # ख़राब तस्वीरें कौन ढूँढेगा?\nfailed.map(Path.unlink)\n\ndls = DataBlock(\n    blocks=(ImageBlock, ____),         # input तस्वीर है; output क्या है?\n    get_items=____,                    # तस्वीरों की सूची कौन लाएगा?\n    splitter=RandomSplitter(valid_pct=____, seed=42),\n    get_y=____,                        # label कहाँ से आएगा?\n    item_tfms=[Resize(192, method='squish')]\n).dataloaders(path, bs=32)\n\nlearn = vision_learner(dls, ____, metrics=____)\nlearn.____(3)\n```\n\nअटकें तो पहले 5 मिनट खुद सोचिए, फिर सिर्फ़ उसी एक जगह के लिए ऊपर का code देखिए और डायरी में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nहो गया जब: cell बिना error चले और training की दोनों tables छपें।",
+     "tip": "`bs=32` यानी model एक बार में 32 तस्वीरें देखता है। अपनी खींची 100-120 तस्वीरों से काम कर रहे हैं तो यहाँ `bs=8` रखिए और पहली दो lines छोड़ दीजिए: `/kaggle/input` में रखी files मिटाई नहीं जा सकतीं।"
+    },
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "तीन श्रेणियों पर वही notebook",
+     "minutes": 25,
+     "detail": "s5 वाली notebook खोलिए। नया session है तो तस्वीरें लाने वाली cell से पहले की सारी cells चलाइए। अब उस cell में `searches` में तीन चीज़ें रखिए (जैसे `'samosa','kachori','jalebi'`) और `path` को भी नया नाम दीजिए, जैसे `Path('teen_mithai')`। पुराने folder में दोबारा download करने पर वही तस्वीरें दो-दो बार आ जाती हैं; एक copy training में और दूसरी validation में पहुँचे तो error_rate झूठा अच्छा दिखता है। इसीलिए `Ratelimit` के बाद यह cell दोबारा चलानी पड़े, तब भी पहले `path` का नाम फिर बदलिए।\n\n`fine_tune` तक सब चलाइए। `dls.show_batch(max_n=9)` से देखिए कि तस्वीरें और उनके labels सही जुड़े हैं या नहीं। फिर यह चलाइए:\n\n```python\ninterp = ClassificationInterpretation.from_learner(learn)\ninterp.most_confused()\n```\n\nसूची की हर चीज़ में तीन बातें हैं: असली श्रेणी, model का जवाब, और ऐसा कितनी बार हुआ (`np.int64(4)` दिखे तो उसे 4 पढ़िए)। सूची ख़ाली हो तो validation की कोई तस्वीर ग़लत नहीं हुई। इसका पूरा रूप, confusion matrix, आप p1m5 में देखेंगे।\n\nआख़िर में s5 वाली prediction cell से हर श्रेणी की एक नई तस्वीर जाँचिए। `learn.predict` तीन चीज़ें देता है: चुनी हुई श्रेणी, उसका index (`dls.vocab` की सूची में उसका नंबर, गिनती 0 से), और हर श्रेणी की probability।\n\nहो गया जब: आप बता सकें कि validation में model किन दो चीज़ों में सबसे ज़्यादा उलझा और कितनी बार (या कि एक भी ग़लती नहीं हुई), और `predict` की तीनों चीज़ें output में दिखा सकें।",
+     "tip": "अपनी खींची तस्वीरों से काम कर रहे हैं तो तीसरी चीज़ का folder जोड़कर नया zip और नया dataset बनाइए, और `path` में उसका रास्ता लिखिए।"
     }
    ]
   },
@@ -130,12 +143,12 @@
    "key": "rebuild",
    "steps": [
     {
-     "id": "s11",
+     "id": "s12",
      "type": "build",
      "title": "खाली notebook से अपना classifier",
      "minutes": 45,
      "aiFree": true,
-     "detail": "एक **बिल्कुल खाली** Kaggle notebook खोलिए। दो नई चीज़ें चुनिए जो आपने अब तक इस्तेमाल नहीं कीं। 45 मिनट का timer लगाइए और पूरा classifier बनाइए: तस्वीरें लाना, ख़राब तस्वीरें हटाना, `DataBlock`, training, और एक नई तस्वीर पर prediction।\n\nनियम: AI से मदद नहीं। पुरानी notebook नहीं। fastai के official docs और `doc(...)` देख सकते हैं। 45 मिनट में पूरा न हो तो रुक जाइए और लिखिए कि कहाँ अटके; यह नाकामी नहीं, अगली बार के लिए सबसे काम की जानकारी है।\n\nहो गया जब: notebook ऊपर से नीचे तक चले, या आपने साफ़ लिख लिया हो कि कौन-सा हिस्सा याद नहीं आया।"
+     "detail": "एक **बिल्कुल खाली** Kaggle notebook खोलिए। दो नई चीज़ें चुनिए जो आपने अब तक इस्तेमाल नहीं कीं। 45 मिनट का timer लगाइए और पूरा classifier बनाइए: तस्वीरें लाना, ख़राब तस्वीरें हटाना, `DataBlock`, training, और एक नई तस्वीर पर prediction।\n\nनियम:\n\n- AI से मदद नहीं।\n- पुरानी notebook से सिर्फ़ एक हिस्सा copy कर सकते हैं: install, search और download वाली cells, क्योंकि उनमें लगने वाले function और loop आप p1m2 में सीखेंगे। `searches` और `path` उनमें खुद बदलिए; `Ratelimit` के बाद download वाली cell दोबारा चलानी पड़े तो `path` का नाम फिर बदलिए। (Search न चलती हो तो s5 की तरह अपनी खींची तस्वीरें लीजिए।)\n- `verify_images` से आगे का सब कुछ, यानी सफ़ाई, `DataBlock`, training और prediction, खुद लिखिए।\n- fastai के official docs और `doc(...)` देख सकते हैं।\n\n45 मिनट में पूरा न हो तो रुक जाइए और लिखिए कि कहाँ अटके; यह नाकामी नहीं, अगली बार के लिए सबसे काम की जानकारी है।\n\nहो गया जब: notebook ऊपर से नीचे तक चले, या आपने साफ़ लिख लिया हो कि कौन-सा हिस्सा याद नहीं आया।"
     }
    ]
   },
@@ -143,7 +156,7 @@
    "key": "lock",
    "steps": [
     {
-     "id": "s12",
+     "id": "s13",
      "type": "quiz",
      "title": "Module quiz",
      "minutes": 15,
@@ -151,18 +164,11 @@
      "detail": "इसी page का Quiz वाला हिस्सा खोलिए और बिना notes देखे, बिना AI के हल कीजिए। हर ग़लत जवाब के बाद उसका कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए। एक हफ़्ते बाद यही quiz आपके Revision में दोबारा आएगा।"
     },
     {
-     "id": "s13",
-     "type": "explain",
-     "title": "पाँच वाक्यों में समझाइए",
-     "minutes": 15,
-     "detail": "Diary में, बिना कुछ देखे, पाँच वाक्यों में लिखिए: 'मेरे model ने समोसा और कचौड़ी में फ़र्क़ करना कैसे सीखा?' इन शब्दों का इस्तेमाल कीजिए: pretrained model, fine-tuning, epoch, validation set।\n\nफिर Concepts वाले हिस्से से मिलाइए और जो छूटा या ग़लत था उसे अलग रंग में जोड़िए।\n\nहो गया जब: आपकी व्याख्या में चारों शब्द सही अर्थ में आ चुके हों।"
-    },
-    {
      "id": "s14",
-     "type": "review",
-     "title": "Cards और error log",
-     "minutes": 10,
-     "detail": "इस module के cards Revision में जोड़िए। फिर अपने 2 cards खुद बनाइए: उन दो बातों पर जो आपको इस module में सबसे ज़्यादा चौंकाने वाली या सबसे मुश्किल लगीं। Error log में आज की सबसे बड़ी अटकन और उसका हल लिखिए।\n\nहो गया जब: Revision में इस module के cards दिखने लगें।"
+     "type": "explain",
+     "title": "पाँच वाक्यों में समझाइए, फिर cards",
+     "minutes": 20,
+     "detail": "डायरी में, बिना कुछ देखे, पाँच वाक्यों में लिखिए: 'मेरे model ने समोसा और कचौड़ी में फ़र्क़ करना कैसे सीखा?' इन शब्दों का इस्तेमाल कीजिए: pretrained model, fine-tuning, epoch, validation set। फिर Concepts वाले हिस्से से मिलाइए और जो छूटा या ग़लत था उसे अलग रंग में जोड़िए।\n\nअब इस module के cards Revision में जोड़िए और 2 cards खुद बनाइए: उन दो बातों पर जो आपको सबसे ज़्यादा चौंकाने वाली या सबसे मुश्किल लगीं। Error log में इस module की सबसे बड़ी अटकन और उसका हल लिखिए।\n\nहो गया जब: आपकी व्याख्या में चारों शब्द सही अर्थ में आ चुके हों और Revision में इस module के cards दिखने लगें।"
     }
    ]
   }
@@ -173,13 +179,13 @@
    "term": "Image classifier",
    "hi": "तस्वीर छाँटने वाला model",
    "oneLine": "ऐसा model जो तस्वीर लेकर पहले से तय श्रेणियों में से एक चुनता है।",
-   "explain": "Image classifier का काम एक ही सवाल का जवाब देना है: यह तस्वीर इन तय श्रेणियों (categories) में से किसकी है? आपके project में श्रेणियाँ दो थीं: समोसा और कचौड़ी।\n\nModel सीधे 'समोसा' नहीं कहता। वह हर श्रेणी के लिए एक probability (संभावना, 0 से 1 के बीच का number) निकालता है, जैसे समोसा 0.93 और कचौड़ी 0.07, और सबसे बड़ी probability वाली श्रेणी चुन लेता है। `learn.predict(...)` के output में यही तीन चीज़ें थीं: चुनी हुई श्रेणी, उसका index, और सारी probabilities।\n\nध्यान देने की बात: classifier सिर्फ़ उन्हीं श्रेणियों में से चुन सकता है जो उसे training में दिखाई गईं। उसे जलेबी की तस्वीर देंगे तो भी वह समोसा या कचौड़ी में से ही एक कहेगा, और कई बार पूरे भरोसे के साथ।",
+   "explain": "Image classifier का काम एक ही सवाल का जवाब देना है: यह तस्वीर इन तय श्रेणियों (categories) में से किसकी है? आपके project में श्रेणियाँ दो थीं: समोसा और कचौड़ी।\n\nModel सीधे 'समोसा' नहीं कहता। वह हर श्रेणी के लिए एक probability (संभावना, 0 से 1 के बीच का number) निकालता है, जैसे कचौड़ी 0.07 और समोसा 0.93, और सबसे बड़ी probability वाली श्रेणी चुन लेता है। `learn.predict(...)` के output में यही तीन चीज़ें थीं: चुनी हुई श्रेणी, उसका index (`dls.vocab` की सूची में उसका नंबर, गिनती 0 से), और सारी probabilities।\n\nध्यान देने की बात: classifier सिर्फ़ उन्हीं श्रेणियों में से चुन सकता है जो उसे training में दिखाई गईं। उसे जलेबी की तस्वीर देंगे तो भी वह समोसा या कचौड़ी में से ही एक कहेगा, और कई बार पूरे भरोसे के साथ।",
    "analogy": "मंडी में आम छाँटने वाला कर्मचारी हर आम को देखकर तीन टोकरियों में से एक में डालता है: दशहरी, लंगड़ा, चौसा। उसे अमरूद पकड़ा देंगे तो भी उसके पास यही तीन टोकरियाँ हैं।",
    "misconception": "ग़लतफ़हमी: model तस्वीर को 'समझता' है और अनजानी चीज़ पर कह देगा कि 'मुझे नहीं पता'। असल में वह हमेशा दी हुई श्रेणियों में से ही एक चुनता है; 'पता नहीं' कहना उसे अलग से सिखाना पड़ता है।",
    "deep": [
     {
      "res": "fastbook",
-     "part": "Chapter 1: 'Your First Model'"
+     "part": "Chapter 1 (01_intro.ipynb): 'Running Your First Notebook'"
     }
    ]
   },
@@ -188,7 +194,7 @@
    "term": "Pretrained model",
    "hi": "पहले से सीखा हुआ model",
    "oneLine": "ऐसा model जो किसी बड़े dataset पर पहले ही train हो चुका है।",
-   "explain": "आपने `resnet18` लिखा और model तैयार हो गया। यह `resnet18` एक pretrained model है: किसी और ने इसे पहले ही एक बहुत बड़े dataset पर train कर रखा है। यह dataset ImageNet है, जिसमें दस लाख से ज़्यादा तस्वीरें और 1,000 श्रेणियाँ हैं।\n\nउस training में model ने सामान्य बातें सीखीं जो लगभग हर तस्वीर में काम आती हैं: किनारे (edges), कोने, बनावट (texture), गोल और तिकोने आकार, और फिर इनसे बने बड़े हिस्से। यह सीख model के अंदर के numbers में जमा है, जिन्हें weights कहते हैं।\n\nइसीलिए आपको शून्य से शुरू नहीं करना पड़ा। आपने एक ऐसे model से शुरुआत की जो 'देखना' पहले से जानता है; उसे बस यह नया फ़र्क़ सिखाना था कि समोसा कैसा दिखता है और कचौड़ी कैसी।",
+   "explain": "आपने `resnet18` लिखा और model तैयार हो गया। `resnet18` model के ढाँचे का नाम है। fastai इस ढाँचे में अपने-आप वे numbers भर देता है जो किसी और ने एक बहुत बड़े dataset पर training करके निकाले हैं; इसीलिए यह pretrained model है। वह dataset ImageNet है, जिसमें दस लाख से ज़्यादा तस्वीरें और 1,000 श्रेणियाँ हैं।\n\nउस training में model ने आम बातें सीखीं जो लगभग हर तस्वीर में काम आती हैं: किनारे (edges), कोने, बनावट (texture), गोल और तिकोने आकार, और फिर इनसे बने बड़े हिस्से। यह सारी सीख उन्हीं numbers में जमा है, जिन्हें weights कहते हैं।\n\nइसीलिए आपको शून्य से शुरू नहीं करना पड़ा। आपने एक ऐसे model से शुरुआत की जो 'देखना' पहले से जानता है; उसे बस यह नया फ़र्क़ सिखाना था कि समोसा कैसा दिखता है और कचौड़ी कैसी।",
    "analogy": "एक अनुभवी हलवाई को नई मिठाई सिखाने में एक दिन लगता है, क्योंकि चाशनी, आँच और घोल की समझ उसके पास पहले से है। नए आदमी को वही मिठाई सीखने में महीनों लगेंगे।",
    "misconception": "ग़लतफ़हमी: pretrained model में समोसे की तस्वीरें 'पहले से मौजूद' हैं। नहीं; उसमें तस्वीरें नहीं, सिर्फ़ सीखे हुए numbers (weights) हैं, और ज़रूरी नहीं कि उसने कभी समोसा देखा भी हो।",
    "deep": [
@@ -203,13 +209,13 @@
    "term": "Fine-tuning",
    "hi": "महीन सुधार",
    "oneLine": "Pretrained model को अपने छोटे data पर थोड़ा और train करना ताकि वह नया काम सीख ले।",
-   "explain": "`learn.fine_tune(3)` वह line है जिसमें असली training हुई। Fine-tuning का मतलब है: pretrained model के weights को वहीं से उठाना जहाँ वे हैं, और अपने data पर उन्हें थोड़ा-थोड़ा बदलना।\n\nfastai इसमें दो काम करता है। पहले वह model का आख़िरी हिस्सा बदलता है, क्योंकि पुराना आख़िरी हिस्सा ImageNet की 1,000 श्रेणियों के लिए था और आपको सिर्फ़ 2 चाहिए। एक epoch तक सिर्फ़ यही नया हिस्सा train होता है। उसके बाद, जितने epochs आपने माँगे (यहाँ 3), उतनी बार पूरा model हल्के-हल्के train होता है। इसीलिए output में दो tables दिखती हैं।\n\nयह तरीका transfer learning कहलाता है: एक काम की सीख दूसरे काम में ले जाना। इसकी पूरी मशीनरी आप p3m7 में खुद PyTorch में बनाएँगे।",
+   "explain": "`learn.fine_tune(3)` वह line है जिसमें असली training हुई। Fine-tuning का मतलब है: pretrained model के weights को वहीं से उठाना जहाँ वे हैं, और अपने data पर उन्हें थोड़ा-थोड़ा बदलना।\n\nfastai इसमें दो काम करता है। पहले वह model का आख़िरी हिस्सा बदलता है, क्योंकि पुराना आख़िरी हिस्सा ImageNet की 1,000 श्रेणियों के लिए था और आपको सिर्फ़ 2 चाहिए। एक epoch तक सिर्फ़ यही नया हिस्सा train होता है। उसके बाद, जितने epochs आपने माँगे (यहाँ 3), उतनी बार पूरा model हल्के-हल्के train होता है। इसीलिए output में दो tables दिखती हैं, और `fine_tune(3)` में data के कुल 4 चक्कर लगते हैं: 1 शुरुआती और 3 पूरे model के।\n\nयह तरीका transfer learning कहलाता है: एक काम की सीख दूसरे काम में ले जाना। यह पूरा तरीका आप p3m7 में PyTorch से खुद बनाएँगे।",
    "analogy": "नई कंपनी में आया अनुभवी accountant हिसाब-किताब दोबारा नहीं सीखता। वह पहले हफ़्ते सिर्फ़ इस कंपनी के software और नियम सीखता है, फिर धीरे-धीरे अपनी पुरानी आदतें भी यहाँ के हिसाब से ढालता है।",
    "misconception": "ग़लतफ़हमी: fine-tuning में model शुरू से दोबारा train होता है। नहीं; शुरू से train करने में बहुत ज़्यादा data और समय लगता। यहाँ पुरानी सीख बची रहती है और उसमें थोड़ा सुधार होता है।",
    "deep": [
     {
      "res": "fastbook",
-     "part": "Chapter 1 में fine-tuning की व्याख्या"
+     "part": "Chapter 1 (01_intro.ipynb): 'How Our Image Recognizer Works' में fine-tuning की व्याख्या"
     }
    ]
   },
@@ -218,7 +224,7 @@
    "term": "Epoch",
    "hi": "दौर",
    "oneLine": "Training की सारी तस्वीरों को एक बार पूरा देख लेना एक epoch है।",
-   "explain": "Training की table में पहला column `epoch` था: 0, 1, 2। एक epoch का मतलब है कि model ने training की हर तस्वीर को एक बार देख लिया। `fine_tune(3)` में 3 का मतलब था: यह पूरा चक्कर तीन बार लगाओ।\n\nएक ही तस्वीरें बार-बार क्यों? क्योंकि model एक बार देखकर नहीं सीखता। हर बार वह अपने weights को ज़रा-सा बदलता है, और कई चक्करों में यह छोटा-छोटा बदलाव जुड़कर सीख बनता है।\n\nज़्यादा epochs हमेशा बेहतर नहीं होते। एक हद के बाद model training की तस्वीरों को रटने लगता है और नई तस्वीरों पर उसका प्रदर्शन गिरने लगता है। इसे overfitting कहते हैं; इसे आप p1m5 में अपनी आँखों से देखेंगे।",
+   "explain": "`fine_tune(3)` की दूसरी table में पहला column `epoch` था: 0, 1, 2 (गिनती 0 से शुरू होती है)। एक epoch का मतलब है कि model ने training की हर तस्वीर को एक बार देख लिया। 3 का मतलब था: पूरा model यह चक्कर तीन बार लगाएगा। उससे पहले का एक चक्कर सिर्फ़ नए आख़िरी हिस्से के लिए था।\n\nएक ही तस्वीरें बार-बार क्यों? क्योंकि model एक बार देखकर नहीं सीखता। हर बार वह अपने weights को ज़रा-सा बदलता है, और कई चक्करों में यह छोटा-छोटा बदलाव जुड़कर सीख बनता है।\n\nज़्यादा epochs हमेशा बेहतर नहीं होते। एक हद के बाद model training की तस्वीरों को रटने लगता है और नई तस्वीरों पर उसका प्रदर्शन गिरने लगता है। इसे overfitting कहते हैं; इसे आप p1m5 में अपनी आँखों से देखेंगे।",
    "analogy": "Net practice में बल्लेबाज़ एक ही तरह की गेंद बार-बार खेलता है। हर दौर में थोड़ा सुधार होता है। पर अगर वह सिर्फ़ एक ही गेंदबाज़ को महीनों खेलता रहे, तो match में नए गेंदबाज़ के सामने फँस सकता है।",
    "misconception": "ग़लतफ़हमी: epochs जितने ज़्यादा, model उतना अच्छा। असल में एक हद के बाद model रटने लगता है; कितने epochs ठीक हैं, यह validation के नतीजे देखकर तय होता है।"
   },
@@ -227,7 +233,7 @@
    "term": "Error rate",
    "hi": "ग़लती की दर",
    "oneLine": "Validation की तस्वीरों में से कितने हिस्से पर model का जवाब ग़लत था।",
-   "explain": "`error_rate` वह number है जिससे आपने model को परखा। अगर validation में 80 तस्वीरें हैं और model 4 पर ग़लत है, तो error rate $4/80 = 0.05$ है, यानी 5%। इसका उल्टा accuracy है: $1 - 0.05 = 0.95$, यानी 95%।\n\nTable में `train_loss` और `valid_loss` भी थे। Loss वह number है जिसे model training के दौरान घटाने की कोशिश करता है; error rate वह number है जो **आपके** पढ़ने के लिए है। दोनों का रिश्ता आप p1m5 में खोलेंगे। अभी इतना याद रखिए: loss model के लिए, metric इंसान के लिए।\n\nError rate अकेले पूरी कहानी नहीं बताता। 5% error सुनने में अच्छा है, पर अगर वे सारी ग़लतियाँ एक ही तरह की तस्वीरों पर हैं (जैसे ऊपर से खींची हुई कचौड़ी), तो असली इस्तेमाल में model उसी जगह बार-बार चूकेगा।",
+   "explain": "`error_rate` वह number है जिससे आपने model को परखा। अगर validation में 80 तस्वीरें हैं और model 4 पर ग़लत है, तो error rate $4/80 = 0.05$ है, यानी 5%। बचा हुआ हिस्सा accuracy है, यानी कितने जवाब सही थे: $1 - 0.05 = 0.95$, यानी 95%।\n\nTable में `train_loss` और `valid_loss` भी थे। Loss वह number है जो बताता है कि model के जवाब सही जवाबों से कितने दूर हैं; training इसी को घटाने की कोशिश करती है। `train_loss` उन तस्वीरों पर नापा जाता है जिनसे model सीख रहा है, और `valid_loss` उन पर जो उसने सीखते समय नहीं देखीं। Loss प्रतिशत नहीं है: 0.31 का मतलब 31% ग़लत जवाब नहीं होता। वह model को सुधारने के काम आता है, जबकि error rate **आपके** पढ़ने के लिए है। दोनों का रिश्ता आप p1m5 में खोलेंगे।\n\nError rate अकेले पूरी कहानी नहीं बताता। 5% error सुनने में अच्छा है, पर अगर वे सारी ग़लतियाँ एक ही तरह की तस्वीरों पर हैं (जैसे ऊपर से खींची हुई कचौड़ी), तो असली इस्तेमाल में model उसी जगह बार-बार चूकेगा।",
    "analogy": "100 parcels में से 5 ग़लत पते पर पहुँचे, तो courier की ग़लती की दर 5% है। पर अगर पाँचों एक ही मोहल्ले के थे, तो समस्या उस मोहल्ले में है, 'औसत' में नहीं।",
    "misconception": "ग़लतफ़हमी: error rate 0.05 का मतलब है कि हर तस्वीर पर model 95% 'पक्का' है। नहीं; इसका मतलब है कि validation की 100 में से लगभग 5 तस्वीरों पर जवाब ग़लत था। किसी एक तस्वीर पर भरोसा उसकी probability से दिखता है।"
   },
@@ -236,7 +242,7 @@
    "term": "Validation set",
    "hi": "परख के लिए अलग रखा data",
    "oneLine": "Data का वह हिस्सा जो training में नहीं दिखाया जाता, ताकि model को अनदेखी तस्वीरों पर परखा जा सके।",
-   "explain": "`RandomSplitter(valid_pct=0.2, seed=42)` ने आपकी तस्वीरों में से 20% को अलग रख दिया। यही validation set है। Model इन तस्वीरों से सीखता नहीं; वह सिर्फ़ बाक़ी 80% (training set) से सीखता है। Validation की तस्वीरें सिर्फ़ परखने के काम आती हैं, और `error_rate` इन्हीं पर निकाला जाता है।\n\nयह इसलिए ज़रूरी है कि हमें असल में यह जानना है कि model **नई** तस्वीरों पर कैसा चलेगा। जिन तस्वीरों से उसने सीखा है, उन पर तो वह अच्छा करेगा ही; वह उन्हें रट भी सकता है।\n\n`seed=42` का काम यह है कि बँटवारा हर बार एक जैसा हो। वरना हर बार अलग तस्वीरें validation में जातीं और आप दो प्रयोगों की तुलना नहीं कर पाते।",
+   "explain": "`RandomSplitter(valid_pct=0.2, seed=42)` ने आपकी तस्वीरों में से 20% को अलग रख दिया। यही validation set है। Model इन तस्वीरों से सीखता नहीं; वह सिर्फ़ बाक़ी 80% (training set) से सीखता है। Validation की तस्वीरें सिर्फ़ परखने के काम आती हैं, और `error_rate` इन्हीं पर निकाला जाता है।\n\nयह इसलिए ज़रूरी है कि हमें असल में यह जानना है कि model **नई** तस्वीरों पर कैसा चलेगा। जिन तस्वीरों से उसने सीखा है, उन पर तो वह अच्छा करेगा ही; वह उन्हें रट भी सकता है।\n\n`seed=42` का काम यह है कि तस्वीरें वही रहें तो बँटवारा भी हर बार वही हो। वरना हर बार अलग तस्वीरें validation में जातीं और आप दो प्रयोगों की तुलना नहीं कर पाते। नए session में तस्वीरें दोबारा download होती हैं, इसलिए बँटवारा भी बदल जाता है; जिन प्रयोगों की तुलना करनी हो, उन्हें एक ही session में कीजिए।",
    "analogy": "Coaching में जो सवाल class में हल कराए गए, वही परीक्षा में आएँ तो अंक रटने की ताक़त बताएँगे, समझ नहीं। इसलिए परीक्षा के सवाल अलग रखे जाते हैं।",
    "misconception": "ग़लतफ़हमी: validation के लिए तस्वीरें अलग रखना data की बर्बादी है। असल में इसके बिना आपके पास यह जानने का कोई ईमानदार तरीका नहीं कि model नई तस्वीरों पर चलेगा या नहीं।"
   },
@@ -245,7 +251,7 @@
    "term": "Library",
    "hi": "बना-बनाया code",
    "oneLine": "दूसरों का लिखा और परखा हुआ code, जिसे आप अपने program में import करके इस्तेमाल करते हैं।",
-   "explain": "आपकी notebook की पहली line थी `from fastai.vision.all import *`। इसका मतलब है: fastai नाम की library से vision के सारे औज़ार ले आओ। Library दूसरों का लिखा हुआ code है जो किसी काम को आसान बना देता है।\n\nआपने जो छह lines लिखीं, उनके पीछे fastai की हज़ारों lines चल रही थीं, और fastai के नीचे PyTorch नाम की library, जो असली गणित करती है। `vision_learner`, `DataBlock`, `fine_tune` ये सब fastai के दिए हुए औज़ार हैं।\n\nयह course ऊपर से नीचे चलता है। अभी आप सबसे ऊपर की परत (fastai) इस्तेमाल कर रहे हैं। Phase 3 में आप एक परत नीचे उतरकर वही काम PyTorch में करेंगे, और उससे पहले NumPy में खुद, ताकि कोई परत जादू न रहे।",
+   "explain": "आपके s2 वाले code की पहली line थी `from fastai.vision.all import *`। इसका मतलब है: fastai नाम की library से vision के सारे औज़ार ले आओ। Library दूसरों का लिखा हुआ code है जो किसी काम को आसान बना देता है।\n\nआपने s2 में जो आठ lines लिखीं, उनके पीछे fastai की हज़ारों lines चल रही थीं, और fastai के नीचे PyTorch नाम की library, जो असली गणित करती है। `vision_learner`, `DataBlock`, `fine_tune` ये सब fastai के दिए हुए औज़ार हैं।\n\nयह course ऊपर से नीचे चलता है। अभी आप सबसे ऊपर की परत (fastai) इस्तेमाल कर रहे हैं। Phase 3 में आप एक परत नीचे उतरकर वही काम PyTorch में करेंगे, और उससे पहले NumPy में खुद, ताकि कोई परत जादू न रहे।",
    "analogy": "आप UPI से पैसे भेजते हैं और पीछे बैंकों का पूरा तंत्र चलता है। App एक परत है; उसके नीचे और परतें हैं जिन्हें जाने बिना भी काम चलता है, पर जानने पर आप समझ पाते हैं कि कुछ अटके तो कहाँ अटका।",
    "misconception": "ग़लतफ़हमी: library इस्तेमाल करना 'असली' machine learning नहीं है। पेशेवर लोग रोज़ libraries ही इस्तेमाल करते हैं; फ़र्क़ यह है कि वे जानते हैं कि अंदर क्या हो रहा है, और यही इस course का लक्ष्य है।"
   }
@@ -257,13 +263,13 @@
    "type": "mcq",
    "q": "`learn.fine_tune(3)` में 3 का क्या मतलब है?",
    "options": [
-    "Model सिर्फ़ 3 तस्वीरों से सीखेगा",
-    "Pretrained हिस्से के बाद, training का पूरा data 3 बार दिखाया जाएगा",
-    "Model में 3 नई layers जुड़ेंगी",
-    "Training 3 मिनट चलेगी"
+    "Model पूरी training में सिर्फ़ 3 तस्वीरों से सीखेगा",
+    "नए आख़िरी हिस्से के एक शुरुआती चक्कर के बाद, पूरा model training के data के 3 चक्कर लगाएगा",
+    "Pretrained model के ऊपर 3 नई layers जोड़ी जाएँगी और सिर्फ़ वही सीखेंगी",
+    "Training 3 मिनट चलेगी और फिर अपने-आप रुक जाएगी"
    ],
    "answer": 1,
-   "why": "3 epochs की गिनती है: training की सारी तस्वीरों के 3 पूरे चक्कर (fastai इससे पहले एक चक्कर सिर्फ़ नए आख़िरी हिस्से के लिए अलग से लगाता है)। यह तस्वीरों, layers या समय की गिनती नहीं है; समय तो data और GPU पर निर्भर करता है।"
+   "why": "3 epochs की गिनती है: पूरे model के लिए training की सारी तस्वीरों के 3 चक्कर। इनसे पहले fastai एक चक्कर सिर्फ़ नए आख़िरी हिस्से के लिए लगाता है, इसलिए कुल 4 चक्कर होते हैं और दो tables छपती हैं। यह तस्वीरों, layers या मिनटों की गिनती नहीं है; समय data और GPU पर निर्भर करता है।"
   },
   {
    "id": "q2",
@@ -301,7 +307,7 @@
    "type": "mcq",
    "q": "आपके model का error rate 2% है, पर घर की थाली में रखे समोसे की अपनी खींची तस्वीर पर वह बार-बार ग़लत जवाब देता है। सबसे संभावित कारण क्या है?",
    "options": [
-    "error_rate की गणना ग़लत है",
+    "error_rate का हिसाब ग़लत है",
     "Training की तस्वीरें web की साफ़-सुथरी photos थीं; आपकी तस्वीर उनसे अलग तरह की है",
     "resnet18 सिर्फ़ जानवर पहचान सकता है",
     "Kaggle पर prediction भरोसेमंद नहीं होती"
@@ -320,20 +326,20 @@
     "उसके साथ validation set की ज़रूरत नहीं रहती"
    ],
    "answer": 2,
-   "why": "Pretrained model में तस्वीरें नहीं, सीखे हुए weights होते हैं जो सामान्य दृश्य-गुण पहचानते हैं। नया काम सिखाने के लिए बस थोड़ा सुधार चाहिए। GPU और validation set की ज़रूरत फिर भी रहती है।"
+   "why": "Pretrained model में तस्वीरें नहीं, सीखे हुए weights होते हैं जो किनारे, बनावट और आकार जैसी आम बातें पहचानते हैं। नया काम सिखाने के लिए बस थोड़ा सुधार चाहिए। GPU और validation set की ज़रूरत फिर भी रहती है।"
   },
   {
    "id": "q7",
    "type": "mcq",
-   "q": "Training की table में `error_rate` 0.10 छपा है। इसका सही मतलब क्या है?",
+   "q": "Training की दूसरी table की आख़िरी line यह है: `train_loss` 0.08, `valid_loss` 0.31, `error_rate` 0.10। इससे क्या पता चलता है?",
    "options": [
-    "Model हर तस्वीर पर 10% अनिश्चित है",
-    "Training की 10% तस्वीरें ख़राब थीं",
     "Validation की लगभग 10% तस्वीरों पर model का जवाब ग़लत था",
-    "Training 10% पूरी हुई है"
+    "Validation की लगभग 31% तस्वीरों पर model का जवाब ग़लत था",
+    "Training की लगभग 8% तस्वीरों पर model का जवाब ग़लत था",
+    "Model हर तस्वीर पर अपने जवाब को लेकर 10% अनिश्चित है"
    ],
-   "answer": 2,
-   "why": "Error rate validation set पर ग़लत जवाबों का हिस्सा है। यह किसी एक तस्वीर पर भरोसे का नाप नहीं है (वह probability से दिखता है), और इसका ख़राब तस्वीरों या training की प्रगति से कोई संबंध नहीं।"
+   "answer": 0,
+   "why": "ग़लत जवाबों का हिस्सा सिर्फ़ `error_rate` बताता है, और वह validation set पर नापा जाता है। Loss प्रतिशत नहीं है; वह बताता है कि जवाब सही जवाबों से कितने दूर हैं: `train_loss` उन तस्वीरों पर जिनसे model सीख रहा है, `valid_loss` अनदेखी तस्वीरों पर। किसी एक तस्वीर पर model का भरोसा उसकी probability से दिखता है, error rate से नहीं।"
   },
   {
    "id": "q8",
@@ -356,9 +362,9 @@
     "Training में model के अंदर के numbers (weights) बदलते हैं",
     "बदलाव इस आधार पर होता है कि model का जवाब सही label से कितना दूर था",
     "Prediction के समय weights स्थिर रहते हैं; model सिर्फ़ उनसे हिसाब लगाकर जवाब देता है",
-    "इसीलिए prediction तेज़ है और training धीमी"
+    "Prediction में एक बार हिसाब होता है; training में कई चक्कर लगते हैं और हर बार weights का बदलाव भी निकालना पड़ता है, इसलिए वह धीमी है"
    ],
-   "model": "Model के अंदर लाखों numbers होते हैं जिन्हें weights कहते हैं। Training में model हर तस्वीर पर अपना जवाब देता है, उसे सही label से मिलाया जाता है, और जितनी ग़लती हुई उसके हिसाब से weights ज़रा-ज़रा बदले जाते हैं। कई epochs में यही छोटे बदलाव जुड़कर सीख बनते हैं। Prediction के समय कुछ नहीं बदलता: weights वही रहते हैं और model बस नई तस्वीर पर उनसे हिसाब लगाकर probabilities निकालता है। इसीलिए prediction एक पल में होती है जबकि training में मिनट लगते हैं।"
+   "model": "Model के अंदर बहुत सारे numbers होते हैं जिन्हें weights कहते हैं; resnet18 में ये एक करोड़ से ज़्यादा हैं। Training में model तस्वीरों पर अपने जवाब देता है, उन्हें सही labels से मिलाया जाता है, और जितनी ग़लती हुई उसके हिसाब से weights ज़रा-ज़रा बदले जाते हैं। कई epochs में यही छोटे बदलाव जुड़कर सीख बनते हैं। Prediction के समय कुछ नहीं बदलता: weights वही रहते हैं और model बस नई तस्वीर पर उनसे हिसाब लगाकर probabilities निकालता है। Prediction में एक तस्वीर पर एक बार हिसाब होता है, जबकि training में सैकड़ों तस्वीरों पर कई बार हिसाब होता है और हर बार weights का बदलाव भी निकालना पड़ता है; इसीलिए training में ज़्यादा समय लगता है।"
   },
   {
    "id": "q10",
@@ -389,8 +395,8 @@
   },
   {
    "id": "k3",
-   "front": "Pretrained model के अंदर क्या जमा होता है: तस्वीरें या कुछ और?",
-   "back": "तस्वीरें नहीं; सीखे हुए numbers (weights)।",
+   "front": "Pretrained model की सीख उसके अंदर किस रूप में जमा होती है?",
+   "back": "Numbers के रूप में, जिन्हें weights कहते हैं; training की तस्वीरें उसमें नहीं रहतीं।",
    "concept": "c2"
   },
   {
@@ -413,8 +419,8 @@
   },
   {
    "id": "k7",
-   "front": "`error_rate = 0.08` का मतलब?",
-   "back": "Validation की लगभग 8% तस्वीरों पर जवाब ग़लत था।",
+   "front": "Table में `valid_loss` 0.31 और `error_rate` 0.08 है। Validation की कितनी तस्वीरों पर जवाब ग़लत था?",
+   "back": "लगभग 8% पर। Loss प्रतिशत नहीं है; वह बताता है कि जवाब सही जवाबों से कितने दूर हैं।",
    "concept": "c5"
   },
   {
@@ -426,14 +432,14 @@
   {
    "id": "k9",
    "front": "`RandomSplitter(valid_pct=0.2, seed=42)` में `seed` क्यों?",
-   "back": "ताकि बँटवारा हर बार एक जैसा हो और प्रयोगों की तुलना हो सके।",
+   "back": "ताकि वही तस्वीरें होने पर बँटवारा हर बार एक जैसा हो और प्रयोगों की तुलना हो सके।",
    "concept": "c6"
   },
   {
    "id": "k10",
-   "front": "fastai में किस line पर असली training होती है?",
-   "back": "`learn.fine_tune(n)`",
-   "concept": "c3"
+   "front": "`train_loss` और `valid_loss` में क्या फ़र्क़ है?",
+   "back": "पहला उन तस्वीरों पर नापा जाता है जिनसे model सीख रहा है, दूसरा validation की अनदेखी तस्वीरों पर।",
+   "concept": "c5"
   },
   {
    "id": "k11",
@@ -451,7 +457,7 @@
  "rebuild": {
   "task": "खाली Kaggle notebook से शुरू करके दो नई चीज़ों का image classifier बनाइए और एक नई तस्वीर पर उसकी prediction और probability छापिए।",
   "criteria": [
-   "AI की मदद और पुरानी notebook के बिना (fastai के official docs देख सकते हैं)",
+   "AI की मदद के बिना; पुरानी notebook से सिर्फ़ install, search और download वाली cells (fastai के official docs देख सकते हैं)",
    "45 मिनट के अंदर",
    "Validation का error_rate छपा हो",
    "एक नई तस्वीर पर prediction और probability छपी हो",
@@ -462,7 +468,7 @@
  "checkpoint": {
   "title": "बिना सहारे का पहला classifier",
   "tasks": [
-   "खाली notebook वाला rebuild (step s11) नियमों के साथ पूरा कीजिए।",
+   "खाली notebook वाला rebuild (step s12) नियमों के साथ पूरा कीजिए।",
    "Module quiz बिना notes और बिना AI के दीजिए।",
    "Pretrained model, fine-tuning, epoch और validation set को बिना देखे एक-एक वाक्य में लिखिए।"
   ],
@@ -484,17 +490,21 @@
    "fix": "Session options में Internet को On कीजिए (phone verification के बाद ही यह विकल्प मिलता है)।"
   },
   {
+   "trap": "अगले दिन notebook खोलकर सीधे बीच की cell चलाना; `NameError: name 'dls' is not defined` आता है।",
+   "fix": "Session बंद होने पर notebook का code बचा रहता है, पर चली हुई चीज़ें (जैसे `path`, `dls`, `learn`) मिट जाती हैं। हर नई बैठक में GPU और Internet जाँचिए और notebook को ऊपर से उस cell तक दोबारा चलाइए जहाँ आप रुके थे।"
+  },
+  {
    "trap": "Image search वाली cell पर घंटों अटके रहना।",
-   "fix": "15 मिनट से ज़्यादा नहीं। `ddgs` वाला बदलाव आज़माइए; न चले तो अपनी तस्वीरें upload करके आगे बढ़िए। इस module का लक्ष्य search नहीं, classifier है।"
+   "fix": "15 मिनट से ज़्यादा नहीं। Step s4 में दिए हल आज़माइए, और तस्वीरें जमा करने वाली cell हर बार `path` के नए नाम से चलाइए; न चले तो step s5 वाले तरीके से अपनी तस्वीरें upload करके आगे बढ़िए। इस module का लक्ष्य search नहीं, classifier है।"
   },
   {
    "trap": "हर line पूरी समझे बिना आगे न बढ़ना।",
-   "fix": "अभी लक्ष्य पूरा खेल एक बार खेलना है। जो सवाल उठें उन्हें diary में लिखिए; आगे के modules उन्हीं के जवाब हैं।"
+   "fix": "अभी लक्ष्य पूरा खेल एक बार खेलना है। जो सवाल उठें उन्हें डायरी में लिखिए; आगे के modules उन्हीं के जवाब हैं।"
   },
   {
    "trap": "AI से पूरा code लिखवा लेना।",
    "fix": "Notebook तो चल जाएगी, पर सीख नहीं टिकेगी। AI से सिर्फ़ hint और समझ माँगिए; हर line खुद type कीजिए।"
   }
  ],
- "refresh": "fast.ai की यह recording 2022 की है, जबकि library और Kaggle की notebook बदलती रहती हैं। कोई cell न चले तो notebook के नीचे के comments और fast.ai forums में ताज़ा हल देखिए; विचार वही रहते हैं।"
+ "refresh": "fast.ai की यह recording 2022 की है, जबकि libraries और Kaggle बदलते रहते हैं। दिसंबर 2026 तक मूल 'Is it a bird?' notebook के टूटने की ख़बरें हैं (`duckduckgo_search` का नाम `ddgs` हो जाना, `numpy` का नया version)। कोई cell न चले तो notebook के नीचे के comments और fast.ai forums में ताज़ा हल देखिए; वहाँ 'Working version of Lesson 1: Is it a bird' नाम की चर्चा भी है। Kaggle के button और panel के नाम भी बदल सकते हैं; विचार वही रहते हैं।"
 }

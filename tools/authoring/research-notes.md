@@ -21,7 +21,7 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 
 - Spine toolchain at zero cost: Colab (daily work) + Kaggle (long GPU runs, backup) + GitHub (save everything) + Anki with FSRS switched on + one free AI tutor in its learning mode. Set all accounts up in week 1, including Kaggle phone verification.
 - Do not buy a GPU laptop. Any laptop with 8 GB RAM (16 GB is comfortable), an SSD, Chrome and stable broadband is enough; free cloud T4s have 16 GB VRAM, more than most gaming laptops under about Rs 1 lakh.
-- Do not plan deployment around free Hugging Face Gradio CPU Spaces: they now need PRO (US$9/month). Use Streamlit Community Cloud as the free default, Gradio share links (72 hours) for quick demos from Colab, and at most 2 free ZeroGPU Spaces for model demos.
+- Do not plan deployment around free Hugging Face Gradio CPU Spaces: they now need PRO (US$9/month). Use Streamlit Community Cloud as the free default, Gradio share links (1 week) for quick demos from Colab, and at most 2 free ZeroGPU Spaces for model demos.
 - Paid upgrades in order of value: (1) one Rs 399/month AI plan - Google AI Plus or ChatGPT Go; (2) Colab pay-as-you-go units only when a project needs them; (3) three printed books, about Rs 4,900 one-time (Geron PyTorch edition, StatQuest Illustrated Guide, Make It Stick).
 - Prefer rupee-priced plans paid by UPI or through Play/App Store billing. Avoid foreign-currency recurring card subscriptions where possible; under RBI e-mandate rules renewals often fail, and RuPay cards cannot set up mandates on Stripe-billed services.
 - Teach checkpointing early (save models to Google Drive / Kaggle outputs). Free Colab GPUs are not guaranteed and sessions disconnect; Kaggle is the fallback when Colab refuses a GPU.
@@ -84,7 +84,7 @@ Not everything could be confirmed: Google does not publish a rupee price for Col
 - [high] Deep Learning with Python, Third Edition (Chollet and Watson, Sep 2025) is free to read online at its official site. (as of 2026-12-23)
 - [medium] AnkiMobile is a one-time US$24.99 on the US App Store (India rupee price not found; no family sharing in India). AnkiDroid is free and ships FSRS-6 (v2.23). FSRS is built into Anki but is not the default scheduler. (as of 2026-12-23)
 - [medium] Mochi Pro is US$5/month (free tier without sync); RemNote Pro is about US$8/month billed yearly. (as of 2026-12-23)
-- [high] Streamlit Community Cloud apps sleep after 12 hours without traffic. Render free web services spin down after 15 minutes idle with 750 free instance hours/month. Gradio share links last 72 hours. (as of 2026-12-23)
+- [high] Streamlit Community Cloud apps sleep after 12 hours without traffic. Render free web services spin down after 15 minutes idle with 750 free instance hours/month. Gradio share links last 1 week (72 hours in older guides). (as of 2026-12-23)
 - [high] RBI's Digital Payments E-mandate Framework, 2026 (21 Apr 2026) governs recurring card and UPI charges including cross-border; Stripe registers mandates only on Visa and Mastercard. (as of 2026-12-23)
 - [low] Rupee conversions in this report use about Rs 95 per US dollar, inferred from vendor price pairs seen today (for example Rs 330.48 = US$3.49); not an official rate. (as of 2026-12-23)
 
