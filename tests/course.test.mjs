@@ -290,8 +290,11 @@ await scenario('the real course index: totals and the first module', async () =>
   check.equal(o.minTotal, ix.totals.hours * 60, 'overall().minTotal is the whole course');
   check.equal(o.coreTotal, ix.phases.filter((ph) => ph.n <= 4).reduce((a, ph) => a + ph.hours, 0) * 60, 'overall().coreTotal is every module of phases 0 to 4');
   check.equal(o.coreTotal, ix.totals.coreHours * 60, '[D12] index.json totals.coreHours is the same core path that overall() and the phase hours add up to');
-  check.same(c.nextSteps(45).map((s) => `${s.mid}:${s.sid}`), ['p1m1:s1', 'p1m1:s2'], 'a 45-minute budget gives the first two steps of p1m1 (15 + 25)');
-  check.equal(c.currentModule(), 'p1m1', 'the current module is the first one that has content and is not finished');
+  const first = c.order()[0];
+  const plan = c.nextSteps(45);
+  check.same([plan[0].mid, plan[0].sid], [first, c.mod(first).steps[0][0]], 'the first day starts with the first step of the first module');
+  check.ok(plan.reduce((a, s) => a + s.minutes, 0) <= 45, 'the steps of a day fit its 45 minutes');
+  check.equal(c.currentModule(), first, 'the current module is the first one that has content and is not finished');
   check.equal(c.rebuildMinutes('p1m1'), (await c.loadModule('p1m1')).rebuild.minutes, 'one rebuild of a written module takes the minutes its file says');
   check.equal(c.rebuildMinutes('p1m1'), 45, '…45 for p1m1');
   const unwritten = c.order().find((id) => !c.mod(id).ready);
@@ -302,16 +305,20 @@ await scenario('the real course index: totals and the first module', async () =>
   check.ok(c.rebuildDue('p1m1') && open.mods.p1m1.day > '2026-12-23', 'one step before the end p1m1 still has work left');
   tick(); c.setStep('p1m1', steps.at(-1)[0], true);
   check.equal(c.progress('p1m1').status, 'done', 'p1m1 can be finished');
-  check.same(c.nextSteps(45), [], 'nothing is planned when every module with content is finished');
   const fc = c.forecast();
   check.same(fc.mods.p1m1, { weeks: 0, day: '2026-12-23' }, '[D04] a finished p1m1 has no work left, although the modules before it are open');
   check.same(fc.mods.s1, open.mods.s1, '…and finishing it does not move s1, which comes before it');
-  check.ok(c.currentModule() !== 'p0m1', '[D09] with every available module finished, "where you are" is not the first module of the course (which has no content)', `got ${c.currentModule()}`);
   check.same(c.rebuildDue('p1m1'), { mid: 'p1m1', due: plus('2026-12-23', 2), round: 1 }, 'p1m1: the first rebuild repeat is due two days after its rebuild step');
   tick(); c.setCardsOn('p1m1', true);
   const q = await c.buildQueue();
   check.equal(q.length, 6, 'p1m1 has 12 cards; six new ones come on the first day');
   check.equal(c.cardCounts().now, q.length, 'the badge count equals the queue');
+  const written = c.order().filter((id) => c.mod(id).ready);
+  for (const id of written) doAll(c, id);
+  check.ok(written.every((id) => c.progress(id).status === 'done'), 'every written module can be finished');
+  check.same(c.nextSteps(45), [], 'nothing is planned when every module with content is finished');
+  const next = c.order()[c.order().indexOf(written.at(-1)) + 1];
+  check.same([c.currentModule(), c.mod(next).ready], [next, false], '[D09] with every written module finished, "where you are" is the module after the last one, which is not written yet');
 });
 
 /* ================================================================== forecast */
