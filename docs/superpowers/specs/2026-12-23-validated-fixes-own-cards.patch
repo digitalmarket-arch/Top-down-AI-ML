@@ -1,0 +1,128 @@
+diff --git a/site/js/course.js b/site/js/course.js
+index d424e80..fcf2fa8 100644
+--- a/site/js/course.js
++++ b/site/js/course.js
+@@ -266,14 +266,20 @@ export function dueWork(today = dayKey()) {
+ export const cardsOn = (mid) => { const d = peek('srs-' + mid); return !!(d && d.on && d.on.v); };
+ export function setCardsOn(mid, on) { change('srs-' + mid, (d, now) => { d.on = { u: now, v: on ? 1 : 0 }; }); }
+ export const cardState = (mid, kid) => { const d = peek('srs-' + mid); return (d && d.cards && d.cards[kid]) || null; };
++// Own cards are kept one document per month (`own-cards-<yyyy-mm>`, like the diary), so that no document grows
++// without end: the database refuses a document over 256 KiB. A card stays in the document of the month it was made in.
++const OWN = 'own-cards-';
++const ownDocs = () => docIds().filter((id) => id.startsWith(OWN)).sort();
++const ownDoc = (id) => ownDocs().find((d) => { const c = peek(d).cards; return !!(c && c[id]); });
+ export function ownCards() {
+-  const d = peek('own-cards');
+-  return Object.entries((d && d.cards) || {}).filter(([, c]) => !c.del).map(([id, c]) => ({ id, ...c }));
++  const out = [];
++  for (const d of ownDocs()) for (const [id, c] of Object.entries(peek(d).cards || {})) if (!c.del) out.push({ id, ...c });
++  return out;
+ }
+ export function saveOwnCard(id, front, back, mid) {
+-  change('own-cards', (d, now) => { const cur = (d.cards ||= {})[id] || {}; d.cards[id] = { ...cur, u: now, front, back, mod: mid || cur.mod || '', del: 0 }; });
++  change(ownDoc(id) || OWN + dayKey().slice(0, 7), (d, now) => { const cur = (d.cards ||= {})[id] || {}; d.cards[id] = { ...cur, u: now, front, back, mod: mid || cur.mod || '', del: 0 }; });
+ }
+-export function deleteOwnCard(id) { change('own-cards', (d, now) => { if (d.cards && d.cards[id]) d.cards[id] = { u: now, del: 1 }; }); }
++export function deleteOwnCard(id) { const at = ownDoc(id); if (at) change(at, (d, now) => { d.cards[id] = { u: now, del: 1 }; }); }
+ 
+ /** Counts for badges, from stored state only (no module files needed). */
+ export function cardCounts(today = dayKey()) {
+@@ -335,7 +341,7 @@ export function rateCard(item, grade, today = dayKey()) {
+   const tn = dayNum(today);
+   const next = srs.review(item.st, grade, tn);
+   const first = item.st && item.st.first ? item.st.first : tn;
+-  if (item.own) change('own-cards', (d, now) => { const cur = (d.cards ||= {})[item.own] || {}; d.cards[item.own] = { ...cur, ...next, first, u: now }; });
++  if (item.own) { const at = ownDoc(item.own); if (at) change(at, (d, now) => { d.cards[item.own] = { ...d.cards[item.own], ...next, first, u: now }; }); } // a card that is in no document is not invented
+   else change('srs-' + item.mid, (d, now) => { (d.cards ||= {})[item.kid] = { ...next, first, u: now }; });
+   logActivity(today, { cards: 1 });
+   return next;
+diff --git a/site/js/store.js b/site/js/store.js
+index 3223f73..4ac014d 100644
+--- a/site/js/store.js
++++ b/site/js/store.js
+@@ -10,7 +10,7 @@
+ //   prog-<module>   { steps: {s1: {u, d, t, day}}, quiz: {<ts>: {u, score, total, wrong}}, explain: {q9: {u, text}},
+ //                     rebuild: {<ts>: {u, ok, note, day}}, checkpoint: {u, pass} }
+ //   srs-<module>    { on: {u, v}, cards: {k1: {u, s, d, last, due, reps, lapses, first}} }
+-//   own-cards       { cards: {<id>: {u, front, back, mod, del, s, d, last, due, reps, lapses, first}} }
++//   own-cards-<yyyy-mm> { cards: {<id>: {u, front, back, mod, del, s, d, last, due, reps, lapses, first}} }   (the month a card was made in)
+ //   act-<year>      { days: {"2026-12-23": {u, min, steps, cards}} }
+ //   journal-<yyyy-mm> { entries: {<id>: {u, t, day, kind, text, mod, cause, fix, del}} }
+ import { bus, debounce } from './core.js';
+diff --git a/site/js/views/module.js b/site/js/views/module.js
+index 6577e50..cd32853 100644
+--- a/site/js/views/module.js
++++ b/site/js/views/module.js
+@@ -266,7 +266,7 @@ export async function moduleView(el, route) {
+   if (tab === 'concepts' || tab === 'steps') { /* scroll targets handled inside */ }
+ 
+   const off = bus.on('data', (docId) => {
+-    if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && docId !== 'own-cards') return;
++    if (docId !== '*' && docId !== 'prog-' + id && docId !== 'srs-' + id && !docId.startsWith('own-cards-')) return;
+     refreshHead();
+     if (tab === 'steps' && refreshSteps) refreshSteps();
+     else if (tab === 'cards' || tab === 'rebuild') { const a = document.activeElement; if (a && body.contains(a) && /TEXTAREA|INPUT/.test(a.tagName) && a.type !== 'checkbox') return; drawTab(); }
+diff --git a/tests/course.test.mjs b/tests/course.test.mjs
+index 5fe596b..56ee2a3 100644
+--- a/tests/course.test.mjs
++++ b/tests/course.test.mjs
+@@ -596,7 +596,7 @@ await scenario('own cards: create, review, edit, delete', async () => {
+   tick(); c.deleteOwnCard('c2');
+   check.same(c.ownCards().map((x) => x.id), ['c1'], 'a deleted card is gone from the list');
+   check.ok(!(await c.buildQueue()).some((x) => x.own === 'c2'), '…and from the queue');
+-  check.same(store.peek('own-cards').cards.c2, { u: clock.now, del: 1 }, 'a delete is kept as a record, so that it can win against older copies');
++  check.same(store.peek('own-cards-2026-12').cards.c2, { u: clock.now, del: 1 }, 'a delete is kept as a record, so that it can win against older copies');
+   tick(); c.rateCard({ key: 'own:c2', own: 'c2', st: null }, 3);
+   check.ok(!c.ownCards().some((x) => x.id === 'c2'), 'rating a card from an old queue after it was deleted does not bring it back');
+   tick(); store.importAll(JSON.parse(old));
+diff --git a/tests/store.test.mjs b/tests/store.test.mjs
+index 12bd0e0..fb16e66 100644
+--- a/tests/store.test.mjs
++++ b/tests/store.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { world, makeStorage, clock } from './shim.mjs';
++import { world, makeStorage, clock, at } from './shim.mjs';
+ 
+ const copy = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
+ /** What sync does for one document: each device takes the merge of both copies. */
+@@ -28,13 +28,35 @@ test('a change that changes nothing leaves no trace', async () => {
+   let events = 0;
+   B.core.bus.on('data', () => { events++; });
+   B.course.deleteOwnCard('no-such-card');
+-  assert.equal(B.store.peek('own-cards'), undefined);
+-  assert.equal(events, 0);
+-  share(A, B, 'own-cards');
++  B.course.rateCard({ key: 'own:no-such-card', own: 'no-such-card', st: null }, 3);   // a card from an old queue
++  assert.deepEqual(B.store.docIds().filter((id) => id.startsWith('own-cards')), []);
++  assert.equal(events, 1);                                                             // only the day's activity
++  share(A, B, A.store.docIds().find((id) => id.startsWith('own-cards-')));
+   assert.deepEqual(B.course.ownCards().map((c) => c.id), ['c1']);
+   assert.deepEqual(A.course.ownCards().map((c) => c.id), ['c1']);
+ });
+ 
++test('own cards are kept by the month they were made in', async () => {
++  clock.set(at('2026-12-31', '22:00'));
++  const { course, store } = await world();
++  course.saveOwnCard('c1', 'दिसंबर का card', 'हाँ', 'p1m1');
++  clock.set(at('2027-01-01', '10:00'));
++  course.saveOwnCard('c2', 'जनवरी का card', 'हाँ', '');
++  const own = () => store.docIds().filter((id) => id.startsWith('own-cards')).sort();
++  assert.deepEqual(own(), ['own-cards-2026-12', 'own-cards-2027-01']);
++  assert.deepEqual(course.ownCards().map((c) => c.id), ['c1', 'c2']);
++  clock.advance(1000);
++  course.saveOwnCard('c1', 'दिसंबर का card, सुधरा हुआ', 'हाँ');                 // an edit stays in the card's own document
++  course.rateCard({ key: 'own:c1', own: 'c1', st: null }, 3);                    // and so does a rating
++  assert.deepEqual(Object.keys(store.peek('own-cards-2026-12').cards), ['c1']);
++  assert.deepEqual(Object.keys(store.peek('own-cards-2027-01').cards), ['c2']);
++  assert.equal(store.peek('own-cards-2026-12').cards.c1.reps, 1);
++  clock.advance(1000);
++  course.deleteOwnCard('c1');
++  assert.deepEqual(store.peek('own-cards-2026-12').cards.c1, { u: clock.now, del: 1 });
++  assert.deepEqual([course.ownCards().map((c) => c.id), own()], [['c2'], ['own-cards-2026-12', 'own-cards-2027-01']]);
++});
++
+ test('a write that fails later is announced once', async () => {
+   const storage = makeStorage();
+   const { store, course, core } = await world({ storage });

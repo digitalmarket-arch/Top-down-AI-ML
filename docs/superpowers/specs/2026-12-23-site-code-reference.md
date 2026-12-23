@@ -3,10 +3,11 @@
 > Written by a read-only audit on 23 December 2026. It describes the site code as committed that day, before any
 > fix. The defects of section 8 are restated, with the rule for each fix, in the design document, section B14,
 > which is the list the build plan works from. The scenario tests are `tests/course.test.mjs`,
-> `tests/store.test.mjs` and `tests/shim.mjs`. Fixes that were run against them are the three
+> `tests/store.test.mjs` and `tests/shim.mjs`. Fixes that were run against them are the four
 > `2026-12-23-validated-fixes-*.patch` files next to this one; replacements tried by hand in a browser are in
 > `2026-12-23-audit-candidate-fixes.md`. After those are applied, line numbers below shift for `store.js`,
-> `course.js` and `core.js`.
+> `course.js` and `core.js`. The fourth patch (B14, D18) changes one stored shape that this file describes: the single
+> document `own-cards` becomes one document per month, `own-cards-<yyyy-mm>`.
 
 Read on 2026-12-23 from `/home/user/Top-down-AI-ML/site` (index.html, css/app.css, css/labs.css, js/app.js, core.js, md.js, srs.js, store.js, course.js, views/home.js, today.js, roadmap.js,
 module.js, labs/kit.js) and `tools/build-index.mjs`. Names and parameter orders are copied from the code; `file:line` points at the source. "(checked)" means the behaviour was confirmed by running a
@@ -213,7 +214,7 @@ Documents and shapes, as written by course.js (`u` on every record and on the ro
 | `meta` | `{ settings: { minutes, days, weekend, newCards, theme, onboarded, start }, reset?: { at } }` | `setSettings`, `wipeAll` |
 | `prog-<mid>` | `{ steps: { <sid>: { d: 0/1, t: ms or 0, day: key or '' } }, quiz: { <ms>: { day, …attempt } }, explain: { <qid>: { text } }, rebuild: { <ms>: { ok: 0/1, note, day } }, checkpoint: { pass: 0/1, day } }` | `setStep`, `addQuizAttempt`, `setExplain`, `addRebuild`, `setCheckpoint` |
 | `srs-<mid>` | `{ on: { v: 0/1 }, cards: { <kid>: { s, d, last, due, ivl, reps, lapses, first } } }` | `setCardsOn`, `rateCard` |
-| `own-cards` | `{ cards: { <id>: { front, back, mod, del: 0, and after the first rating s, d, last, due, ivl, reps, lapses, first } } }`; deleted: `{ del: 1 }` | `saveOwnCard`, `rateCard`, `deleteOwnCard` |
+| `own-cards` (after Task 2: `own-cards-<yyyy-mm>`, the month a card was made in) | `{ cards: { <id>: { front, back, mod, del: 0, and after the first rating s, d, last, due, ivl, reps, lapses, first } } }`; deleted: `{ del: 1 }` | `saveOwnCard`, `rateCard`, `deleteOwnCard` |
 | `act-<yyyy>` | `{ days: { <dayKey>: { min, steps, cards } } }` | `logActivity` |
 | `journal-<yyyy-mm>` | `{ entries: { <id>: { t, day, kind, text, mod, cause, fix, del: 0 } } }`; deleted: `{ del: 1 }` | `saveEntry`, `deleteEntry` |
 
@@ -466,7 +467,7 @@ kind (Hinglish entries): video | playlist | course | book | article | paper | do
 - State on disk at the hand-over: both files are current builds. `resources.json` holds 218 Hinglish entries, none with `draft`, none with an empty `url`.
 - Checks: `node tools/validate.mjs` (p1m1: 0 errors, 0 warnings), `node tools/validate-resources.mjs` (0 errors), `node tests/srs.test.mjs` (22,400 values match). `node tests/course.test.mjs`
   (40 scenarios, 388 assertions) reports 338 passing on this code; the 50 failures are labelled `[D01]` to `[D16]` and pin the defects listed in the design document, section B14.
-  `tests/store.test.mjs` adds five tests, all failing on this code. Most of those defects are also in section 8 below; D05, D06, D08, D10, D16 and D17 are not, because the audit that wrote
+  `tests/store.test.mjs` adds five tests, all failing on this code (the fourth patch adds a sixth, for D18). Most of those defects are also in section 8 below; D05, D06, D08, D10, D16 and D17 are not, because the audit that wrote
   this file did not look for them.
 
 ## 8. Known problems in the existing code (checked in the browser unless marked "read only")

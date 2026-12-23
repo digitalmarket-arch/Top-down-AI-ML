@@ -47,7 +47,7 @@ Website वीडियो नहीं दिखाती और code नही
 
 | रास्ता | फ़ायदा | नुक़सान |
 |---|---|---|
-| **Claude artifact (चुना गया)** | ₹0 खर्च। प्रगति आपके account में सहेजी जाती है, तो phone और laptop दोनों पर वही दिखती है। "गुरु से पूछो" बिना अलग API key के चलता है। Link निजी रहता है | Claude से बँधी रहती है; अपना domain नहीं |
+| **Claude artifact (चुना गया)** | Website के लिए अलग से कोई भुगतान नहीं; यह आपके Claude account पर चलती है। प्रगति इसी page के database में, आपके account के नाम से सहेजी जाती है, तो phone और laptop दोनों पर वही दिखती है। "गुरु से पूछो" बिना अलग API key के चलता है। Link निजी रहता है | Claude से बँधी रहती है; अपना domain नहीं। गुरु के सवाल आपके Claude plan की usage में गिने जाते हैं। Page delete हुआ तो उसमें सहेजी प्रगति भी जाती है |
 | GitHub Pages जैसी free hosting | अपना पता, Claude के बिना भी चलती है | प्रगति सिर्फ़ उसी browser में रहती है (login और database अलग से जोड़ने पड़ेंगे); गुरु के लिए paid API key चाहिए |
 | एक अकेली HTML file | सबसे सरल | 62 modules एक file में: धीमी, और हर बदलाव पर पूरी file बदलनी पड़ती है |
 
@@ -59,10 +59,14 @@ mode में चलेगी।
 आधा code इसी तरह लिखा जा चुका है। कुछ install नहीं करना पड़ता, और आगे कोई भी model एक-एक file बदल सकता है।
 React जैसे framework से फ़ायदा कम और झंझट ज़्यादा था: हर content बदलाव पर पूरी site दोबारा बनानी पड़ती।
 
-**3. प्रगति कहाँ सहेजी जाएगी: account के database में; browser में सिर्फ़ तेज़ी के लिए एक copy।**
+**3. प्रगति कहाँ सहेजी जाएगी: इस page के अपने database में, आपके account के नाम से; browser में सिर्फ़ तेज़ी
+के लिए एक copy।**
 Platform खुद कहता है कि browser का storage "ऐसी चीज़ों के लिए नहीं है जो टिकनी ज़रूरी हैं"। यह course सालों
-चलेगा; browser साफ़ होते ही सब चला जाए, यह नहीं चल सकता। ऊपर से backup file भी रहेगी, जिसे आप कभी भी
-download कर सकते हैं।
+चलेगा; browser साफ़ होते ही सब चला जाए, यह नहीं चल सकता। एक बात याद रखने की है: यह database इसी एक page से
+बँधा है। Page delete हुआ तो database भी गया, और नया page बनाने पर वह ख़ाली शुरू होता है। इसलिए site हमेशा
+उसी एक page के नए version के रूप में छपेगी। ऊपर से backup file भी रहेगी, जिसे आप laptop के browser से
+download कर सकते हैं। Phone के कुछ Claude apps में file save नहीं होती; वहाँ backup का text copy करने का
+button मिलेगा।
 
 **4. Content कैसे लिखा जाएगा: एक बार में सारे 62 modules नहीं; phase-दर-phase।**
 पहले website और Phase 0 और 1 के 10 modules (इनमें से 1 लिखा जा चुका है)। आप सीखना शुरू करते हैं; अगला phase
@@ -81,7 +85,8 @@ download कर सकते हैं।
 नहीं होगा (जान-बूझकर):
 
 - Site के अंदर video player या code चलाने की जगह। Colab और YouTube इसके लिए बेहतर हैं।
-- Reminder या notification। Platform इसकी इजाज़त नहीं देता; phone का alarm लगाइए।
+- Reminder या notification। Page बंद होने पर वह कुछ नहीं कर सकता (background में चलने वाला code platform पर
+  मना है), इसलिए site reminder नहीं भेज सकती; phone का alarm लगाइए।
 - बिना internet के चलना।
 - Leaderboard, badges, अंक। ये आदत नहीं, दिखावा बनाते हैं।
 - दूसरे learners, teacher का dashboard, payment।
@@ -94,6 +99,9 @@ download कर सकते हैं।
 - **गुरु का जवाब थमा देना।** गुरु इशारा देता है, हल नहीं; checkpoint में बंद रहता है।
 - **टूटे या ग़लत links को पक्का बताना।** जिस link की जाँच नहीं हुई, उस पर साफ़ लिखा रहे।
 
+**आपके लिए एक सावधानी:** Claude में यह page कभी delete मत कीजिए; उसमें सहेजी सारी प्रगति उसी के साथ मिट जाती
+है। Claude account बदलना हो तो पहले Settings से backup लीजिए।
+
 ### A5. अभी की हालत (23 दिसंबर 2026)
 
 - **Design तय है** और लगभग आधा code लिखा है: ढाँचा, शुरुआत, आज, Roadmap, module का page, प्रगति सहेजने और
@@ -103,9 +111,9 @@ download कर सकते हैं।
 - **Content:** 62 में से 1 module लिखा है (`p1m1`)। बाक़ी 61 का नक़्शा तैयार है।
 - **Resources:** 218 चुने जा चुके हैं। इनमें से 74 के links याद से लिखे गए हैं और अभी जाँचे नहीं गए।
 - लिखे हुए code की जाँच में लगभग 50 कमियाँ मिलीं, ज़्यादातर छोटी। वे हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें
-  ठीक करेगा। इनमें से 17 कमियाँ प्रगति सहेजने और हिसाब वाले हिस्से की हैं: उनके लिए 393 जाँचें (tests) लिखी हैं, और
-  उनके सुधार तैयार रखे हैं, जिन्हें लगाने पर सारी जाँचें pass होती हैं। ये सुधार अभी code में लगाए नहीं गए हैं; यह
-  बनाने वाले का दूसरा कदम है।
+  ठीक करेगा। इनमें से 18 कमियाँ प्रगति सहेजने और हिसाब वाले हिस्से की हैं: उनके लिए 394 जाँचें (tests) लिखी हैं, और
+  उनके सुधार चार patch files में तैयार रखे हैं, जिन्हें लगाने पर सारी जाँचें pass होती हैं। ये सुधार अभी code में
+  लगाए नहीं गए हैं; यह बनाने वाले का दूसरा कदम है।
 
 ### A6. ये फ़ैसले आपके हैं
 
@@ -119,11 +127,13 @@ download कर सकते हैं।
 ### A7. इस document के शब्द
 
 - **Artifact:** Claude के अंदर छपा हुआ एक page, जिसका अपना निजी link होता है।
-- **Database:** जानकारी सहेजने की व्यवस्थित जगह; यहाँ आपके Claude account से जुड़ी हुई।
+- **Database:** जानकारी सहेजने की व्यवस्थित जगह; यहाँ इसी page से जुड़ी हुई, आपके Claude account के नाम पर।
 - **Browser storage:** browser की अपनी छोटी अलमारी; browser का data साफ़ करने पर ख़ाली हो जाती है।
 - **Backup:** आपकी सारी प्रगति की एक file, जिससे सब वापस लाया जा सकता है।
 - **Framework, build step:** website बनाने के भारी औज़ार और उनका "पकाने" वाला कदम। यहाँ दोनों नहीं हैं।
-- **Sync:** दो जगह रखी जानकारी को एक जैसा रखना (यहाँ: browser और account)।
+- **Sync:** दो जगह रखी जानकारी को एक जैसा रखना (यहाँ: browser और page का database)।
+- **Patch file:** code के तैयार बदलावों की एक file, जिसे एक command से लगाया जाता है।
+- **Usage:** आपके Claude plan में तय समय के भीतर जितना काम Claude से लिया जा सकता है, उसकी गिनती।
 - **FSRS:** cards की अगली तारीख़ तय करने का तरीका: जो card आसान लगा वह देर से लौटता है, जो मुश्किल लगा वह जल्दी।
 - **Rebuild:** module का मुख्य काम खाली notebook से, बिना देखे, दोबारा बनाना।
 - **Checkpoint:** phase के अंत की बिना-AI वाली जाँच।
@@ -139,30 +149,44 @@ class, taken from the code), `tools/authoring/GUIDE.md` (module file schema and 
 ### B1. Platform constraints
 
 The page is published as a multi-file Claude artifact. Before coding sync, tutor or backup, call the artifact
-server's `guide` (topic `pages`) and `describe_capabilities` (with types) for `db`, `user`, `sample`, `downloads`.
-Those pages win over this section where they differ.
+server's `guide` (topic `pages`) and `describe_capabilities` (with types) for `db`, `user`, `sample`, `downloads`
+and `ui`. Those pages win over this section where they differ; this section was last read against them on
+23 December 2026 (runtime contract 0.2.111).
 
 - Entry file `site/index.html`; every other file is loaded by relative path; no server code.
-- Scripts: only the page's own files. The platform would also allow a few CDNs; this site uses none, so that it
-  also runs from a plain file server (everything is vendored). Stylesheets may come from `fonts.googleapis.com`,
-  fonts from `fonts.gstatic.com`. Images only `data:` or `blob:`. No `fetch`, XHR or WebSocket to another host:
-  all data is the page's own JSON files.
-- Refused in the sandbox: `alert`, `confirm`, `prompt`, `window.print`, downloads started by the page, clipboard
-  reads, camera, microphone, service workers. Confirmations are in-page dialogs. External links are plain
-  `<a href>` elements, which the host opens outside the page; `window.open` fails for most viewers and is not
-  used. The existing code adds `target="_blank" rel="noopener"`: the post-publish list checks that a resource
-  link opens, and the attributes go if it does not. `navigator.clipboard.writeText` only inside a click handler,
-  with the refusal caught.
+- Scripts, data and images are the page's own files (an image may also be `data:` or `blob:`; an image from
+  another host does not load). The platform would also allow scripts from a few CDNs; this site uses none, so
+  that it also runs from a plain file server: KaTeX is vendored in `site/vendor/katex/` (B12 names the one case
+  in which it is loaded from `cdnjs.cloudflare.com` instead). The only requests to other hosts are the fonts
+  stylesheet (`fonts.googleapis.com`) and its font files (`fonts.gstatic.com`), and every view reads well when
+  they fail (V18). No `fetch`, XHR or WebSocket to another host: all data is the page's own JSON files.
+- Refused or ignored in the sandbox: `alert`, `confirm`, `prompt`, `window.print`, downloads started by the
+  page, clipboard reads, camera, microphone, location, Web Share, service workers, `<object>`, `<embed>` and
+  iframes of other sites (so no embedded video player). Confirmations are in-page dialogs. A form has nowhere
+  to submit: every form handles `submit` in script with `preventDefault()`. `mailto:` and `tel:` links fail
+  for many viewers and are not used. External links are plain `<a href>` elements, which the host opens outside
+  the page; `window.open` fails for most viewers and is not used. The existing code adds
+  `target="_blank" rel="noopener"`: the post-publish list checks that a resource link opens, and the attributes
+  go if it does not. `navigator.clipboard.writeText` only inside a click handler, with the refusal caught.
 - `index.html` keeps its `<meta name="claude:search">` right after `<title>` (two to four plain sentences, under
-  600 characters, on what the page is); correct it when the page changes what it is.
-- `localStorage` may be missing or throw, and is not for state that must last. It is a cache here.
-- A new published version reloads open pages; `window.claude.hot` keeps UI state (already used in `app.js`).
+  600 characters, on what the page is and what a person does in it). Every viewer can read it, so it names no
+  person and nothing from saved data. An edit of `index.html` that makes it untrue corrects it, as the last
+  edit. The viewport meta has no `viewport-fit=cover` (that needs `env(safe-area-inset-*)` padding on every bar
+  at an edge).
+- `localStorage` may be missing or throw, and is not for state that must last. It is a cache here. What a
+  learner has stored must still load after every release: keys and ids stay, or are converted.
+- A new published version reloads every open page and wipes what was typed, so the page puts that back itself.
+  `app.js` already registers `window.claude.hot.snapshot` (the `ui` object, the hash, the scroll position) and
+  boots through `hot.ready`; unsent text (diary draft, explanation drafts, rebuild note) lives in the `ui`
+  object and so comes back. The snapshot also carries `session` (B6.9), which holds a quiz attempt in progress
+  and the tutor conversation. A snapshot is plain JSON.
 - Hash routes: only letters, digits and hyphens after `#`. Reserved by the host: `settings`, `sidebar`,
   `customize`, `upgrade`, `downloads`, `comment-*`.
 - Limits: 16 MiB per page file, 256 files per publish call, 32 MiB per file, 64 MiB in all.
 - Capabilities are reached only with `await claude.use(name)`: it resolves later, never during the script's
-  first run, with the capability or with `null`, and `null` can take more than a minute. The object it gives is
-  frozen. Permission prompts, rate limits and refusals arrive on the calls, never from `use()`.
+  first run, with the capability or with `null`, and `null` can take more than a minute. Apart from `hot`,
+  `window.claude` promises no other member: no file reads `window.claude.db` or the like. The object `use` gives
+  is frozen. Permission prompts, rate limits and refusals arrive on the calls, never from `use()`.
 
 The site must also run from any static file server with no `window.claude`: local mode, with a visible notice.
 
@@ -184,21 +208,26 @@ The site must also run from any static file server with no `window.claude`: loca
 | `site/data/index.json`, `resources.json` | generated by `tools/build-index.mjs` | never edited by hand |
 | `site/data/modules/<id>.json` | 1 of 62 exists | course content (B11) |
 | `site/data/pages/method.json`, `tools.json` | new | two article pages (B3) |
-| `tests/*.test.mjs`, `tests/smoke/` | 1 exists | B13 |
+| `tests/*.test.mjs`, `tests/smoke/` | 3 test files exist (`srs`, `course`, `store`, with `shim.mjs`); `tests/smoke/` is new | B13 |
 
 Pure modules (`plan.js`, `quizlogic.js`, `srs.js`, the `model` export of each lab) touch neither the DOM nor
 storage and can be imported in Node. Only `caps.js` reads `window.claude` (besides the `hot` hook in `app.js`).
 
 ### B3. Data files
 
-`index.json` and `resources.json`: shapes in the reference, section 7. Three changes to `tools/build-index.mjs`:
+`index.json` and `resources.json`: shapes in the reference, section 7. Changes to `tools/build-index.mjs`:
 `totals.coreHours` counts the sprints that sit in phases p0 to p4 (457, not 443); each written module's entry
-carries `cardIds`, the ids of its cards; and each resource carries `checked` (`'YYYY-MM-DD'` or `''`) copied from
-`tools/authoring/resource-fixes.json`, whose entries may hold `url`, `checked` and `note`. A resource whose
-Hinglish entry has a `urlConcern` (22 today) and no record in that file is written with an empty `url`, so the
-library shows its search phrase; `tools/build-course-plan.py` already does the same in `docs/resources.md`.
-`urlConcern` is an authoring note, with the suggested address and the evidence for it; it is not written to
-`resources.json`.
+carries `cardIds`, the ids of its cards; each resource carries `checked` (`'YYYY-MM-DD'` or `''`) copied from
+`tools/authoring/resource-fixes.json`, whose records may hold `url`, `checked` and `note`; and each resource
+carries `seen`, true when the registry's `verified_by_search` is true (the resource showed up in the web search
+of December 2026, which is less than a link that was opened).
+
+One rule decides a resource's `url`, in `tools/build-index.mjs` and in `tools/build-course-plan.py` (which
+writes `docs/resources.md` and follows the rule already). A fix record's `url` wins, also when it is empty.
+The address is then dropped when it does not start with `https://`, when it is on `classcentral.com` (a
+catalogue page about the resource, not the resource), or when the Hinglish entry has a `urlConcern` (22 today)
+and the fix record has no `checked` date. A resource without `url` shows its search phrase. `urlConcern` is an
+authoring note, with the suggested address and the evidence for it; it is not written to `resources.json`.
 
 Article page, `site/data/pages/<name>.json`:
 
@@ -225,7 +254,7 @@ same item.
 ### B4. Learner data
 
 Documents, record shapes and the merge rule are in the reference, section 3 (store.js). They stay as they are,
-with three changes, each pinned by a test (B14: D08, D16, D17):
+with four changes, each pinned by a test (B14: D08, D16, D17, D18):
 
 - **Activity per device.** `act-<yyyy>.days['<dayKey>@<device>'] = { u, min, steps, cards }`. `device` is a
   six-character id made once per browser, exported by `store.js` and kept under the `localStorage` key
@@ -239,6 +268,12 @@ with three changes, each pinned by a test (B14: D08, D16, D17):
   `fn`: when nothing changed there is no new `u`, nothing is saved, no `data` event, and a document that did not
   exist is not created. A document with nothing nested merges as one record and replaces an older copy whole.
   That is how a reset works and it must not happen by accident.
+- **Own cards by month.** `own-cards-<yyyy-mm>.cards[<id>]`, the month being that of the study day on which the
+  card was made (`dayKey().slice(0, 7)`), as the diary already does. An edit, a rating and a delete act on the
+  document that holds the card; a rating or a delete of a card that is in no document does nothing. One
+  document for all own cards would grow without end, and the database refuses a document over 256 KiB (about 70
+  cards at the input cap in Devanagari). The site was never published with the single document, so there is
+  nothing to convert.
 
 A record stays flat (numbers, strings, arrays): `merge` treats an object that holds another object as a map.
 Merging is last-writer-wins on the devices' clocks, so a device whose clock is behind loses a conflict.
@@ -250,40 +285,97 @@ reset are dropped (D02).
 Input caps, enforced in the views: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000,
 own card side 600.
 
-**Sync (`sync.js`, `caps.js`).** The account database is the copy that lasts; `localStorage` is a cache that
-makes the first paint instant.
+**Sync (`sync.js`, `caps.js`).** The artifact's database is the copy that lasts; `localStorage` is a cache that
+makes the first paint instant. The database belongs to this one artifact: it is erased when the artifact is
+deleted, and another artifact starts with an empty one (B12).
 
 ```
 caps.js   cap(name, ms = 60000) → Promise<capability | null>     null when there is no host, on error or on timeout
-sync.js   initSync() → Promise<void>      status() → 'local' | 'saving' | 'synced' | 'error'      retry() → void
+sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for cap, setTimeout, clearTimeout, online
+          status()  → 'local' | 'saving' | 'synced' | 'error'
+          problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId> }
+          retry()   → void
 ```
 
-1. `initSync()` runs after the first render. `db = await cap('db')`, `user = await cap('user')`. Either one
-   `null`: status `local`, and Settings plus the rail say "सिर्फ़ इस browser में सहेजा जा रहा है"। A capability
-   that answers after `cap`'s timeout is still used: `caps.js` keeps the pending promise and `initSync` starts
-   over when it resolves with a capability.
-2. Documents live at `data/users/<await user.id()>/<docId>`, one database document per store document.
-3. Read every document of that collection (`db.collection('data/users/' + id)`: three segments name a
-   collection, four a document) and wait for an answer from the server. A snapshot has `exists` (a boolean, not
-   a method), `data()` (frozen: copy before changing) and `metadata.fromCache`; a collection's snapshot has
-   `docs`. Nothing found with `fromCache` true proves nothing. **No write happens before this read has
-   succeeded.** A read that has not answered within 10 seconds counts as failed. On failure: status `error`,
-   retry with backoff (5 s, 15 s, 60 s, then every 60 s) and on the `online` event; the page is never reloaded.
+1. `initSync()` runs after the first render. `db = await cap('db')`, `user = await cap('user')`, then
+   `id = await user.id()`. When `db` or `user` is `null`, or `id` is `null` (no identity in this visit: signed
+   out, or a guest): status `local`, and Settings plus the rail say "सिर्फ़ इस browser में सहेजा जा रहा है"। No
+   path is built from a missing id, and nothing is ever written to a path that others share. A capability that
+   answers after `cap`'s timeout is still used: `caps.js` keeps the pending promise and `initSync` starts over
+   when it resolves with a capability.
+2. Documents live at `data/users/<id>/<docId>`, one database document per store document.
+   `col = db.collection('data/users/' + id)`: three segments name a collection, four a document.
+3. **One listener for everything:** `col.onSnapshot(next, error)`, opened once. It brings the first state and
+   every later change, from this device and from others. It is one listener on the collection, not one per
+   document: a view may hold 64 subscriptions, and a learner ends up with about 250 documents (the types name
+   1,000 as the largest `limit` of a query). A collection snapshot has `docs` (each with `id`, `exists` as a
+   boolean, not a method, and `data()`, which is frozen: copy before changing), `docChanges()` and
+   `metadata.fromCache`. `fromCache` is true for a copy kept from an earlier visit, during a gap in the
+   connection, and for a collection too large to read whole; a definitive snapshot follows by itself.
+   - Every snapshot is merged into the store (step 4), cached or not: merging only adds.
+   - **Nothing is written before a snapshot from the server (`metadata.fromCache === false`) has arrived on the
+     listener in use.** A cached snapshot can be empty, or older than what another device saved, and a write
+     replaces the whole document. Documents changed meanwhile stay dirty. Once the server has answered, the
+     queue runs; a later cached snapshot is merged like any other and does not stop it (the platform does not
+     promise a further snapshot when only this flag changes, so waiting for one could stall).
+   - A timer of 10 seconds starts with the subscription. If no server snapshot has come when it fires: status
+     `error`, `problem()` `unreachable`. The listener stays, and the first server snapshot clears the problem.
+     The page is never reloaded, and no second listener is opened while this one lives.
+   - `error(e)` is the listener's end; it fires at most once. By `e.code`: `unavailable`, or a code not named
+     here: `unreachable`, and a new listener is opened after 5 s, then 15 s, then 60 s, then every 60 s, and at
+     once on the `online` event or `retry()`. `resource_exhausted` (a budget of the platform): the same, but the
+     first wait is 60 s and the later ones 5 minutes. `not_granted`, `capability_disabled`,
+     `capability_removed`: status `local`. `revoked`, `invalid_argument`, `transform_error`: `stopped`, with no
+     automatic retry.
+   - `retry()` opens a new listener at once when none is alive. While one is alive it opens none (the platform
+     keeps trying by itself) and only sends the waiting writes again if a server snapshot has been seen.
 4. `meta` is merged first. Reset rule: `t = max(local resetAt, remote meta.reset.at)`; `prune(doc, t)` on both
    copies. Then per document: `merged = merge(local, remote)`; `adopt(id, merged)` when it differs from the local copy
-   (`stable()`); queue a write when it differs from the remote copy. Local documents the server lacks are queued.
-5. Writes: `store.setRemote({ touch })` marks a document dirty; one write in flight per document; 1,500 ms
-   debounce; a write sends the whole merged document; a snapshot that arrives while a document is dirty is merged
-   in before the write. The set of dirty ids is kept in the `ui` object so a reload sends them again.
-6. Live changes from another device (`onSnapshot`): merge and `adopt`.
+   (`stable()`); mark it dirty when it differs from the remote copy. Local documents the server lacks are marked
+   dirty too, but only from a server snapshot. A listener's first snapshot and its first server snapshot are
+   compared document by document; after those, only the documents that `docChanges()` names.
+5. Writes. `store.setRemote({ touch })` marks a document dirty; the set of dirty ids is kept in the `ui` object,
+   so a reload sends them again. A queue sends a dirty document 1,500 ms after its last change (a burst is one
+   write), one write in flight per document and at most 4 in flight in all (a reset or an import dirties every
+   document at once). A write is `col.doc(id).set(copy)` of the whole merged document; a snapshot that arrives
+   while a document is dirty is merged in before the write, and a document leaves the dirty set only when its
+   `set` has resolved. The snapshot handler itself never writes: it marks documents dirty and the queue sends
+   them, and a document equal to the server's copy is never sent. When the page becomes hidden
+   (`visibilitychange` to hidden, or `pagehide`), waiting writes are sent at once, without the debounce and
+   within the same limits. A rejected write, by `e.code`: `unavailable`, or a code not named here: one more try
+   after 1 to 3 seconds (random); if that fails too the document stays dirty with `unreachable`, and is sent
+   again with the next server snapshot, the `online` event, `retry()` or its own next change.
+   `resource_exhausted`: the queue pauses for 30 seconds. `quota_exceeded`: `full`, not retried.
+   `invalid_argument` or `transform_error` (also what a viewer who may not write gets): `stopped`, that document
+   is not sent again in this visit, with a `console.warn`. `revoked` and the three lifecycle codes: as in step 3.
+6. `status()` is `local` as in step 1; `error` while `problem()` is not null; `saving` before the first server
+   snapshot and while a document is dirty or being written; otherwise `synced`. Every change of either emits
+   `sync` on the `bus`. A problem ends with what cures it: a server snapshot or a write that succeeds
+   (`unreachable`, `full`, `stopped`), the document measuring under the cap again (`too-big`). Of several,
+   `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
-   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above.
-8. A document larger than the size cap in the capability's types is not sent: status `error` with the reason,
-   data stays local.
+   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. Settings shows the
+   same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
+   सुरक्षित है; जुड़ते ही account में चला जाएगा।"; `too-big` "<नाम> इतना बड़ा हो गया है कि account में नहीं सहेजा
+   जा सकता। वह इस browser में है; backup ले लीजिए।" (the document named in words: the diary or the own cards of
+   a month, a module by its title); `full` "Account का database भर गया है। नया काम सिर्फ़ इस browser में है;
+   backup ले लीजिए।"; `stopped` "Sync रुक गया है। आपका काम इस browser में सहेजा जा रहा है; backup ले लीजिए और
+   page दोबारा खोलकर देखिए।"
+8. Before a write the document is measured as it will be sent:
+   `new TextEncoder().encode(JSON.stringify(doc)).length`. Over 250,000 bytes it is not sent (the database's
+   limit is 262,144 bytes and 32 levels of nesting): `too-big` with its id. Its data stays in the browser and
+   the other documents keep syncing.
 
 **Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`, called
-from the button's click; when the capability is missing or the save is refused (the viewer may decline it), a
-read-only text area with the JSON and a Copy button. Import takes a `.json` file or pasted
+straight from the button's click (the capability is fetched when the view opens, not in the click), with the
+button disabled until the promise settles: one prompt can be open at a time. It resolves `{ status: 'saved' }`
+when the learner accepted and the file went to the browser or the app, which is not proof that it was stored:
+"Backup की file save के लिए दे दी गई है। देख लीजिए कि वह आपके Downloads में है।" It rejects with
+`{ code, message }`. `declined` (the learner said no): nothing more. `rate_limited`: "थोड़ी देर बाद फिर
+कोशिश कीजिए।" `host_unavailable` (the app around the page cannot save files; today some Claude Android apps):
+a read-only text area with the JSON and a Copy button, with "इस app में file save नहीं हो सकती। Text copy कर
+लीजिए, या यही page laptop के browser में खोलकर backup लीजिए।", and the download is not offered again in this
+visit. Any other code, and a missing capability: the text area with Copy. Import takes a `.json` file or pasted
 text. `importAll(data)` merges it (newer record wins) and returns the number of documents read; it throws on a
 file that is not a backup of this site. After a reset, records of the backup that are older than the reset are
 re-dated to the time of the import, so a backup made before "erase everything" comes back whole and the reset
@@ -295,7 +387,8 @@ rule does not drop it again; a reset marker inside the backup is ignored (D03). 
 
 One model produces every duration and date, in the course plan and on the site. The reference implementation is
 `simulate()` in `tools/build-course-plan.py`; `site/js/plan.js` mirrors it in whole minutes and whole days, and
-`tests/fixtures/forecast-reference.json` (62 finish days and the end day for four paces) pins the two together.
+`tests/fixtures/forecast-reference.json` (the seven constants, 62 finish days and the end day for four paces)
+pins the two together.
 
 ```
 GAPS = [2, 7, 30, 90]   QUIZ_GAP = 7   QUIZ_REPEAT = 15   DAILY_FIXED = 15   WEEKLY_REVIEW = 30   REBUILD_CAP = 45   MIN_DAY = 10
@@ -349,7 +442,8 @@ gradeNumeric(item, text)   → boolean          |parseNumber(text) - item.answer
 normOutput(text)           → string           \r\n to \n; trailing spaces off every line; blank lines off both ends
 gradePredict(item, text)   → boolean          normOutput(text) === normOutput(item.answer)
 gradeExplain(item, ticked) → boolean          ticked.length >= ceil(0.6 * item.rubric.length)
-optionOrder(n, attempt)    → number[]         identity for attempt 0; a seeded shuffle of 0..n-1 after that
+optionOrder(n, attempt)    → number[]         identity for attempt 0; after that a seeded shuffle of 0..n-1 that is
+                                              never the identity when n > 1
 ```
 
 - Intro (`.quiz-intro`): number of questions; "पहले बिना notes और बिना AI के"; earlier attempts with day and
@@ -364,8 +458,13 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; a seeded
   their concept, a button that writes one error-log entry per missed question (`saveEntry`, kind `error`), and
   `फिर से कीजिए`. Under 70% it names the concepts to read again before the repeat.
 - Finishing calls `addQuizAttempt(mid, { score, total, wrong: [question ids] })` and ticks the module's `quiz`
-  step (`setStep`). Leaving mid-attempt saves nothing except explanation drafts. The attempt object is flat (an
-  array is fine, a nested object is not) and has no key `u` or `day`: `addQuizAttempt` sets those.
+  step (`setStep`). The attempt object is flat (an array is fine, a nested object is not) and has no key `u` or
+  `day`: `addQuizAttempt` sets those.
+- An attempt in progress is kept in `session.quiz = { mid, n, done }` (B6.9): the module, the attempt's number
+  and, per checked question id, what was entered and whether it was right; plain JSON. There is one at a time:
+  leaving the tab and coming back continues it, a new published version does not lose it, and starting an
+  attempt in another module replaces it. Finishing clears it. Nothing of it is stored: closing the page
+  mid-attempt keeps only the explanation drafts.
 
 **B6.2 Tutor: `renderTutor(body, m)` in `views/tutor.js`.** See B8.
 
@@ -391,15 +490,20 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; a seeded
   tier, and "सिर्फ़ मेरे अभी के module के"। State in the `ui` key `resf`. Each `.res`: title, author, chips
   (language, cost, tier, hours), `what`, `use`, `caveat`, the modules that use it, and the link. With an empty
   `url`: the `search` phrase with a Copy button and "इसका पक्का link अभी नहीं है"। With `checked`: "Link जाँचा
-  गया: <month>"; without: "Link अभी जाँचा नहीं गया"। Entries with `draft: true` say that the description is
-  still in English. The count of shown and total entries is always visible.
+  गया: <date>"; otherwise with `seen`: "Search में दिखा था; link अभी खोलकर जाँचा नहीं गया"; otherwise "Link अभी
+  जाँचा नहीं गया"। `docs/resources.md` uses the same three steps. Entries with `draft: true` say that the
+  description is still in English. The count of shown and total entries is always visible.
 - `glossary(el)`: text filter `#gl-q` over term, Hindi gloss and one-line meaning; grouped by first letter; the
   letter bar scrolls with `scrollIntoView` (a hash would be a route). An entry links to `#m-<m>-concepts`;
   entries of unwritten modules show the term, the module and "अभी लिखा नहीं गया"।
 - `labs(el)`: `.labgrid` of the 17 labs: title, `what`, modules that use it; labs that are not built are listed
   as "अभी बना नहीं" and are not links.
-- `labView(el, route)`: head, `mountLab(route.id, slot)`, the modules that use the lab. The cleanup stops the
-  lab also when the view is left before the lab file has loaded.
+- `labView(el, route)`: head, `mountLab(route.id, slot, { ready })`, the modules that use the lab. The cleanup
+  stops the lab also when the view is left before the lab file has loaded.
+- A lab that the index does not mark `ready` is never requested: `mountLab(id, el, { ready: false })` draws
+  "यह lab अभी तैयार नहीं है।" and imports nothing, and `labOpener(id, title, ready)` passes the flag on.
+  `labView` and `module.js` give it the index's value. A missing file would be a failed request and a console
+  error on a published page (B10).
 
 **B6.5 Articles: `article(el, route, name)` in `views/pages.js`.** `loadPage(name)`; `.page.narrow > .article`;
 blocks as in B3; `updated` shown under the title; a load failure shows the standard error note with a retry.
@@ -421,24 +525,30 @@ elsewhere.
 
 **B6.7 Settings: `prefs(el)` in `views/prefs.js`.** Pace (minutes, days, weekend hours, start date; only the
 listed values can be chosen, since a week without study minutes has no forecast) with the live lines of
-`paceLines`; new cards per day (0 to 20, default 6); theme (auto, light, dark); sync status with retry;
-`#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset needs the word `मिटाओ` typed into an in-page dialog, then
-`wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a last block with the
-build date, the counts and a plain statement that the course text was written with AI and checked, and how to
-report a mistake.
+`paceLines`; new cards per day (0 to 20, default 6); theme (auto, light, dark); sync status with retry and the
+problem line (B4); `#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset needs the word `मिटाओ` typed into an
+in-page dialog, then `wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a
+last block with the build date, the counts, a plain statement that the course text was written with AI and
+checked, the sentence "ग़लती दिखे तो Claude की chat में module का नाम और ग़लती लिखकर बताइए।" (no `mailto:` link),
+and the platform's Share control as an empty `<claude-share>` tag: it draws itself where sharing is offered and
+nothing anywhere else (B12).
 
 **B6.8 Search: `search(el)` in `views/search.js`.** `#sr-q`, debounced 150 ms, query kept in the `ui` key `q`.
-Searches the index and resources only: module titles, taglines and project lines; step titles of written
+Searches the index and resources only: module ids, titles, taglines and project lines; step titles of written
 modules; glossary terms with their Hindi gloss; resources (title, author, `what`); labs. Both sides go through
-`norm()`; every word of the query must occur; ranking: title starts with the query, title contains it, other
-fields. Groups in `.hits`, at most 20 per group with a count of the rest. Empty query: a line on what can be
-searched; nothing found: "कुछ नहीं मिला"। The matching is one pure function,
+`norm()`; every word of the query must occur; ranking: an exact module id, then title starts with the query,
+title contains it, other fields. Groups in `.hits`, at most 20 per group with a count of the rest. Empty
+query: a line on what can be searched; nothing found: "कुछ नहीं मिला"। The matching is one pure function,
 `find(query, { index, resources }) → [{ key, total, hits: [{ title, sub, href }] }]`.
 
 **B6.9 Changes to existing views.**
 
 - Shell: after a route change (not on `sameView`) set `document.title` to "<page title> | AI साधना" and move
   focus to `#main`.
+- `session`, exported by `core.js`: a plain object, empty at load, for state of the open page that a new
+  published version must not lose. It is never written to `localStorage` and never synced. `app.js` adds it to
+  the `hot` snapshot and copies `saved.session` back into it in `start`, before the first render. Its two keys:
+  `quiz` (B6.1) and `tutor` (B8).
 - Today: a short day is 10 minutes of cards and 5 of diary; the step row stays as optional with no minutes
   added. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
   it is not written yet, shows no step row and offers Revision. On Saturday and Sunday a 30-minute
@@ -487,18 +597,38 @@ Labs are built with the phase that first needs them: six for the first release.
 
 - The five rules are always shown (`.contract`), word for word from course plan section 6.
 - `m.tutorPrompts` (`.prompts`): each with `Copy`; this works everywhere.
-- Chat (`.chat`, `#tu-input`, `#tu-send`) only when `cap('sample')` returns the capability; the first call is
-  made from a click, because the host asks for consent then. `not_granted` or no capability: the chat is absent
-  and a line says to paste the prompts into one's own AI assistant. `rate_limited`: say so and disable sending
-  for 60 seconds.
-- Every call sends, ahead of the conversation: the role (a patient tutor who answers in Hinglish with technical
-  terms in English), the five rules restated as instructions (ask what the learner tried; hints and questions
-  before explanations; never a finished solution or full code; ask for a prediction before any code is run), and
-  the module's title, outcomes and concept one-liners. Quiz answers, model answers and rubrics are never sent.
+- Chat (`.chat`, `#tu-input`, `#tu-send`) only when `cap('sample')` returns the capability; without it the chat
+  is absent and a line says to paste the prompts into one's own AI assistant. A line above `#tu-input` reads
+  "गुरु के जवाब आपके Claude plan की usage में गिने जाते हैं।": a call that reaches Claude spends the viewer's own
+  usage. The first call is made from a click, because the host asks for consent then.
+- Every call sends `buildMessages(m, history, question)`: a first `user` turn with the role (a patient tutor
+  who answers in Hinglish with technical terms in English), the five rules restated as instructions (ask what
+  the learner tried; hints and questions before explanations; never a finished solution or full code; ask for a
+  prediction before any code is run) and the module's title, outcomes and concept one-liners; then the
+  conversation; then the question as the last `user` turn. `sample` has no system prompt and no `system` role;
+  two `user` turns in a row are allowed and are read as one. Of the conversation only the last 20 messages
+  are sent, and of those only as many of the newest as fit in 30,000 characters; the first turn is never
+  dropped. Quiz answers, model answers and rubrics are never sent.
 - Replies stream in through `onText({ text })`, where `text` is the whole answer so far (assign it, do not
-  append); `signal` (a new `AbortController` per call) backs a Stop button. Calls pass `cache: false` and never
-  `modelTier: 'quick'`. A call rejects with `{ code, message }`. The conversation lives in memory only and the
-  page says so; each reply has `Copy` and `डायरी में जोड़िए`.
+  append). From the call until `onText` first fires, the reply's place reads "गुरु सोच रहे हैं…": the first text
+  usually takes 5 to 60 seconds, and the same wait covers the consent dialog. The page sets no timeout of its
+  own. `signal` (a new `AbortController` per call) backs a Stop button. Calls pass `cache: false` and never
+  `modelTier: 'quick'`. A call that resolves with `truncated: true` adds "जवाब बीच में कट गया; छोटा सवाल पूछिए।"
+- A call rejects with `{ code, message, text?, reason? }`, and the page never sends a call again by itself:
+  - `cancelled` (the Stop button): `e.text` stays as the reply; no error line.
+  - `not_granted`, `sampling_disabled`, `not_declared`, `capability_disabled`, `capability_removed`: the chat
+    is removed for this visit and the line about pasting the prompts shows; the learner is not asked again.
+  - `rate_limited` with `e.reason === 'usage_limit'`: "आपके Claude plan की सीमा अभी पूरी हो गई है। थोड़ी देर बाद
+    पूछिए; तब तक नीचे के prompts अपने AI assistant में चिपका सकते हैं।", and sending stays enabled. Any other
+    `rate_limited`: "बहुत जल्दी-जल्दी सवाल हो गए। एक मिनट रुकिए।", and sending is disabled for 60 seconds.
+  - `session_expired`: "Claude में दोबारा sign in कीजिए।"
+  - `refused`: what was shown of the reply is removed (`e.text` is absent), and the line reads "गुरु इस सवाल का
+    जवाब नहीं दे पाए; सवाल बदलकर पूछिए।"
+  - `prompt_too_large`: the oldest turns are dropped (never the first) and the learner is told to ask again.
+  - any other code: `e.text`, if there is one, stays and is marked "अधूरा", with a `फिर पूछिए` button.
+- The conversation lives in memory only, as `session.tutor = { mid, turns }` (B6.9), and the page says so. It
+  survives a tab change and a new published version; it is gone when the page is closed or another module's
+  tutor is used. Each reply has `Copy` and `डायरी में जोड़िए`.
 - Two pure functions carry the rules: `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
   `buildMessages(m, history, question) → messages`.
 - In a checkpoint module the tab shows only: "यह checkpoint बिना AI के है। गुरु यहाँ बंद है; अटकें तो अपनी
@@ -550,11 +680,53 @@ was doubted and which address a web search suggested: confirm that one first.
 
 ### B12. Publishing
 
-`node tools/build-index.mjs`, all tests, then publish the contents of `site/` with the artifact server's
-`publish_files` (title "AI साधना"; `index.html` at the root; paths as in `site/`). For a new page: publish, then
-`declare_capabilities` with `{ db: {}, user: {}, sample: {}, downloads: true }`, then check with
-`read_declaration`. Later versions: `list_files`, republish with `slug` and `base_version`. After every publish,
-open the page and run the post-publish list in the plan. The artifact stays private; sharing is the owner's
+**One artifact for the life of the course.** Learner data lives in the artifact's own database (B4): a second
+artifact starts with an empty one, and deleting the artifact erases the data. So every release after the first
+is a new version of the same artifact, and no task ever calls `delete_artifact`. The artifact's `slug` is kept
+in `tools/authoring/published.json` (`{ "slug": "…" }`). It is an address, not a secret: the page stays private.
+
+**Before the first publish.** `guide` with `intent: "other"` (the server asks for it once per new artifact; a
+learning app with its own files fits none of the account's artifact types, so it stays a plain page), then
+`guide` topic `pages`. `publish_files` is the only tool that can carry this site: if the session does not offer
+it, or it cannot attach files, stop and tell the owner (`publish_version` takes a single HTML document).
+
+**Files the site did not write.** `publish_files` asks that a file Claude did not write is read whole before it
+is published. Here that is `site/vendor/katex/`: 22 files of the `katex` package, 20 of them binary fonts.
+
+1. `cmp` each of the 22 with its original under `tools/node_modules/katex/dist/` (installed by `npm ci` against
+   the lockfile's hashes): no difference.
+2. Read `katex.min.css` and `katex.min.js` whole.
+3. A font cannot be read as text. Draw a specimen of every one (a page that sets letters, digits and symbols in
+   each KaTeX family, opened in headless Chromium) and look at the screenshot.
+
+If the publish tool, or its rule, still does not let the fonts through, do not work around it. Leave
+`site/vendor/` out of the publish and load the same KaTeX version's stylesheet, script and fonts from
+`cdnjs.cloudflare.com` (first check that it serves that version; `md.js` holds the one place that names the
+path), answer those requests in the smoke run from `tools/node_modules/katex/dist/` with `page.route`, and tell
+the owner which of the two was done.
+
+**First publish.** `node tools/build-index.mjs`, all tests, then `publish_files` with one entry per file under
+`site/` (`as`: the path relative to `site/`, so `index.html` is at the root; `path`: the absolute path),
+`title: "AI साधना"`, `icon: "book"` and no `slug`. The result gives `slug`, `version` and `url`: write the slug
+to `published.json` at once. Then `read_declaration` (slug), and `declare_capabilities` with the `slug`, the
+`base_version` that `read_declaration` returned and the whole declaration
+`{ db: {}, user: {}, sample: {}, downloads: true, ui: { claims: "all" } }`. Declaring publishes a new version by
+itself, with the page's content carried over; `read_declaration` once more confirms the five capabilities and
+gives the live version.
+
+`ui: { claims: "all" }` removes the platform's row of Share, Comment and who-is-here, as the platform asks of
+an app. The site draws one of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7).
+
+**Every later release.** Take the slug from `published.json` (or from `list_artifacts` with
+`query: "AI साधना"`); a publish without `slug` creates a second artifact with an empty database, so it is never
+made. `read_declaration` and `list_files`; then `publish_files` with `slug`, `base_version`, the changed files
+under the same `as` paths, and `remove` for paths that are no longer under `site/`; no `title` and no `icon`;
+`shared_live` only when the `read` value is not `owner`. On a conflict, read again and redo the publish from
+the current state: never old content against a new version. A release that needs a new capability declares it
+first (the whole declaration), then publishes the code that uses it. After the publish, `read_declaration`
+shows the declaration unchanged.
+
+After every publish, run the post-publish list in the plan. The artifact stays private; sharing is the owner's
 action.
 
 ### B13. Tests
@@ -579,7 +751,7 @@ the plan.
 | D02 | `store.js` | two tabs of one browser overwrite each other's documents; a tab left open since yesterday undoes today's work; an erase in one tab is undone by the other | B4: merge what is stored before every change, before every write and on the `storage` event; prune by the reset marker at load |
 | D03 | `store.js` `importAll` | after a reset, importing an older backup restores nothing and still reports success | B4, Backup: records older than the reset are re-dated at import |
 | D04 | `course.js` totals | done minutes are step sums, totals are `hours * 60`: a finished module still has work left, a phase never reads as finished | scale done minutes to `hours * 60` (B5) |
-| D05 | `store.js` | `exportAll`, `merge` and `adopt` hand out live objects; a frozen database snapshot would end up inside the store | copy at those three borders |
+| D05 | `store.js` | `exportAll`, `merge` and `adopt` hand out live objects; a frozen database snapshot would end up inside the store | copy in `adopt`, `exportAll` and `importAll`; `merge` may keep returning the records it was given |
 | D06 | `core.js` `dayKey` | an hour off on the two nights a year when clocks change (no effect in India) | compare the wall clock with 03:00: `if (d.getHours() < 3) d.setDate(d.getDate() - 1)` |
 | D07 | `course.js` `cardCounts` | counts stored states of cards that are no longer in the module | count only ids in the module's `cardIds` |
 | D08 | `course.js` activity | one last-writer-wins record a day: a second device loses the first one's minutes | one record per day and device, added up when read (B4) |
@@ -592,6 +764,7 @@ the plan.
 | D15 | `store.js`, `app.js` | a browser that lets the site read but not write is not noticed at start; a write that starts to fail later is never announced | a write probe at load; the first failed write emits `storage-failed` on the bus and `app.js` shows the same warning as at start |
 | D16 | `course.js` settings | the settings are one record: a setting changed on one device is undone when another setting is changed later on a device that had not synced | one record per setting (B4) |
 | D17 | `store.js` `change` | a change that changes nothing still stamps the document; a document with nothing in it then replaces another device's copy (`deleteOwnCard` with an unknown id erases the other device's own cards) | such a change leaves no trace (B4) |
+| D18 | `course.js` own cards | every own card lives in the one document `own-cards`, which only grows; the database refuses a document over 256 KiB, so from about 70 full-length cards on none of them would reach the account; rating a card that is in no document creates a card without text | one document per month, `own-cards-<yyyy-mm>`; a rating or delete of an unknown card does nothing (B4) |
 | V1 | `today.js`, `module.js` | a saved diary text or rebuild note stays in its box, and a second click saves it again | clear the draft before the redraw |
 | V2 | `app.css` | `.resrow` is styled only inside `.step-b`; `.inl` has no rule | style both wherever they appear |
 | V3 | `course.js` `rebuildDue` | the same finding as D13 | D13 |
@@ -620,7 +793,7 @@ the plan.
 | V26 | `home.js` onboarding dialog | Tab leaves the dialog, focus is not returned on close, the page behind scrolls | same behaviour as `ui/dialog.js`: focus kept inside, returned on close, body scroll locked |
 | V27 | `module.js`, `today.js` | a redraw after the learner's own action drops keyboard focus to `<body>` | controls that trigger a redraw have ids; after the redraw focus goes to the element with the same id |
 | V28 | `md.js` glossary popover | it stays on screen after a route change; by keyboard its link is reached only after the rest of the page | closed on `hashchange`; inserted right after its term; the term has `aria-expanded`; Escape returns focus to the term |
-| V29 | `module.js` | an unknown tab name in the address shows another tab while the address keeps the wrong name | `history.replaceState` to the tab that is shown |
+| V29 | `module.js` | an unknown tab name in the address shows another tab while the address keeps the wrong name | `location.replace('#m-<id>-<tab shown>')`: no new history entry, and it fires `hashchange`, which the host's address bar follows (`history.replaceState` fires none) and which the router answers as a same-view render |
 | V30 | `index.html` | a script file that fails to load leaves "Course खुल रहा है।" on screen for ever | `js/boot-guard.js`, a classic script loaded before `app.js`, listens for `error` in the capture phase; for a failed script it writes "Site की एक file load नहीं हुई। Page दोबारा खोलकर देखिए।" into `#boot-msg` |
 | V31 | `roadmap.js` | the kind label and the hours run together ("नींव3 घं") | the gap comes from CSS: `.mod .kind { margin-right: 8px }` |
 | V32 | `core.js` `relDay` | an overdue item reads "अगली बार: 5 दिन पहले" | `dueLabel(key, today = dayKey())`: a future day as `relDay` gives it, today "आज", a past day "N दिन से बाक़ी"; used for cards and rebuilds |
@@ -631,9 +804,10 @@ the plan.
 
 D01 to D13, D15 and D16 are pinned by the assertions with the same labels in `tests/course.test.mjs`: on the
 code as committed 50 of its 388 assertions fail, and every failing one carries its defect's label. D17, the later
-half of D15, `remaining` and V9 are pinned by `tests/store.test.mjs`. D14 is a tooling rule without a test.
+half of D15, `remaining` and V9 are pinned by the five tests of `tests/store.test.mjs`; D18 by a sixth test,
+which the fourth patch adds. D14 is a tooling rule without a test.
 
-Three patch files next to this document hold fixes that were run against those tests. They apply to the code as
+Four patch files next to this document hold fixes that were run against those tests. They apply to the code as
 committed with `git apply`, in this order:
 
 1. `2026-12-23-validated-fixes-site.patch` and `2026-12-23-validated-fixes-tools.patch`: the audit's fixes for
@@ -641,6 +815,10 @@ committed with `git apply`, in this order:
    time zones.
 2. `2026-12-23-validated-fixes-extra.patch`: D16, D17, the `storage-failed` event, `remaining` and V9. With it
    all 388 assertions and the five tests of `tests/store.test.mjs` pass.
+3. `2026-12-23-validated-fixes-own-cards.patch`: D18. It changes a stored shape, so it also changes the tests
+   that name the document: one assertion of `tests/course.test.mjs`, one test of `tests/store.test.mjs`, and
+   it adds the test `own cards are kept by the month they were made in`. With it the 388 assertions and six
+   tests pass, in four time zones.
 
 V1 to V36 were found by reading the code and by driving it in a browser with placeholder files for the missing
 views. The audit also tried 22 exact replacements on a copy of the code; they are listed in

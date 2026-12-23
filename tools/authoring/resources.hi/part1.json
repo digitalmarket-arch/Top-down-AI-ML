@@ -566,13 +566,13 @@
   "kind": "code",
   "lang": "english",
   "cost": "freemium",
-  "costNote": "Code free है। पूरे run के लिए किराये के GPUs पर लगभग USD 100 लगते हैं, यानी अंदाज़न ₹8,500-9,000 (दिसंबर 2026 तक)। पैसे लगाने से पहले ताज़ा ख़र्च खुद जाँच लीजिए।",
+  "costNote": "Code free है। README के अनुसार पूरा run किराये के GPUs पर लगभग US$48 का है (क़रीब ₹4,500), और spot instance पर लगभग US$15 (दिसंबर 2026 तक)। पुराने लेख US$100 बताते हैं। पैसे लगाने से पहले ताज़ा ख़र्च खुद देखिए।",
   "hours": null,
   "tier": "B",
   "level": "advanced",
   "what": "ChatGPT जैसी पूरी pipeline एक ही repository में, जिसे आप खोलकर बदल सकते हैं: tokenizer, pretraining, fine-tuning, evaluation और chat का web UI। Andrej Karpathy ने इसे अक्टूबर 2025 में जारी किया।",
   "use": "यह आगे का (advanced) capstone है: शुरू से आख़िर तक अपना बनाया model train कीजिए और उससे chat कीजिए। Zero to Hero और GPT-2 को दोबारा बनाने के बाद ही इसे हाथ लगाइए। 20-40 घंटे का अंदाज़ा रखिए।",
-  "caveat": "Free Colab या Kaggle पर नहीं चलता: reference run 8xH100 node पर लगभग 4 घंटे का है। Terminal और cloud GPU चलाना आना चाहिए। कोई official walkthrough video नहीं मिला। कम budget वाले छोटे runs चलते हैं या नहीं, यह unconfirmed है।",
+  "caveat": "Free Colab या Kaggle पर नहीं चलता: README के अनुसार reference run 8xH100 node पर लगभग 2 घंटे का है (पुराने लेख 4 घंटे बताते हैं)। Terminal और cloud GPU चलाना आना चाहिए। कोई official walkthrough video नहीं मिला। कम budget वाले छोटे runs चलते हैं या नहीं, यह unconfirmed है।",
   "urlConcern": ""
  },
  {

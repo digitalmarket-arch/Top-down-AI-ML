@@ -5,7 +5,7 @@ Sources (edit these, never the generated files):
   tools/authoring/briefs.json                 course design: phases, modules, hours, projects, concepts, resources
   tools/authoring/resources.raw.json          resource registry (English research record)
   tools/authoring/resources.hi/*.json         the same resources described in Hinglish (used when present)
-  tools/authoring/resource-fixes.json         optional {id: {url: ...}} overrides
+  tools/authoring/resource-fixes.json         optional {id: {url, checked, note}}: the result of opening a link (website design, B3)
   tools/authoring/course-plan.template.md     the prose of the plan, with {{PLACEHOLDERS}}
   site/data/modules/<id>.json                 written modules (only their rebuild minutes are read here)
 
@@ -28,6 +28,7 @@ QUIZ_REPEAT = 15       # minutes for the delayed quiz
 DAILY_FIXED = 15       # every study day: 10 minutes of cards + 5 minutes of diary
 WEEKLY_REVIEW = 30     # minutes, taken from the last study day of each week
 REBUILD_CAP = 45       # minutes for one rebuild of a module that is not written yet (cap)
+MIN_DAY = 10           # the least module work on a study day, however short the day is set
 WEEKS_PER_MONTH = 4.345
 
 
@@ -41,7 +42,7 @@ def day_budget(d, minutes, days, weekend_hours):
     w = d % 7
     if w >= days:
         return 0
-    b = max(10, minutes - DAILY_FIXED)
+    b = max(MIN_DAY, minutes - DAILY_FIXED)
     if w == days - 1:
         b = max(0, b + weekend_hours * 60 - WEEKLY_REVIEW)
     return b
@@ -184,6 +185,15 @@ def span(day):
     return f'लगभग {years} साल' + (f' {rest} महीना' if rest == 1 else f' {rest} महीने' if rest else '')
 
 
+MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
+
+
+def hdate(day):
+    """'2026-12-23' as '23 दिसंबर 2026'."""
+    y, m, d = (int(x) for x in day.split('-'))
+    return f'{d} {MONTHS_HI[m - 1]} {y}'
+
+
 def hours_text(h):
     return f'{h:g} घंटे'
 
@@ -269,10 +279,20 @@ def main():
     # ---- resource helpers ----
     def res_url(rid):
         e = hi.get(rid) or {}
-        url = (fixes.get(rid) or {}).get('url') or e.get('url') or raw[rid].get('url') or ''
-        if not url.startswith('https://') or 'classcentral.com' in url or (e.get('urlConcern') and rid not in fixes):
+        fx = fixes.get(rid) or {}
+        # One rule, shared with tools/build-index.mjs (website design, B3): a fix record's `url` wins, also when it is
+        # empty; an address in doubt (`urlConcern`) is shown only once a fix record carries the date it was checked.
+        url = fx['url'] if 'url' in fx else (e.get('url') or raw[rid].get('url') or '')
+        if not url.startswith('https://') or 'classcentral.com' in url or (e.get('urlConcern') and not fx.get('checked')):
             return ''
         return url
+
+    def res_checked(rid):
+        """What is known about a resource's link, in the same three steps the website shows."""
+        day = (fixes.get(rid) or {}).get('checked') or ''
+        if day:
+            return f'Link जाँचा गया: {hdate(day)}'
+        return 'Search में दिखा: ' + ('हाँ' if raw[rid]['verified_by_search'] else 'नहीं')
 
     def res_lang(rid):
         if rid in hi:
@@ -340,7 +360,7 @@ def main():
            f'इस course में {len(raw)} resources चुनकर रखे गए हैं; इनमें से {len(used_in)} किसी न किसी module में सीधे इस्तेमाल होते हैं, बाक़ी वैकल्पिक या आगे पढ़ने के लिए हैं। चुनने का तरीका और "क्या नहीं चुना" `docs/course-plan.md` में है।', '',
            '**कैसे पढ़ें**', '',
            '- **दर्जा S** = course की रीढ़; **A** = मज़बूत सहारा; **B** = वैकल्पिक या ख़ास ज़रूरत के लिए।',
-           '- **Link जाँचा: हाँ** का मतलब है कि 23 दिसंबर 2026 की web search में यह resource और उसकी जानकारी दिखी थी। **नहीं** का मतलब है कि link याद से लिखा गया है; न खुले तो नाम से search कीजिए। किसी भी link को browser में खोलकर अभी तक जाँचा नहीं गया है।',
+           '- **Search में दिखा: हाँ** का मतलब है कि 23 दिसंबर 2026 की web search में यह resource और उसकी जानकारी दिखी थी; link खोलकर जाँचना तब भी बाक़ी है। **नहीं** का मतलब है कि link याद से लिखा गया है; न खुले तो नाम से search कीजिए। जिस resource का link खोलकर जाँच लिया गया है, उस पर **Link जाँचा गया** और तारीख़ लिखी मिलेगी।',
            '- क़ीमतें और free सीमाएँ बदलती रहती हैं। पैसे देने से पहले हमेशा official page देखिए।', '']
     if n_hi < len(raw):
         out += [f'> अभी {len(raw)} में से {n_hi} resources का विवरण Hinglish में है; बाक़ी का विवरण फ़िलहाल English में है।', '']
@@ -359,7 +379,7 @@ def main():
             if note:
                 cost += f' ({note})'
             mods_txt = ', '.join(used_in.get(rid, [])) or 'वैकल्पिक'
-            out.append(f"- भाषा: {res_lang(rid)}। खर्च: {cost}। दर्जा: {e['tier']}। Modules: {mods_txt}। Link जाँचा: {'हाँ' if e['verified_by_search'] else 'नहीं'}।")
+            out.append(f"- भाषा: {res_lang(rid)}। खर्च: {cost}। दर्जा: {e['tier']}। Modules: {mods_txt}। {res_checked(rid)}।")
             if not url:
                 out.append(f"- Link: पक्का link नहीं मिला; ऐसे खोजिए: {(h_ or {}).get('search') or e['title'] + ' ' + e['by']}")
             if h_:
@@ -410,7 +430,7 @@ def main():
     # the same numbers, for the website's forecast test
     ref = {
         'note': 'Generated by tools/build-course-plan.py. A fresh learner; day 0 is the first study day. The website forecast must reproduce these day numbers.',
-        'model': {'gaps': GAPS, 'quizGap': QUIZ_GAP, 'quizMinutes': QUIZ_REPEAT, 'dailyFixed': DAILY_FIXED, 'weeklyReview': WEEKLY_REVIEW, 'rebuildCap': REBUILD_CAP},
+        'model': {'gaps': GAPS, 'quizGap': QUIZ_GAP, 'quizMinutes': QUIZ_REPEAT, 'dailyFixed': DAILY_FIXED, 'weeklyReview': WEEKLY_REVIEW, 'rebuildCap': REBUILD_CAP, 'minDay': MIN_DAY},
         'order': mod_ids,
         'firstPass': first_pass,
         'rebuild': rebuild,

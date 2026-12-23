@@ -11,7 +11,8 @@
   "quizMinutes": 15,
   "dailyFixed": 15,
   "weeklyReview": 30,
-  "rebuildCap": 45
+  "rebuildCap": 45,
+  "minDay": 10
  },
  "order": [
   "p0m1",
