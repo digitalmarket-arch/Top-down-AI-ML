@@ -17,9 +17,8 @@
 - कैसे इस्तेमाल करें: Classical ML वाले हिस्से में यह आपकी Hinglish रीढ़ है, पर इसे क्रम से पूरा मत देखिए: Day 13 के end-to-end project से शुरू कीजिए, फिर जिस project में जो ज़रूरत उठे, उसी का data-prep या algorithm वाला video देखिए। चुनकर देखने पर 25-35 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: Videos की गिनती unconfirmed है (अंदाज़ा लगभग 130 का है; एक aggregator site पूरी playlist को लगभग 80 घंटे की बताती है)। Recording 2021-22 की है, इसलिए pandas और scikit-learn के कुछ calls अब पुराने हैं। Playlist लंबी है और इससे पहले Python आना चाहिए।
 
-**3Blue1Brown - Hindi Audio Translations**, Grant Sanderson (3Blue1Brown)
-- भाषा: English, Hindi audio के साथ। खर्च: Free। दर्जा: S। Modules: p0m1, p1m6, p2m4, p2m8, p3m1, p3m2, p4m5। Search में दिखा: हाँ।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: 3Blue1Brown Hindi Audio Translations playlist
+**[3Blue1Brown - Hindi Audio Translations](https://www.youtube.com/playlist?list=PLZHQObOWTQDNwUA5K8jpc5GSl335bX2vD)**, Grant Sanderson (3Blue1Brown)
+- भाषा: English, Hindi audio के साथ। खर्च: Free। दर्जा: S। Modules: p0m1, p1m6, p2m4, p2m8, p3m1, p3m2, p4m5। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: 3Blue1Brown के मुख्य videos, जिनके मूल English रूप के साथ official Hindi audio जुड़ा है; ये बात को चित्रों के सहारे समझाते हैं। इनमें Essence of Linear Algebra, neural networks वाले chapters (neural network क्या है, gradient descent), और transformers तथा attention वाले chapters आते हैं।
 - कैसे इस्तेमाल करें: हर चीज़ खुद बनाने के ठीक बाद उसकी तस्वीर मन में बैठाने के लिए Hindi में देखिए: पहला network बनाने के बाद neural network वाले chapters (लगभग 3-4 घंटे), जब vectors सामने आएँ तब linear algebra (लगभग 3 घंटे), और GPT बनाने से पहले transformer और attention वाले chapters।
 - ध्यान रखें: कितने videos में Hindi audio है, इस पर sources में फ़र्क़ है (40 बनाम 82)। यह भी साफ़ नहीं कि किन videos में Hindi track है और आवाज़ इंसान की है या AI की। Hindi के maths शब्द English terms से ज़्यादा कठिन लग सकते हैं। Video शुरू करने से पहले जाँच लीजिए कि उसमें Hindi audio है। Link एक channel page का है, सीधी playlist का नहीं।
@@ -84,30 +83,30 @@
 ## Python और data के औज़ार (19)
 
 **[CS50's Introduction to Programming with Python (CS50P)](https://cs50.harvard.edu/python)**, Harvard University / David J. Malan
-- भाषा: English। खर्च: कुछ हिस्सा paid (Course cs50.harvard.edu पर और edX के audit से free है। edX का verified certificate paid है: USD 219-299 बताया गया है; रुपये में क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p1m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: कुछ हिस्सा paid (Course cs50.harvard.edu पर और edX के audit से free है। edX का verified certificate paid है: USD 219-299 बताया गया है; रुपये में क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Harvard का Python course, बिल्कुल शुरुआत करने वालों के लिए; पढ़ाई English में है। इसमें functions, variables, conditionals, loops, exceptions, libraries, unit tests, file I/O, regular expressions और OOP आते हैं; हर हफ़्ते का problem set अपने-आप जाँचा जाता है, और आख़िर में एक final project बनाना होता है।
 - कैसे इस्तेमाल करें: Python को कसकर पक्का करने के लिए इसे पहले ML project के बाद शुरू कीजिए और ML के काम के साथ-साथ चलाइए: हर हफ़्ते एक lecture और उसका problem set। Problem sets बिना notes देखे हल कीजिए, ताकि वे checkpoint का काम भी करें; पहले project से पहले इसे पूरा करना शर्त नहीं है। Official अंदाज़ा 10 हफ़्ते का है, हर हफ़्ते 3-9 घंटे।
 - ध्यान रखें: Recording 2022 की है, पर बुनियादी Python आज भी वही है। English तेज़ है और problem sets कठिन हैं; बहुत जल्दी शुरू करने पर coding से नए व्यक्ति का हौसला टूट सकता है। काम CS50 के cloud VS Code में होता है, notebooks में नहीं। Data science का कोई हिस्सा नहीं है। Official Hindi audio नहीं मिला; English subtitles और transcripts हैं।
 
 **[Kaggle Learn: Intro to Programming](https://www.kaggle.com/learn/intro-to-programming)**, Kaggle
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m2। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle Learn का course, जो बिल्कुल नए सीखने वालों को Python के पहले कदम सिखाता है: arithmetic (जोड़-घटाव जैसा हिसाब), functions, data types, conditions और lists। इसमें लगभग 5 घंटे लगते हैं।
 - कैसे इस्तेमाल करें: Phase 1 के Python sprint A में यह course कीजिए, और इसे Kaggle के Python course से पहले पूरा कर लीजिए। Code सिर्फ़ पढ़कर मत छोड़िए; हर line खुद type करके चलाइए।
 
 **[Kaggle Learn: Intro to Programming + Python](https://www.kaggle.com/learn/python)**, Kaggle (Google)
-- भाषा: English। खर्च: Free (Completion certificate भी free मिलता है।)। दर्जा: S। Modules: p1m2, p1m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Completion certificate भी free मिलता है।)। दर्जा: S। Modules: p1m2, p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle के दो छोटे courses; पढ़ाई English text में है, video नहीं, और हर lesson के साथ notebook में अपने-आप जाँचा जाने वाला अभ्यास है। Intro to Programming बिल्कुल शुरू से चलता है: arithmetic, variables, functions, data types, conditionals और lists। Python वाला course उसके आगे syntax, booleans, loops, strings, dictionaries और libraries तक जाता है।
 - कैसे इस्तेमाल करें: पहले project के ठीक बाद आने वाले Python sprint की रीढ़ यही है: पहले Intro to Programming कीजिए, फिर Python, और हर lesson के साथ उसी topic का Hinglish video chapter देखिए। Official समय 10 घंटे (5 + 5) है; बिल्कुल नए हों तो 15-20 घंटे मानिए।
 - ध्यान रखें: Text बहुत कसा हुआ है। Python course थोड़ी coding जानने वालों के लिए लिखा गया है, इसलिए बिल्कुल नए हों तो Intro to Programming पहले करना ज़रूरी है। Hint और solution सिर्फ़ एक click दूर हैं, इसलिए AI और solution देखने के नियम का पालन यहाँ ख़ास मायने रखता है। Link सिर्फ़ Python वाले course का है; Intro to Programming को Kaggle Learn में नाम से खोजिए।
 
 **[CampusX Data Science Mentorship Program 2022-23 (free YouTube sessions)](https://www.youtube.com/playlist?list=PLKnIA16_RmvbAlyx4_rdtR66B7EHX5k3z)**, CampusX / Nitish Singh
-- भाषा: Hinglish। खर्च: कुछ हिस्सा paid (YouTube पर free है, पर list के कुछ sessions पर paid का निशान लगा है। पूरा DSMP paid membership है; उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m4, p2m1। Search में दिखा: हाँ।
+- भाषा: Hinglish। खर्च: कुछ हिस्सा paid (YouTube पर free है, पर list के कुछ sessions पर paid का निशान लगा है। पूरा DSMP paid membership है; उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m4, p2m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: CampusX की Hinglish live classes की recordings (नवंबर 2022 से 2023 तक की), जिनमें पढ़ाई notebooks में होती है। Session 1 से Python की बुनियाद चलती है; उसके बाद sessions 13-15 में NumPy, 16-22 में pandas (Series, DataFrame, GroupBy, merging) और 23-24 में matplotlib आता है, और फिर statistics तथा ML की बारी आती है।
 - कैसे इस्तेमाल करें: NumPy, pandas और matplotlib की गहरी Hinglish समझ के लिए, ठीक ज़रूरत के समय: जब कोई project पहली बार उस library को माँगे, तब पहले Google या Kaggle का छोटा primer कीजिए और फिर उसी library का session देखिए। मुख्य sessions चुनकर देखने पर 10-15 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: हर session लगभग 2 घंटे का है (NumPy वाला हफ़्ता लगभग 9.5 घंटे, pandas वाले हफ़्ते लगभग 13-16 घंटे), इसलिए पूरा देखना व्यावहारिक नहीं। Recording नवंबर 2022 से शुरू हुई, यानी pandas 3 से पहले की है। Sessions के नंबर third-party listings से लिए गए हैं।
 
 **[futurecoder](https://futurecoder.io)**, Alex Hall (open source)
-- भाषा: English। खर्च: Free (Open source है (MIT licence); sign-up की ज़रूरत नहीं।)। दर्जा: A। Modules: p1m2। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Open source है (MIT licence); sign-up की ज़रूरत नहीं।)। दर्जा: A। Modules: p1m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: बिल्कुल नए लोगों के लिए interactive 'किताब', English में: आगे बढ़ने के लिए browser में ही code चलाना पड़ता है। Error के संदेश (tracebacks) नए सीखने वाले की समझ में आने लायक़ हैं, आम ग़लतियों की जाँच होती है और debuggers साथ में जुड़े हैं।
 - कैसे इस्तेमाल करें: वैकल्पिक है: अगर शुरुआत में Kaggle का text बहुत कसा हुआ लगे तो यहाँ से नरम शुरुआत कीजिए; error messages पढ़ने का अभ्यास करने की भी यह सुरक्षित जगह है। सिर्फ़ शुरू के chapters कीजिए: variables, loops, if और functions। मुख्य chapters के लिए 10-20 घंटे का अंदाज़ा है।
 - ध्यान रखें: जो reviews मिले वे पुराने हैं। Course आगे के (advanced) topics तक पूरा नहीं बना है। Certificate नहीं मिलता। आख़िरी update की तारीख़ unconfirmed है।
@@ -119,13 +118,13 @@
 - ध्यान रखें: घंटों के आँकड़े third-party sources के हैं। Visualization वाला course सीधे matplotlib से ज़्यादा seaborn सिखाता है। Exercises pandas 3.0 के हिसाब से update हुई हैं या नहीं, यह confirm नहीं हो सका। Link सिर्फ़ Pandas वाले course का है; Data Visualization को Kaggle Learn में नाम से खोजिए।
 
 **[NumPy UltraQuick Tutorial + pandas UltraQuick Tutorial (ML Crash Course prework)](https://developers.google.com/machine-learning/crash-course/prereqs-and-prework)**, Google
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m4, p2m1। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m4, p2m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google के दो छोटे Colab notebooks जो NumPy arrays और pandas DataFrame के उतने ही operations सिखाते हैं जितने शुरुआती ML exercises के लिए ज़रूरी हैं। Page का Hindi अनुवाद मौजूद है, पर Colabs English में हैं।
 - कैसे इस्तेमाल करें: NumPy और pandas के आपके पहले 1-2 घंटे यही हों: इन्हें उस पहले project से ठीक पहले कीजिए जिसमें arrays या tables आते हैं। यह कम से कम ज़रूरी तैयारी है; गहराई वाले resources बाद में आएँगे।
 - ध्यान रखें: बहुत छोटा है और दोहराकर अभ्यास नहीं कराता। यह मानकर चलता है कि बुनियादी Python आपको आता है। Colabs आख़िरी बार कब update हुए, यह confirm नहीं हो सका।
 
 **[NumPy: the absolute basics for beginners](https://numpy.org/doc/stable/user/absolute_beginners.html)**, NumPy developers
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m4। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m4। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: NumPy का official शुरुआती guide, बिल्कुल बुनियादी बातों के लिए: arrays, उनके shapes, indexing (हिस्सा निकालना), broadcasting (अलग shapes के arrays पर एक साथ हिसाब), और बुनियादी operations।
 - कैसे इस्तेमाल करें: Phase 1 के NumPy module में इस्तेमाल कीजिए। पूरा guide लगभग 2-3 घंटे का है; उदाहरण खुद चलाकर देखिए।
 
@@ -141,32 +140,30 @@
 - ध्यान रखें: किताब officially pandas 1.4 और Python 3.10 तक update हुई है, यानी pandas 3.0 से पहले की है (copy-on-write और नया string dtype उसके बाद आए)। Coding से नए व्यक्ति के लिए घनी और भारी है। Online version कितना ताज़ा है, यह unconfirmed है।
 
 **[Python Language Full Course (Apna College)](https://www.youtube.com/playlist?list=PLGjplNEQ1it8-0CmoljS5yeV-GlKSUEt0)**, Apna College / Shradha Khapra
-- भाषा: Hinglish। खर्च: Free (YouTube पर free है। Notes भी Apna College की site पर free हैं।)। दर्जा: A। Modules: p1m2, p1m3। Search में दिखा: हाँ।
+- भाषा: Hinglish। खर्च: Free (YouTube पर free है। Notes भी Apna College की site पर free हैं।)। दर्जा: A। Modules: p1m2, p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hinglish में Python की playlist, बिल्कुल शुरू से: लगभग 9 lectures, 9-10 घंटे का video। इसमें variables और data types, strings और conditionals, lists और tuples, dictionaries और sets, loops, functions और recursion, file I/O और OOP आते हैं, और हर lecture में अभ्यास के सवाल हैं।
 - कैसे इस्तेमाल करें: यह CodeWithHarry की जगह Hinglish में समझने का दूसरा विकल्प है; दोनों में से एक ही चुनिए। Kaggle के हर topic के लिए लगभग 1 घंटे का एक lecture देखिए और साथ-साथ Colab में खुद type कीजिए; lecture के नाप के टुकड़े रोज़ के समय में ठीक बैठ जाते हैं। अभ्यास के साथ लगभग 20 घंटे मानिए।
 - ध्यान रखें: Lectures की गिनती और लंबाई third-party listings से ली गई है (9 videos, लगभग 9 घंटे; एक listing के आँकड़े मेल नहीं खाते)। Playlist के title का साल अपने-आप बदलता रहता है; lectures असल में जनवरी-फ़रवरी 2024 के हैं। अंदाज़ college placement की तैयारी वाला है। पढ़ाई local VS Code में है और exercises की जाँच अपने-आप नहीं होती।
 
 **[Python Tutor](https://pythontutor.com/visualize.html)**, Philip Guo (UC San Diego)
-- भाषा: English। खर्च: Free (Donations से चलता है।)। दर्जा: A। Modules: p1m2, p1m3, p3m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Donations से चलता है।)। दर्जा: A। Modules: p1m2, p1m3, p3m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक tool जो आपका code एक-एक कदम चलाकर दिखाता है कि अंदर क्या हो रहा है: variables, references, lists, function calls और stack, आगे की तरफ़ भी और पीछे की तरफ़ भी। 2025 में इसमें AI chat tutor भी जुड़ा।
 - कैसे इस्तेमाल करें: इसे पक्की आदत बनाइए: जो भी loop, function या mutable list (बदली जा सकने वाली list) वाला टुकड़ा उलझाए, उसे यहाँ paste कीजिए और एक-एक कदम चलाकर देखिए; हर बार कुछ ही मिनट लगते हैं। 'Machine असल में क्या कर रही है' की जो तस्वीर आप मन में बनाना चाहते हैं, उसके लिए यह बहुत काम का है।
 - ध्यान रखें: सिर्फ़ छोटे, शुद्ध Python के टुकड़े चलते हैं; NumPy, pandas या बड़ा code नहीं। इसके AI chat पर भी वही नियम लागू रखिए जो बाक़ी AI पर है: उसे सिर्फ़ tutor की तरह इस्तेमाल कीजिए, हल लिखवाने के लिए नहीं।
 
-**Python Tutorial For Beginners in Hindi | Complete Python Course**, CodeWithHarry (Haris Khan)
-- भाषा: Hinglish। खर्च: Free। दर्जा: A। Modules: p1m2, p1m3। Search में दिखा: हाँ।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: CodeWithHarry Python Tutorial For Beginners in Hindi Complete Python Course
+**[Python Tutorial For Beginners in Hindi | Complete Python Course](https://www.youtube.com/watch?v=UrsmFxEIp5k)**, CodeWithHarry (Haris Khan)
+- भाषा: Hinglish। खर्च: Free। दर्जा: A। Modules: p1m2, p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hinglish में 11 घंटे का एक ही video (जून 2024 का), जो Python को installation से शुरू करके variables, strings, lists, dictionaries, conditionals, loops, functions, file I/O और OOP तक ले जाता है। साथ में chapters के practice sets (अभ्यास के सवाल), notes और छोटे projects हैं।
 - कैसे इस्तेमाल करें: Python sprint में इसे Hinglish में समझाने वाली परत की तरह रखिए: सिर्फ़ वही chapter देखिए जो आपके मौजूदा Kaggle lesson से मेल खाता हो (मोटे तौर पर पहला आधा हिस्सा, functions तक), और साथ-साथ Colab में खुद type कीजिए। OOP वाले chapters तब के लिए छोड़िए जब PyTorch में classes की ज़रूरत पड़े। Practice sets के साथ 20-25 घंटे मानिए।
 - ध्यान रखें: 11 घंटे का एक ही video बिना कुछ किए लगातार देखते जाने का लालच देता है। पढ़ाई local VS Code (अपने computer पर) में दिखाई गई है। Exercises की जाँच अपने-आप नहीं होती। लोकप्रिय होना अच्छी पढ़ाई का सबूत नहीं है।
 
 **[The Python Tutorial (official)](https://docs.python.org/3/tutorial/index.html)**, Python Software Foundation
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m2। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Python भाषा सिखाने वाला official tutorial, जो Python Software Foundation की तरफ़ से आता है। इसमें भाषा के features समझाए गए हैं।
 - कैसे इस्तेमाल करें: जब Python का कोई feature साफ़ न हो, तब उससे जुड़ा हिस्सा यहाँ खोलकर पढ़िए। इसे reference की तरह इस्तेमाल कीजिए।
 
-**Chai aur Python**, Chai aur Code / Hitesh Choudhary
-- भाषा: Hinglish। खर्च: Free। दर्जा: B। Modules: p1m3। Search में दिखा: हाँ।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: Chai aur Python Hitesh Choudhary playlist
+**[Chai aur Python](https://www.youtube.com/playlist?list=PLu71SKxNbfoBsMugTFALhdLlZ5VOqCg2s)**, Chai aur Code / Hitesh Choudhary
+- भाषा: Hinglish। खर्च: Free। दर्जा: B। Modules: p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hinglish में Python की 2024 की playlist, जो बुनियाद से शुरू होकर गहराई तक जाती है: conditionals, loops, iteration tools, functions, scopes, OOP, decorators और error handling; उसके बाद SQLite, APIs और MongoDB वाले हिस्से आते हैं। हर topic के सवालों के sets इसकी GitHub repository (chai-aur-python) में रखे हैं।
 - कैसे इस्तेमाल करें: बुनियाद पक्की हो जाने के बाद, दूसरी बार गहराई में उतरने के लिए इस्तेमाल कीजिए: scopes, iteration और 'Python अंदर से कैसे काम करता है' वाले चुने हुए videos देखिए। Database और API वाले हिस्से छोड़ दीजिए।
 - ध्यान रखें: Videos की गिनती और कुल घंटे unconfirmed हैं। रफ़्तार और बीच-बीच की इधर-उधर की बातें उसके लिए ठीक हैं जिसकी Python से थोड़ी पहचान हो चुकी हो। Web और database वाले हिस्से इस course के काम के नहीं हैं।
@@ -179,7 +176,7 @@
 - ध्यान रखें: Series लगभग 2019-2020 की हैं (यह साल unconfirmed है), यानी pandas 2 और 3 से पहले की; कुछ तरीके आज warning दे सकते हैं या चल ही न पाएँ। पढ़ाई notebook को केंद्र में रखकर नहीं होती। दोनों का कुल समय लगभग 8-10 घंटे है (unconfirmed)। Link सिर्फ़ Pandas वाली playlist का है; Matplotlib वाली playlist को नाम से खोजिए।
 
 **[Exercism Python track](https://exercism.org/tracks/python)**, Exercism (non-profit)
-- भाषा: English। खर्च: Free (Human mentoring भी free है।)। दर्जा: B। Modules: p1m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Human mentoring भी free है।)। दर्जा: B। Modules: p1m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Python के अभ्यास का track, English में: 17 concepts और 146 exercises, जिनकी जाँच automated tests और analysis से होती है। दूसरों के solutions देख सकते हैं और चाहें तो volunteer mentors से feedback ले सकते हैं।
 - कैसे इस्तेमाल करें: Kaggle की बुनियादी पढ़ाई पूरी होने के बाद अभ्यास के लिए: हफ़्ते में 2-3 exercises कीजिए। कुछ exercises पर mentoring माँगिए, ताकि आपके code को कोई इंसान पढ़कर राय दे; अकेले सीखने वाले को यह वैसे नहीं मिलता। काम के हिस्से के लिए 20-30 घंटे मानिए।
 - ध्यान रखें: Mentor का जवाब आने में लगने वाला समय घटता-बढ़ता है। Browser का editor ठीक है, पर exercises मानकर चलती हैं कि बुनियादी syntax आता है; इसलिए यह पहले हफ़्ते का tool नहीं है।
@@ -190,7 +187,7 @@
 - कैसे इस्तेमाल करें: Phase 2 में data के काम के दौरान इस्तेमाल कीजिए। जिस तरह की गड़बड़ी आपके अपने data में दिखे, उसी विषय वाला हिस्सा खोलिए और वही तरीका अपने data पर आज़माइए।
 
 **[Matplotlib Quick start and tutorials](https://matplotlib.org/stable/users/explain/quick_start.html)**, Matplotlib developers
-- भाषा: English। खर्च: Free। दर्जा: B। Modules: p1m4। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: B। Modules: p1m4। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Matplotlib का official Quick start और tutorials। इनमें plot बनाने की बुनियादी चीज़ें हैं: figure (पूरा चित्र), axes (चित्र का वह हिस्सा जहाँ data बनता है), और बुनियादी plots।
 - कैसे इस्तेमाल करें: Phase 1 से आगे, जब भी plot बनाना हो, इसे plotting reference की तरह खोलिए।
 
@@ -212,17 +209,17 @@
 - कैसे इस्तेमाल करें: Phase 3 के backprop module में, हाथ से derivation करने से पहले देखिए, ताकि formulas से पहले पूरी तस्वीर दिमाग़ में हो।
 
 **[But what is a neural network? (Deep learning chapter 1)](https://www.youtube.com/watch?v=aircAruvnKk)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m1, p1m6, p3m1। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m1, p1m6, p3m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Neural network क्या होता है, यह visuals के सहारे दिखाया गया है: neurons, layers, weights और biases। Video लगभग 18 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 1 और Phase 3 में intuition बनाने के लिए देखिए। Video की मूल भाषा English है; Hindi audio track 3Blue1Brown की Hindi playlist/channel के ज़रिए मिलता है, चाहें तो वही सुनिए।
 
 **[Deep Learning for Coders with fastai and PyTorch (fastbook, free notebooks)](https://github.com/fastai/fastbook)**, Jeremy Howard and Sylvain Gugger
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m1, p1m4, p1m5, p1m6, p3m1, p3m4, p3m7। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m1, p1m4, p1m5, p1m6, p3m1, p3m4, p3m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai course के पीछे की किताब, जो Jupyter notebooks के रूप में free मिलती है। Chapter 4 में pixels से शुरू करके एक digit classifier बनाया जाता है।
 - कैसे इस्तेमाल करें: Phase 1 में chapters 1, 2 और 4 इस्तेमाल होते हैं; Phase 3 में इसे reference की तरह खोलिए।
 
 **[Gradient descent, how neural networks learn (chapter 2)](https://www.youtube.com/watch?v=IHZwWFHWa-w)**, 3Blue1Brown
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4, p3m1। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4, p3m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Neural network सीखता कैसे है, यह visuals के सहारे समझाया गया है: cost functions और gradient descent। Video लगभग 21 मिनट का है।
 - कैसे इस्तेमाल करें: Phase 2 के gradient-descent module में देखिए, और Phase 3 में दोबारा। रोक-रोककर देखिए और मुख्य बात अपने शब्दों में लिख लीजिए।
 
@@ -244,24 +241,24 @@
 - ध्यान रखें: Series खुद कहती है कि पहले से पक्का Python और शुरुआती maths (derivatives, Gaussian) चाहिए। कोई assignment या बँधा हुआ ढाँचा नहीं है। शुरू के हफ़्तों के लिए बहुत कठिन है। Videos की मौजूदा सूची confirm नहीं हो सकी।
 
 **[Practical Deep Learning for Coders, Lesson 1: Getting started](https://course.fast.ai/Lessons/lesson1.html)**, fast.ai (Jeremy Howard)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m1, p1m5। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m1, p1m5। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai के course का पहला lesson, लगभग 1.5 घंटे का video। इसमें Jeremy Howard कुछ ही lines में एक image classifier ('Is it a bird?') train करते हैं और पहले ही दिन deep learning का पूरा खेल दिखा देते हैं।
 - कैसे इस्तेमाल करें: Phase 1 के पहले project में इसे छोटे हिस्सों में रोक-रोककर देखिए (video English में है) और notebook साथ-साथ खुद चलाइए। Video देखने और खुद काम करने में कुल 6-10 घंटे लग सकते हैं।
 - ध्यान रखें: यह 2022 की recording है। Lesson 1 की notebook में duckduckgo_search की जगह ddgs लिखने वाला सुधार करना पड़ता है, और कभी-कभी numpy<2 (यानी numpy का 2 से पुराना version) भी चाहिए होता है। Notebook को Kaggle पर चलाना बेहतर है।
 
 **[Practical Deep Learning for Coders, Lesson 2: Deployment](https://course.fast.ai/Lessons/lesson2.html)**, fast.ai (Jeremy Howard)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m5। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m5। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai के course का दूसरा lesson, लगभग 1.5 घंटे का video। इसमें model की मदद से data साफ़ करना, model को export करना और Gradio app बनाना दिखाया गया है।
 - कैसे इस्तेमाल करें: Phase 1 में अपने Devanagari classifier को deploy करते समय इसे छोटे हिस्सों में देखिए (video English में है) और हर कदम अपने model पर खुद दोहराइए। Video देखने और खुद काम करने में कुल 6-8 घंटे लग सकते हैं।
 - ध्यान रखें: Video में Hugging Face Spaces पर deployment दिखाया गया है, लेकिन free accounts पर free Gradio Spaces अब नहीं मिलते। इसलिए उसकी जगह Gradio का share link या Streamlit Community Cloud इस्तेमाल कीजिए।
 
 **[Practical Deep Learning for Coders, Lesson 3: Neural net foundations](https://course.fast.ai/Lessons/lesson3.html)**, fast.ai (Jeremy Howard)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai के course का तीसरा lesson, लगभग 1.5 घंटे का video: neural net असल में कैसे काम करता है। इसमें gradient descent से एक function fit किया जाता है, quadratic से शुरू करके ReLUs तक।
 - कैसे इस्तेमाल करें: Phase 1 में अपने classifier के अंदर झाँकते समय इसे रोक-रोककर देखिए (video English में है), और Phase 2 में gradient descent के समय इस पर लौटिए। Video देखने और खुद काम करने में कुल 6-8 घंटे लग सकते हैं।
 
 **[Practical Deep Learning for Coders, Part 1 (2022) + fastbook](https://course.fast.ai/)**, Jeremy Howard / fast.ai
-- भाषा: English। खर्च: Free (Videos और notebooks free हैं। छपी हुई किताब paid है; भारत में उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p1m1, p1m5, p3m6, p3m7, p6m1। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Videos और notebooks free हैं। छपी हुई किताब paid है; भारत में उसकी क़ीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p1m1, p1m5, p3m6, p3m7, p6m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Deep learning का English video course, जो ऊपर से नीचे (top-down) पढ़ाता है: पहले चलता हुआ model, फिर उसके अंदर की बातें; साथ की किताब fastbook है। लगभग 90 मिनट के 9 lessons में image classifier बनाना और deploy करना, scratch से SGD, tabular models, random forests, collaborative filtering, Hugging Face से NLP, convolutions और ethics आते हैं।
 - कैसे इस्तेमाल करें: यह आपकी पढ़ाई की top-down रीढ़ है। Lessons 1-2 को अपने पहले असली project की तरह कीजिए (अपना classifier बनाइए और उसे deploy कीजिए); Lessons 3-8 तब कीजिए जब बुनियादी Python आ जाए। Video लगभग 14 घंटे का है; exercises के साथ 60-100 घंटे का अंदाज़ा रखिए।
 - ध्यान रखें: Recording 2022 की है और दोबारा नहीं बनी। Course मानकर चलता है कि थोड़ी coding पहले से आती है। Lesson 1 में ddgs वाला सुधार और कभी-कभी numpy का 2 से नीचे का version लगाना पड़ता है। यह fastai का wrapper सिखाता है, इसलिए सीधा PyTorch बाद में आता है। LLM के दौर की सामग्री कम है। fastbook का free online text confirm नहीं हो सका।
@@ -351,13 +348,13 @@
 - ध्यान रखें: पढ़ाई नीचे से ऊपर (bottom-up) और टुकड़ों में है; कोई project नहीं। किताब की भारत में print क़ीमत unconfirmed है।
 
 **[Teachable Machine](https://teachablemachine.withgoogle.com/)**, Google
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google का browser tool जिसमें बिना code लिखे, अपने webcam या microphone से लिए नमूनों पर image, sound या pose पहचानने वाला classifier train होता है। बना हुआ model export भी किया जा सकता है।
 - कैसे इस्तेमाल करें: पहले ही दिन इस्तेमाल कीजिए: 1 घंटे के अंदर चलता हुआ model बन जाता है। फिर उसे जान-बूझकर बिगाड़िए (बहुत कम नमूने देकर, या एकतरफ़ा data देकर), ताकि theory से पहले ही overfitting और data की गुणवत्ता का असर खुद महसूस हो। कुल 1-2 घंटे रखिए।
 - ध्यान रखें: Training अंदर से कैसे होती है, यह पूरी तरह छिपा रहता है; इसलिए यह सिर्फ़ दिलचस्पी जगाने का ज़रिया है, इससे ज़्यादा कुछ नहीं। Version 2.0 साल 2019 का है; यह 2026 में भी चल रहा है, यह बात third-party pages के भरोसे कही गई है।
 
 **[TensorFlow Playground](https://playground.tensorflow.org/)**, Daniel Smilkov, Shan Carter and others (originally at Google)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m6, p3m5। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m6, p3m5। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Browser में चलता एक छोटा neural network जो आपकी आँखों के सामने train होता है: layers, neurons, learning rate, activation और regularisation बदलिए और देखिए कि decision boundary (classes को अलग करने वाली रेखा) और loss कैसे बदलते हैं।
 - कैसे इस्तेमाल करें: शुरुआती दिनों में एक बार, और फिर fast.ai Lesson 3 के साथ दोबारा कीजिए। Learning rate, depth और overfitting पर बताए गए प्रयोग कीजिए, और हर प्रयोग चलाने से पहले अपना अंदाज़ा लिख लीजिए। कुल 1-2 घंटे रखिए।
 - ध्यान रखें: इसमें सिर्फ़ खिलौने जैसा 2D data है। Google खुद कहता है कि यह उसका officially supported product नहीं है। 2016 का बना है, पर अब भी online है।
@@ -423,13 +420,13 @@
 - ध्यान रखें: Exercises नहीं हैं, इसलिए हाथ से अभ्यास साथ में कीजिए। Geometric नज़रिया NumPy के shapes नहीं सिखाता। Chapters की गिनती sources में अलग है (site पर 12 lessons, playlist उससे लंबी)। Official Hindi audio channel पर मौजूद है, पर हर chapter में है या नहीं, यह unconfirmed है।
 
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3, p2m4, p2m5, p3m2। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3, p2m4, p2m5, p3m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
 
 **[Khan Academy Hindi (गणित)](https://hi.khanacademy.org/math/math-by-grade)**, Khan Academy India
-- भाषा: Hindi। खर्च: Free। दर्जा: A। Modules: p0m3, p2m4। Search में दिखा: हाँ।
+- भाषा: Hindi। खर्च: Free। दर्जा: A। Modules: p0m3, p2m4। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy का official Hindi रूप, जिसमें वही mastery system है जो मूल site पर है। यहाँ Class 1 से 10 तक का maths, Class 6 से 10 का foundation/bridge course और Class 12 का course (13 units, जिनमें vectors और 3D geometry भी हैं) मिलता है। Interface Devanagari में है, और अक्सर English terms भी साथ में लिखे रहते हैं।
 - कैसे इस्तेमाल करें: Diagnostic के बाद स्कूल के maths की कमियाँ Hindi में भरने के लिए। Class 10 की algebra, statistics और probability वाली units कीजिए, और fractions, ratios व integers के लिए foundation course। जितनी ज़रूरत हो उतना ही कीजिए; 5-15 घंटे मानिए।
 - ध्यान रखें: Hindi में Class 11 का course confirm नहीं हुआ। हर lesson का video Hindi में मिलता है या नहीं, यह verify नहीं हुआ। कुछ courses पर 'Old' का label लगा है। आख़िरी update की तारीख़ unconfirmed है।
@@ -521,7 +518,7 @@
 - ध्यान रखें: 'duration' column call ख़त्म होने के बाद ही पता चलता है; UCI के अपने notes भी इस पर चेताते हैं। असल हालात जैसा model बनाने के लिए इसे हटा दीजिए, पर leakage के उदाहरण के तौर पर, साफ़ label लगाकर, अलग से रखिए। Data 2008-2010 का और एक Portuguese bank का है।
 
 **[Devanagari Handwritten Character Dataset](https://archive.ics.uci.edu/dataset/389/devanagari+handwritten+character+dataset)**, Shailesh Acharya and Prashnna Gyawali (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: हाथ से लिखे Devanagari अक्षरों की 92,000 PNG तस्वीरें। कुल 46 classes हैं और हर class में 2,000 तस्वीरें; हर तस्वीर 32x32 pixels की है, और train/test का बँटवारा 85/15 है। Licence CC BY 4.0 है। यह UCI ML Repository पर है और 2016 में प्रकाशित हुआ।
 - कैसे इस्तेमाल करें: यह vision dataset course में बार-बार लौटता है: पहले fastai से fine-tune, फिर NumPy में MLP, फिर PyTorch में CNN। यह आपके Sanskrit के शौक़ से सीधे जुड़ता है। UCI page पर सबसे अच्छी test accuracy 98.47% लिखी है; इसे अपना लक्ष्य मानिए।
 - ध्यान रखें: Kaggle पर एक CSV mirror (rishianand/devanagari-character-set, 92,000 x 1,025) NumPy के काम में सुविधाजनक है, पर उसका licence confirm नहीं हुआ। इसमें सिर्फ़ अलग-अलग अक्षर हैं; संयुक्ताक्षरों से भरे शब्द नहीं।
@@ -576,7 +573,7 @@
 - ध्यान रखें: Repository के licence tags से आधुनिक translators के अधिकार साफ़ नहीं हो जाते। Sanskrit verses के साथ वही translation लीजिए जो साफ़ तौर पर public domain हो या आपका अपना लिखा हो, और demo publish करने से पहले हर translator की जाँच कीजिए। इसके स्रोत का कोई formal audit नहीं मिला।
 
 **[Indian food images (rajistics/indian_food_images; Kaggle 'Indian Food Images Dataset')](https://huggingface.co/datasets/rajistics/indian_food_images)**, Community uploads (Hugging Face: rajistics; Kaggle source)
-- भाषा: English। खर्च: Free। दर्जा: B। Modules: p1m6, p3m7। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: B। Modules: p1m6, p3m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: भारतीय व्यंजनों की तस्वीरों के community datasets। Hugging Face वाले version में 20 व्यंजनों की classes हैं, जो Kaggle से ली गई हैं। Kaggle के एक अलग set के बारे में बताया गया है कि उसमें 80 classes में 4,000 तस्वीरें हैं।
 - कैसे इस्तेमाल करें: शुरुआती image classifier project का stretch: अपने जाने-पहचाने व्यंजनों पर multi-class classifier बनाइए। मिलते-जुलते दिखने वाले व्यंजनों में model की उलझन साफ़ दिखती है; उसी पर error analysis कीजिए।
 - ध्यान रखें: Kaggle के मूल datasets का licence confirm नहीं हुआ; तस्वीरें web से जुटाई गई हैं। इसे सिर्फ़ सीखने के लिए इस्तेमाल कीजिए; आगे मत बाँटिए और इस पर commercial product मत बनाइए। कोई formal paper या maintainer नहीं है। आख़िरी update की तारीख़ unconfirmed है।
@@ -670,9 +667,8 @@
 - क्या है: इसमें hierarchical (पेड़ जैसी बनावट वाला) model, PyTorch के nn.Module जैसे containers, और shapes को debug करना आते हैं। Video 1 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के deep-network module में इस्तेमाल होता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 4-5 घंटे रखिए।
 
-**Claude API documentation**, Anthropic
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: s1, p5m1, p5m3, p5m4, p5m6। Search में दिखा: नहीं।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: Claude API documentation Anthropic
+**[Claude API documentation](https://platform.claude.com/docs/en/home)**, Anthropic
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: s1, p5m1, p5m3, p5m4, p5m6। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Anthropic के Claude API के official docs। इनमें बताया गया है कि Messages API और tool use को कैसे इस्तेमाल किया जाता है; साथ में prompt engineering के guides भी मिलते हैं।
 - कैसे इस्तेमाल करें: Phase 5 के LLM API और agents वाले modules में इस्तेमाल कीजिए: API call या tool use का code लिखते समय उसी विषय वाला हिस्सा खोलिए और code खुद type कीजिए।
 
@@ -706,7 +702,7 @@
 - ध्यान रखें: Python आना मानकर चलता है (यह अनुमान है; कहीं साफ़ लिखा नहीं मिला)। यह library का इस्तेमाल ज़्यादा सिखाता है, model के अंदर की बनावट कम। Hugging Face के बाक़ी courses की देखरेख एक जैसी नहीं है।
 
 **[Intro to Large Language Models (1 hour talk)](https://www.youtube.com/watch?v=zjkBMFhNj_g)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1, p4m9। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1, p4m9। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: LLMs की बड़ी तस्वीर दिखाने वाली 1 घंटे की talk, जो बिना तकनीकी बारीकियों के (non-technical) चलती है: training, fine-tuning, LLM को operating system की तरह देखने वाली उपमा (LLM-OS analogy), और security के सवाल।
 - कैसे इस्तेमाल करें: Phase 0 में orientation के लिए देखिए, ताकि पूरे रास्ते का नक्शा सामने रहे; फिर Phase 4 के big-picture module में दोबारा देखिए। Talk English में है; छोटे हिस्सों में, रोक-रोककर देखिए।
 
@@ -784,7 +780,7 @@
 - कैसे इस्तेमाल करें: Phase 4 के attention और transformer modules में लगभग 1 घंटा इसके साथ बिताइए: attention और sampling के controls बदलिए, और हर बार पहले अंदाज़ा लिखिए कि नतीजे में क्या बदलेगा।
 
 **[Unicode Devanagari code chart (U+0900 to U+097F)](https://www.unicode.org/charts/PDF/U0900.pdf)**, Unicode Consortium
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m3, p4m4। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m3, p4m4। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Unicode Consortium का chart, जिसमें Devanagari का हर code point दिया गया है (U+0900 से U+097F तक): व्यंजन, मात्राएँ, हलंत (virama) और नुक़्ता (nukta)।
 - कैसे इस्तेमाल करें: Phase 1 के text exercises में और Phase 4 के tokenizer module में इसे खोलिए, जब देखना हो कि कोई अक्षर या मात्रा किस code point पर है।
 
@@ -967,40 +963,40 @@
 ## Tools, compute और AI tutors (24)
 
 **[Anki (desktop, AnkiDroid, AnkiWeb, AnkiMobile) with FSRS](https://apps.ankiweb.net)**, Ankitects (Damien Elmes); AnkiDroid open-source team
-- भाषा: English। खर्च: कुछ हिस्सा paid (Windows/Mac/Linux, Android और web पर मुफ़्त; AnkiMobile (iPhone) एक बार का USD 24.99, भारत में रुपये का दाम unconfirmed (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: कुछ हिस्सा paid (Windows/Mac/Linux, Android और web पर मुफ़्त; AnkiMobile (iPhone) एक बार का USD 24.99, भारत में रुपये का दाम unconfirmed (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Spaced repetition (बढ़ते अंतराल पर दोहराना) वाले flashcards का tool (desktop, AnkiDroid, AnkiWeb, AnkiMobile); interface English में है, पर cards किसी भी लिपि में बनते हैं, Devanagari समेत। FSRS scheduler इसमें पहले से मौजूद है (25.07 और AnkiDroid 2.23 में FSRS-6), पर उसे deck options में जाकर खुद चालू करना पड़ता है।
 - कैसे इस्तेमाल करें: पहले हफ़्ते से: हर project के बाद अपने 5-10 cards खुद लिखिए (concept, 'क्यों', और code का छोटा-सा recall) और रोज़ 10-15 मिनट दोहराइए। Setup में लगभग 1 घंटा लगता है; FSRS को default parameters के साथ चालू कर लीजिए।
 - ध्यान रखें: FSRS अपने-आप चालू नहीं होता। AnkiMobile में भारत के लिए family sharing नहीं है। दूसरों के share किए हुए ML decks जाँचे-परखे नहीं हैं; अपने बनाए cards ही बेहतर हैं।
 
 **[Google Colab (free tier)](https://colab.research.google.com)**, Google
-- भाषा: English। खर्च: Free (कोई तय quota publish नहीं है; limits बदलती रहती हैं (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m2, p3m4, p4m7। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (कोई तय quota publish नहीं है; limits बदलती रहती हैं (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m2, p3m4, p4m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Browser में चलने वाली Python notebooks, जिनके लिए कुछ install नहीं करना पड़ता: मुफ़्त T4 GPU (जब उपलब्ध हो), Google Drive में storage, अंदर ही बना हुआ Gemini, Data Science Agent और Learn Mode वाला tutor। Interface English में है, पर Gemini से कहें तो वह Hindi या Hinglish में जवाब देता है।
 - कैसे इस्तेमाल करें: पहले दिन से यही आपका मुख्य workspace है और पहला project यहीं चलता है (setup में लगभग 30 मिनट)। Learn Mode चालू रखिए ताकि Gemini code लिखकर न दे बल्कि रास्ता दिखाए, और अपने checkpoints Drive में save कीजिए।
 - ध्यान रखें: GPU मिलने की guarantee नहीं है। Idle रहने पर session कट जाता है (reports के अनुसार लगभग 90 मिनट में) और third-party guides के अनुसार एक session लगभग 12 घंटे तक ही चलता है; Google ये आँकड़े publish नहीं करता।
 
-**[Kaggle Notebooks](https://www.kaggle.com)**, Kaggle (Google)
-- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7। Search में दिखा: हाँ।
+**[Kaggle Notebooks](https://www.kaggle.com/code)**, Kaggle (Google)
+- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle की मुफ़्त GPU notebooks: public datasets, competitions, टिके रहने वाले outputs और पूरी notebook को background में चलाने का विकल्प ('Save & Run All')। GPU के तौर पर अब T4 x2 मिलता है।
 - कैसे इस्तेमाल करें: पहले असली training project से यह आपका दूसरा workspace है: लंबे runs, datasets, और जब Colab GPU न दे तब का सहारा (setup में लगभग 30 मिनट)। आगे चलकर beginner competitions यहीं projects की तरह कीजिए।
-- ध्यान रखें: GPU के लिए phone verification ज़रूरी है और इसमें mobile कंपनी (carrier) का SIM ही चलता है। P100 के हटने (reports के अनुसार 15 सितंबर 2026) और session limits की जानकारी third-party blogs से है; Kaggle की अपनी कोई घोषणा देखी नहीं गई, इसलिए इन्हें पक्का मत मानिए।
+- ध्यान रखें: GPU के लिए phone verification ज़रूरी है और इसमें mobile कंपनी (carrier) का SIM ही चलता है। Kaggle की अपनी घोषणा के अनुसार P100 GPU 15 सितंबर 2026 को हट गया। Phone verification और session limits की जानकारी third-party guides से है और कुछ guides 12 की जगह 9 घंटे बताती हैं, इसलिए इन्हें पक्का मत मानिए (दिसंबर 2026 तक)।
 
 **[Chai aur Git (docs + video series)](https://docs.chaicode.com/chai-aur-git/welcome)**, Chai aur Code / Hitesh Choudhary
-- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: A। Modules: p0m2। Search में दिखा: हाँ।
+- भाषा: कई भाषाएँ। खर्च: Free। दर्जा: A। Modules: p0m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Git और GitHub की Hinglish video series, साथ में English में लिखे docs जो videos के लिए reference का काम करते हैं: शब्दावली, Git अंदर से कैसे चलता है, branches, diff, stash, tags, history सँभालना और GitHub पर मिलकर काम करना।
 - कैसे इस्तेमाल करें: तब उठाइए जब आप Colab से अपने computer के (local) projects पर जाएँ और command line वाला Git चाहिए हो। 'behind the scenes' वाला हिस्सा आपकी उसी चाह से मेल खाता है कि चीज़ें अंदर से कैसे चलती हैं।
 - ध्यान रखें: सिर्फ़ notebooks में काम करने वाले नए learner को पहले महीने में इतने की ज़रूरत नहीं। कुल समय unconfirmed है (अंदाज़ा 3-5 घंटे)। Link लिखित docs का है, videos का नहीं: YouTube पर 'Complete git and Github course in Hindi' नाम का एक video खोज में दिखा था, पर उसे किसने upload किया, यह confirm नहीं हुआ।
 
-**[ChatGPT (Study Mode; Free and Go plans)](https://chatgpt.com/hi-IN/features/study-mode/)**, OpenAI
-- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Free tier में Study Mode शामिल; Go ₹399/महीना और Plus ₹1,999/महीना (reports के अनुसार GST समेत), दोनों में UPI चलता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Search में दिखा: हाँ।
+**[ChatGPT (Study Mode; Free and Go plans)](https://chatgpt.com/features/study-mode/)**, OpenAI
+- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Free tier में Study Mode शामिल, पर सीमित इस्तेमाल के साथ; Go ₹399/महीना और Plus ₹1,999/महीना (reports के अनुसार GST समेत), दोनों में UPI चलता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: ChatGPT का Study Mode एक Socratic tutor है: सीधे जवाब देने की जगह सवाल पूछता है और आपकी समझ जाँचता है, और voice तथा image input भी लेता है। Hinglish, Hindi और English में चलता है; Study Mode 11 भारतीय भाषाओं के साथ launch हुआ था।
 - कैसे इस्तेमाल करें: हर lesson के बाद रोज़ एक 'वापस समझाओ' session कीजिए, यानी जो सीखा उसे अपने शब्दों में इसे समझाइए; debugging में भी मदद लीजिए। Free limits कम पड़ने लगें तभी ₹399/महीना वाला Go plan लेने लायक है (दिसंबर 2026 तक)।
 - ध्यान रखें: ChatGPT Go का एक साल मुफ़्त वाला offer 21 जनवरी 2026 को ख़त्म हो चुका है। यह अब भी hallucinate कर सकता है, यानी ग़लत बातें गढ़ सकता है, इसलिए code चलाकर खुद जाँचिए। Study Mode को बस बंद करके टाला जा सकता है, इसलिए उसे चालू रखना आपके हाथ में है।
 
 **[Claude (Learning style; Free and Pro)](https://claude.ai)**, Anthropic
-- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Learning style सभी users के लिए है। Pro: सालाना billing पर लगभग ₹2,000/महीना, monthly billing पर ₹2,033-2,399; GST को लेकर reports अलग-अलग हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Search में दिखा: हाँ।
+- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Free plan मिलता है। Pro: सालाना billing पर लगभग ₹2,000/महीना, monthly billing पर ₹2,033-2,399; GST को लेकर reports अलग-अलग हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Claude का Socratic 'Learning' style, जो style menu से चुना जाता है; लंबी व्याख्या और code review इसकी ताक़त है। Hindi और English में चलता है और Hindi voice भी है; Hinglish चलती है, पर उसका कोई published benchmark नहीं है।
 - कैसे इस्तेमाल करें: यह optional premium tutor है: intermediate और advanced phases में code review और 'यह काम क्यों करता है' जैसी गहरी चर्चा के लिए। आज़माने के लिए free tier काफ़ी है।
-- ध्यान रखें: Pro का ख़र्च ₹399 वाले plans से लगभग 5 गुना है (दिसंबर 2026 तक)। UPI support confirm नहीं है, और monthly दाम तथा GST को लेकर reports आपस में नहीं मिलतीं।
+- ध्यान रखें: Reports के अनुसार style menu हट रहा है और 'Learning' अब skills की directory में एक skill है; free account में यह मिलता है या नहीं, confirm नहीं है, इसलिए app में देख लीजिए (दिसंबर 2026 तक)। Pro का ख़र्च ₹399 वाले plans से लगभग 5 गुना है (दिसंबर 2026 तक)। UPI support confirm नहीं है, और monthly दाम तथा GST को लेकर reports आपस में नहीं मिलतीं।
 
 **[Colab paid compute (pay-as-you-go units / Colab Pro)](https://colab.research.google.com/signup)**, Google
 - भाषा: English। खर्च: Paid (100 compute units USD 9.99 में (pay-as-you-go या Pro monthly); third-party अनुमान से लगभग ₹950, official रुपये का दाम unconfirmed (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p7m4। Search में दिखा: हाँ।
@@ -1022,37 +1018,37 @@
 - ध्यान रखें: Rules और लागू होने की तारीख़ें बदलती रहती हैं। ताज़ा स्थिति खुद पक्की कीजिए, और client के contracts के लिए कानूनी सलाह लीजिए।
 
 **[Gemini (Guided Learning) and Google AI Plus / Pro](https://gemini.google.com)**, Google
-- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Guided Learning मुफ़्त; Google AI Plus ₹399/महीना और AI Pro ₹1,950/महीना (reports के अनुसार GST समेत), plans में reports के अनुसार 50 / 200 Colab units (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Search में दिखा: हाँ।
+- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Guided Learning मुफ़्त; Google AI Plus ₹399/महीना और AI Pro ₹1,950/महीना (reports के अनुसार GST समेत), plans में reports के अनुसार 50 / 200 Colab units (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Gemini का Guided Learning एक क़दम-दर-क़दम समझाने वाला tutor है, जो quizzes और चित्रों के साथ पढ़ाता है; यह Hinglish, Hindi और English में चलता है। पैसे वाले plans (Google AI Plus / Pro) Gemini और NotebookLM की limits बढ़ाते हैं और साथ में storage तथा Colab compute जोड़ते हैं।
 - कैसे इस्तेमाल करें: हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। अगर एक ही paid upgrade लेना हो तो इस stack में यही सबसे काम का है, क्योंकि ₹399 का एक plan (दिसंबर 2026 तक) tutor, NotebookLM और Colab तीनों पर असर डालता है।
 - ध्यान रखें: भारत के AI Plus plan में Colab units मिलते हैं या नहीं, यह confirm नहीं है। Jio वाला मुफ़्त offer बंद हो चुका है, और student offer के लिए college का email चाहिए।
 
 **[GitHub and GitHub Pages](https://pages.github.com)**, GitHub (Microsoft)
-- भाषा: English। खर्च: Free (Public और private दोनों repositories मुफ़्त; static sites के लिए Pages भी मुफ़्त।)। दर्जा: A। Modules: p0m2, p4m10। Search में दिखा: नहीं।
+- भाषा: English। खर्च: Free (Public और private दोनों repositories मुफ़्त; static sites के लिए Pages भी मुफ़्त।)। दर्जा: A। Modules: p0m2, p4m10। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Course के सारे code के लिए version control hosting, यानी code और उसके हर बदलाव को संभालकर रखने की जगह; साथ में learning log या portfolio के लिए मुफ़्त static website, जिसे GitHub Pages कहते हैं।
 - कैसे इस्तेमाल करें: पहले project से ही हर notebook GitHub पर save कीजिए; Colab में इसके लिए built-in 'Save a copy in GitHub' है (basics सीखने में लगभग 2 घंटे)। बाद में Pages पर एक सादा portfolio बनाइए जिसमें आपके projects की सूची हो।
 - ध्यान रखें: यह entry याददाश्त से जोड़ी गई है; इसकी जानकारी search से जाँची नहीं गई। Pages की limits (लगभग 1 GB की site, 100 GB/महीना bandwidth) unconfirmed हैं; GitHub के docs में देख लीजिए।
 
 **[GitHub Skills: Introduction to GitHub](https://github.com/skills/introduction-to-github)**, GitHub
-- भाषा: English। खर्च: Free (Public repositories में free है।)। दर्जा: A। Modules: p0m2। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Public repositories में free है।)। दर्जा: A। Modules: p0m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: GitHub का अपना interactive course, 1 घंटे से कम का: आप अपनी ही repository में, एक bot के निर्देशों पर, branch बनाते हैं, file commit करते हैं और pull request खोलकर merge करते हैं।
 - कैसे इस्तेमाल करें: तब कीजिए जब आपके पास 2-3 ऐसे notebooks हो जाएँ जिन्हें सँभालकर रखना चाहें। सारा काम browser में होता है, command line की ज़रूरत नहीं। उससे पहले तक Colab का 'Save a copy in GitHub' इस्तेमाल करते रहिए।
 - ध्यान रखें: यह GitHub की website पर काम करने का तरीका सिखाता है, command line वाला Git नहीं। सिर्फ़ English में है।
 
 **[Gradio](https://www.gradio.app)**, Hugging Face (open source)
-- भाषा: English। खर्च: Free (Open source है; share=True वाले links 72 घंटे चलते हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m5, s3, p5m7। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Open source है; share=True वाले links 1 हफ़्ते तक चलते हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m5, s3, p5m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Python library जो model के function को कुछ ही lines में web demo बना देती है और Colab के अंदर चलती है। Hugging Face course और fast.ai दोनों इसे इस्तेमाल करते हैं।
 - कैसे इस्तेमाल करें: अपने सबसे पहले project में ही model को Colab के अंदर Gradio interface में लपेटिए और जो temporary public link बने, उसे किसी दोस्त को भेजिए (इसमें लगभग 1 घंटा लगता है)। इससे feedback जल्दी मिलता है और हौसला बना रहता है।
 - ध्यान रखें: Share links temporary हैं और तभी तक चलते हैं जब तक Colab session चालू है। Permanent hosting के लिए अब ZeroGPU Space या HF PRO चाहिए।
 
 **[Hugging Face Hub and Spaces](https://huggingface.co/spaces)**, Hugging Face
-- भाषा: English। खर्च: कुछ हिस्सा paid (Model/dataset hosting, static Spaces और 2 तक ZeroGPU Spaces (लगभग 5 GPU-मिनट/दिन) मुफ़्त; PRO लगभग ₹855/महीना (USD 9) में Gradio/Docker CPU Spaces और 40 मिनट ZeroGPU (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m5, s3, p4m7, p4m8, p4m10, p5m2, p5m5, p5m7, p6m3, p6m7। Search में दिखा: हाँ।
+- भाषा: English। खर्च: कुछ हिस्सा paid (Model/dataset hosting, static Spaces और 2 तक ZeroGPU Spaces (लगभग 5 GPU-मिनट/दिन) मुफ़्त, पर ZeroGPU Spaces के लिए email verified और account 30 दिन से पुराना होना चाहिए; PRO लगभग ₹855/महीना (USD 9) में Gradio/Docker CPU Spaces और 40 मिनट ZeroGPU (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p1m5, s3, p4m7, p4m8, p4m10, p5m2, p5m5, p5m7, p6m3, p6m7। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Models और datasets रखने (host करने) की जगह, demo apps के लिए Spaces, और pretrained models की वह library जिसे आज का लगभग हर course इस्तेमाल करता है।
 - कैसे इस्तेमाल करें: पहले deep learning project से ही यहाँ से pretrained models download कीजिए और अपना model यहीं publish कीजिए (setup में लगभग 1 घंटा)। Capstone के demo के लिए ZeroGPU Space लीजिए, और PRO के पैसे तभी दीजिए जब सच में ज़रूरत पड़े।
 - ध्यान रखें: जो पुराने tutorials 'Spaces पर free deploy' बताते हैं, वे नए Gradio/Docker Spaces के लिए अब HTTP 402 error पर अटक जाते हैं। यह policy चुपचाप बदली थी (लगभग जुलाई 2026 से लागू) और फिर बदल सकती है।
 
 **[NotebookLM](https://notebooklm.google.com)**, Google
-- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (मुफ़्त: रोज़ लगभग 3 audio और 3 video overviews (Google के one-pager के अनुसार); Google AI plans के साथ limits बढ़ती हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: s1। Search में दिखा: हाँ।
+- भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (मुफ़्त: रोज़ लगभग 3 audio और 3 video overviews (Google के one-pager के अनुसार); Google AI plans के साथ limits बढ़ती हैं (दिसंबर 2026 तक)।)। दर्जा: A। Modules: s1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: इसमें course notes, किताब के chapters या transcripts upload कीजिए; बदले में उन्हीं sources पर टिके सवाल-जवाब, Hindi में podcast जैसे summaries, quizzes और flashcards मिलते हैं। Audio और video overviews Hindi और English दोनों में बनते हैं।
 - कैसे इस्तेमाल करें: हर English chapter या lecture के बाद उसका Hindi audio overview बनाइए और चलते-फिरते revision के लिए सुनिए, फिर एक quiz बनवाकर हल कीजिए। जो S-tier resources सिर्फ़ English में हैं, उनके लिए यह अच्छा पुल है।
 - ध्यान रखें: Free quota का आँकड़ा Google की एक PDF से है और एक blog उससे अलग बताता है। Summaries में बारीकियाँ छूट सकती हैं; यह exercises खुद करने की जगह नहीं ले सकता।
@@ -1113,39 +1109,38 @@
 
 ## सीखने का विज्ञान (23)
 
-**[Augmenting Long-term Memory](https://augmentingcognition.com/ltm.html)**, Michael Nielsen (2018)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3। Search में दिखा: हाँ।
+**[Augmenting Long-term Memory](https://augmentingcognition.com/)**, Michael Nielsen (2018)
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक researcher का essay कि वे technical material समझने के लिए Anki कैसे इस्तेमाल करते हैं: ML papers को कई passes में पढ़ना और atomic सवाल लिखना (हर सवाल में एक ही बात)। Technical fields में Anki के लिए यह reference essay है।
 - कैसे इस्तेमाल करें: Revision cards शुरू करते समय इसे एक बार पढ़िए; लगभग 1.5 घंटे रखिए। बाद में, advanced stage पर जब आप ML papers पढ़ना शुरू करें, तब इसका paper पढ़ने वाला तरीका दोबारा इस्तेमाल कीजिए।
 - ध्यान रखें: यह लेखक का निजी अभ्यास है, कोई study नहीं। Essay में हर card पर लगने वाले समय के जो आँकड़े हैं, वे इस library की जाँच में दोबारा confirm नहीं हो पाए, इसलिए यहाँ नहीं लिखे गए।
 
 **[Generative AI without guardrails can harm learning: Evidence from high school mathematics](https://papers.ssrn.com/abstract=4895486)**, Bastani, Bastani, Sungu, Ge, Kabakci, Mariman (2025), PNAS 122(26)
-- भाषा: English। खर्च: Free (SSRN पर free में पढ़ा जा सकता है।)। दर्जा: S। Modules: p0m2। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (SSRN पर free में पढ़ा जा सकता है।)। दर्जा: S। Modules: p0m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Wharton की अगुवाई वाला field experiment, जो PNAS में छपा। लगभग 1,000 students पर हुआ: सादे ChatGPT-जैसे access से practice के scores 48% बढ़े, पर बिना मदद वाले exam के scores 17% घट गए। Hint देने वाले tutor prompt ने यह नुकसान काफ़ी हद तक हटा दिया।
 - कैसे इस्तेमाल करें: इस course के AI contract के पीछे का मुख्य सबूत यही है। पहले ही दिन 48% और 17% वाला नतीजा जान लीजिए, ताकि AI से hint लेने और तैयार जवाब लेने का फ़र्क़ शुरू से साफ़ रहे।
 - ध्यान रखें: यह study Turkey के एक ही high school में हुई, विषय maths था, और दौर GPT-4 का था।
 
 **[How AI assistance impacts the formation of coding skills](https://www.anthropic.com/research/AI-assistance-coding-skills)**, Anthropic research (published 29 January 2026)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m2। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m2। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Anthropic का RCT (randomised controlled trial): 52 developers ने, जिनमें ज़्यादातर junior थे, Trio library सीखी। AI वाले group का comprehension score 50% रहा और दूसरे group का 67% (effect size d लगभग 0.74), जबकि रफ़्तार में कोई significant बढ़त नहीं मिली। जिन्होंने AI से conceptual सवाल पूछे, उनके scores अच्छे रहे।
 - कैसे इस्तेमाल करें: AI के साथ coding सीखने पर सबसे सीधे लागू होने वाली study यही है। इसमें दिखे AI इस्तेमाल के patterns से अपनी 'क्या करें, क्या न करें' सूची बनाइए और AI से मदद उसी के हिसाब से लीजिए।
 - ध्यान रखें: Study छोटी और कम अवधि की है, एक ही library पर, और chat assistant के साथ हुई, agents के साथ नहीं। यहाँ दिए आँकड़े secondary coverage (दूसरों की reporting) से लिए गए हैं। यह सार एक Anthropic model ने लिखा है, इसलिए इसे उसी हिसाब से तौलिए।
 
 **[How to write good prompts: using spaced repetition to create understanding](https://andymatuschak.org/prompts/)**, Andy Matuschak (2020)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Spaced repetition (अंतराल देकर दोहराना) के cards लिखने के practical नियम। लेख के हिसाब से हर card focused, precise, consistent, tractable और effortful होना चाहिए। यह सिर्फ़ facts याद कराने वाले नहीं, conceptual और procedural prompts (समझ और तरीके पर सवाल) बनाना भी सिखाता है।
 - कैसे इस्तेमाल करें: यह आपकी card लिखने की manual है। अपने पहले 20 cards बनाने से पहले इसे पढ़िए; लगभग 1.5 घंटे रखिए। फिर 1 महीने बाद दोबारा खोलकर अपने ख़राब cards ठीक कीजिए।
 - ध्यान रखें: लेखक खुद कहते हैं कि सबूत बिल्कुल सटीक नियम देने तक नहीं पहुँचते, और यह भी कि card लिखना धीमा काम है जिसे खुद जाँचना मुश्किल है।
 
-**[Improving Students' Learning With Effective Learning Techniques](https://www.pubmed.gov/26173288/)**, Dunlosky, Rawson, Marsh, Nathan, Willingham (2013), Psychological Science in the Public Interest
-- भाषा: English। खर्च: Free (University की copies से मुफ़्त पढ़ा जा सकता है; journal वाला version paywall के पीछे हो सकता है।)। दर्जा: S। Modules: p0m3। Search में दिखा: हाँ।
+**[Improving Students' Learning With Effective Learning Techniques](https://pubmed.ncbi.nlm.nih.gov/26173288/)**, Dunlosky, Rawson, Marsh, Nathan, Willingham (2013), Psychological Science in the Public Interest
+- भाषा: English। खर्च: Free (University की copies से मुफ़्त पढ़ा जा सकता है; journal वाला version paywall के पीछे हो सकता है।)। दर्जा: S। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: पढ़ाई के 10 तरीक़े कितने काम के हैं, इस पर अपने क्षेत्र की मानक समीक्षा: practice testing और distributed practice को ऊँचा दर्जा मिला; self-explanation, elaborative interrogation और interleaving को बीच का; और rereading (दोबारा पढ़ना), highlighting और summarising (सार लिखना) को नीचा।
 - कैसे इस्तेमाल करें: इस course के 'हम कैसे पढ़ते हैं' वाले नियम इसी समीक्षा पर टिके हैं। आपके लिए पहले हफ़्ते में इसका एक page का Hinglish सार काफ़ी है; पूरा paper पढ़ना ज़रूरी नहीं।
 - ध्यान रखें: 2013 का है। Paper खुद कहता है कि ये techniques रामबाण नहीं हैं और उन्हीं की मदद करती हैं जिनमें सीखने की लगन है। ज़्यादातर नमूने students के हैं, coding सीखने वाले वयस्कों के नहीं।
 
-**Make It Stick: The Science of Successful Learning**, Peter C. Brown, Henry L. Roediger III, Mark A. McDaniel (Harvard University Press)
-- भाषा: English। खर्च: Paid (India में paperback लगभग ₹350-600 (Flipkart tracker पर ₹352; list price ₹599) (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m3। Search में दिखा: हाँ।
-- Link: पक्का link नहीं मिला; ऐसे खोजिए: Make It Stick The Science of Successful Learning Brown Roediger McDaniel
+**[Make It Stick: The Science of Successful Learning](https://www.hup.harvard.edu/books/9780674729018)**, Peter C. Brown, Henry L. Roediger III, Mark A. McDaniel (Harvard University Press)
+- भाषा: English। खर्च: Paid (India में paperback लगभग ₹350-600 (Flipkart पर लगभग ₹454; list price ₹599) (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: सीखने और याद रखने के विज्ञान पर आम पाठक के लिए लिखी गई किताब, जिसके दो सह-लेखक memory के प्रमुख researchers हैं। इसमें retrieval practice, spacing, interleaving, generation और illusions of knowing (आने का भ्रम) समझाए गए हैं।
 - कैसे इस्तेमाल करें: यह optional background reading है। पहले महीने में हफ़्ते में 1 chapter पढ़िए, ताकि course के तरीकों पर भरोसा बने। पूरी किताब पढ़ने में लगभग 6-8 घंटे लगते हैं।
 - ध्यान रखें: 2014 की किताब है, कहानियाँ बहुत हैं, और coding या AI पर इसमें कुछ नहीं है। Hindi edition है या नहीं, यह confirm नहीं हुआ।
@@ -1162,38 +1157,38 @@
 - कैसे इस्तेमाल करें: 'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। इसीलिए top-down course में guidance रखी जाती है; हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।
 - ध्यान रखें: इसमें ज़्यादातर छोटे lab studies हैं, लंबे curricula नहीं।
 
-**[Effective learning: Twenty rules of formulating knowledge](https://www.supermemo.com/en/archives1990-2015/articles/20rules)**, Piotr Wozniak (SuperMemo, 1999, later updated)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+**[Effective learning: Twenty rules of formulating knowledge](https://www.supermemo.com/en/blog/twenty-rules-of-formulating-knowledge)**, Piotr Wozniak (SuperMemo, 1999, later updated)
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: जानकारी को cards के लायक रूप देने के 20 नियम, modern spaced-repetition scheduling के inventor के लिखे हुए। मुख्य बातें: जो समझ नहीं आया उसे याद मत कीजिए; याद करने से पहले सीखिए; minimum information principle; और शुरुआत करने वालों के लिए cloze deletion।
 - कैसे इस्तेमाल करें: नियम 1 से 4 को इस course की card checklist की तरह इस्तेमाल कीजिए: हर नया card इन पर जाँचिए। बाक़ी नियमों पर सरसरी नज़र डाल लीजिए। इसके लिए लगभग 30 मिनट रखिए।
 - ध्यान रखें: लेख पुराना है और उदाहरण facts याद करने वाले हैं। इस library की जाँच में सिर्फ़ नियम 1 और 4 confirm हो पाए; बाक़ी के शब्द मूल लेख में खुद देख लीजिए।
 
 **[fast.ai teaching philosophy ("Providing a Good Education in Deep Learning")](https://rachel.fast.ai/posts/2016-10-08-teaching-philosophy/)**, Rachel Thomas, fast.ai (8 October 2016)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai का छोटा लेख: वह पहले एक पूरा, चलता हुआ deep-learning system क्यों सिखाता है और details में बाद में क्यों उतरता है। लेख इस तरीके का श्रेय Perkins को देता है।
 - कैसे इस्तेमाल करें: पहले हफ़्ते में इसे orientation के लिए पढ़िए; लगभग 18 मिनट लगते हैं। इससे साफ़ होगा कि इस course में project पहले क्यों आता है, और शुरू में समझ की खाली जगहें खटकेंगी नहीं, अपेक्षित लगेंगी।
 - ध्यान रखें: fast.ai लगभग 1 साल के coding अनुभव को मानकर चलता है, जो अभी आपके पास नहीं है।
 
 **[Learning How to Learn: Powerful mental tools to help you master tough subjects](https://www.coursera.org/learn/learning-how-to-learn)**, Barbara Oakley and Terrence Sejnowski (Deep Teaching Solutions, on Coursera)
-- भाषा: English। खर्च: कुछ हिस्सा paid (देखना free है; certificate paid है और उसकी रुपये में कीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: कुछ हिस्सा paid (सामान्य enrol button से शायद सिर्फ़ पहला module free खुले या paid trial शुरू हो। बिना certificate वाला पूरा course free मिल सकता है: course page के FAQ में 'learn more' वाला link देखिए, और payment माँगे तो रुक जाइए। Certificate paid है और उसकी रुपये में कीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Coursera पर मिलने वाला video course, जो उन लोगों को ध्यान में रखकर बना है जो खुद को 'maths में कमज़ोर' मानते हैं। इसमें सोचने के focused और diffuse modes, chunking, procrastination (काम टालना), recall, spacing और नींद पर बात होती है।
 - कैसे इस्तेमाल करें: यह course शुरू करने से पहले का optional primer (शुरुआती तैयारी) है, उन बड़ों के लिए जिनकी maths छूटे बरसों हो गए हैं। Videos 1.25-1.5x रफ़्तार पर देखिए और इस Coursera course के सिर्फ़ chunking, recall और procrastination वाले modules लीजिए।
 - ध्यान रखें: यह खुद एक passive video course है और इसकी कुछ बातें सरल बनाए गए रूपक (metaphor) हैं। इसकी वजह से project 1 में देरी मत होने दीजिए। Hindi subtitles की बात Class Central की listing से है, Coursera पर confirm नहीं हुई। लगभग 15 घंटे की लंबाई भी unconfirmed है।
 
 **[Learning Versus Performance: An Integrative Review](https://pubmed.ncbi.nlm.nih.gov/25910388/)**, Soderstrom and Bjork (2015), Perspectives on Psychological Science 10(2)
-- भाषा: English। खर्च: Free (Abstract मुफ़्त; open copies भी मिलती हैं।)। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Abstract मुफ़्त; open copies भी मिलती हैं।)। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: यह review समझाता है कि session के दौरान आप जो कर पाते हैं, वह इस बात का भरोसेमंद पैमाना क्यों नहीं है कि आपने सच में क्या सीखा। Desirable difficulties का सैद्धांतिक आधार यही है।
 - कैसे इस्तेमाल करें: Course की परख का नियम इसी पर टिका है: महारत वही गिनी जाती है जो कुछ समय बाद और बिना मदद के दिखे। इसलिए जिस दिन सीखा उसी दिन सब अच्छा चल जाए, तो उसे सीख लिया गया मत मानिए।
 - ध्यान रखें: यह review है, meta-analysis नहीं। कठिनाई तभी 'desirable' है जब सीखने वाला मेहनत करके सफल हो सके।
 
 **[Making Learning Whole: How Seven Principles of Teaching Can Transform Education](https://pz.harvard.edu/resources/making-learning-whole-how-seven-principles-of-teaching-can-transform-education)**, David Perkins (Harvard Project Zero), 2008
-- भाषा: English। खर्च: Paid (Paid किताब; India में कीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m1। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Paid (Paid किताब; India में कीमत unconfirmed है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m1। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Harvard Project Zero के David Perkins की किताब, जिसे fast.ai अपने पढ़ाने के तरीके का स्रोत बताता है। इसके 7 सिद्धांत: पूरा खेल खेलो (junior version), खेल को खेलने लायक बनाओ, मुश्किल हिस्सों पर काम करो, दूसरे मैदान में खेलो (transfer), छिपा खेल उजागर करो, team से सीखो, और सीखने का खेल सीखो।
 - कैसे इस्तेमाल करें: Course के modules का साँचा इन्हीं 7 सिद्धांतों से लिया गया है: पहले छोटा पर पूरा project, फिर मुश्किल हिस्सों की drills, फिर एक transfer task। किताब designer के पढ़ने के लिए है; आपको इसका सार मिलता है।
 - ध्यान रखें: यह एक framework है, experiment नहीं; इसके असर के independent trials नहीं मिले। किताब school teachers को ध्यान में रखकर लिखी गई है।
 
 **[Measuring actual learning versus feeling of learning in response to being actively engaged in the classroom](https://pubmed.ncbi.nlm.nih.gov/31484770/)**, Deslauriers, McCarty, Miller, Callaghan, Kestin (2019), PNAS 116(39)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Physics की classes पर randomised अध्ययन: active learning में students ने ज़्यादा सीखा, फिर भी उन्हें लगा कि मँजे हुए lectures के मुक़ाबले कम सीखा है।
 - कैसे इस्तेमाल करें: यह 'tutorial hell' वाले भ्रम को समझाता है: आराम से चलते, सधे हुए videos देखकर लगता है कि बहुत काम हो रहा है, पर मेहनत वाली practice ज़्यादा सिखाती है। जब कोई step भारी लगे और video देखते रहना बेहतर लगे, तब यह नतीजा याद कीजिए।
 - ध्यान रखें: एक ही university और एक ही विषय का अध्ययन है; यह ग़लत एहसास अनुभव के साथ कम होता गया।
@@ -1205,7 +1200,7 @@
 - ध्यान रखें: ये free MOOCs थे, जिनके learners का commitment कम था। पक्के इरादे वाले founder पर नतीजा अलग हो सकता है।
 
 **[Spacing Effects in Learning: A Temporal Ridgeline of Optimal Retention](https://pubmed.ncbi.nlm.nih.gov/19076480/)**, Cepeda, Vul, Rohrer, Wixted, Pashler (2008), Psychological Science 19(11)
-- भाषा: English। खर्च: Free (Abstract मुफ़्त; open copy eScholarship पर है।)। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Abstract मुफ़्त; open copy eScholarship पर है।)। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: 1,350+ लोगों पर spacing (दोहराने के बीच का अंतराल) का अध्ययन: 1 हफ़्ते बाद तक याद रखने के लक्ष्य के लिए सबसे अच्छा अंतराल उस अवधि का लगभग 20-40% निकला, और 1 साल के लक्ष्य के लिए लगभग 5-10%। बहुत छोटा अंतराल, बहुत लंबे अंतराल से ज़्यादा महँगा पड़ता है।
 - कैसे इस्तेमाल करें: Course में projects को दोबारा बनाने का बढ़ते अंतराल वाला schedule (+2 दिन, +1 हफ़्ता, +1 महीना, +3 महीने) इसी अध्ययन पर टिका है। इसे यह समझने के लिए देखिए कि दोबारा बनाने की ये तारीख़ें मनमानी नहीं हैं।
 - ध्यान रखें: यह प्रयोग तथ्य याद करने पर था और उसमें पढ़ने के दो sessions थे; इन अनुपातों को coding projects पर लगाना एक extrapolation है, यानी नतीजे को उसके दायरे से आगे खींचना।
@@ -1217,7 +1212,7 @@
 - ध्यान रखें: ये percentages university की press release से confirm किए गए हैं, paper के text से नहीं। प्रयोग गद्य के passages पर था, code पर नहीं।
 
 **[The effect of testing versus restudy on retention: a meta-analytic review of the testing effect](https://pubmed.ncbi.nlm.nih.gov/25150680/)**, Rowland (2014), Psychological Bulletin
-- भाषा: English। खर्च: Free (Abstract मुफ़्त है।)। दर्जा: A। Modules: p0m3। Search में दिखा: हाँ।
+- भाषा: English। खर्च: Free (Abstract मुफ़्त है।)। दर्जा: A। Modules: p0m3। Link जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Testing effect का meta-analysis: test देने बनाम दोबारा पढ़ने का pooled (मिला-जुला) असर g = 0.50 है, और जब याद रखने का अंतराल एक दिन से ज़्यादा हो तो g = 0.69।
 - कैसे इस्तेमाल करें: यह course design का reference है, आपके पढ़ने के लिए नहीं। इसी से देर से होने वाले closed-book checkpoints और रोज़ का retrieval (बिना देखे याद करना) सही ठहरते हैं।
 - ध्यान रखें: साथ का meta-analysis Adesope et al. 2017 (272 effects) दिशा में इससे सहमत है; उसका pooled g secondary sources में 0.51-0.70 बताया गया है, जो confirm नहीं हुआ।
