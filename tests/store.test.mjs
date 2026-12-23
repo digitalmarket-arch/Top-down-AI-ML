@@ -229,6 +229,42 @@ test('a write that fails later is announced once', async () => {
   assert.equal(told, 1);
 });
 
+test('an import and an erase know at once whether they were stored', async () => {
+  const storage = makeStorage();
+  const { store, course } = await world({ storage });
+  course.setStep('p1m1', 's1', true); clock.runTimers();
+  const backup = store.exportAll();
+  store.importAll(backup);
+  assert.equal(store.storage.wrote, true);
+  storage._opts.failWrite = true;
+  store.importAll(backup);
+  assert.deepEqual([store.storage.wrote, store.storage.ok], [false, false]);
+  store.wipeAll();
+  assert.equal(store.storage.wrote, false);
+  assert.ok(saved(storage)['prog-p1m1'].steps);                                  // the old progress is still there
+  storage._opts.failWrite = false;
+  store.wipeAll();                                                               // rewrites every document: all is stored again
+  assert.deepEqual([store.storage.wrote, store.storage.ok, Object.keys(saved(storage)['prog-p1m1'])], [true, true, ['u']]);
+});
+
+test('a stored setting that cannot be chosen counts as the default', async () => {
+  const { store, course } = await world();
+  const usual = course.settings();
+  const put = (key, v) => { clock.advance(1000); store.change('meta', (d, now) => { (d.settings ||= {})[key] = { u: now, v }; }); };
+  for (const [key, values] of Object.entries({
+    minutes: ['abc', null, 0, -60, '60', 1e9, 60.5], days: [null, 0, 8, '7'], weekend: [-4, 'x', 100],
+    newCards: [-1, 21, 2.5, 'x'], theme: ['neon', null, 1], start: ['garbage', null, 20261223, '2026-13-01', '2026-02-30', '0002-06-01', '2026-1-5'],
+  })) for (const v of values) {
+    put(key, v);
+    assert.equal(course.settings()[key], usual[key], `${key}: ${JSON.stringify(v)}`);
+    course.forecast();
+  }
+  for (const [key, v] of [['minutes', 30], ['minutes', 120], ['days', 5], ['weekend', 6], ['newCards', 0], ['newCards', 20], ['theme', 'dark'], ['start', '2028-02-29'], ['start', '']]) {
+    put(key, v);
+    assert.equal(course.settings()[key], v, `${key}: ${v}`);
+  }
+});
+
 test('remaining minutes of a module', async () => {
   const { course } = await world();
   assert.equal(course.remaining('p0m1'), 180);          // not written yet: its planned 3 hours
