@@ -108,3 +108,7 @@
 .lab-legend i[data-kind="thick"]::before { top: 5px; border-top: 3px solid var(--ink); }
 .lab-legend i[data-kind="thin"]::before { border-top: 1.5px dashed var(--ink); }
 .lab-legend i[data-kind="thick"]::after, .lab-legend i[data-kind="thin"]::after { display: none; }
+/* lab-line-fit: how far the line misses a point */
+.lab-legend i[data-kind="miss"] { width: 14px; }
+.lab-legend i[data-kind="miss"]::before { display: none; }
+.lab-legend i[data-kind="miss"]::after { left: 6px; top: 0; width: 2px; height: 14px; background: var(--kumkum); }

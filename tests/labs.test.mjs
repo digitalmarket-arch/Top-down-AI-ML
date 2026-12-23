@@ -139,6 +139,89 @@ const CHECKS = {
     assert.ok(m.errors(many, held, 11)[10].held < at[10] / 2);
   },
 
+  'lab-line-fit'(m, f, file) {
+    // The fixture: three steps from (0, 0), each with the gradients that it used.
+    near(m.mse(f.pts, f.start.m, f.start.c), f.start.mse, 1e-6, 'mse at the start');
+    near(m.grad(f.pts, f.start.m, f.start.c), f.start.grad, 1e-6, 'gradients at the start');
+    let at = [f.start.m, f.start.c];
+    f.steps.forEach((s, i) => {
+      near(m.grad(f.pts, ...at), s.grad, 1e-6, `step ${i}: gradients`);
+      at = m.gdStep(f.pts, ...at, f.lr);
+      near(at, [s.m, s.c], 1e-6, `step ${i}: m and c`);
+      near(m.mse(f.pts, ...at), s.mse, 1e-6, `step ${i}: mse`);
+    });
+    // best(): no place around it is lower, and the gradients there are 0.
+    const { MONTHS, RATES, FROM, RUN, LIMIT, SLIDERS } = file;
+    const best = m.best(MONTHS);
+    near(m.grad(MONTHS, best.m, best.c), [0, 0], 1e-9, 'gradients at the best line');
+    for (const [dm, dc] of [[0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) assert.ok(m.mse(MONTHS, best.m + dm, best.c + dc) > best.loss);
+
+    /** One run from a start: the losses, and what the page says after every step. */
+    const run = ([m0, c0], rate, steps) => {
+      let line = [m0, c0];
+      const losses = [m.mse(MONTHS, ...line)], said = [m.tell({ m: m0, c: c0, losses, rate }, best)];
+      for (let i = 0; i < steps && losses.at(-1) <= LIMIT; i++) {
+        line = m.gdStep(MONTHS, ...line, rate);
+        losses.push(m.mse(MONTHS, ...line));
+        said.push(m.tell({ m: line[0], c: line[1], losses, rate }, best));
+      }
+      return { line, losses, said };
+    };
+    const [small, good, large] = RATES;
+
+    // From the first line: what the three learning rates are there to show.
+    const start = m.mse(MONTHS, ...FROM);
+    const slow = run(FROM, small, RUN), fine = run(FROM, good, RUN), wild = run(FROM, large, RUN);
+    assert.ok(fine.losses.at(-1) < 1.2 * best.loss, `good: ${fine.losses.at(-1)}`);
+    assert.ok(slow.losses.at(-1) < start / 2 && slow.losses.at(-1) > 2.5 * best.loss, `too small: falls, but is far from done: ${slow.losses.at(-1)}`);
+    assert.ok(wild.losses.at(-1) > LIMIT && wild.losses.length < 30, `too large: runs away in ${wild.losses.length} steps`);
+    assert.ok(run(FROM, good, 4 * RUN).losses.at(-1) - best.loss < 0.005, 'the good one arrives when it goes on');
+    // The slope learns fast and the intercept slowly.
+    const early = run(FROM, good, 10).line;
+    assert.ok(Math.abs(early[0] - best.m) < 0.5 * Math.abs(FROM[0] - best.m), 'after 10 steps m has done more than half of its way');
+    assert.ok(Math.abs(early[1] - best.c) > 0.9 * Math.abs(FROM[1] - best.c), 'and c nearly nothing');
+
+    // What the page says, from starts all over the sliders: every sentence agrees with the numbers.
+    const [[mLo, mHi], [cLo, cHi]] = SLIDERS;
+    const starts = [FROM, [3.1, 6.3], [3.1, 6.2], [3.2, 6]];
+    for (let i = 0; i <= 5; i++) for (let k = 0; k <= 5; k++) starts.push([mLo + ((mHi - mLo) * i) / 5, cLo + ((cHi - cLo) * k) / 5]);
+    for (const from of starts) for (const rate of RATES) {
+      const { losses, said } = run(from, rate, 2 * RUN);
+      const name = `from ${from}, rate ${rate}`;
+      assert.ok(losses[0] < LIMIT, `${name}: no line of the sliders counts as run away`);
+      assert.ok(rate !== large || losses.at(-1) > LIMIT, `${name}: this rate runs away from everywhere, also from the best line`);
+      assert.ok(rate === large || losses.at(-1) < losses[0] + 1e-9, `${name}: the others never`);
+      said.forEach(({ kind, title, text }, n) => {
+        const now = losses[n], prev = losses[n - 1], at2 = `${name}, step ${n} (${prev} → ${now}): ${kind}: ${title} ${text}`;
+        assert.doesNotMatch(title + text, /NaN|undefined|Infinity|null|-\d/, at2);
+        assert.equal(kind === 'hand', n === 0, at2);
+        assert.equal(kind === 'broken', now > LIMIT, at2);
+        assert.equal(/बढ़/.test(title), kind === 'worse', at2);
+        if (kind === 'worse') assert.ok(now > prev, at2);
+        if (/घटकर/.test(text)) assert.ok(now < losses[0] && now <= prev, at2);
+        if (/पास है/.test(title)) assert.ok(now - best.loss < 0.05, at2);
+        if (/क़रीब/.test(title)) assert.ok(now < 2 * best.loss, at2);
+        if (/दूर है/.test(title)) assert.ok(now >= 2 * best.loss, at2);
+        if (kind === 'floor') assert.equal(now.toFixed(2), best.loss.toFixed(2), at2);
+        if (/Learning rate बहुत छोटा/.test(text)) assert.equal(rate, small, at2);
+      });
+    }
+    // The last item of “try this”: from every line of the sliders with a loss below 3, the large rate runs away in one long run.
+    let close = 0;
+    for (let a = 10 * mLo; a <= 10 * mHi; a++) for (let b = 10 * cLo; b <= 10 * cHi; b++) {
+      if (m.mse(MONTHS, a / 10, b / 10) >= 3) continue;
+      close++;
+      assert.ok(run([a / 10, b / 10], large, RUN).losses.at(-1) > LIMIT, `from ${a / 10}, ${b / 10}`);
+    }
+    assert.ok(close > 50, `such a line is found without much searching: ${close}`);
+    // Which way a gradient pushes the line.
+    assert.match(m.push('m', -3), /^Minus .*m बढ़ेगा/);
+    assert.match(m.push('m', 3), /^Plus .*m घटेगा/);
+    assert.match(m.push('c', -3), /^Minus .*c बढ़ेगा.*ऊपर/);
+    assert.match(m.push('c', 3), /^Plus .*c घटेगा.*नीचे/);
+    assert.match(m.push('c', -0.004), /^लगभग 0/, 'shown as 0.00');
+  },
+
   'lab-neuron'(m, f, file) {
     for (const [z, y] of f.sigmoid) near(m.sigmoid(z), y, 1e-6, `sigmoid(${z})`);
     f.out.forEach((c, i) => near(m.out(c.w, c.b, c.x), c.y, 1e-6, `case ${i}`));

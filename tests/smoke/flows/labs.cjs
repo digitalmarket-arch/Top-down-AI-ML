@@ -133,6 +133,70 @@ const words = {
   },
 };
 
+const lineFit = {
+  name: 'labs-line-fit',
+  async run(page, t) {
+    const heading = () => page.locator('.lab h3').first().textContent();
+    const steps = async () => Number((await readouts(page))[1]);
+    const text = (sel) => page.locator(sel).textContent();
+    const rate = (r) => page.locator(`[id="llf-rate-${r}"]`).click();
+    const done = () => page.waitForFunction(() => document.querySelector('#llf-run').textContent !== 'रोकिए');
+    await t.go('#lab-line-fit');
+    await page.locator('#llf-step').waitFor();
+    t.eq(await readouts(page), ['35.85', '0'], 'opens with a line that misses');
+
+    // By hand, a step, and by hand again: always the same two numbers.
+    await page.click('#llf-step');
+    t.eq(await readouts(page), ['6.09', '1'], 'one step');
+    t.eq(await text('label[for="llf-m"] output'), '2.39', 'the slider says the slope itself, not the nearest tenth');
+    t.ok((await text('.lab .lab-out')).includes('नया m = 2.389 − 0.03 × 4.56 =\u00a02.252'), `the next step is written out: ${await text('.lab .lab-out')}`);
+    await page.focus('#llf-m');
+    await page.keyboard.press('ArrowRight');
+    t.eq([await text('label[for="llf-m"] output'), await text('label[for="llf-c"] output'), await steps()], ['2.50', '10.26', 0], 'the hand takes over from there; only what it moved has changed');
+    await page.click('#llf-step');
+    await page.click('#llf-back');
+    t.eq([await text('label[for="llf-m"] output'), await steps()], ['2.50', 0], 'back to where the hand left it');
+
+    // The three learning rates from the first line, and the pause button.
+    await slide(page, '#llf-m', 1);
+    await slide(page, '#llf-c', 10);
+    await page.click('#llf-run');
+    await page.waitForFunction(() => Number(document.querySelectorAll('.lab .lab-readout b')[1].textContent) > 2);
+    await page.click('#llf-run');
+    const paused = await steps();
+    await page.waitForTimeout(400);
+    t.ok(paused < 100 && await steps() === paused, `it stops when asked, at ${paused}`);
+    await rate(0.06);
+    t.eq(await readouts(page), ['35.85', '0'], 'another learning rate starts from the same line');
+    await page.click('#llf-run');
+    await done();
+    t.eq(await heading(), 'Loss बेक़ाबू हो गया', 'too large');
+    const at = await readouts(page);
+    await page.focus('#llf-step');
+    await page.keyboard.press('Enter');
+    t.eq(await readouts(page), at, 'and no further step is taken');
+    await page.waitForTimeout(800);
+    t.ok((await text('.lab .sr[role="status"]')).startsWith('Loss बेक़ाबू हो गया।'), 'the end of a run is read out');
+    await rate(0.0003);
+    await page.click('#llf-run');
+    await done();
+    t.eq([await heading(), await steps()], ['रेखा points से दूर है', 100], 'too small');
+
+    // Leaving in the middle of a run stops it; with reduced motion a run is one change.
+    await page.click('#llf-run');
+    await t.go('#labs');
+    t.eq(await lab(page).count(), 0, 'left while running');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#lab-line-fit');
+    await page.click('#llf-run');
+    t.eq(await readouts(page), ['3.16', '100'], 'all steps at once');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await rate(0.06);
+    await page.click('#llf-run');
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 320, 'long numbers fit on a small phone');
+  },
+};
+
 const loading = {
   name: 'labs-loading',
   allow: [/lab-neuron\.js/],
@@ -172,4 +236,4 @@ const loading = {
   },
 };
 
-module.exports = [every, words, loading];
+module.exports = [every, words, lineFit, loading];
