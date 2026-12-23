@@ -894,6 +894,79 @@ const CHECKS = {
     assert.deepEqual([0.02, 0.05, 0.12].map(ahead), ['momentum', 'sgd', 'adam']);
     assert.equal(START.length, 2);
   },
+
+  'lab-conv'(m, f, file) {
+    const { KERNELS, N, MAP, num, weight, kindOf, tellPlace, tellSum, tellScale } = file;
+    for (const c of f.cases) {
+      const img = [...c.img], kernel = c.kernel.map((row) => [...row]);
+      near(m.conv2d(img, c.w, c.h, kernel), c.out, 1e-9, c.name);
+      assert.deepEqual([img, kernel], [c.img, c.kernel], 'nothing it was given has changed');
+    }
+    assert.deepEqual([N, MAP], [16, 14]);
+    assert.deepEqual([-765, 28.3333, 0, 1e-13, -0.01, 127.5, 1 / 9, 1275].map(num), ['−765', '28.3', '0', '0', '≈0', '127.5', '0.1', '1,275']);
+    assert.deepEqual([1 / 9, -1, 0, 5].map(weight), ['1/9', '−1', '0', '5']);
+
+    const put = (fn) => Array.from({ length: N * N }, (_, i) => fn(Math.floor(i / N), i % N));
+    const conv = (img, key) => m.conv2d(img, N, N, KERNELS[key].kernel), at = (map, r, c) => map[r * MAP + c];
+    // A pattern gives the same answer wherever it stands.
+    const dot = (r0, c0) => put((r, c) => (r >= r0 && r < r0 + 3 && c >= c0 && c < c0 + 2 ? 200 : 0));
+    for (const key of Object.keys(KERNELS)) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) assert.equal(at(conv(dot(2, 3), key), r, c), at(conv(dot(7, 8), key), r + 5, c + 5), key);
+
+    // Every sentence over many places: chance, flat, and those that weigh the same on both sides.
+    const r = rng(19), pick = () => [0, 0, 255, 255, 128, Math.floor(r() * 256)][Math.floor(r() * 6)];
+    const patches = [Array(9).fill(0), Array(9).fill(255), Array(9).fill(90), [255, 0, 255, 255, 0, 255, 255, 0, 255], [9, 9, 9, 0, 0, 0, 9, 9, 9], [0, 50, 0, 50, 50, 50, 0, 50, 0]];
+    for (let i = 0; i < 400; i++) patches.push(Array.from({ length: 9 }, pick));
+    const own = [[2, 0, 0], [0, -3, 0], [0, 0, 1]], empty = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const kernels = [...Object.entries(KERNELS).map(([key, k]) => [key, k.kernel]), ['own', own], ['own', empty]];
+    const seen = {};
+    for (const [key, kernel] of kernels) {
+      assert.equal(kindOf(kernel), key);
+      for (const p of patches) {
+        const v = m.conv2d(p, 3, 3, kernel)[0], text = tellPlace(kernel, p), msg = `${key} ${p}: ${text}`;
+        assert.doesNotMatch(text, /NaN|undefined|-\d/, msg);
+        (seen[key] ??= new Set()).add(text.replace(/[\d.,]+/g, '#'));
+        // The sum as it is written: nine products, and their total.
+        const sum = tellSum(kernel, p), [terms, total] = sum.split(' = ');
+        assert.equal(total, num(v), sum);
+        assert.deepEqual(terms.split(' + ').map((t) => t.replace(/[()]/g, '')), p.map((x, i) => num(x * kernel[Math.floor(i / 3)][i % 3])), sum);
+        if (p.every((x) => x === p[0])) { assert.match(text, p[0] ? /एक जैसे/ : /काले/, msg); if (p[0] && key !== 'own') assert.ok(text.includes(num(v)), msg); continue; }
+        const sign = Math.sign(Math.round(v * 1e6) / 1e6);
+        if (key === 'vertical' || key === 'horizontal') {
+          const side = (one) => p.reduce((a, x, i) => a + ((key === 'vertical' ? i % 3 : Math.floor(i / 3)) === one ? x : 0), 0);
+          assert.deepEqual(read(text, /जोड़ ([\d,]+) है, .* का ([\d,]+)।/, msg), [side(2), side(0)].map(num), msg);
+          assert.equal(/ऊपर है/.test(text), sign > 0, msg);
+          assert.equal(/नीचे है/.test(text), sign < 0, msg);
+          assert.equal(/बराबर/.test(text), sign === 0, msg);
+        } else if (key === 'blur') assert.equal(read(text, /औसत है: ([\d.,]+)/, msg)[0], num(v), msg);
+        else if (key === 'same') assert.equal(read(text, /वही है: ([\d.,]+)/, msg)[0], num(p[4]), msg);
+        else if (key === 'sharpen') {
+          const mean = (p[1] + p[3] + p[5] + p[7]) / 4;
+          assert.equal(read(text, /औसत ([\d.,]+)/, msg)[0], num(mean), msg);
+          assert.equal(/उजला है/.test(text), p[4] > mean, msg);
+          assert.equal(/अँधेरा है/.test(text), p[4] < mean, msg);
+          assert.ok(Math.abs(v - mean) >= Math.abs(p[4] - mean), msg);
+        } else assert.match(text, sign > 0 ? /0 से ऊपर/ : sign < 0 ? /0 से नीचे/ : /ठीक 0/, msg);
+      }
+    }
+    assert.ok(seen.vertical.size >= 5 && seen.sharpen.size >= 5, 'every kind of place was met');
+    // What the two colours mean follows from the kernel and from the numbers that are really there.
+    assert.match(tellScale('vertical', -765, 765), /बाईं तरफ़ अँधेरा और दाईं तरफ़ उजाला/);
+    assert.match(tellScale('horizontal', -765, 765), /ऊपर अँधेरा और नीचे उजाला/);
+    assert.match(tellScale('blur', 0, 255), /नीला कहीं नहीं/);
+    assert.match(tellScale('own', -255, 0), /पीला कहीं नहीं/);
+    assert.match(tellScale('own', 0, 0), /हर जगह 0/);
+    assert.doesNotMatch(tellScale('sharpen', -400, 900), /कहीं नहीं/);
+
+    // “इसे आज़माइए” 1: on the left edge of a standing line the answer is above 0, on the right edge below.
+    const stem = put((_, c) => (c >= 8 && c < 11 ? 255 : 0)), across = conv(stem, 'vertical').slice(5 * MAP, 6 * MAP);
+    assert.deepEqual(across.map(Math.sign), [0, 0, 0, 0, 0, 0, 1, 1, -0, -1, -1, 0, 0, 0].map((v) => v || 0));
+    // 2: the kernel for lying lines gives 0 all along the middle of the same line.
+    assert.ok(conv(stem, 'horizontal').every((v) => v === 0));
+    // 3: on a long line at the top the kernel for standing lines answers at its two ends alone.
+    const bar = put((r0, c) => (r0 >= 1 && r0 < 3 && c >= 1 && c < 15 ? 255 : 0)), row = conv(bar, 'vertical').slice(0, MAP);
+    assert.deepEqual(row, [510, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -510]);
+    assert.ok(conv(bar, 'horizontal').slice(MAP * 2, MAP * 2 + MAP).every((v) => v < 0), 'the other one answers all along it');
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));

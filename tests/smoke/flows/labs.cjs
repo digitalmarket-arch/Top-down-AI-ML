@@ -756,4 +756,100 @@ const optimizers = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, loading];
+const conv = {
+  name: 'labs-conv',
+  viewport: { width: 390, height: 664 },
+  init: COUNT_FRAMES,
+  async run(page, t) {
+    await t.go('#lab-conv');
+    const grip = page.locator('#lcv-window'), back = page.locator('#lcv-back');
+    await grip.waitFor();
+    const title = () => lab(page).locator('h3').first().textContent();
+    const at = async () => Number(await grip.getAttribute('aria-valuenow'));
+    const sum = () => page.locator('.lab-kern + .lab-stack + .lab-out').textContent();
+    t.eq([await title(), await back.isVisible()], ['Kernel: खड़ी रेखा ढूँढने वाला', false], 'opens');
+    t.eq((await touch(page)), { canvas: 'auto', handles: true }, 'a finger beside the window scrolls the page');
+    const [now, , most] = await readouts(page);
+    t.eq(now, most, 'at the strongest answer');
+    t.ok((await sum()).endsWith(`= ${now}`), await sum());
+
+    // Arrow keys, a drag, and a tap on the feature map move the window; the edges hold it.
+    const from = await at();
+    await grip.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    t.eq(await at(), from + 15, 'one place to the right, one down');
+    t.ok(await back.isVisible(), 'a way back');
+    t.ok((await hidden(page))[0].startsWith(await grip.getAttribute('aria-valuetext').then((s) => s.split(',').slice(0, 2).join(','))), 'the place is read out');
+    const cell = await page.evaluate(() => { const c = document.querySelector('.lab canvas'); return (c.clientWidth - Math.max(12, c.clientWidth * 0.04) - 2) / 32; });
+    await drag(page, '#lcv-window', 2 * cell, -1 * cell);
+    t.eq(await at(), from + 15 + 2 - 14, 'dragged two places right and one up');
+    for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowLeft');
+    for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowUp');
+    t.eq(await at(), 1, 'the first place');
+    const box = await page.locator('.lab canvas').boundingBox();
+    await page.mouse.click(box.x + box.width - 1.5 * cell - 2, box.y + 26 + 14.5 * cell);
+    t.eq(await at(), 196, 'a tap on the last cell of the feature map');
+
+    // The nine numbers: another preset, one number changed by keyboard, and changed back.
+    await page.click('#lcv-kernel-same');
+    t.eq([await title(), (await page.locator('.lab-kern b').allTextContents()).join(' ')], ['Kernel: जैसा है वैसा', '× 0 × 0 × 0 × 0 × 1 × 0 × 0 × 0 × 0'], 'a preset');
+    await page.click('#lcv-cell-4');
+    await page.focus('#lcv-value');
+    await page.keyboard.press('ArrowRight');
+    t.eq([await title(), await page.locator('#lcv-kernel-same').getAttribute('aria-pressed'), (await readouts(page))[2]], ['Kernel: आपका बनाया हुआ', 'false', '510'], 'an own kernel');
+    await page.keyboard.press('ArrowLeft');
+    t.eq(await title(), 'Kernel: जैसा है वैसा', 'the same nine numbers again');
+    await page.click('#lcv-kernel-blur');
+    t.eq(await page.locator('label[for="lcv-value"] output').textContent(), '1/9', 'a ninth is written as one');
+    await back.click();
+    t.eq([await at(), await title(), await back.isVisible(), await page.evaluate(() => document.activeElement.id)], [from, 'Kernel: खड़ी रेखा ढूँढने वाला', false, 'lcv-slide'], 'back to the start');
+
+    // The slide: from the first place, stopped and taken up again, to the last; then nothing moves.
+    const run = page.locator('#lcv-slide');
+    await run.click();
+    await page.waitForFunction(() => { const v = +document.querySelector('#lcv-window').getAttribute('aria-valuenow'); return v > 3 && v < 100; });
+    await run.click();
+    const stopped = await at(), still = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq([await at(), await frames(page), await run.textContent()], [stopped, still, 'Window सरकाइए'], 'stopped');
+    await run.click();
+    t.ok(await at() >= stopped, 'goes on from there');
+    await page.waitForFunction(() => document.querySelector('#lcv-window').getAttribute('aria-valuenow') === '196' && document.querySelector('#lcv-slide').textContent !== 'रोकिए', null, { timeout: 20000 });
+    const ended = await frames(page);
+    await page.waitForTimeout(400);
+    t.eq(await frames(page), ended, 'no frames after the end');
+
+    // “इसे आज़माइए” with the letters as they are really read here.
+    const seen = await page.evaluate(async () => {
+      const [{ readLetter }, { model, KERNELS }] = await Promise.all([import('./js/labs/lab-pixels.js'), import('./js/labs/lab-conv.js')]);
+      const map = (letter, key) => model.conv2d(readLetter(letter, getComputedStyle(document.documentElement).getPropertyValue('--font-body')), 16, 16, KERNELS[key].kernel);
+      const row = (list, r) => list.slice(r * 14, r * 14 + 14);
+      const stem = row(map('प', 'vertical'), 6), up = stem.lastIndexOf(Math.max(...stem.slice(7))), down = stem.lastIndexOf(Math.min(...stem));
+      const line = map('ट', 'vertical').slice(0, 14), lying = map('ट', 'horizontal').slice(0, 14);
+      return { left: stem[up] > 300, right: stem[down] < -300 && down > up, blind: Math.abs(row(map('प', 'horizontal'), 6)[down]), ends: line[0] > 0 && line[13] < 0, middle: Math.max(...line.slice(3, 7).map(Math.abs)), lying: Math.min(...lying.slice(3, 7)) > 200 };
+    });
+    t.eq(seen, { left: true, right: true, blind: 0, ends: true, middle: 0, lying: true }, 'the three experiments');
+
+    // The picture, its numbers, the nine products and the slider are on a phone screen together; nothing is cut at 320.
+    const fit = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      return { room: box('.tabs-bottom').top - box('.topbar').bottom, need: box('#lcv-value').bottom - box('.lab canvas').top };
+    });
+    t.ok(fit.need <= fit.room, `390 x 664: ${JSON.stringify(fit)}`);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.click('#lcv-kernel-blur');
+    t.eq(await page.locator('.lab-kern button').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length), 0, 'the products fit');
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+
+    // With reduced motion a press is one place, and it starts again after the last.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#labs');
+    await t.go('#lab-conv');
+    const first = await at();
+    await page.click('#lcv-slide');
+    t.eq([await run.textContent(), await at()], ['अगली जगह', first + 1], 'without motion');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, conv, loading];
