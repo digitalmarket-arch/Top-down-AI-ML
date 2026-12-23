@@ -31,9 +31,9 @@
 
 Conditions the spec implies and a learner will meet, most likely first. Each is pinned to a test in the task that owns the code.
 
-1. **Phone and laptop used on the same day before either has synced.** Expected: no tick, rating or minute is lost. Test `offline on both sides` in Task 12.
+1. **Phone and laptop used on the same day before either has synced.** Expected: no tick, rating, minute or setting is lost. Tests `[D08]` and `[D16]` in Task 2; `offline on both sides` in Task 12.
 2. **Every written module is finished and the next one is not written yet.** Expected: Today says so and offers revision; forecasts still work. Tests `[D09]` in Task 2 and flow `today-nothing-written` in Task 13.
-3. **`localStorage` throws, or the database never answers.** Expected: the site stays usable and says where data is being kept. Tests `no host`, `read never answers` in Task 12; flow `storage-blocked` in Task 13.
+3. **`localStorage` throws, or the database never answers.** Expected: the site stays usable and says where data is being kept. Tests `[D15]` in Task 2; `no host`, `read never answers` in Task 12; flow `storage-blocked` in Task 13.
 4. **A content fix removes or reorders steps or cards after progress exists.** Expected: progress on the remaining ids is intact and counts are right; a removed published id fails the build. Tests `[D07]` in Task 2 and `check-ids` in Task 15.
 5. **Numbers typed the Indian way in a quiz** (`१,५०,०००`, `80 तस्वीरें`, `20%`). Expected: graded as the number meant. Test `parseNumber` in Task 4.
 
@@ -52,8 +52,8 @@ site/js/labs/lab-*.js      new   Task 14 (six), Task 19 (eleven)
 site/data/pages/*.json     new   Task 8
 site/data/modules/*.json   new   Task 15 (nine), Task 19 (fifty-two)
 site/js/store.js, course.js, core.js, app.js, views/home.js, today.js, module.js, roadmap.js, css/app.css   modify   Tasks 2, 3, 13
-tools/build-index.mjs      modify Task 2, 7  tools/validate.mjs modify Task 8  tools/check-ids.mjs new Task 15
-tests/*.test.mjs           plan, quizlogic, store, labs, sync, search, tutor new; course, srs exist
+tools/build-index.mjs      modify Task 2, 7  tools/validate.mjs modify Task 2, 8  tools/check-ids.mjs new Task 15
+tests/*.test.mjs           plan, quizlogic, labs, sync, search, tutor new; course, store, srs exist (with shim.mjs)
 tests/smoke/run.cjs, tests/smoke/flows/*.cjs   new   Task 1 onward
 ```
 
@@ -64,14 +64,15 @@ Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12
 ### Task 1: Test harness and a shell that boots
 
 **Files:**
+- Modify: `site/js/core.js` (defect V35)
 - Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `tests/smoke/flows/dialog.cjs`, `site/js/ui/dialog.js`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
 
 **Interfaces:**
 - Consumes: the view contract and the list of expected exports in the reference, sections 1 and 5.
 - Produces:
-  - `npm test` = `node --test tests/`; `npm run smoke` = `node tests/smoke/run.cjs`; `npm run check` = `node tools/validate.mjs && node tools/validate-resources.mjs`.
+  - `npm test` = `node --test "tests/*.test.mjs"` (Node 22 does not take a folder here); `npm run smoke` = `node tests/smoke/run.cjs`; `npm run check` = `node tools/validate.mjs && node tools/validate-resources.mjs`.
   - `node tests/smoke/run.cjs [--only <flow,...>] [--shots]`: serves `site/` on a free local port; runs every `tests/smoke/flows/*.cjs`; exits 1 with a list of failures.
-  - A flow file: `module.exports = { name, state, claude, init, viewport, run }`; only `name` and `run` are required. Each flow gets a fresh browser context (`viewport` defaults to `{ width: 1280, height: 800 }`). `state` is an object of `localStorage` keys set before the page loads; `claude` is a script source that defines `window.claude` before the page loads; `init` is a script source run before the page loads (blocking storage, for instance); `run(page, t)` drives the page, and may use `page.clock`, `page.route` and `page.setViewportSize` (Playwright 1.63 is installed). `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it.
+  - A flow file: `module.exports = { name, state, claude, init, viewport, allow, run }`; only `name` and `run` are required. Each flow gets a fresh browser context (`viewport` defaults to `{ width: 1280, height: 800 }`). `state` is an object of `localStorage` keys set before the page loads; `claude` is a script source that defines `window.claude` before the page loads; `init` is a script source run before the page loads (blocking storage, for instance); `run(page, t)` drives the page, and may use `page.clock`, `page.route` and `page.setViewportSize` (Playwright 1.63 is installed). `allow` is an optional list of regular expressions: a console error or failed request whose text or address matches one is expected and does not fail the flow. `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it.
   - `site/js/ui/dialog.js`: `confirmDialog({ title, body, okLabel, danger = false, word }) → Promise<boolean>`. Markup `.scrim > .dialog[role=dialog][aria-modal=true]` (both classes exist). Focus stays inside; Escape and a click on the scrim resolve `false`; focus returns to the element that had it. With `word`, the confirm button is disabled until exactly that word is typed.
   - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `status()` (returns `'local'`), `retry()` (does nothing), `cap(name, ms = 60000)` (resolves `null`).
 
@@ -80,7 +81,7 @@ Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12
 Read spec Part B, the reference and `tools/authoring/GUIDE.md`. Then:
 
 Run: `cd tools && npm ci && cd .. && node tests/srs.test.mjs && node tools/validate.mjs && node tools/build-index.mjs && node tests/course.test.mjs | head -3`
-Expected: the FSRS test reports 22,400 matching values; `validate` reports 0 failing files; the index builds; `course.test.mjs` reports failed assertions (the known defects of Task 2).
+Expected: the FSRS test reports 22,400 matching values; `validate` reports 0 failing files; the index builds; `course.test.mjs` reports `388 assertions: 338 passed, 50 failed` (the known defects of Task 2).
 
 - [ ] **Step 2: Write `tests/smoke/run.cjs` and the flow `boot`**
 
@@ -93,7 +94,9 @@ The flow `dialog` loads the module in the page (`page.evaluate(() => import('./j
 Run: `node tests/smoke/run.cjs`
 Expected: FAIL on the first route, `#boot` still present (the view files do not exist).
 
-- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js`, `sync.js` and `ui/dialog.js`**
+- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js`, `sync.js` and `ui/dialog.js`; fix V35 in `core.js`**
+
+V35: `h()` applies `value` after the children are appended, so `h('select', { value: 'b' }, options)` selects `b`. The `dialog` flow also asserts this through `import('./js/core.js')` in the page.
 
 - [ ] **Step 5: Run it and see it pass**
 
@@ -110,109 +113,78 @@ git commit -m "Add the smoke test harness and placeholders so the shell boots"
 ### Task 2: Store and course-logic defects
 
 **Files:**
-- Modify: `site/js/store.js`, `site/js/course.js`, `site/js/core.js`, `tools/build-index.mjs`
-- Create: `tests/store.test.mjs`
-- Test: `tests/course.test.mjs` (exists: 34 scenarios; the assertions labelled `[D01]` to `[D12]` fail today), `tests/shim.mjs` (exists: clock, storage and fetch shim; `world()` gives a fresh copy of the site modules)
+- Modify: `site/js/store.js`, `site/js/course.js`, `site/js/core.js`, `tools/build-index.mjs`, `tools/validate.mjs`, `tools/authoring/GUIDE.md`; `site/data/index.json` is rebuilt
+- Test: `tests/course.test.mjs` (exists: 40 scenarios, 388 assertions; the 50 that fail today are labelled `[D01]` to `[D16]`), `tests/store.test.mjs` (exists: 5 tests, all failing today), `tests/shim.mjs` (exists)
+- Reference: `docs/superpowers/specs/2026-12-23-validated-fixes-site.patch`, `2026-12-23-validated-fixes-tools.patch`, `2026-12-23-validated-fixes-extra.patch`: fixes that were run against these tests (spec B14)
 
 **Interfaces:**
-- Consumes: from `tests/shim.mjs`: `world({ storage }) → { store, course, core, srs, storage, hear(), fire() }` (a fresh copy of the site modules), `makeStorage()`, `clock.advance(ms)`, `clock.runTimers()`.
+- Consumes: from `tests/shim.mjs`: `world({ storage, boot, index }) → { store, course, core, srs, storage, hear(), fire(type, ev) }` (a fresh copy of the site modules with its own `localStorage`; pass another world's `storage` to get a second tab of one browser), `makeStorage({ failRead, failWrite })`, `clock.set(ms)`, `clock.advance(ms)`, `clock.runTimers()`, `at(day, 'hh:mm')`, `closeTab(w)`, `sleepTab(w)`, `saved(storage)`.
 - Produces:
-  - `merge(a, b)`: unchanged signature. No `u` key below the document root. The result shares no object with either input.
-  - `importAll(data, { restamp = false } = {}) → { docs, changed }`: `changed` counts documents whose `stable()` form differs after the import; with `restamp` every imported record gets `u = now` before the merge.
-  - `exportAll()` returns a deep copy.
-  - `act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards, u }` where `dev` is `uiGet('dev')`, created once with `uid()`; `activity(day)` sums over devices.
+  - `merge(a, b)`: unchanged signature; a map never gets a `u`. `adopt`, `exportAll` and `importAll` copy whatever crosses the store's border.
+  - `importAll(data) → number` of documents read, as today; after a reset it re-dates the backup's older records (B4, Backup).
+  - `device` (exported by `store.js`): this browser's id. Activity records are keyed `'<dayKey>@<device>'`; `activity(day)` returns the sum of the day.
+  - `settings()` and `setSettings(patch)`: unchanged signatures; stored as `meta.settings.<name> = { u, v }`.
+  - `change(id, fn)`: leaves no trace when `fn` changes nothing.
+  - `bus` event `storage-failed`: emitted once, by the first write that fails; `storage.ok` is false from then on. A write probe in `loadLocal()` sets `storage.ok` at start.
+  - `dayKey(ts)`: the study day changes at 03:00 on the wall clock, also on the nights when clocks change.
   - `index.json`: `modules[id].cardIds` (ids of the module's cards, written modules only); `totals.coreHours` = 457.
   - `currentModule()`: the first written module that is not done; when every written module is done, the module after the last done one in `order()` (the last module when the whole course is done); `order()[0]` when nothing is written. So `mod(currentModule()).ready === false` means "the next module is not written yet". `nextSteps()` is unchanged: it skips unwritten modules.
-  - `remaining(mid) → minutes`, `rebuildMinutes(mid) → minutes` (B5).
+  - `remaining(mid) → minutes` (B5): 0 when the module is done, else `max(1, hours * 60 - done minutes)`.
 
-Rules for each defect (ids as in spec B14):
+Rules (ids as in spec B14). The last column names the patch file that holds a tested fix.
 
-| id | rule after the fix |
-|---|---|
-| D01 | `merge` writes `u` at the root only; readers of maps (`rebuilds`, `quizAttempts`, `ownCards`, `journalEntries`) skip values that are not objects |
-| D02 | `store.js` listens to the `storage` event and merges another tab's write into memory (then `bus.emit('data', id)`); before writing a document it merges what is in storage |
-| D03 | `importAll` reports `changed`; `restamp` restores a backup older than a reset |
-| D04 | done minutes of a module are scaled: `hours * 60 * minDone / minTotal`; `remaining(mid) = round(hours * 60 * (1 - minDone / minTotal))`, `hours * 60` with nothing ticked |
-| D05 | `merge`, `adopt` and `exportAll` copy; a frozen input never ends up inside the store |
-| D06 | accepted: India has no summer time. Delete the three `[D06]` assertions; add one comment line at `dayKey` saying that a study day starts at 03:00 and that the boundary moves by an hour on the two nights a year when clocks change |
-| D07 | `cardCounts` counts stored card states only for ids in `cardIds` |
-| D08 | activity is kept per device and summed |
-| D09 | as in Produces |
-| D10 | closed by Task 3, which replaces the formula; its one assertion keeps failing until then |
-| D11 | the `ui` object is written on `pagehide`; `wipeAll` writes the emptied `ui` at once |
-| D12 | `coreHours` counts the sprints inside phases p0 to p4 |
-| V3 | a rebuild logged on the day the first rebuild was finished is part of the first rebuild: repeats count only with `day > first` |
-| V9 | `fmtMin(115)` is `1 घंटा 55 मिनट` |
-| V14 | `tools/build-index.mjs` maps a raw resource `kind` into the vocabulary: `video course` → `course`, `single video` → `video`, `project` → `code`, `reference` → `docs` |
+| id | rule after the fix | patch |
+|---|---|---|
+| D01 | `merge` writes `u` only where an input has a numeric `u`. Fix this before D02, whose fix calls `merge` on every save | site |
+| D02 | before every change and before every write a tab merges what is stored (the `meta` document first); on the `storage` event it merges and emits `data` with the id, or `'*'` when the reset marker changed; at load every document is pruned by the reset marker. All three parts are needed: without the merge before a change, a tab left open since yesterday still loses the day's minutes | site |
+| D03 | in `importAll`, when a reset exists, records of the backup older than the reset get `u = now`; a `reset` record inside the backup is not revived | site |
+| D04 | done minutes of a module are `round(hours * 60 * minDone / minTotal)`; phase, overall and forecast use them | site |
+| D05 | `adopt`, `exportAll` and `importAll` copy | site |
+| D06 | `dayKey` compares the wall clock with 03:00 | site |
+| D07 | `cardCounts` counts stored card states only for ids in `cardIds` | site, tools |
+| D08 | one activity record per day and device, added up and clamped at 0 when read | site |
+| D09 | as in Produces | site |
+| D10 | `Math.ceil((cum * 7) / perWeek)`: whole numbers until the single division. Task 3 then replaces the formula | site |
+| D11 | documents and the `ui` object are written on `pagehide` and when the page becomes hidden; `wipeAll` writes the emptied `ui` at once | site |
+| D12 | `coreHours` counts by the phase a module is placed in, so the sprints count | tools |
+| D13 (V3) | a successful rebuild counts as a repeat only on a day after the first rebuild: `r.day > first` | site |
+| D14 | step ids are permanent: the validator's "not numbered in order" warning and the guide's sentence are removed | tools |
+| D15 | write probe in `loadLocal()` (site patch); `storage-failed` event from the first failed write (extra patch). `app.js` shows the warning in Task 13 | site, extra |
+| D16 | settings per field | extra |
+| D17 | `change` compares `stable(doc)` before and after `fn`; unchanged: no stamp, no save, no event, and a document created for the call is removed | extra |
+| V9 | `fmtMin(115)` is `1 घंटा 55 मिनट` | extra |
+| V14 | `tools/build-index.mjs` maps a raw resource `kind` into the vocabulary: `video course` → `course`, `single video` → `video`, `project` → `code`, `reference` → `docs` | none |
 
-- [ ] **Step 1: Write `tests/store.test.mjs`**
+`tests/store.test.mjs` holds: `settings changed on two devices both survive` (D16), `a change that changes nothing leaves no trace` (D17), `a write that fails later is announced once` (D15), `remaining minutes of a module`, `fmtMin` (V9).
 
-```js
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { world, makeStorage, clock } from './shim.mjs';
+- [ ] **Step 1: Run both test files and see them fail**
 
-test('merge keeps maps free of u below the root', async () => {
-  const { store } = await world();
-  const m = store.merge({ u: 1, steps: { a: { d: 1, u: 1 } } }, { u: 2, steps: { b: { d: 1, u: 2 } } });
-  assert.deepEqual(Object.keys(m.steps).sort(), ['a', 'b']);
-  assert.equal(m.u, 2);
-});
-test('an empty map never beats a map with records', async () => {
-  const { store } = await world();
-  assert.equal(store.merge({ u: 5, steps: {} }, { u: 1, steps: { s1: { d: 1, u: 9 } } }).steps.s1.d, 1);
-});
-test('merge shares nothing with its inputs', async () => {
-  const { store } = await world();
-  const remote = Object.freeze({ u: 3, steps: Object.freeze({ s1: Object.freeze({ d: 1, u: 3 }) }) });
-  const m = store.merge({ u: 1 }, remote);
-  m.steps.s2 = { d: 1, u: 4 };
-  assert.equal(Object.keys(remote.steps).length, 1);
-});
-test('import reports what changed, and restamp restores after a reset', async () => {
-  const { store, course } = await world();
-  course.setStep('p1m1', 's1', true);
-  clock.advance(1000);
-  const backup = store.exportAll();
-  assert.deepEqual(store.importAll(backup), { docs: Object.keys(backup.docs).length, changed: 0 });
-  clock.advance(1000);
-  store.wipeAll();
-  clock.advance(1000);
-  assert.equal(store.importAll(backup).changed, 0);
-  assert.ok(store.importAll(backup, { restamp: true }).changed > 0);
-  assert.equal(course.stepDone('p1m1', 's1'), true);
-});
-test('two tabs keep each other\'s ticks', async () => {
-  const shared = makeStorage();
-  const a = await world({ storage: shared }), b = await world({ storage: shared });
-  a.course.setStep('p1m1', 's1', true); clock.runTimers();
-  b.course.setStep('p1m1', 's2', true); clock.runTimers();
-  const c = await world({ storage: shared });
-  assert.ok(c.course.stepDone('p1m1', 's1') && c.course.stepDone('p1m1', 's2'));
-});
-```
+Run: `node tests/course.test.mjs | head -3; node --test tests/store.test.mjs 2>&1 | tail -8`
+Expected: `course.test.mjs: 40 scenarios, 388 assertions: 338 passed, 50 failed`; `# pass 0`, `# fail 5`.
 
-`clock.runTimers()` runs the debounced save. Tab `b` never calls `hear()`, so this test needs the merge-before-write half of D02; the `storage`-event half is pinned by the scenario `two tabs of the same browser` in `tests/course.test.mjs`.
+- [ ] **Step 2: Apply the audit's two patches and rebuild the index**
 
-- [ ] **Step 2: Run both test files and see them fail**
+Run: `git apply docs/superpowers/specs/2026-12-23-validated-fixes-site.patch docs/superpowers/specs/2026-12-23-validated-fixes-tools.patch && node tools/build-index.mjs && node tests/course.test.mjs | head -6`
+Expected: `385 passed, 3 failed`, all three labelled `[D16]`.
 
-Run: `node --test tests/store.test.mjs; node tests/course.test.mjs | head -3`
-Expected: `store.test.mjs` fails in every test; `course.test.mjs` reports 38 failed assertions.
+Read every hunk against the table before going on: from here these lines are yours to keep correct. A hunk that no longer applies (a file changed since the patch was made) is written by hand from its rule.
 
-- [ ] **Step 3: Apply the rules of the table to `store.js`, `course.js`, `core.js`, `tools/build-index.mjs`; delete the `[D06]` assertions; adapt any assertion that reads the stored activity record directly to the per-device shape; run `node tools/build-index.mjs`**
+- [ ] **Step 3: Apply the third patch, or write the same from the table; add V14**
 
-In this task `forecast` keeps its old formula and only switches to `remaining(mid)`; Task 3 replaces the formula.
+Run: `git apply docs/superpowers/specs/2026-12-23-validated-fixes-extra.patch`
 
-- [ ] **Step 4: Run and see them pass**
+V14 has no patch: add the mapping where `tools/build-index.mjs` builds a resource row that has no Hinglish entry, then run `node tools/build-index.mjs`. Today every resource has a Hinglish entry, so `site/data/resources.json` does not change.
 
-Run: `node --test tests/store.test.mjs; node tests/course.test.mjs | head -3`
-Expected: `store.test.mjs` passes; `course.test.mjs` reports 1 failed, the `[D10]` assertion.
+- [ ] **Step 4: Run and see everything pass, in three time zones**
+
+Run: `node --test tests/store.test.mjs 2>&1 | tail -8; for z in Asia/Kolkata America/New_York Pacific/Auckland; do TZ=$z node tests/course.test.mjs | sed -n 2p; done; node tests/srs.test.mjs; node tools/validate.mjs`
+Expected: `# pass 5`, `# fail 0`; three lines ending `388 passed, 0 failed`; 22,400 matching values; 0 failing files.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add site/js tools/build-index.mjs site/data/index.json tests
-git commit -m "Fix merge, import, two-tab, activity and progress-total defects found by the audit"
+git add site/js tools site/data/index.json
+git commit -m "Fix the store and course-logic defects found by the audit"
 ```
 
 ### Task 3: Time model
@@ -223,10 +195,10 @@ git commit -m "Fix merge, import, two-tab, activity and progress-total defects f
 - Test data: `tests/fixtures/forecast-reference.json` (exists; written by `python3 tools/build-course-plan.py`; keys `order`, `firstPass`, `rebuild`, `paces[]`, `cases[]`)
 
 **Interfaces:**
-- Consumes: `remaining(mid)`, `rebuildMinutes(mid)` from Task 2; `rebuildDue`, `quizDue`.
+- Consumes: `remaining(mid)` from Task 2; `rebuildDue`, `quizDue`.
 - Produces (B5):
   - `plan.js`: `GAPS`, `QUIZ_GAP`, `QUIZ_REPEAT`, `DAILY_FIXED`, `WEEKLY_REVIEW`, `REBUILD_CAP`, `MIN_DAY`, `rebuildEstimate(hours) → minutes`, `dayBudget(d, minutes, days, weekend) → minutes`, `weeklyWork(minutes, days, weekend) → minutes`, `simulate({ order, firstPass, rebuild, minutes, days, weekend, due = [] }) → { finish: { [id]: day }, end: day }` with `due` items `{ day, minutes, id, round }`.
-  - `course.js`: `forecast(s = settings(), today = dayKey())` with the shape it has now; `weeklyMinutes(s)` = `weeklyWork(...)`.
+  - `course.js`: `forecast(s = settings(), today = dayKey())` with the shape it has now; `weeklyMinutes(s)` = `weeklyWork(...)`; `rebuildMinutes(mid) → minutes` (`rebuildMin` of the index for a written module, else `rebuildEstimate(hours)`).
   - `home.js`: `WEEKEND_OPTS = [[0, 'नहीं'], [2, '2 घंटे'], [4, '4 घंटे'], [6, '6 घंटे']]`.
 
 - [ ] **Step 1: Write `tests/plan.test.mjs`**
@@ -273,7 +245,7 @@ Port `simulate`, `day_budget`, `weekly_work` and `rebuild_estimate` from `tools/
 Run: `node --test tests/plan.test.mjs`
 Expected: PASS, 4 paces and 4 cases.
 
-- [ ] **Step 5: Rewrite the three scenarios of `tests/course.test.mjs` that encode the old formula**
+- [ ] **Step 5: Rewrite the scenarios of `tests/course.test.mjs` that encode the old formula**
 
 They are `settings: defaults and the weekly minutes of new work`, `forecast: finish dates from the work still left, at the weekly pace` and `forecast: whole days, exactly`. Keep what each one checks and take the expected numbers from the new model:
 
@@ -283,9 +255,10 @@ They are `settings: defaults and the weekly minutes of new work`, `forecast: fin
 - `phases[id]` is the latest entry among the phase's modules and `end` the latest of all, so in order they are still the entries of the last module.
 - Unchanged in meaning: a start date in the future moves every date and one in the past counts from today; minutes done come off the module.
 - `[D10]` becomes: with the real index and a fresh learner at `{ minutes: 60, days: 7, weekend: 2 }`, `diffDays(today, forecast(s).phases.p4.day)` equals pace B's `finish.p4m10` in `tests/fixtures/forecast-reference.json`.
+- Added to `the real course index: totals and the first module`: `rebuildMinutes('p1m1')` is 45 and `rebuildMinutes('p0m1')` is 25.
 
 Run: `node tests/course.test.mjs | head -3`
-Expected: several failed assertions, all in those three scenarios (the code still has the old formula).
+Expected: several failed assertions, all in those four scenarios (the code still has the old formula).
 
 - [ ] **Step 6: Wire `course.js` and `home.js` to `plan.js` (B5)**
 
@@ -307,7 +280,7 @@ git commit -m "Add the time model and use it for every forecast"
 
 **Interfaces:**
 - Consumes: `quizAttempts`, `addQuizAttempt`, `quizDue`, `explainDraft`, `setExplain`, `setStep`, `saveEntry` (course.js); `md`, `inline`, `codeBlock` (md.js); quiz item shapes in `tools/authoring/GUIDE.md`.
-- Produces: `renderQuiz(body, m) → stop function` (sync); `quizlogic.js` exports `parseNumber`, `gradeNumeric`, `normOutput`, `gradePredict`, `gradeExplain`, `optionOrder` exactly as in B6.1. Saved attempt: `{ score, total, wrong: [question ids] }`.
+- Produces: `renderQuiz(body, m) → stop function` (sync); `quizlogic.js` exports `parseNumber`, `gradeNumeric`, `normOutput`, `gradePredict`, `gradeExplain`, `optionOrder` exactly as in B6.1. Saved attempt: `{ score, total, wrong: [question ids] }`: flat (an array is fine, a nested object is not) and without the keys `u` and `day`, which `addQuizAttempt` sets.
 
 - [ ] **Step 1: Write `tests/quizlogic.test.mjs`**
 
@@ -371,7 +344,7 @@ git commit -m "Add the module quiz with grading, attempts and the delayed repeat
 
 **Interfaces:**
 - Consumes: `cardCounts`, `buildQueue`, `rateCard`, `dueWork`, `dueDay`, `settings` (course.js); `preview` (srs.js); `fmtIvl`, `relDay` (core.js).
-- Produces: `review(el, route, sameView) → cleanup`. Ids and classes as in B6.3.
+- Produces: `review(el, route, sameView) → cleanup`. Ids and classes as in B6.3. `rateCard` is called once per queue item: every call counts one card in the day's activity.
 
 - [ ] **Step 1: Write the flow `review`**
 
@@ -398,7 +371,7 @@ git commit -m "Add the revision page: card sessions and due repeats"
 
 **Interfaces:**
 - Consumes: `journalEntries`, `saveEntry`, `deleteEntry`, `saveOwnCard`, `mod`, `order` (course.js); `uiGet`, `uiSet` (store.js); `confirmDialog` (ui/dialog.js).
-- Produces: `journal(el, route, sameView) → cleanup`; entry kinds `note`, `error`, `weekly` with the field mapping of B6.6; ui keys `jform` (kind to preselect) and `draft:jn`.
+- Produces: `journal(el, route, sameView) → cleanup`; entry kinds `note`, `error`, `weekly` with the field mapping of B6.6; ui keys `jform` (kind to preselect) and `draft:jn`. Edit and delete pass the `{ id, doc }` that `journalEntries()` returned (`saveEntry` and `deleteEntry` need `doc` to find the month's document).
 - Defect V1: a draft is cleared from the `ui` object before the redraw that a save triggers.
 
 - [ ] **Step 1: Write the flow `journal`**
@@ -427,11 +400,11 @@ git commit -m "Add the diary with error log and weekly review"
 **Interfaces:**
 - Consumes: `loadResources`, `course.index` (`glossary`, `labs`), `currentModule`, `mod` (course.js); `mountLab` (kit.js); resource fields in the reference, section 7.
 - Produces: `resources(el)`, `glossary(el)`, `labs(el)`, `labView(el, route)`, each returning a cleanup. `resources.json` entries carry `checked` (`'YYYY-MM-DD'` or `''`) from `tools/authoring/resource-fixes.json` (`{ <id>: { url?, checked?, note? } }`).
-- Defect V2: `.resrow` and `.inl` are styled wherever they appear. Defect V6: a lab whose file arrives after its root was removed is stopped at once and never mounted.
+- Defect V2: `.resrow` and `.inl` are styled wherever they appear. Defect V6: a lab whose file arrives after its root was removed is stopped at once and never mounted. Defect V34: `mountLab` reports an import error with `console.warn`; for a lab the index marks `ready` the slot reads "यह lab खुल नहीं पाया।" with a retry button, otherwise "यह lab अभी तैयार नहीं है।"।
 
 - [ ] **Step 1: Write the flow `library`**
 
-Reads `site/data/resources.json` and `site/data/index.json` for expected counts. `#resources`: the visible count equals the file's length; choosing the Hinglish language filter shows exactly the entries with `lang === 'hinglish'`; typing a title's first word into `#rs-q` shows that entry; a resource with an empty `url` shows its search phrase and no link; one without `checked` shows "Link अभी जाँचा नहीं गया"। Reload: the filter is still set. `#glossary`: typing `gradient` into `#gl-q` leaves at least one entry and each visible entry contains the word; a letter button scrolls without changing `location.hash`. `#labs`: 17 entries. `#lab-first-model` then at once `#today`, wait one second: no `.lab` element in the document.
+Reads `site/data/resources.json` and `site/data/index.json` for expected counts. `#resources`: the visible count equals the file's length; choosing the Hinglish language filter shows exactly the entries with `lang === 'hinglish'`; typing a title's first word into `#rs-q` shows that entry; a resource with an empty `url` shows its search phrase and no link; one without `checked` shows "Link अभी जाँचा नहीं गया"। Reload: the filter is still set. `#glossary`: typing `gradient` into `#gl-q` leaves at least one entry and each visible entry contains the word; a letter button scrolls without changing `location.hash`. `#labs`: 17 entries. `#lab-first-model` then at once `#today`, wait one second: no `.lab` element in the document. With a lab file of one `ready` lab answered by a script that throws (`page.route`; in this task mark the lab ready by serving a changed `index.json` the same way): the slot shows the retry button (V34).
 
 - [ ] **Step 2: Run it and see it fail**
 
@@ -489,7 +462,7 @@ git commit -m "Add the method and tools pages"
 
 - [ ] **Step 1: Write the flow `prefs`**
 
-State: one ticked step in `prog-p1m1`. `#prefs`: choose 2 hours a day; `t.store('meta').settings.minutes` is 120 and the pace lines change. Choose the dark theme: `<html data-theme="dark">`. `#pf-export` (no `downloads` capability in the test): a read-only text area holds JSON with `"app":"ai-sadhana"`. Paste it into the import box, import: the message says nothing changed. `#pf-reset`: the confirm button is disabled until `मिटाओ` is typed; confirm: the step is no longer ticked and `t.store('meta').reset.at` is above 0. Import the same text again: the message says nothing changed and offers restore; restore with the typed word: the step is ticked again. Pasting `{"x":1}` shows "यह AI साधना का backup नहीं लगता।"
+State: one ticked step in `prog-p1m1`. `#prefs`: choose 2 hours a day; `t.store('meta').settings.minutes.v` is 120 and the pace lines change. Choose the dark theme: `<html data-theme="dark">`. The day control offers exactly 5, 6 and 7. `#pf-export` (no `downloads` capability in the test): a read-only text area holds JSON with `"app":"ai-sadhana"`. Paste it into the import box, import and confirm: the message is "इस backup में कुछ नया नहीं था।" `#pf-reset`: the confirm button is disabled until `मिटाओ` is typed; confirm: the step is no longer ticked, `t.store('meta').reset.at` is above 0 and `t.store('meta').settings` is `{}`. Import the same text again: the message says how many documents were read, and the step is ticked again. Pasting `{"x":1}` shows "यह AI साधना का backup नहीं लगता।"
 
 - [ ] **Step 2: Run it and see it fail**
 
@@ -612,7 +585,7 @@ git commit -m "Add the tutor: rules, ready prompts and the in-page chat"
 - Create: `tests/fake-db.mjs`, `tests/sync.test.mjs`
 
 **Interfaces:**
-- Consumes: `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types.
+- Consumes: `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types. Three facts about them: `adopt()` does not mark a document for upload, so sync compares the merged document with the server's copy (`stable()`) to decide whether to write; `meta` is merged before any other document, and `prune(doc, resetAt())` follows every merge; merging is last-writer-wins on device clocks.
 - Produces: `cap(name, ms = 60000) → Promise<capability | null>`; `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `retry()`; `bus` event `sync` with the status.
 
 - [ ] **Step 1: Read the capability documentation**
@@ -628,8 +601,10 @@ test('no host', ...)                      // cap resolves null → status 'local
 test('no write before the first server read', ...)   // local change during a delayed read → fake.writes empty until the read resolves
 test('a cached empty answer is not trusted', ...)    // cacheOnlyFirst → no document is written as new
 test('both sides are merged', ...)        // local has step s1, remote has s2 → store has both; the write holds both
-test('offline on both sides', ...)        // devices A and B each tick a different step and log minutes on the same day,
-                                          // then sync in turn → both ticks are there and activity(day).min is the sum
+test('offline on both sides', ...)        // devices A and B each tick a different step and log minutes on the same day, and
+                                          // each changes a different setting, then sync in turn → both ticks and both
+                                          // settings are there and activity(day).min is the sum
+test('an empty device erases nothing', ...)          // B has no own cards and calls deleteOwnCard('x'); after sync A still has its cards
 test('a reset reaches a stale device', ...)          // remote meta.reset.at newer than B's records → after sync B has none of them
 test('frozen snapshot data never breaks a later change', ...)  // adopt from the fake, then setStep → no throw
 test('read never answers', ...)           // the read hangs → status 'saving' then 'error' after the timer; the site data is untouched
@@ -670,20 +645,22 @@ git commit -m "Sync learner data with the account database, with the browser cop
 | V4 | each `render()` has a serial number; a view that finishes after a newer render started is cleaned up at once and its cleanup is not kept |
 | V5 | a short day shows cards (10 minutes) and diary (5 minutes); the step row is marked optional and adds no minutes |
 | V7 | after a route change (not on `sameView`): `document.title = '<h1 text> | AI साधना'`, focus on `#main` |
-| V8 | the onboarding dialog starts from saved settings; the `pace` ui key only feeds the home calculator |
+| V8 | the onboarding dialog starts from the home calculator's values (ui key `pace`) only while `settings().onboarded` is not set; afterwards from saved settings |
+| D15 | `app.js` shows the storage warning toast also when `bus` emits `storage-failed` (a write that starts to fail after start), once |
+| V36 | the router's error page reads "यह page खुल नहीं पाया।" with a retry button for any exception a view throws; it no longer says that the course file failed to load |
 | V9 | `.seg` inside `.field` keeps its natural width |
 | V10 | `.concept:first-of-type` carries the top bar (`:first-child` never matched) |
 | V11 | `.pace-out li > b` is the only `nowrap` rule there; `#home` has no sideways scroll at 320 px |
 | V12 | `ul.md` and `ol.md` get the same spacing as `.md ul` and `.md ol` |
 | V13 | the unused import `course` is gone from `today.js` |
 | caps | in `module.js`: a rebuild note is cut at 1,000 characters and each side of an own card at 600 (`maxlength` on the fields and a cut before saving) |
-| V15 to V33 | as the rows of B14 say; `2026-12-23-audit-candidate-fixes.md` (next to the spec) holds a tried replacement for V15, V16, V17, V19, V20, V21, V22, V25, V28 (the `hashchange` part), V30 (as an inline handler: use `boot-guard.js` instead) and V31 |
+| V15 to V33 | as the rows of B14 say (V34 is in Task 7, V35 in Task 1); `2026-12-23-audit-candidate-fixes.md` (next to the spec) holds a tried replacement for V15, V16, V17, V19, V20, V21, V22, V25, V28 (the `hashchange` part), V30 (as an inline handler: use `boot-guard.js` instead) and V31 |
 
 - [ ] **Step 1: Write the flows**
 
 `shell`: at 320 px wide, `#home` has `document.documentElement.scrollWidth <= 320` (V11). `#roadmap` then `#today`: `document.title` starts with the page's `h1` text and `document.activeElement.id` is `main`. Call `location.hash = '#m-p1m1'` twice within one frame, then leave: ticking a step afterwards fires no listener of the left view (count `data` handlers through a test hook on `bus`).
 
-`storage-blocked`: with `localStorage.setItem` made to throw (the flow's `init`), the site boots, a toast says progress is not being saved in this browser, and ticking a step works for the session.
+`storage-blocked`: with `localStorage.setItem` made to throw (the flow's `init`), the site boots, a toast says progress is not being saved in this browser, and ticking a step works for the session. Second run: storage works at start, then `Storage.prototype.setItem` is made to throw through `page.evaluate`; after the next tick the same toast appears, and only once for two ticks.
 
 `today-nothing-written`: state with every step of `p1m1` ticked: Today names the next module (`mod(currentModule())`, not written) and says it is not written yet, offers `#review`, and shows no step row.
 
@@ -754,12 +731,12 @@ git commit -m "Add the six labs used by Phase 0 and 1"
 
 **Interfaces:**
 - Consumes: `tools/authoring/GUIDE.md`, `python3 tools/authoring/brief.py <id>`, `node tools/validate.mjs <file>`, `python3 tools/check_quiz_code.py <file>`, `site/data/modules/p1m1.json` as the worked example. A starting script for running writers and reviewers in parallel is in `tools/authoring/workflows/`.
-- Produces: nine module files that pass every check; `node tools/check-ids.mjs` (compares the ids in `site/data/modules/` with `published-ids.json` and exits 1 when a listed module, step, concept, card or quiz id is missing; `--write` rewrites the list and is run only in Task 18).
+- Produces: nine module files that pass every check; `node tools/check-ids.mjs` (compares the ids in `site/data/modules/` with `published-ids.json`; exits 1 when a listed module, step, concept, card or quiz id is missing; prints, without failing, each id whose stored text differs from the file (step title, card front, question prompt, concept title), so the writer confirms it is the same item reworded and not a reused id; `--write` rewrites the list and is run only in Task 18). Ids are permanent (spec B3): an item added to a published module takes the next unused number wherever it is placed, and since Task 2 the validator no longer warns about ids out of reading order.
 
 - [ ] **Step 1: Write `tools/check-ids.mjs` and test it**
 
 Run: `node tools/check-ids.mjs --write`, delete one card from a copy of `p1m1.json` in a temporary folder, run `node tools/check-ids.mjs --modules <that folder>`.
-Expected: exit 1 naming the missing card id. Restore `published-ids.json` to an empty list until Task 18.
+Expected: exit 1 naming the missing card id. Then, in a fresh copy, change one step title: exit 0, and that step id is listed as reworded. Restore `published-ids.json` to an empty list until Task 18.
 
 - [ ] **Step 2: For each module, in course order, run the pipeline of spec B11**
 
@@ -771,7 +748,7 @@ Expected: `ok` with 0 errors; every `predict` snippet prints its stated answer.
 - [ ] **Step 3: Build and test**
 
 Run: `node tools/build-index.mjs && python3 tools/build-course-plan.py && npm test && node tests/smoke/run.cjs`
-Expected: the index reports 10 written modules; all tests pass. The second command refreshes `tests/fixtures/forecast-reference.json`, because a written module brings its own rebuild minutes. Extend the `boot` flow to open every written module and each of its tabs.
+Expected: the index reports 10 written modules; the second command refreshes `tests/fixtures/forecast-reference.json`, because a written module brings its own rebuild minutes; then one scenario of `tests/course.test.mjs` fails, `the real course index: totals and the first module`, because it pins the data of the day it was written (one written module). Rewrite its second half for the new data and run again: `currentModule()` is `order()[0]`; `nextSteps(45)` starts with that module's first step; after `doAll` over every written module `nextSteps(45)` is `[]` and `mod(currentModule()).ready` is false; the `p1m1` lines (14 steps, 355 minutes, 12 cards) stay only if the review left that module as it is. Expected then: all tests pass. Extend the `boot` flow to open every written module and each of its tabs.
 
 - [ ] **Step 4: Read-through as the learner**
 

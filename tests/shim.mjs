@@ -6,14 +6,22 @@
 // and it exports `world()`, which loads a FRESH copy of the site modules (their module-level state is
 // otherwise shared), so that every scenario starts from an empty store, and two "tabs" or two "devices"
 // can exist side by side.
+//
+// One browser has one localStorage; two devices have two. A plain global cannot be both, so each world's
+// modules are given their own `localStorage` name: while a module is loaded for world N, one declaration is
+// put in front of its first line (`const localStorage = <the storage of world N>;`). Nothing else in the
+// source is touched, line numbers stay the same, and the files on disk are never changed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'node:module';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** The site folder under test: the repository's site/ unless SITE_DIR=/abs/path/to/site is set. */
-export const SITE = path.resolve(process.env.SITE_DIR || path.join(HERE, '..', 'site'));
+/**
+ * The site folder under test: SITE_DIR=/abs/path/to/site if set; else ./site next to this file (a copy made for
+ * an audit); else ../site (this file living in the repository's tests/ folder).
+ */
+export const SITE = path.resolve(process.env.SITE_DIR || (fs.existsSync(path.join(HERE, 'site', 'js')) ? path.join(HERE, 'site') : path.join(HERE, '..', 'site')));
 
 // ---------------------------------------------------------------- clock and timers
 const RealDate = Date;
@@ -100,10 +108,12 @@ globalThis.document = {
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => [],
-  addEventListener() {},
-  removeEventListener() {},
+  // document events live in the same registry as window events, under 'document:<type>'
+  addEventListener(type, fn) { win.addEventListener('document:' + type, fn); },
+  removeEventListener(type, fn) { win.removeEventListener('document:' + type, fn); },
   documentElement: { getAttribute: () => null, setAttribute() {}, removeAttribute() {} },
   activeElement: null,
+  visibilityState: 'visible',
 };
 globalThis.localStorage = makeStorage();
 
@@ -127,13 +137,22 @@ globalThis.fetch = async (url) => {
 
 // ---------------------------------------------------------------- fresh module instances per "world"
 // A resolve hook: whatever a module loaded with ?world=N imports gets the same ?world=N, so N names one
-// private copy of core/store/srs/course. The files on disk are never changed.
+// private copy of core/store/srs/course. A load hook: such a module sees the localStorage of its own world.
+// The files on disk are never changed.
+const worlds = (globalThis.__auditWorlds = new Map()); // N -> { storage }
 const hook = `
 export async function resolve(specifier, context, nextResolve) {
   const r = await nextResolve(specifier, context);
   const m = context.parentURL && /[?&]world=([\\w-]+)/.exec(context.parentURL);
   if (m && r.url.startsWith('file:') && !/[?&]world=/.test(r.url)) return { ...r, url: r.url + (r.url.includes('?') ? '&' : '?') + 'world=' + m[1] };
   return r;
+}
+export async function load(url, context, nextLoad) {
+  const r = await nextLoad(url, context);
+  const m = /[?&]world=(\\d+)/.exec(url);
+  if (!m || r.format !== 'module' || r.source == null) return r;
+  const src = typeof r.source === 'string' ? r.source : Buffer.from(r.source).toString('utf8');
+  return { ...r, source: 'const localStorage = globalThis.__auditWorlds.get(' + m[1] + ').storage; ' + src };
 }`;
 register('data:text/javascript,' + encodeURIComponent(hook));
 
@@ -144,13 +163,13 @@ let worldSeq = 0;
  *            Pass another world's `storage` to model a second tab of the same browser.
  *   boot:    run store.loadLocal() and course.loadIndex() like app.js start() does (default true).
  *   index:   an object to use as course.index instead of data/index.json (a fixture course).
- * Only one localStorage can be the global one at a time: `use(w)` points the global at w's storage again,
- * after running every pending timer so that a late debounced save cannot land in the wrong storage.
+ * Every world reads and writes its own `storage` (see the note at the top), whichever world was made last.
  */
 export async function world({ storage = makeStorage(), boot = true, index = null } = {}) {
   clock.runTimers();
   globalThis.localStorage = storage;
   const n = ++worldSeq;
+  worlds.set(n, { storage });
   const before = new Map([...winListeners].map(([k, v]) => [k, new Set(v)]));
   const u = (f) => pathToFileURL(path.join(SITE, 'js', f)).href + '?world=' + n;
   const core = await import(u('core.js'));
@@ -175,12 +194,25 @@ export async function world({ storage = makeStorage(), boot = true, index = null
   }
   return w;
 }
+/** Kept for older scripts: worlds no longer share a global localStorage, so this only runs the pending timers. */
 export function use(w) { clock.runTimers(); globalThis.localStorage = w.storage; return w; }
 /**
  * The tab is closed (or reloaded): its window gets "pagehide", and whatever it still had on a timer never runs.
  * This drops EVERY pending timer, so call it only when no other open tab has something waiting.
  */
 export function closeTab(w) { w.fire('pagehide'); clock.dropTimers(); }
+
+/**
+ * The phone puts the page to sleep and later throws it away (the learner switched apps): the document gets
+ * "visibilitychange" with visibilityState "hidden", then nothing runs any more; "pagehide" is not delivered.
+ * Like closeTab(), this drops EVERY pending timer.
+ */
+export function sleepTab(w) {
+  globalThis.document.visibilityState = 'hidden';
+  w.fire('document:visibilitychange');
+  globalThis.document.visibilityState = 'visible';
+  clock.dropTimers();
+}
 
 /** What is saved in a storage, parsed: { 'prog-p1m1': {...}, ... } */
 export function saved(storage, ns = 'aisadhana:v1:doc:') {

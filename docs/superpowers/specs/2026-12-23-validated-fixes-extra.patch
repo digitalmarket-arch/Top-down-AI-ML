@@ -1,0 +1,66 @@
+--- a/site/js/core.js	2026-12-23 07:58:33.337516534 +0000
++++ b/site/js/core.js	2026-12-23 07:58:33.339052052 +0000
+@@ -116,7 +116,8 @@
+   if (m < 60) return `${m} मिनट`;
+   const hrs = Math.floor(m / 60);
+   const r = m % 60;
+-  return r ? `${hrs} घंटे ${r} मिनट` : `${hrs} ${hrs === 1 ? 'घंटा' : 'घंटे'}`;
++  const unit = hrs === 1 ? 'घंटा' : 'घंटे';
++  return r ? `${hrs} ${unit} ${r} मिनट` : `${hrs} ${unit}`;
+ }
+ export const fmtHours = (x) => `${Number.isInteger(x) ? x : x.toFixed(1)} ${x === 1 ? 'घंटा' : 'घंटे'}`;
+ export function fmtIvl(days) {
+--- a/site/js/store.js	2026-12-23 07:58:33.337542367 +0000
++++ b/site/js/store.js	2026-12-23 07:58:33.339075760 +0000
+@@ -21,7 +21,7 @@
+ export const storage = { ok: true };
+ 
+ function lsGet(k) { try { return localStorage.getItem(k); } catch { storage.ok = false; return null; } }
+-function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { storage.ok = false; } }
++function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { if (storage.ok) { storage.ok = false; bus.emit('storage-failed'); } } }
+ function lsDel(k) { try { localStorage.removeItem(k); } catch { storage.ok = false; } }
+ 
+ export function loadLocal() {
+@@ -95,9 +95,12 @@
+   // Start from what is saved, not from what this tab remembers: a tab left open since yesterday must not undo today's work.
+   if (id !== 'meta') absorb('meta', readStored('meta'));
+   absorb(id, readStored(id));
++  const had = docs.has(id);
+   const d = doc(id);
++  const before = stable(d);
+   const now = Date.now();
+   fn(d, now);
++  if (stable(d) === before) { if (!had) docs.delete(id); return; } // nothing changed: no new time stamp, nothing to save or announce
+   d.u = now;
+   pending.add(id);
+   flush();
+--- a/site/js/course.js	2026-12-23 07:58:33.337562040 +0000
++++ b/site/js/course.js	2026-12-23 07:58:33.339096343 +0000
+@@ -62,9 +62,13 @@
+ 
+ // ---------- settings ----------
+ const DEFAULTS = { minutes: 60, days: 7, weekend: 0, newCards: 6, theme: 'auto', onboarded: 0, start: '' };
+-export function settings() { return { ...DEFAULTS, ...(peek('meta') && peek('meta').settings) }; }
++export function settings() {
++  const out = { ...DEFAULTS };
++  for (const [k, r] of Object.entries((peek('meta') && peek('meta').settings) || {})) if (r && typeof r === 'object' && 'v' in r) out[k] = r.v;
++  return out;
++}
+ export function setSettings(patch) {
+-  change('meta', (d, now) => { d.settings = { ...DEFAULTS, ...d.settings, ...patch, u: now }; });
++  change('meta', (d, now) => { const s = (d.settings ||= {}); for (const [k, v] of Object.entries(patch)) s[k] = { u: now, v }; });
+ }
+ /** Minutes of new work in a week at this pace: each study day keeps about 15 minutes for revision and diary. */
+ export function weeklyMinutes(s = settings()) {
+@@ -111,6 +115,11 @@
+ }
+ /** Minutes of a module's planned hours that are done: its hours times the share of its step minutes that are ticked. */
+ const doneMin = (id, pr = progress(id)) => (pr.total ? Math.round(pr.p * mod(id).hours * 60) : 0);
++/** Minutes of a module's planned hours still to do: 0 when it is done, never 0 while a step is open. */
++export function remaining(mid) {
++  const pr = progress(mid);
++  return pr.status === 'done' ? 0 : Math.max(1, mod(mid).hours * 60 - doneMin(mid, pr));
++}
+ export function stageProgress(mid, si) {
+   const m = mod(mid);
+   const steps = (m.steps || []).filter((s) => s[1] === si);

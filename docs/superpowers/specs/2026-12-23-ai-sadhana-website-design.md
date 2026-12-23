@@ -102,8 +102,10 @@ download कर सकते हैं।
   17 labs। इन files के बिना site अभी खुलती नहीं है।
 - **Content:** 62 में से 1 module लिखा है (`p1m1`)। बाक़ी 61 का नक़्शा तैयार है।
 - **Resources:** 218 चुने जा चुके हैं। इनमें से 74 के links याद से लिखे गए हैं और अभी जाँचे नहीं गए।
-- लिखे हुए code की जाँच में 45 कमियाँ मिलीं, ज़्यादातर छोटी। वे हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें
-  ठीक करेगा।
+- लिखे हुए code की जाँच में लगभग 50 कमियाँ मिलीं, ज़्यादातर छोटी। वे हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें
+  ठीक करेगा। इनमें से 17 कमियाँ प्रगति सहेजने और हिसाब वाले हिस्से की हैं: उनके लिए 393 जाँचें (tests) लिखी हैं, और
+  उनके सुधार तैयार रखे हैं, जिन्हें लगाने पर सारी जाँचें pass होती हैं। ये सुधार अभी code में लगाए नहीं गए हैं; यह
+  बनाने वाले का दूसरा कदम है।
 
 ### A6. ये फ़ैसले आपके हैं
 
@@ -201,17 +203,37 @@ Table cells and notes go through `inline()`. `method.json` is written from cours
 every price carries its month ("दिसंबर 2026 तक").
 
 **Stable ids.** Once a version is published, module ids, step ids, concept ids, card ids and quiz ids never
-change and are never reused; new items get new ids at the end. Progress is keyed on them.
-`tools/authoring/published-ids.json` lists the ids of the last published version and `node tools/check-ids.mjs`
-fails when one of them is missing from the module files.
+change and are never reused. A new item takes the next unused number wherever it is placed in the module, so ids
+need not be in reading order (D14: the validator and the writing guide no longer ask for that). Ticks, card
+states and drafts are stored under these ids. `tools/authoring/published-ids.json` lists the ids of the last
+published version, each with its title or first words; `node tools/check-ids.mjs` fails when one of them is
+missing from the module files, and lists the ids whose text changed so the writer can confirm it is still the
+same item.
 
 ### B4. Learner data
 
 Documents, record shapes and the merge rule are in the reference, section 3 (store.js). They stay as they are,
-with one change: a day's activity is kept per device,
-`act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards, u }`, where `dev` is a short id kept in the `ui` object,
-and `activity(day)` returns the sum. Two devices used on one day then never overwrite each other's minutes.
+with three changes, each pinned by a test (B14: D08, D16, D17):
+
+- **Activity per device.** `act-<yyyy>.days['<dayKey>@<device>'] = { u, min, steps, cards }`. `device` is a
+  six-character id made once per browser, exported by `store.js` and kept under the `localStorage` key
+  `aisadhana:v1:device`; it is never synced and a reset does not erase it. `logActivity` adds without clamping
+  (an un-tick on another device subtracts); `activity(day)` adds up every record of the day, including an old
+  record stored under the bare day key, and clamps each sum at 0.
+- **Settings per field.** `meta.settings.<name> = { u, v }`. `settings()` returns plain values over the
+  defaults; `setSettings(patch)` writes only the names in the patch. A setting changed on a device that has not
+  synced then never undoes another setting. After a reset the map stays, emptied.
+- **A change that changes nothing leaves no trace.** `change(id, fn)` compares the document before and after
+  `fn`: when nothing changed there is no new `u`, nothing is saved, no `data` event, and a document that did not
+  exist is not created. A document with nothing nested merges as one record and replaces an older copy whole.
+  That is how a reset works and it must not happen by accident.
+
 A record stays flat (numbers, strings, arrays): `merge` treats an object that holds another object as a map.
+Merging is last-writer-wins on the devices' clocks, so a device whose clock is behind loses a conflict.
+
+One browser, several tabs: a tab merges what is stored into its memory before every change and before every
+write, and on the `storage` event; at load, and whenever a newer reset marker arrives, records older than the
+reset are dropped (D02).
 
 Input caps, enforced in the views: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000,
 own card side 600.
@@ -230,8 +252,8 @@ sync.js   initSync() → Promise<void>      status() → 'local' | 'saving' | 's
 3. Read every document of that collection and wait for an answer from the server. A cached answer that finds
    nothing proves nothing. **No write happens before this read has succeeded.** On failure: status `error`,
    retry with backoff (5 s, 15 s, 60 s, then every 60 s) and on the `online` event.
-4. Reset rule first: `t = max(local resetAt, remote meta.reset.at)`; `prune(doc, t)` on both copies.
-   Then per document: `merged = merge(local, remote)`; `adopt(id, merged)` when it differs from the local copy
+4. `meta` is merged first. Reset rule: `t = max(local resetAt, remote meta.reset.at)`; `prune(doc, t)` on both
+   copies. Then per document: `merged = merge(local, remote)`; `adopt(id, merged)` when it differs from the local copy
    (`stable()`); queue a write when it differs from the remote copy. Local documents the server lacks are queued.
 5. Writes: `store.setRemote({ touch })` marks a document dirty; one write in flight per document; 1,500 ms
    debounce; a write sends the whole merged document; a snapshot that arrives while a document is dirty is merged
@@ -244,13 +266,12 @@ sync.js   initSync() → Promise<void>      status() → 'local' | 'saving' | 's
 
 **Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`; when the
 capability is missing, a read-only text area with the JSON and a Copy button. Import takes a `.json` file or pasted
-text and has two modes:
-
-- merge (default): newer record wins. `importAll(data)` returns `{ docs, changed }`; the screen reports
-  `changed`, and with `changed === 0` says that nothing changed and why.
-- restore: `importAll(data, { restamp: true })` stamps every imported record with the current time, so the
-  backup wins everywhere, also after a reset. Offered when merge changed nothing or the backup is older than
-  the last reset; needs the typed confirmation used for reset.
+text. `importAll(data)` merges it (newer record wins) and returns the number of documents read; it throws on a
+file that is not a backup of this site. After a reset, records of the backup that are older than the reset are
+re-dated to the time of the import, so a backup made before "erase everything" comes back whole and the reset
+rule does not drop it again; a reset marker inside the backup is ignored (D03). The screen compares
+`stable(exportAll().docs)` before and after the import and says either how many documents were read or
+"इस backup में कुछ नया नहीं था।"; an import asks for a plain in-page confirmation first.
 
 ### B5. Time model
 
@@ -277,10 +298,10 @@ is finished on day `d` it creates round `r + 1`, due `d + GAPS[r]`. `due` holds 
 On the site (`course.js`):
 
 - `weeklyMinutes(s)` returns `weeklyWork(s.minutes, s.days, s.weekend)`.
-- Minutes of first pass left in a module: `hours * 60` with no step ticked; 0 when it is done; otherwise
-  `max(1, round(hours * 60 * (1 - minDone / minTotal)))` over its steps. Phase and overall progress use the same
-  scaling, so a finished module counts exactly `hours * 60`.
-- Rebuild minutes of a module: `rebuildMin` from the index when the module is written, else `rebuildEstimate(hours)`.
+- Done minutes of a module are scaled to its planned hours: `round(hours * 60 * minDone / minTotal)` over its
+  steps, 0 for a module without steps. Phase and overall progress use this, so a finished module counts exactly
+  `hours * 60`. `remaining(mid)` is 0 when the module is done, else `max(1, hours * 60 - done minutes)`.
+- `rebuildMinutes(mid)`: `rebuildMin` from the index when the module is written, else `rebuildEstimate(hours)`.
 - `forecast(s = settings(), today = dayKey())` keeps its shape (`perWeek`, `mods`, `phases`, `end`, each
   `{ weeks, day }`). It calls `simulate` with the modules that still have first-pass minutes, in course order, and
   with `due` built from `rebuildDue` and `quizDue` of every module (day relative to the start day, floor 0). The
@@ -324,7 +345,8 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; a seeded
   their concept, a button that writes one error-log entry per missed question (`saveEntry`, kind `error`), and
   `फिर से कीजिए`. Under 70% it names the concepts to read again before the repeat.
 - Finishing calls `addQuizAttempt(mid, { score, total, wrong: [question ids] })` and ticks the module's `quiz`
-  step (`setStep`). Leaving mid-attempt saves nothing except explanation drafts.
+  step (`setStep`). Leaving mid-attempt saves nothing except explanation drafts. The attempt object is flat (an
+  array is fine, a nested object is not) and has no key `u` or `day`: `addQuizAttempt` sets those.
 
 **B6.2 Tutor: `renderTutor(body, m)` in `views/tutor.js`.** See B8.
 
@@ -334,7 +356,8 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; a seeded
 - Card session (`.flash`): `buildQueue()`; front, `#rv-show` ("जवाब दिखाइए"), back, four buttons
   `.rate button[data-g="1".."4"]` (फिर से, मुश्किल, ठीक, आसान), each with its next interval from
   `srs.preview(card, elapsed)` through `fmtIvl`. Keys: Space or Enter shows the answer, 1 to 4 rate.
-  `rateCard(item, grade)` saves at once; closing mid-session loses nothing.
+  `rateCard(item, grade)` saves at once; closing mid-session loses nothing. It is called once per queue item:
+  every call counts one card in the day's activity.
 - Cards rated 1 are shown once more at the end of the session, with the single button `देख लिया` and no rating
   (the schedule works in whole days).
 - End of session: how many cards, how many "फिर से", when the next card is due, a link to `#today`.
@@ -372,13 +395,15 @@ blocks as in B3; `updated` shown under the title; a load failure shows the stand
 
 A kind switch, an optional module, `#jn-text`, `#jn-save`. The draft lives in the `ui` object and is cleared
 before the redraw that follows a save. List (`.entries`): newest first, grouped by month, filter by kind and
-module, edit, delete behind an in-page confirm. An `error` entry has `इसे card बनाइए`, which opens the own-card
+module, edit, delete behind an in-page confirm (both pass the `{ id, doc }` that `journalEntries()` returned).
+An `error` entry has `इसे card बनाइए`, which opens the own-card
 form filled from the entry (`saveOwnCard`). The ui key `jform` preselects a kind when the page is opened from
 elsewhere.
 
-**B6.7 Settings: `prefs(el)` in `views/prefs.js`.** Pace (minutes, days, weekend hours, start date) with the
-live lines of `paceLines`; new cards per day (0 to 20, default 6); theme (auto, light, dark); sync status with
-retry; `#pf-export`, `#pf-import`, `#pf-reset` (reset needs the word `मिटाओ` typed into an in-page dialog, then
+**B6.7 Settings: `prefs(el)` in `views/prefs.js`.** Pace (minutes, days, weekend hours, start date; only the
+listed values can be chosen, since a week without study minutes has no forecast) with the live lines of
+`paceLines`; new cards per day (0 to 20, default 6); theme (auto, light, dark); sync status with retry;
+`#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset needs the word `मिटाओ` typed into an in-page dialog, then
 `wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a last block with the
 build date, the counts and a plain statement that the course text was written with AI and checked, and how to
 report a mistake.
@@ -512,9 +537,10 @@ action.
 
 ### B13. Tests
 
-- `node --test tests/` runs: `srs.test.mjs` (exists), `plan.test.mjs` (fixture, all four paces),
-  `quizlogic.test.mjs`, `store.test.mjs`, `course.test.mjs` (scenario tests from the audit, with a storage and
-  clock shim), `labs.test.mjs` (fixture), `sync.test.mjs` (a fake database object).
+- `node --test "tests/*.test.mjs"` (Node 22 does not take a folder) runs: `srs.test.mjs` (exists),
+  `course.test.mjs` (exists: 40 scenarios from the audit, with the storage and clock shim `shim.mjs`),
+  `store.test.mjs` (exists), `plan.test.mjs` (fixture, all four paces), `quizlogic.test.mjs`, `labs.test.mjs`
+  (fixture), `sync.test.mjs` (a fake database object), `search.test.mjs`, `tutor.test.mjs`.
 - `node tests/smoke/run.cjs` serves `site/`, opens every route at 390 and 1280 px in both themes with headless
   Chromium, fails on any console error, uncaught error or failed request, drives one pass through the main
   flows, and writes screenshots to `tests/smoke/shots/` (not committed).
@@ -527,26 +553,31 @@ the plan.
 
 | id | where | what is wrong | rule after the fix |
 |---|---|---|---|
-| D01 | `store.js` `merge` | a `u` key is written into every nested map; readers then see a phantom card, diary entry, quiz attempt or rebuild, and the rebuild tab throws; an empty map carrying `u` can replace a map with records | `u` only at the document root; readers skip values that are not objects |
-| D02 | `store.js` | two tabs of one browser overwrite each other's documents | merge on the `storage` event and before every write |
-| D03 | `store.js` `importAll` | after a reset, importing an older backup restores nothing and still reports success | report changed documents; offer restore (B4) |
+| D01 | `store.js` `merge` | a `u` key is written into every nested map; readers then see a phantom card, diary entry, quiz attempt or rebuild, and the rebuild tab throws; after a reset an emptied map carrying `u` replaces a map with records | `u` is written only where an input has a numeric `u`: documents keep it, maps never get one |
+| D02 | `store.js` | two tabs of one browser overwrite each other's documents; a tab left open since yesterday undoes today's work; an erase in one tab is undone by the other | B4: merge what is stored before every change, before every write and on the `storage` event; prune by the reset marker at load |
+| D03 | `store.js` `importAll` | after a reset, importing an older backup restores nothing and still reports success | B4, Backup: records older than the reset are re-dated at import |
 | D04 | `course.js` totals | done minutes are step sums, totals are `hours * 60`: a finished module still has work left, a phase never reads as finished | scale done minutes to `hours * 60` (B5) |
 | D05 | `store.js` | `exportAll`, `merge` and `adopt` hand out live objects; a frozen database snapshot would end up inside the store | copy at those three borders |
-| D06 | `core.js` `dayKey` | an hour off on the two nights a year when clocks change | accepted: India has no summer time; documented at the function |
+| D06 | `core.js` `dayKey` | an hour off on the two nights a year when clocks change (no effect in India) | compare the wall clock with 03:00: `if (d.getHours() < 3) d.setDate(d.getDate() - 1)` |
 | D07 | `course.js` `cardCounts` | counts stored states of cards that are no longer in the module | count only ids in the module's `cardIds` |
-| D08 | `course.js` activity | one last-writer-wins record a day: a second device loses the first one's minutes | one record per device, summed (B4) |
+| D08 | `course.js` activity | one last-writer-wins record a day: a second device loses the first one's minutes | one record per day and device, added up when read (B4) |
 | D09 | `course.js` `currentModule` | with every written module finished, "where you are" falls back to the first module of the course | the first written module that is not done; with all of them done, the module after the last done one (not written yet) |
-| D10 | `course.js` `forecast` | dates a day late at some paces; repeats and the weekly review are ignored | replaced by the time model (B5) |
-| D11 | `store.js` ui | conveniences are saved 300 ms late and not on `pagehide`; a reset leaves old drafts | write on `pagehide`; a reset writes the emptied object at once |
+| D10 | `course.js` `forecast` | dates a day late at some paces (floating point); repeats and the weekly review are ignored | whole-number arithmetic first, then replaced by the time model (B5) |
+| D11 | `store.js` saving | conveniences are saved 300 ms late and not on `pagehide`; a reset leaves old drafts; a phone that freezes a hidden page saves nothing | documents and the ui object are written on `pagehide` and when the page becomes hidden; a reset writes the emptied ui object at once |
 | D12 | `tools/build-index.mjs` | `totals.coreHours` (443) leaves out the sprints | 457 |
+| D13 | `course.js` `rebuildDue` | a rebuild logged as done on the day the first rebuild was finished counts as repeat 1, so the 2-day repeat is skipped | repeats count only on a later day (`day > first`) |
+| D14 | `tools/validate.mjs`, `GUIDE.md` | both ask for step ids numbered in reading order, so adding a step to a published module means renumbering, and every stored tick after it lands on another step | ids are permanent (B3); the warning and the sentence are removed |
+| D15 | `store.js`, `app.js` | a browser that lets the site read but not write is not noticed at start; a write that starts to fail later is never announced | a write probe at load; the first failed write emits `storage-failed` on the bus and `app.js` shows the same warning as at start |
+| D16 | `course.js` settings | the settings are one record: a setting changed on one device is undone when another setting is changed later on a device that had not synced | one record per setting (B4) |
+| D17 | `store.js` `change` | a change that changes nothing still stamps the document; a document with nothing in it then replaces another device's copy (`deleteOwnCard` with an unknown id erases the other device's own cards) | such a change leaves no trace (B4) |
 | V1 | `today.js`, `module.js` | a saved diary text or rebuild note stays in its box, and a second click saves it again | clear the draft before the redraw |
 | V2 | `app.css` | `.resrow` is styled only inside `.step-b`; `.inl` has no rule | style both wherever they appear |
-| V3 | `course.js` `rebuildDue` | a rebuild logged as done on the day the first rebuild was finished counts as repeat 1, so the 2-day repeat is skipped | repeats count only on a later day |
+| V3 | `course.js` `rebuildDue` | the same finding as D13 | D13 |
 | V4 | `app.js` `render` | two overlapping renders keep only the second cleanup; the first view's listener stays | serial numbers; a stale view is cleaned up at once |
 | V5 | `today.js` | a short day is announced as 15 minutes and its rows add up to 20 | B6.9 |
 | V6 | `home.js`, `kit.js` | a lab whose file arrives after the view was left is mounted and never stopped | stop it at once |
 | V7 | `app.js` | focus is never moved after a route change and `document.title` never changes | B6.9 |
-| V8 | `home.js` `openOnboarding` | starts from the calculator's last values, not from saved settings | saved settings first |
+| V8 | `home.js` `openOnboarding` | starts from the calculator's last values also after settings were saved | the calculator's values only before onboarding; saved settings afterwards |
 | V9 | `app.css`, `core.js` | `.seg` inside `.field` stretches to full width; `fmtMin(115)` reads "1 घंटे 55 मिनट" | natural width; "1 घंटा 55 मिनट" |
 | V10 | `app.css` | `.concept:first-child` never matches, because an intro paragraph comes first | `.concept:first-of-type` |
 | V11 | `app.css` | `.pace-out b { white-space: nowrap }` also hits the phase title: the start page overflows at 320 px | `.pace-out li > b` |
@@ -572,16 +603,35 @@ the plan.
 | V31 | `roadmap.js` | the kind label and the hours run together ("नींव3 घं") | the gap comes from CSS: `.mod .kind { margin-right: 8px }` |
 | V32 | `core.js` `relDay` | an overdue item reads "अगली बार: 5 दिन पहले" | `dueLabel(key, today = dayKey())`: a future day as `relDay` gives it, today "आज", a past day "N दिन से बाक़ी"; used for cards and rebuilds |
 | V33 | `app.css` | up to 600 px wide the module's tab strip wraps into two rows | one row that scrolls sideways; the current tab is scrolled into view |
+| V34 | `kit.js` `mountLab` | every import error reads "lab not ready" and the error is dropped: a broken lab file leaves no trace | `console.warn` with the error; for a lab the index marks `ready`: "यह lab खुल नहीं पाया।" with a retry |
+| V35 | `core.js` `h` | attributes are applied before children, so `h('select', { value }, options)` leaves the first option selected | `value` is applied after the children |
+| V36 | `app.js` error page | says that the course file did not load for every exception a view throws | "यह page खुल नहीं पाया।" with a retry |
 
-D01 to D12 are pinned by the assertions with the same labels in `tests/course.test.mjs`. V1 to V33 were found by
-reading the code and by driving it in a browser with placeholder files for the missing views. For 22 of the fixes
-the audit tried an exact replacement on a copy of the code; they are listed in
-`2026-12-23-audit-candidate-fixes.md` next to this document.
+D01 to D13, D15 and D16 are pinned by the assertions with the same labels in `tests/course.test.mjs`: on the
+code as committed 50 of its 388 assertions fail, and every failing one carries its defect's label. D17, the later
+half of D15, `remaining` and V9 are pinned by `tests/store.test.mjs`. D14 is a tooling rule without a test.
+
+Three patch files next to this document hold fixes that were run against those tests. They apply to the code as
+committed with `git apply`, in this order:
+
+1. `2026-12-23-validated-fixes-site.patch` and `2026-12-23-validated-fixes-tools.patch`: the audit's fixes for
+   D01 to D15. With them and a rebuilt index, 385 of the 388 assertions pass (the three left are D16), in eight
+   time zones.
+2. `2026-12-23-validated-fixes-extra.patch`: D16, D17, the `storage-failed` event, `remaining` and V9. With it
+   all 388 assertions and the five tests of `tests/store.test.mjs` pass.
+
+V1 to V36 were found by reading the code and by driving it in a browser with placeholder files for the missing
+views. For 22 of them the audit tried an exact replacement on a copy of the code; they are listed in
+`2026-12-23-audit-candidate-fixes.md` next to this document. Those were tried by hand in a browser, not by an
+automated test.
 
 What the audit found sound and no task needs to touch: every import resolves to an export; no undefined name; no
 sideways scroll on any existing route from 340 to 1600 px (V11 is the one case at 320 px); text contrast of at
-least 4.5 to 1 in both themes apart from V23; a blocked `localStorage` (the site says so and works for the session); a missing `index.json`
-(a message, not an empty page); KaTeX loading on demand.
+least 4.5 to 1 in both themes apart from V23; a `localStorage` that cannot be read (the site says so and works for
+the session; one that can be read but not written is D15); a missing `index.json` (a message, not an empty
+page); KaTeX loading on demand. In the logic: the study day rolling over at 03:00, the rebuild schedule of 2, 7,
+30 and 90 days, the delayed quiz, the card scheduler (22,400 values equal to the reference implementation), merge
+being order-independent on generated histories of three devices, and a reset travelling between two devices.
 
 ### B15. Left to the builder
 

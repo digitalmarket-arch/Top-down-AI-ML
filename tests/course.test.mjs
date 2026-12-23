@@ -1,15 +1,18 @@
 // Scenario tests for the learning logic of the AI साधना site: site/js/course.js and site/js/store.js
 // (with srs.js and core.js). They pin the INTENDED behaviour; an assertion that fails names a defect.
 //
-//   node tests/course.test.mjs      run against the repository's site/ folder
-//   node tests/course.test.mjs -v   also list every passing assertion
+//   node course.test.mjs            run against ./site next to this file if there is one (a copy made for the audit),
+//                                   else against ../site (this file living in the repository's tests/ folder)
+//   node course.test.mjs -v         also list every passing assertion
 //   SITE_DIR=/path/to/site node course.test.mjs      run against another copy
 //   TZ=America/Los_Angeles node course.test.mjs      the result must not depend on the machine's time zone
+// The first line of output is empty, the second is the summary; the exit code is 1 while any assertion fails.
 //
 // Labels that start with [Dnn] are assertions that fail on the code as first written; nn is the defect
 // number used in the audit report (see DEFECTS below). Every other assertion passes on that code.
 import assert from 'node:assert/strict';
-import { clock, at, world, makeStorage, saved, files, real, closeTab } from './shim.mjs';
+import path from 'node:path';
+import { clock, at, world, makeStorage, saved, files, real, closeTab, sleepTab, SITE } from './shim.mjs';
 
 const DEFECTS = {
   D01: 'store.merge() invents a `u: 0` key in every map present on both sides (phantom card, diary entry, quiz attempt)',
@@ -22,8 +25,15 @@ const DEFECTS = {
   D08: 'a day\'s activity is one last-writer-wins record: two devices on the same day lose one device\'s minutes',
   D09: 'currentModule() falls back to the first module of the course when every available module is finished',
   D10: 'forecast dates are a day late for some paces (floating-point: Math.ceil((cum / perWeek) * 7))',
-  D11: 'ui conveniences are saved 300 ms late and not on pagehide; wipeAll() leaves old drafts in storage',
-  D12: 'index.json totals.coreHours leaves the agency sprints out; overall() and the phase hours count them',
+  D11: 'saving is late: ui conveniences are not saved on pagehide, wipeAll() leaves old drafts, nothing is saved when the page is hidden',
+  D12: 'index.json totals.coreHours leaves the agency sprints out; overall(), the phase hours and docs/course-plan.md count them',
+  D13: 'a successful rebuild logged on the day the rebuild stage is finished counts as repeat 1: the 2-day repeat is skipped (V3 in the design document)',
+  // D14 (tools/validate.mjs + GUIDE.md ask for step ids numbered in order, so an edit to a published module moves
+  //      learners' ticks to other steps) is a content-tooling defect; it has no assertion in this file.
+  D15: 'storage.ok is still true after loadLocal() in a browser that reads but refuses to write, so app.js never warns',
+  D16: 'the settings are one last-writer-wins record: a setting changed on one device is undone by a later change of another setting on a device that had not synced',
+  // D17 (a change that changes nothing still stamps the document, and a document with nothing in it then replaces
+  //      another device's copy) and the later half of D15 (a write that starts to fail) are pinned in store.test.mjs.
 };
 
 /* ------------------------------------------------------------------ a very small runner */
@@ -186,7 +196,7 @@ await scenario('settings: defaults and the weekly minutes of new work', async ()
   const copy = c.settings(); copy.minutes = 5;
   check.equal(c.settings().minutes, 90, 'settings() hands out a copy, not the stored record');
   const rec = store.peek('meta').settings;
-  check.ok(typeof rec.u === 'number' && !Object.values(rec).some((v) => v && typeof v === 'object'), 'the settings record is flat, so it merges as one record');
+  check.same([rec.u, Object.keys(rec.minutes).sort(), rec.minutes.v, rec.newCards.v, 'days' in rec], [undefined, ['u', 'v'], 90, 10, false], '[D16] each setting is its own record, so two devices can change different settings');
 });
 
 /* ================================================================== steps and activity */
@@ -399,6 +409,25 @@ await scenario('rebuild schedule: 2, 7, 30, 90 days, each from the last successf
   check.same(c.dueWork('2027-06-01').rebuilds, [], 'a finished schedule is not listed any more');
   tick(); c.setStep('a1', 's5', false);
   check.equal(c.rebuildDue('a1'), null, 'un-ticking a rebuild-stage step stops the schedule');
+});
+
+await scenario('rebuild schedule: logging the first build itself is not one of the four repeats', async () => {
+  // The Rebuild tab of a module always shows "आज का rebuild" with a "पूरा बन गया" button, also on the day of the first
+  // build, and says: after the first time, four more times at gaps of 2, 7, 30 and 90 days.
+  go('2026-12-01', '10:00');
+  const { course: c } = await mini();
+  for (const s of ['s1', 's2', 's3', 's4', 's5']) { tick(); c.setStep('a1', s, true); }
+  tick(); c.addRebuild('a1', true, 'my first build');
+  check.same(c.rebuildDue('a1'), { mid: 'a1', due: '2026-12-03', round: 1 }, '[D13] steps ticked, then the build logged on the same day: the first repeat is still due 2 days later');
+  const { course: c2 } = await mini();
+  for (const s of ['s1', 's2', 's3']) { tick(); c2.setStep('a1', s, true); }
+  tick(); c2.addRebuild('a1', true, 'my first build');
+  for (const s of ['s4', 's5']) { tick(); c2.setStep('a1', s, true); }
+  check.same(c2.rebuildDue('a1'), { mid: 'a1', due: '2026-12-03', round: 1 }, '[D13] the build logged before the last rebuild-stage step was ticked, same day: it is not a repeat either');
+  const { course: c3 } = await mini();
+  for (const s of ['s1', 's2', 's3', 's4', 's5']) { tick(); c3.setStep('a1', s, true); }
+  go('2026-12-02', '10:00'); c3.addRebuild('a1', true, 'a day early');
+  check.same(c3.rebuildDue('a1'), { mid: 'a1', due: '2026-12-09', round: 2 }, 'a repeat done a day early does count, and the next gap runs from the day it was done');
 });
 
 await scenario('dueWork: every module, soonest first', async () => {
@@ -790,7 +819,7 @@ await scenario('wipeAll: erases everything and records when', async () => {
   check.same(c.dueWork(), { rebuilds: [], quizzes: [], rebuildsNow: [], quizzesNow: [] }, 'nothing is due');
   check.equal(A.store.uiGet('tab:a1', 'none'), 'none', 'the conveniences kept in this browser are cleared too');
   const disk = saved(A.storage);
-  check.ok(Object.entries(disk).every(([id, d]) => (id === 'meta' ? canon(d) === canon({ u: t, reset: { u: t, at: t } }) : canon(d) === canon({ u: t }))), 'the erased documents are written to the browser at once', show(disk));
+  check.ok(Object.entries(disk).every(([id, d]) => (id === 'meta' ? canon(d) === canon({ u: t, reset: { u: t, at: t }, settings: {} }) : canon(d) === canon({ u: t }))), '[D16] the erased documents are written to the browser at once (the settings map stays, emptied)', show(disk));
   closeTab(A);
   const B = await mini({ storage: A.storage });
   check.same([B.course.progress('a1').done, B.store.resetAt()], [0, t], 'after a reload everything is still erased and the reset time is known');
@@ -857,6 +886,16 @@ await scenario('reset, then restoring a backup', async () => {
   check.equal(!!(again.steps && again.steps.s1 && again.steps.s1.d), true, '[D03] the restored records are not dropped again by the reset (prune) on the next sync');
 });
 
+await scenario('reset, a new start, then restoring a backup', async () => {
+  const A = await richState();
+  go('2026-12-04', '10:00');
+  const file = JSON.stringify(A.store.exportAll());
+  go('2026-12-04', '10:05'); A.store.wipeAll();
+  go('2026-12-04', '10:06'); A.course.setStep('b1', 's2', true); // the learner starts again, then wants the old progress back
+  go('2026-12-04', '10:10'); A.store.importAll(JSON.parse(file));
+  check.same(['a1', 'b1'].map((id) => A.course.progress(id).done), [5, 2], '[D03] the restore is whole: every module of the backup is back, not only the one touched since the erase, and the new step is kept');
+});
+
 /* ================================================================== streak and week */
 await scenario('streak and week', async () => {
   go('2026-12-10', '10:00');
@@ -911,7 +950,7 @@ await scenario('saving in the browser and reloading', async () => {
   check.equal(saved(storage)['prog-a1'].steps.s1.d, 1, 'a change is written to localStorage within a quarter of a second');
   A.course.setStep('a1', 's2', true); A.course.setSettings({ minutes: 45 });
   closeTab(A);
-  check.same([saved(storage)['prog-a1'].steps.s2.d, saved(storage).meta.settings.minutes], [1, 45], 'closing the page right after a change still saves it (pagehide)');
+  check.same([saved(storage)['prog-a1'].steps.s2.d, saved(storage).meta.settings.minutes.v], [1, 45], '[D16] closing the page right after a change still saves it (pagehide)');
   storage.setItem('aisadhana:v1:doc:prog-b1', '{not json');
   storage.setItem('aisadhana:v1:doc:prog-b2', '"a string"');
   const B = await mini({ storage });
@@ -927,12 +966,33 @@ await scenario('saving in the browser and reloading', async () => {
   check.equal(C.store.uiGet('draft:diary', ''), 'typed just before closing the tab', '[D11] a draft typed in the last 300 ms before the page is closed is saved on pagehide, like the documents are');
 });
 
+await scenario('the phone puts the page to sleep right after a change', async () => {
+  go('2026-12-01', '10:00');
+  const storage = makeStorage();
+  const A = await mini({ storage });
+  A.course.setStep('a1', 's1', true);
+  A.store.uiSet('draft:diary', 'half a line');
+  sleepTab(A); // "visibilitychange: hidden", then the page is frozen and discarded: no "pagehide", no timer ever runs
+  const B = await mini({ storage });
+  check.equal(B.course.stepDone('a1', 's1'), true, '[D11] a step ticked just before the page is hidden is saved (pagehide is not sure to come on a phone)');
+  check.equal(B.store.uiGet('draft:diary', ''), 'half a line', '[D11] …and so is the draft');
+});
+
 await scenario('a browser that refuses storage', async () => {
   go('2026-12-01', '10:00');
   const A = await mini({ storage: makeStorage({ failRead: true, failWrite: true }) });
   check.equal(A.store.storage.ok, false, 'storage.ok is false when localStorage cannot be read');
   A.course.setStep('a1', 's1', true); tick(300);
   check.equal(A.course.progress('a1').done, 1, 'the site still works in memory for this visit');
+});
+
+await scenario('a browser that reads but does not save', async () => {
+  go('2026-12-01', '10:00');
+  const storage = makeStorage({ failWrite: true });
+  const A = await mini({ storage });
+  check.equal(A.store.storage.ok, false, '[D15] storage.ok is already false after loadLocal(): that is when app.js decides whether to warn the learner');
+  A.course.setStep('a1', 's1', true); tick(300);
+  check.same([A.store.storage.ok, Object.keys(saved(storage)).length, A.course.progress('a1').done], [false, 0, 1], 'after the first failed write storage.ok is false; nothing is saved, the visit still works in memory');
 });
 
 await scenario('two tabs of the same browser', async () => {
@@ -967,6 +1027,35 @@ await scenario('two tabs: erase everything in one of them', async () => {
   check.equal(C.store.resetAt(), at('2026-12-01', '11:00'), 'the reset time is kept');
 });
 
+await scenario('two tabs: erase everything also covers a document the erasing tab never loaded', async () => {
+  go('2026-12-01', '10:00');
+  const storage = makeStorage();
+  const A = await mini({ storage });
+  const B = await mini({ storage });
+  B.course.saveEntry({ text: 'written in the other tab' }); tick(300); // a new document (this month's diary) that tab A does not have in memory
+  go('2026-12-01', '11:00'); A.store.wipeAll();
+  closeTab(A); closeTab(B);
+  const C = await mini({ storage });
+  check.same(C.course.journalEntries().map((e) => e.text), [], '[D02] after "erase everything" and a reload, a diary entry written in another tab before the erase is gone too');
+});
+
+await scenario('two tabs: one was left open since yesterday', async () => {
+  go('2026-12-01', '10:00');
+  const storage = makeStorage();
+  const A = await mini({ storage });                        // the tab of day 1; it stays open
+  A.course.setStep('a1', 's1', true); tick(300);
+  go('2026-12-02', '10:00');
+  const B = await mini({ storage });                        // day 2: a new tab, where the learner does three steps
+  for (const s of ['s2', 's3', 's4']) { tick(); B.course.setStep('a1', s, true); }
+  tick(300); closeTab(B);
+  go('2026-12-02', '21:00');
+  A.course.setStep('a1', 's5', true); tick(300);            // back in the old tab, which was asleep and heard nothing
+  closeTab(A);
+  const C = await mini({ storage });
+  check.same(['s1', 's2', 's3', 's4', 's5'].filter((s) => C.course.stepDone('a1', s)), ['s1', 's2', 's3', 's4', 's5'], '[D02] one step ticked in the old tab does not undo the three steps done in the new tab');
+  check.same(act(C.course.activity('2026-12-02')), { min: 45, steps: 4, cards: 0 }, '[D02] …and the day keeps the minutes of all four steps');
+});
+
 await scenario('two devices on the same day', async () => {
   go('2026-12-01', '10:00');
   const A = await mini(); const B = await mini();
@@ -978,9 +1067,11 @@ await scenario('two devices on the same day', async () => {
 });
 
 /* ------------------------------------------------------------------ summary */
+// `node course.test.mjs | head -3` closes the pipe early: stop quietly instead of dying on the write error.
+process.stdout.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(out.fail ? 1 : 0); throw e; });
 const byDefect = new Map();
 for (const f of out.failures) { const m = /^\[(D\d\d)\]/.exec(f.label); const k = m ? m[1] : 'unexpected'; (byDefect.get(k) || byDefect.set(k, []).get(k)).push(f); }
-console.log(`\ncourse.test.mjs: ${out.scenarios} scenarios, ${out.pass + out.fail} assertions: ${out.pass} passed, ${out.fail} failed  (site: ${process.env.SITE_DIR || 'site/'}, time zone: ${zone0})`);
+console.log(`\ncourse.test.mjs: ${out.scenarios} scenarios, ${out.pass + out.fail} assertions: ${out.pass} passed, ${out.fail} failed  (site: ${path.relative(process.cwd(), SITE) || '.'}, time zone: ${zone0})`);
 for (const k of [...byDefect.keys()].sort()) {
   console.log(`\n${k}${DEFECTS[k] ? ': ' + DEFECTS[k] : ''}  (${byDefect.get(k).length})`);
   for (const f of byDefect.get(k)) console.log(`  - ${f.scenario}\n      ${f.label}\n      ${f.detail}`);

@@ -1,0 +1,252 @@
+--- a/site/js/core.js	2026-12-23 07:47:16.520200065 +0000
++++ b/site/js/core.js	2026-12-23 07:47:16.522413822 +0000
+@@ -90,7 +90,8 @@
+ const DAY = 86400000;
+ const pad = (n) => String(n).padStart(2, '0');
+ export function dayKey(ts = Date.now()) {
+-  const d = new Date(ts - 3 * 3600000);
++  const d = new Date(ts);
++  if (d.getHours() < 3) d.setDate(d.getDate() - 1); // by the wall clock, so it is right on the nights the clocks change too
+   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+ }
+ export const dayNum = (key) => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
+--- a/site/js/store.js	2026-12-23 07:47:16.520260508 +0000
++++ b/site/js/store.js	2026-12-23 07:47:16.522509288 +0000
+@@ -31,14 +31,50 @@
+       if (!k || !k.startsWith(NS + 'doc:')) continue;
+       try { const v = JSON.parse(localStorage.getItem(k)); if (v && typeof v === 'object') docs.set(k.slice(NS.length + 4), v); } catch { /* skip a corrupt entry */ }
+     }
++    // A browser that lets the site read but not write (blocked or full storage) must be noticed now, while app.js
++    // can still warn the learner, not when the first change fails silently.
++    localStorage.setItem(NS + 'probe', '1');
++    localStorage.removeItem(NS + 'probe');
+   } catch { storage.ok = false; }
++  // "Erase everything" may have run in a tab that never had some document in memory: nothing older than the reset is loaded.
++  const t = resetAt();
++  if (t) for (const [id, d] of docs) docs.set(id, prune(d, t));
++}
++
++// ---- other tabs of this browser: localStorage is shared, this tab's memory is not ----
++const readStored = (id) => { try { return JSON.parse(lsGet(NS + 'doc:' + id) || 'null'); } catch { return null; } };
++/** Fold a copy of a document that another tab saved into this tab's memory. True if that changed anything here. */
++function absorb(id, incoming) {
++  if (!isObj(incoming)) return false;
++  const before = stable(docs.get(id));
++  const t0 = resetAt();
++  docs.set(id, merge(docs.get(id), incoming));
++  const t = resetAt();
++  if (t && t !== t0) for (const k of [...docs.keys()]) docs.set(k, prune(docs.get(k), t)); // the other tab erased everything
++  else if (t) docs.set(id, prune(docs.get(id), t));
++  return stable(docs.get(id)) !== before;
+ }
+ 
+ const flush = debounce(() => {
+-  for (const id of pending) { const d = docs.get(id); if (d) lsSet(NS + 'doc:' + id, JSON.stringify(d)); else lsDel(NS + 'doc:' + id); }
++  for (const id of pending) {
++    absorb(id, readStored(id)); // another tab may have saved this document since this tab read it: add to it, never overwrite it
++    const d = docs.get(id);
++    if (d) lsSet(NS + 'doc:' + id, JSON.stringify(d)); else lsDel(NS + 'doc:' + id);
++  }
+   pending.clear();
+ }, 200);
+-window.addEventListener('pagehide', () => flush.flush());
++window.addEventListener('pagehide', () => { flush.flush(); saveUi.flush(); });
++// On a phone the page is often frozen and discarded without "pagehide"; "hidden" is the last moment that is sure to come.
++document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flush.flush(); saveUi.flush(); } });
++// Another tab saved a document: take it in at once, so that this tab shows it.
++window.addEventListener('storage', (e) => {
++  if (!e.key || !e.key.startsWith(NS + 'doc:') || !e.newValue) return;
++  let incoming = null;
++  try { incoming = JSON.parse(e.newValue); } catch { return; }
++  const id = e.key.slice(NS.length + 4);
++  const t0 = resetAt();
++  if (absorb(id, incoming)) bus.emit('data', resetAt() !== t0 ? '*' : id);
++});
+ 
+ export const docIds = () => [...docs.keys()];
+ export const peek = (id) => docs.get(id);
+@@ -48,11 +84,17 @@
+   return d;
+ }
+ 
++// A name for this browser, for counters that two devices must not overwrite (see logActivity). Kept here only, never synced.
++export const device = (() => { let v = lsGet(NS + 'device'); if (!v) { v = Math.random().toString(36).slice(2, 8); lsSet(NS + 'device', v); } return v; })();
++
+ let remote = null; // set by sync.js: { touch(id) }
+ export function setRemote(r) { remote = r; }
+ 
+ /** Change a document. `fn(doc, now)` mutates it; every record it touches must get `u = now`. */
+ export function change(id, fn) {
++  // Start from what is saved, not from what this tab remembers: a tab left open since yesterday must not undo today's work.
++  if (id !== 'meta') absorb('meta', readStored('meta'));
++  absorb(id, readStored(id));
+   const d = doc(id);
+   const now = Date.now();
+   fn(d, now);
+@@ -65,7 +107,7 @@
+ 
+ /** Replace a document with a merged copy that came from the server. Does not mark it for upload. */
+ export function adopt(id, merged) {
+-  docs.set(id, merged);
++  docs.set(id, JSON.parse(JSON.stringify(merged))); // the store owns its documents: later changes must not write into the caller's object
+   pending.add(id);
+   flush();
+   bus.emit('data', id);
+@@ -80,7 +122,7 @@
+   if (isRecord(a) || isRecord(b)) return (b.u || 0) > (a.u || 0) ? b : a;
+   const out = {};
+   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'u') out[k] = merge(a[k], b[k]);
+-  out.u = Math.max(a.u || 0, b.u || 0);
++  if (typeof a.u === 'number' || typeof b.u === 'number') out.u = Math.max(a.u || 0, b.u || 0); // maps have no `u`: do not invent one
+   return out;
+ }
+ export function stable(x) {
+@@ -101,15 +143,26 @@
+ // ---- backup ----
+ export function exportAll() {
+   const out = { app: 'ai-sadhana', v: 1, at: new Date().toISOString(), docs: {} };
+-  for (const [id, d] of docs) out.docs[id] = d;
++  for (const [id, d] of docs) out.docs[id] = JSON.parse(JSON.stringify(d));
+   return out;
+ }
+ export function importAll(data) {
+   if (!data || data.app !== 'ai-sadhana' || !isObj(data.docs)) throw new Error('यह AI साधना का backup नहीं लगता।');
++  // Restoring a backup after "erase everything" is a new change: records older than the reset are re-dated to now.
++  // Otherwise the erased (empty, newer) documents win the merge here, and prune() drops the records on every device.
++  const t = resetAt();
++  const now = Date.now();
++  const redate = (x, top) => {
++    if (!isObj(x)) return x;
++    const out = {};
++    for (const [k, v] of Object.entries(x)) out[k] = top && k === 'reset' ? v : redate(v, false); // never revive an old reset marker
++    if (typeof out.u === 'number' && out.u < t) out.u = now;
++    return out;
++  };
+   let n = 0;
+   for (const [id, incoming] of Object.entries(data.docs)) {
+     if (!/^[a-z0-9-]{1,60}$/.test(id) || !isObj(incoming)) continue;
+-    const merged = merge(docs.get(id), incoming);
++    const merged = JSON.parse(JSON.stringify(merge(docs.get(id), t ? redate(incoming, id === 'meta') : incoming)));
+     docs.set(id, merged);
+     pending.add(id);
+     if (remote) remote.touch(id);
+@@ -139,7 +192,7 @@
+     if (remote) remote.touch(id);
+   }
+   ui = {};
+-  saveUi();
++  saveUi.flush();
+   flush.flush();
+   bus.emit('data', '*');
+ }
+--- a/site/js/course.js	2026-12-23 07:47:16.520234244 +0000
++++ b/site/js/course.js	2026-12-23 07:47:16.522442708 +0000
+@@ -1,7 +1,7 @@
+ // Course data (read-only files under data/) and everything derived from it together with the learner's
+ // progress: what is done, what is due, what to do today, and when each phase would finish at their pace.
+ import { dayKey, dayNum, numDay, addDays, norm } from './core.js';
+-import { doc, peek, change, docIds } from './store.js';
++import { doc, peek, change, docIds, device } from './store.js';
+ import * as srs from './srs.js';
+ 
+ export const course = { index: null, resources: null, resMap: new Map(), glossary: new Map() };
+@@ -86,13 +86,20 @@
+ }
+ export function logActivity(day, add) {
+   change('act-' + day.slice(0, 4), (d, now) => {
+-    const cur = (d.days ||= {})[day] || { min: 0, steps: 0, cards: 0 };
+-    d.days[day] = { u: now, min: Math.max(0, (cur.min || 0) + (add.min || 0)), steps: Math.max(0, (cur.steps || 0) + (add.steps || 0)), cards: Math.max(0, (cur.cards || 0) + (add.cards || 0)) };
++    const key = day + '@' + device; // one record per day and device; activity() adds them up, so no device overwrites another's count
++    const cur = (d.days ||= {})[key] || { min: 0, steps: 0, cards: 0 };
++    d.days[key] = { u: now, min: (cur.min || 0) + (add.min || 0), steps: (cur.steps || 0) + (add.steps || 0), cards: (cur.cards || 0) + (add.cards || 0) };
+   });
+ }
+ export function activity(day) {
+   const d = peek('act-' + day.slice(0, 4));
+-  return (d && d.days && d.days[day]) || { min: 0, steps: 0, cards: 0 };
++  const out = { min: 0, steps: 0, cards: 0 };
++  for (const [k, v] of Object.entries((d && d.days) || {})) {
++    if (k !== day && !k.startsWith(day + '@')) continue;
++    out.min += v.min || 0; out.steps += v.steps || 0; out.cards += v.cards || 0;
++  }
++  out.min = Math.max(0, out.min); out.steps = Math.max(0, out.steps); out.cards = Math.max(0, out.cards);
++  return out;
+ }
+ export function progress(mid) {
+   const m = mod(mid);
+@@ -102,6 +109,8 @@
+   const p = minTotal ? minDone / minTotal : 0;
+   return { done, total: m.steps.length, minDone, minTotal, p, status: done === 0 ? 'todo' : done === m.steps.length ? 'done' : 'doing' };
+ }
++/** Minutes of a module's planned hours that are done: its hours times the share of its step minutes that are ticked. */
++const doneMin = (id, pr = progress(id)) => (pr.total ? Math.round(pr.p * mod(id).hours * 60) : 0);
+ export function stageProgress(mid, si) {
+   const m = mod(mid);
+   const steps = (m.steps || []).filter((s) => s[1] === si);
+@@ -110,7 +119,7 @@
+ export function phaseProgress(pid) {
+   const ph = course.index.phases.find((p) => p.id === pid);
+   let minDone = 0, minTotal = 0;
+-  for (const id of ph.mods) { const pr = progress(id); minDone += pr.minDone; minTotal += mod(id).hours * 60; }
++  for (const id of ph.mods) { minDone += doneMin(id); minTotal += mod(id).hours * 60; }
+   return { minDone, minTotal, p: minTotal ? minDone / minTotal : 0 };
+ }
+ export function overall() {
+@@ -118,8 +127,9 @@
+   for (const id of order()) {
+     const pr = progress(id);
+     const t = mod(id).hours * 60;
+-    minDone += pr.minDone; minTotal += t;
+-    if (/^p[0-4]$/.test(mod(id).phase)) { coreDone += pr.minDone; coreTotal += t; }
++    const dm = doneMin(id, pr);
++    minDone += dm; minTotal += t;
++    if (/^p[0-4]$/.test(mod(id).phase)) { coreDone += dm; coreTotal += t; }
+     if (pr.status === 'done') modsDone++;
+   }
+   return { minDone, minTotal, coreDone, coreTotal, modsDone, p: minTotal ? minDone / minTotal : 0 };
+@@ -134,9 +144,9 @@
+   const out = { perWeek, mods: {}, phases: {} };
+   for (const id of order()) {
+     const pr = progress(id);
+-    cum += mod(id).hours * 60 - Math.min(pr.minDone, mod(id).hours * 60);
++    cum += mod(id).hours * 60 - doneMin(id, pr);
+     const weeks = cum / perWeek;
+-    out.mods[id] = { weeks, day: addDays(start, Math.ceil(weeks * 7)) };
++    out.mods[id] = { weeks, day: addDays(start, Math.ceil((cum * 7) / perWeek)) };
+   }
+   for (const ph of course.index.phases) {
+     const last = ph.mods[ph.mods.length - 1];
+@@ -164,8 +174,10 @@
+   return out;
+ }
+ export function currentModule() {
+-  for (const mid of order()) { const m = mod(mid); if (m.ready && progress(mid).status !== 'done') return mid; }
+-  return order()[0];
++  const ids = order();
++  let last = -1;
++  for (let i = 0; i < ids.length; i++) { if (!mod(ids[i]).ready) continue; if (progress(ids[i]).status !== 'done') return ids[i]; last = i; }
++  return ids[Math.min(last + 1, ids.length - 1)]; // everything available is finished: the module that comes next in learning order
+ }
+ 
+ export function streak(today = dayKey()) {
+@@ -217,7 +229,7 @@
+ export function rebuildDue(mid) {
+   const first = firstRebuildDay(mid);
+   if (!first) return null;
+-  const ok = rebuilds(mid).filter((r) => r.ok && r.day >= first);
++  const ok = rebuilds(mid).filter((r) => r.ok && r.day > first); // the first build itself is not one of the four repeats
+   if (ok.length >= REBUILD_GAPS.length) return null;
+   const from = ok.length ? ok[ok.length - 1].day : first;
+   return { mid, due: addDays(from, REBUILD_GAPS[ok.length]), round: ok.length + 1 };
+@@ -266,8 +278,9 @@
+     if (!d || !d.on || !d.on.v || !m || !m.n) continue;
+     const cards = d.cards || {};
+     let seen = 0;
+-    for (const c of Object.values(cards)) {
+-      if (!c.s) continue;
++    for (const kid of m.cardIds || Object.keys(cards)) { // only cards the module still has; state of dropped cards is ignored, as in buildQueue
++      const c = cards[kid];
++      if (!c || !c.s) continue;
+       seen++;
+       if (c.due <= tn) due++;
+       if (c.first === tn) introduced++;

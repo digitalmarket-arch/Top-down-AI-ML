@@ -15,4 +15,6 @@ The owner is a beginner with no coding background. Write to them in simple Hingl
 technical terms in English), explain jargon, use Indian context (₹, GST) and be direct.
 
 Checks: `node tools/validate.mjs`, `node tools/validate-resources.mjs`, `node tests/srs.test.mjs`,
-`node tests/course.test.mjs` (its failures are the known defects listed in the design document, section B14).
+`node tests/course.test.mjs` and `node --test tests/store.test.mjs` (the failures of these two are the known
+defects listed in the design document, section B14; tested fixes are the `validated-fixes` patch files next to
+it, applied in Task 2 of the build plan).

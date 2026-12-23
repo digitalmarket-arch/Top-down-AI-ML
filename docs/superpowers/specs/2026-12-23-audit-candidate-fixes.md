@@ -6,6 +6,11 @@ committed with this file. They are offered to the builder as a starting point; t
 design document, section B14, and the plan's order (test first) still applies. A replacement whose old text is no
 longer found has already been overtaken by other work: skip it.
 
+**Do not apply numbers 5, 6, 7, 8, 21 and 22** (`site/js/core.js` and `site/js/course.js`). They are superseded by
+the patch files `2026-12-23-validated-fixes-site.patch` and `2026-12-23-validated-fixes-extra.patch`, which fix
+the same defects, were run against the automated tests, and are applied first (Task 2 of the build plan). Number
+22 in particular gives a different answer from the rule of D09. They stay in this list only as a record.
+
 ## 1. `site/js/views/today.js`
 
 Replace:
