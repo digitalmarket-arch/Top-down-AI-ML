@@ -171,7 +171,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 
 - क्या बनेगा: अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, पहला revision session, error log, और maths का छोटा diagnostic।
 - Concepts: Retrieval practice, Spaced repetition, Desirable difficulty, Illusion of fluency, Feynman technique, Error log, Minimum day, Weekly review, Interleaving
-- मुख्य resources: Improving Students' Learning With Effective Learning Techniques [Dunlosky, Rawson, Marsh, Nathan, Willingham; English]; Make It Stick: The Science of Successful Learning [Peter C. Brown, Henry L. Roediger III और साथी; English, Paid]; How to write good prompts: using spaced repetition to create understanding [Andy Matuschak; English]; Augmenting Long-term Memory [Michael Nielsen; English]; और 9 (पूरी सूची `docs/resources.md` में)
+- मुख्य resources: Improving Students' Learning With Effective Learning Techniques [Dunlosky, Rawson, Marsh, Nathan, Willingham; English]; Make It Stick: The Science of Successful Learning [Peter C. Brown, Henry L. Roediger III और साथी; English, Paid]; How to write good prompts: using spaced repetition to create understanding [Andy Matuschak; English]; Augmenting Long-term Memory [Michael Nielsen; English]; और 8 (पूरी सूची `docs/resources.md` में)
 - गणित: छोटा diagnostic: भिन्न और प्रतिशत, ऋणात्मक संख्याएँ, सरल समीकरण हल करना, graph पढ़ना (ढलान), घात, और बुनियादी probability। जो हिस्सा कमज़ोर निकले, सिर्फ़ उसी की Khan Academy unit।
 
 **`s1` Agency sprint 1: AI tools से रोज़ का काम**

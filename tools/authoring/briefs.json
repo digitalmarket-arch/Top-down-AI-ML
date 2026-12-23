@@ -60,7 +60,7 @@
   {"id": "p0m3", "phase": "p0", "title": "सीखने का system: याद कैसे रहेगा", "hours": 3, "kind": "foundation",
    "project": "अपना study system बैठाना: रोज़ का 60 मिनट का ढाँचा, पहला revision session, error log, और maths का छोटा diagnostic।",
    "concepts": ["Retrieval practice", "Spaced repetition", "Desirable difficulty", "Illusion of fluency", "Feynman technique", "Error log", "Minimum day", "Weekly review", "Interleaving"],
-   "resources": ["dunlosky-2013", "make-it-stick", "matuschak-prompts", "nielsen-ltm", "wozniak-20-rules", "anki", "soderstrom-bjork-2015", "deslauriers-2019", "rowland-2014", "cepeda-2008", "khan-maths", "khan-hindi-maths", "learning-how-to-learn"],
+   "resources": ["dunlosky-2013", "make-it-stick", "matuschak-prompts", "nielsen-ltm", "wozniak-20-rules", "anki", "soderstrom-bjork-2015", "deslauriers-2019", "rowland-2014", "cepeda-2008", "khan-hindi-maths", "learning-how-to-learn"],
    "labs": [], "math": ["Diagnostic: fractions/percent, negative numbers, solving a linear equation, reading a graph (slope), powers, basic probability. जो कमज़ोर निकले उसके लिए Khan Academy की सही unit बताइए।"],
    "notes": "यह site खुद revision queue, rebuild schedule और delayed quiz चलाती है; Anki वैकल्पिक है (जो चाहें उनके लिए)। रोज़ का ढाँचा: 10 मिनट revision + 45 मिनट नया काम + 5 मिनट diary। 'Minimum day' = 15 मिनट (सिर्फ़ revision + एक छोटा कदम)। Video कुल समय का एक-तिहाई से ज़्यादा नहीं। अच्छे card के नियम (एक card = एक बात) सिखाइए और learner से 5 cards खुद बनवाइए।"},
 

@@ -426,7 +426,7 @@
 - ध्यान रखें: Exercises नहीं हैं, इसलिए हाथ से अभ्यास साथ में कीजिए। Geometric नज़रिया NumPy के shapes नहीं सिखाता। Chapters की गिनती sources में अलग है (site पर 12 lessons, playlist उससे लंबी)। Official Hindi audio channel पर मौजूद है, पर हर chapter में है या नहीं, यह unconfirmed है।
 
 **[Khan Academy maths (Get ready courses, NCERT Class 11, statistics, calculus)](https://www.khanacademy.org/math/ncert-class-11)**, Khan Academy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p0m3, p2m4, p2m5, p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Khan Academy पर arithmetic से calculus तक का maths मिलता है, और साथ में mastery वाले exercises हैं। Class 11 के course में 14 units हैं, जिनमें functions, limits और derivatives, statistics और probability भी शामिल हैं। Lessons English में हैं, पर भारतीय लहजे में और NCERT के हिसाब से।
 - कैसे इस्तेमाल करें: शुरुआत में Course Challenge से अपनी जाँच कीजिए। उसके बाद यह आपका practice engine है: maths का हर नया विषय समझने के बाद 15-20 मिनट के exercises। सिर्फ़ तय की हुई units कीजिए, पूरा course कभी नहीं। कुल 10-25 घंटे मानिए।
 - ध्यान रखें: Exercises स्कूल की शैली के हैं, ML से जुड़े हुए नहीं। पूरे courses ख़त्म करने की तरफ़ बह जाने का ख़तरा रहता है; ज़रूरत की units तक ही सीमित रहिए। यहाँ दिया link NCERT Class 11 वाले course का है; Get ready, statistics और calculus वाले courses Khan Academy पर नाम से खोजिए।
