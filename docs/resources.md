@@ -251,7 +251,7 @@
 - ध्यान रखें: Video में Hugging Face Spaces पर deployment दिखाया गया है, लेकिन free accounts पर free Gradio Spaces अब नहीं मिलते। इसलिए उसकी जगह Gradio का share link या Streamlit Community Cloud इस्तेमाल कीजिए।
 
 **[Practical Deep Learning for Coders, Lesson 3: Neural net foundations](https://course.fast.ai/Lessons/lesson3.html)**, fast.ai (Jeremy Howard)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m6, p2m4, p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: fast.ai के course का तीसरा lesson, लगभग 1.5 घंटे का video: neural net असल में कैसे काम करता है। इसमें gradient descent से एक function fit किया जाता है, quadratic से शुरू करके ReLUs तक।
 - कैसे इस्तेमाल करें: Phase 1 में अपने classifier के अंदर झाँकते समय इसे रोक-रोककर देखिए (video English में है), और Phase 2 में gradient descent के समय इस पर लौटिए। Video देखने और खुद काम करने में कुल 6-8 घंटे लग सकते हैं।
 
@@ -277,7 +277,7 @@
 - कैसे इस्तेमाल करें: Phase 3 के backprop/micrograd module में इस्तेमाल होता है। पहले video के साथ-साथ खुद code लिखिए (code-along), फिर खाली page से शुरू करके सब कुछ खुद दोबारा बनाइए। Video English में है; रोक-रोककर देखिए। कुल काम के लिए लगभग 8-10 घंटे रखिए।
 
 **[Building a neural network FROM SCRATCH (no Tensorflow/Pytorch, just numpy & math)](https://www.youtube.com/watch?v=w8yWXqWQYmU)**, Samson Zhang
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p3m1, p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।
 - कैसे इस्तेमाल करें: NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।
 - ध्यान रखें: Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। Link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।
@@ -359,7 +359,7 @@
 - ध्यान रखें: Training अंदर से कैसे होती है, यह पूरी तरह छिपा रहता है; इसलिए यह सिर्फ़ दिलचस्पी जगाने का ज़रिया है, इससे ज़्यादा कुछ नहीं। Version 2.0 साल 2019 का है; यह 2026 में भी चल रहा है, यह बात third-party pages के भरोसे कही गई है।
 
 **[TensorFlow Playground](https://playground.tensorflow.org/)**, Daniel Smilkov, Shan Carter and others (originally at Google)
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m6, p3m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p1m6, p3m5, p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Browser में चलता एक छोटा neural network जो आपकी आँखों के सामने train होता है: layers, neurons, learning rate, activation और regularisation बदलिए और देखिए कि decision boundary (classes को अलग करने वाली रेखा) और loss कैसे बदलते हैं।
 - कैसे इस्तेमाल करें: शुरुआती दिनों में एक बार, और फिर fast.ai Lesson 3 के साथ दोबारा कीजिए। Learning rate, depth और overfitting पर बताए गए प्रयोग कीजिए, और हर प्रयोग चलाने से पहले अपना अंदाज़ा लिख लीजिए। कुल 1-2 घंटे रखिए।
 - ध्यान रखें: इसमें सिर्फ़ खिलौने जैसा 2D data है। Google खुद कहता है कि यह उसका officially supported product नहीं है। 2016 का बना है, पर अब भी online है।
@@ -414,7 +414,7 @@
 ## गणित (17)
 
 **[Essence of Calculus](https://www.youtube.com/playlist?list=PLZHQObOWTQDMsr9K-rj53DwVRMYO3t5Yr)**, 3Blue1Brown (Grant Sanderson)
-- भाषा: English, Hindi audio के साथ। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English, Hindi audio के साथ। खर्च: Free। दर्जा: S। Modules: p2m4, p2m5, p3m2। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: 3Blue1Brown की 2017 की series, जो calculus की बुनियाद तस्वीरों के सहारे समझाती है: derivative क्या होता है और उसके rules, chain rule और product rule, exponentials, limits, integrals और Taylor series। Video लगभग 3 घंटे का है (यह आँकड़ा याद से लिखा है)।
 - कैसे इस्तेमाल करें: Training loop में पहली बार 'loss घट रहा है' देखते ही, और micrograd से पहले, derivative और chain rule वाले chapters देखिए। Integrals और Taylor series बाद के advanced चरण तक छोड़ दीजिए। रुक-रुककर, साथ में खुद काम करते हुए 8-10 घंटे मानिए।
 - ध्यान रखें: इसमें अभ्यास के सवाल नहीं हैं; साथ में Khan Academy के derivative exercises कीजिए। Hindi audio की बात एक third-party index से ली गई है: उसके अनुसार यह series channel की Hindi Audio Translations playlist में है। कितने chapters Hindi में मिलते हैं, यह unconfirmed है।
@@ -524,7 +524,7 @@
 - ध्यान रखें: 'duration' column call ख़त्म होने के बाद ही पता चलता है; UCI के अपने notes भी इस पर चेताते हैं। असल हालात जैसा model बनाने के लिए इसे हटा दीजिए, पर leakage के उदाहरण के तौर पर, साफ़ label लगाकर, अलग से रखिए। Data 2008-2010 का और एक Portuguese bank का है।
 
 **[Devanagari Handwritten Character Dataset](https://archive.ics.uci.edu/dataset/389/devanagari+handwritten+character+dataset)**, Shailesh Acharya and Prashnna Gyawali (UCI ML Repository)
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p1m4, p1m5, p3m6, p3m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: हाथ से लिखे Devanagari अक्षरों की 92,000 PNG तस्वीरें। कुल 46 classes हैं और हर class में 2,000 तस्वीरें; हर तस्वीर 32x32 pixels की है, और train/test का बँटवारा 85/15 है। Licence CC BY 4.0 है। यह UCI ML Repository पर है और 2016 में प्रकाशित हुआ।
 - कैसे इस्तेमाल करें: यह vision dataset course में बार-बार लौटता है: पहले fastai से fine-tune, फिर NumPy में MLP, फिर PyTorch में CNN। यह आपके Sanskrit के शौक़ से सीधे जुड़ता है। UCI page पर सबसे अच्छी test accuracy 98.47% लिखी है; इसे अपना लक्ष्य मानिए।
 - ध्यान रखें: Kaggle पर एक CSV mirror (rishianand/devanagari-character-set, 92,000 x 1,025) NumPy के काम में सुविधाजनक है, पर उसका licence confirm नहीं हुआ। इसमें सिर्फ़ अलग-अलग अक्षर हैं; संयुक्ताक्षरों से भरे शब्द नहीं।
