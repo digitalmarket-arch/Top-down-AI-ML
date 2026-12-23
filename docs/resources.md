@@ -474,7 +474,7 @@
 - ध्यान रखें: जो mathematician नहीं है, उसके लिए यह घना पाठ है; कई बैठकों में, काग़ज़-क़लम लेकर हल करते हुए पढ़ना होगा। लेखक खुद कहते हैं कि practical deep learning शुरू करने से पहले इसकी ज़रूरत नहीं।
 
 **[Visual Information Theory](https://colah.github.io/posts/2015-09-Visual-Information/)**, Christopher Olah
-- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m5, p6m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: A। Modules: p2m5, p6m4, p4m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Christopher Olah का 2015 का लेख, जो information theory को तस्वीरों से समझाता है: probability को चित्र की तरह देखना, codes, entropy यानी सबसे अच्छे code की लंबाई, cross-entropy, KL divergence और mutual information।
 - कैसे इस्तेमाल करें: जब किसी classifier या language model में cross-entropy loss पहली बार दिखे, तब पढ़िए, ताकि समझ आए कि यही loss क्यों चुना जाता है। KL divergence के लिए बाद के advanced चरण में लौटिए। 2-3 घंटे मानिए।
 - ध्यान रखें: इसे पढ़ने के लिए logs और probabilities के साथ सहज होना ज़रूरी है।
@@ -619,7 +619,7 @@
 - कैसे इस्तेमाल करें: यह Phase 4 का केंद्र है। पहले video के साथ हूबहू वही code लिखिए, फिर वही model Sanskrit/Hindi text पर खुद दोबारा बनाइए। Video English में है; छोटे हिस्सों में देखिए। कुल काम के लिए लगभग 12-16 घंटे रखिए।
 
 **[Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE)**, Andrej Karpathy
-- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free। दर्जा: S। Modules: p4m4, p4m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Text को tokens में बदलने का पूरा रास्ता दिखाया गया है: Unicode और UTF-8, शुरू से बनाया गया byte-pair encoding, GPT-2 और GPT-4 के tokenizers, और special tokens। Video 2.2 घंटे का है।
 - कैसे इस्तेमाल करें: Phase 4 के tokenizer module में इस्तेमाल होता है; course में यही काम Devanagari पर किया जाता है। Video English में है; रोक-रोककर देखिए और code साथ-साथ खुद लिखिए। कुल काम के लिए लगभग 8-12 घंटे रखिए।
 
@@ -986,7 +986,7 @@
 - ध्यान रखें: GPU मिलने की guarantee नहीं है। Idle रहने पर session कट जाता है (reports के अनुसार लगभग 90 मिनट में) और third-party guides के अनुसार एक session लगभग 12 घंटे तक ही चलता है; Google ये आँकड़े publish नहीं करता।
 
 **[Kaggle Notebooks](https://www.kaggle.com/code)**, Kaggle (Google)
-- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7, p1m6, p3m4, p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (हफ़्ते में लगभग 30 GPU घंटे (कभी-कभी ज़्यादा), 2x T4 16 GB, 12 घंटे के sessions (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m1, p1m4, p1m5, p4m7, p1m6, p3m4, p4m1, p4m4। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Kaggle की मुफ़्त GPU notebooks: public datasets, competitions, टिके रहने वाले outputs और पूरी notebook को background में चलाने का विकल्प ('Save & Run All')। GPU के तौर पर अब T4 x2 मिलता है।
 - कैसे इस्तेमाल करें: पहले असली training project से यह आपका दूसरा workspace है: लंबे runs, datasets, और जब Colab GPU न दे तब का सहारा (setup में लगभग 30 मिनट)। आगे चलकर beginner competitions यहीं projects की तरह कीजिए।
 - ध्यान रखें: GPU के लिए phone verification ज़रूरी है और इसमें mobile कंपनी (carrier) का SIM ही चलता है। Kaggle की अपनी घोषणा के अनुसार P100 GPU 15 सितंबर 2026 को हट गया। Phone verification और session limits की जानकारी third-party guides से है और कुछ guides 12 की जगह 9 घंटे बताती हैं, इसलिए इन्हें पक्का मत मानिए (दिसंबर 2026 तक)।
