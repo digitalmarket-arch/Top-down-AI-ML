@@ -63,9 +63,14 @@ export const termEntries = (t) => course.glossary.get(baseTerm(t)) || null;
 
 // ---------- settings ----------
 const DEFAULTS = { minutes: 60, days: 7, weekend: 0, newCards: 6, theme: 'auto', onboarded: 0, start: '' };
+const whole = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && numDay(dayNum(v)) === v;
+// What Settings can choose from. A value outside it (a backup edited by hand, a damaged copy from another device) counts
+// as the default: without study minutes there is no forecast, and then neither Today nor Settings itself could open.
+const VALID = { minutes: whole(30, 120), days: whole(5, 7), weekend: whole(0, 6), newCards: whole(0, 20), theme: (v) => ['auto', 'light', 'dark'].includes(v), start: (v) => v === '' || isDay(v) };
 export function settings() {
   const out = { ...DEFAULTS };
-  for (const [k, r] of Object.entries((peek('meta') && peek('meta').settings) || {})) if (r && typeof r === 'object' && 'v' in r) out[k] = r.v;
+  for (const [k, r] of Object.entries((peek('meta') && peek('meta').settings) || {})) if (r && typeof r === 'object' && 'v' in r && (!VALID[k] || VALID[k](r.v))) out[k] = r.v;
   return out;
 }
 export function setSettings(patch) {

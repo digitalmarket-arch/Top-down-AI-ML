@@ -265,7 +265,9 @@ with four changes, each pinned by a test (B14: D08, D16, D17, D18):
   record stored under the bare day key, and clamps each sum at 0.
 - **Settings per field.** `meta.settings.<name> = { u, v }`. `settings()` returns plain values over the
   defaults; `setSettings(patch)` writes only the names in the patch. A setting changed on a device that has not
-  synced then never undoes another setting. After a reset the map stays, emptied.
+  synced then never undoes another setting. After a reset the map stays, emptied. A stored value outside the range
+  that B6.7 offers (a backup edited by hand) counts as the default, so that it cannot keep Today or Settings from
+  opening.
 - **A change that changes nothing leaves no trace.** `change(id, fn)` compares the document before and after
   `fn`: when nothing changed there is no new `u`, nothing is saved, no `data` event, and a document that did not
   exist is not created. A document with nothing nested merges as one record and replaces an older copy whole.
@@ -394,6 +396,9 @@ reset marker inside it is ignored, and so is a document with nothing nested, whi
 in the browser the backup comes from (D03). The screen compares
 `stable(exportAll().docs)` before and after the import and says either how many documents were read or
 "इस backup में कुछ नया नहीं था।"; an import asks for a plain in-page confirmation first.
+An import and an erase are written at once and `storage.wrote` says whether the browser kept them. When it did not
+and the account does not have them either (`status()` is `local` or `error`), the page says so next to the button
+instead of reporting success.
 
 ### B5. Time model
 

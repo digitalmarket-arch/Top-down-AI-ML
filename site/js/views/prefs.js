@@ -39,10 +39,18 @@ function problemText(p) {
 
 const BELOW = { margin: '12px 0 0' }; // for what comes and goes: when it is not there it leaves no gap
 /** A place for messages that a screen reader reads out: it stays on the page, only its text comes and goes. */
-const speaker = (id) => h('div', { id, 'aria-live': 'polite' });
+const speaker = (id) => h('div', { id, 'aria-live': 'polite', style: { 'scroll-margin': '80px 0 calc(84px + env(safe-area-inset-bottom))' } }); // clear of the two bars of a phone
 function say(where, text, kind = 'info') {
   if (where.textContent !== text) clear(where).append(...(text ? [h('p', { class: 'note ' + kind, style: BELOW, text })] : []));
 }
+/** The answer to something the learner has just done: brought into view, since on a phone it can be far below the button. */
+function answer(where, text, kind) {
+  say(where, text, kind);
+  where.scrollIntoView({ block: 'nearest' });
+}
+const inAccount = () => ['saving', 'synced'].includes(status());
+/** Blocked or full storage and no account behind it: then nothing that changes is kept anywhere. */
+const lost = () => !storage.ok && !inAccount();
 const section = (title, ...kids) => h('section', { class: 'sec' }, h('h2', { text: title }), h('div', { class: 'form' }, kids));
 const para = (text) => h('p', { style: { margin: 0 }, text });
 const hint = (text) => h('p', { class: 'small muted', style: { margin: 0 }, text });
@@ -109,12 +117,12 @@ function syncPart() {
   const again = h('button', { class: 'btn small', style: BELOW, type: 'button', id: 'pf-retry', text: 'दोबारा कोशिश कीजिए', onclick: () => { retry(); toast('दोबारा कोशिश हो रही है।'); } });
   const draw = () => {
     const s = status();
-    const lost = !storage.ok && (s === 'local' || s === 'error'); // blocked or full storage: then not even this browser keeps anything
-    box.dataset.s = lost ? 'error' : s;
-    words.textContent = lost ? 'अभी कहीं भी सहेजा नहीं जा रहा' : SYNC_NOW[s];
-    means.textContent = lost ? 'यह browser data सहेजने नहीं दे रहा, इसलिए page बंद होते ही इस बार का काम चला जाएगा। बंद करने से पहले backup ले लीजिए।' : SYNC_MEANS[s];
+    const none = lost();
+    box.dataset.s = none ? 'error' : s;
+    words.textContent = none ? 'अभी कहीं भी सहेजा नहीं जा रहा' : SYNC_NOW[s];
+    means.textContent = none ? 'यह browser data सहेजने नहीं दे रहा, इसलिए page बंद होते ही इस बार का काम चला जाएगा। बंद करने से पहले backup ले लीजिए।' : SYNC_MEANS[s];
     means.hidden = !means.textContent;
-    say(line, problemText(s === 'error' && !lost ? problem() : null), 'bad');
+    say(line, problemText(s === 'error' && !none ? problem() : null), 'bad');
     const focused = document.activeElement === again;
     again.hidden = s !== 'error';
     if (focused && again.hidden) words.focus({ preventScroll: true });
@@ -176,12 +184,12 @@ function backupPart() {
 
   const result = speaker('pf-import-said');
   const box = h('textarea', { id: 'pf-text-in', rows: '4', class: 'mono', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' });
-  /** True when the text was read and merged. */
+  /** True when the text was read, merged and stored. */
   const take = async (text) => {
     say(result, '');
     let data;
-    try { data = JSON.parse(text.trim()); } catch { say(result, 'यह text पूरा नहीं है या backup का नहीं है। Backup का पूरा text दोबारा copy करके paste कीजिए, या उसकी file चुनिए।', 'bad'); return false; }
-    if (!data || data.app !== 'ai-sadhana') { say(result, NOT_A_BACKUP, 'bad'); return false; }
+    try { data = JSON.parse(text.trim()); } catch { answer(result, 'यह text पूरा नहीं है या backup का नहीं है। Backup का पूरा text दोबारा copy करके paste कीजिए, या उसकी file चुनिए।', 'bad'); return false; }
+    if (!data || data.app !== 'ai-sadhana') { answer(result, NOT_A_BACKUP, 'bad'); return false; }
     const at = Date.parse(data.at);
     const yes = await confirmDialog({
       title: 'यह backup वापस लाएँ?',
@@ -191,15 +199,19 @@ function backupPart() {
     if (!yes) return false;
     const before = stable(exportAll().docs);
     let n;
-    try { n = importAll(data); } catch { say(result, NOT_A_BACKUP, 'bad'); return false; }
-    say(result, stable(exportAll().docs) === before ? 'इस backup में कुछ नया नहीं था।' : `Backup वापस आ गया। पढ़े गए documents: ${n}।`);
+    try { n = importAll(data); } catch { answer(result, NOT_A_BACKUP, 'bad'); return false; }
+    if (!storage.wrote && !inAccount()) {
+      answer(result, 'Backup पढ़ लिया गया है, पर यह browser उसे सहेज नहीं पाया। वह सिर्फ़ इस खुले page में है और page बंद होते ही चला जाएगा। अपना backup सँभालकर रखिए।', 'bad');
+      return false;
+    }
+    answer(result, stable(exportAll().docs) === before ? 'इस backup में कुछ नया नहीं था।' : `Backup वापस आ गया। पढ़े गए documents: ${n}।`);
     return true;
   };
   const file = h('input', { type: 'file', id: 'pf-file', class: 'sr', accept: '.json,application/json', tabindex: '-1', 'aria-label': 'Backup की file', onchange: async () => {
     const picked = file.files[0];
     if (!picked) return;
     let text;
-    try { text = await picked.text(); } catch { say(result, 'यह file पढ़ी नहीं जा सकी। उसे दोबारा चुनिए।', 'bad'); return; } finally { file.value = ''; } // so that the same file can be chosen again
+    try { text = await picked.text(); } catch { answer(result, 'यह file पढ़ी नहीं जा सकी। उसे दोबारा चुनिए।', 'bad'); return; } finally { file.value = ''; } // so that the same file can be chosen again
     await take(text);
   } });
   const paste = async () => {
@@ -207,7 +219,9 @@ function backupPart() {
     if (await take(box.value)) box.value = '';
   };
 
+  const erased = speaker('pf-reset-said');
   const reset = async () => {
+    say(erased, '');
     const yes = await confirmDialog({
       title: 'सब कुछ मिटा दें?',
       body: 'आपके steps, quiz के नतीजे, cards, डायरी और settings मिट जाएँगे। Account से sync चालू है तो आपके बाक़ी devices से भी। इसके बाद सिर्फ़ पहले से लिया हुआ backup ही इन्हें वापस ला सकता है।',
@@ -218,6 +232,11 @@ function backupPart() {
     if (!yes) return;
     for (const key of Object.keys(session)) delete session[key]; // an open quiz and the tutor talk: kept in the page, not in the store
     wipeAll();
+    say(result, ''); // what an import brought is gone as well
+    if (!storage.wrote && !inAccount()) {
+      answer(erased, 'इस खुले page से सब हट गया है, पर यह browser इस बदलाव को सहेज नहीं पाया। पहले की सहेजी हुई प्रगति page दोबारा खोलने पर लौट सकती है।', 'bad');
+      return;
+    }
     toast('सब मिटा दिया गया। अब आप नई शुरुआत कर सकते हैं।', 5000);
   };
 
@@ -232,7 +251,7 @@ function backupPart() {
       h('div', null, h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'pf-import', text: 'Text से वापस लाइए', onclick: paste })), result)),
     section('सब मिटाइए',
       para('सारी प्रगति हटाकर course को पहले दिन से शुरू करने के लिए। पहले ऊपर से backup ले लीजिए।'),
-      h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', id: 'pf-reset', text: 'सब मिटाइए', onclick: reset }))),
+      h('div', null, h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', id: 'pf-reset', text: 'सब मिटाइए', onclick: reset })), erased)),
   ] };
 }
 
@@ -247,16 +266,22 @@ function about() {
 export function prefs(el) {
   const own = settingsPart();
   const sync = syncPart();
+  const lede = h('p', { class: 'lede' });
+  const drawSync = () => {
+    sync.draw();
+    lede.textContent = `रफ़्तार, theme और आपकी प्रगति की सुरक्षा। ${lost() ? 'अभी कोई बदलाव सहेजा नहीं जा रहा; वजह नीचे "आपका काम कहाँ सहेजा जा रहा है" में लिखी है।' : 'हर बदलाव उसी समय सहेज लिया जाता है।'}`;
+  };
+  drawSync();
   clear(el).append(h('div', { class: 'page' },
     h('div', { class: 'head' }, h('div', { class: 'fill' }), h('h1', { text: 'Settings' }),
-      h('p', { class: 'lede', text: 'रफ़्तार, theme और आपकी प्रगति की सुरक्षा। हर बदलाव उसी समय सहेज लिया जाता है।' })),
+      lede),
     own.els, sync.els, backupPart().els, about()));
 
   const progress = debounce(own.drawPace, 200); // the first sync of a device brings its documents one by one
   const off = [
-    bus.on('data', (id) => { if (id === '*' || id === 'meta') { own.draw(); applyTheme(); } else if (id.startsWith('prog-')) progress(); }),
-    bus.on('sync', sync.draw),
-    bus.on('storage-failed', sync.draw),
+    bus.on('data', (id) => { if (id === '*') drawSync(); if (id === '*' || id === 'meta') { own.draw(); applyTheme(); } else if (id.startsWith('prog-')) progress(); }),
+    bus.on('sync', drawSync),
+    bus.on('storage-failed', drawSync),
   ];
   return () => off.forEach((stop) => stop());
 }

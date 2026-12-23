@@ -18,7 +18,7 @@ import { bus, debounce } from './core.js';
 const NS = 'aisadhana:v1:';
 const docs = new Map();
 const pending = new Set();
-export const storage = { ok: true };
+export const storage = { ok: true, wrote: true }; // ok: this browser keeps what it is given; wrote: the last save of documents was kept whole
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch { storage.ok = false; return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { if (storage.ok) { storage.ok = false; bus.emit('storage-failed'); } return false; } }
@@ -63,13 +63,15 @@ function absorb(id, incoming) {
 }
 
 const flush = debounce(() => {
+  let all = true;
   absorb('meta', readStored('meta')); // first: an erase made in another tab must be known before anything is written back
   for (const id of pending) {
     absorb(id, readStored(id)); // another tab may have saved this document since this tab read it: add to it, never overwrite it
     const d = docs.get(id);
-    if (d) lsSet(NS + 'doc:' + id, JSON.stringify(d)); else lsDel(NS + 'doc:' + id);
+    if (d) all = lsSet(NS + 'doc:' + id, JSON.stringify(d)) && all; else lsDel(NS + 'doc:' + id);
   }
   pending.clear();
+  storage.wrote = all;
 }, 200);
 window.addEventListener('pagehide', () => { flush.flush(); saveUi.flush(); });
 // On a phone the page is often frozen and discarded without "pagehide"; "hidden" is the last moment that is sure to come.
@@ -213,7 +215,7 @@ export function importAll(data) {
     pending.add(id);
     if (remote) remote.touch(id);
   }
-  flush();
+  flush.flush(); // at once, so that the page can say whether it was stored (storage.wrote)
   bus.emit('data', '*');
   return n;
 }
@@ -241,5 +243,6 @@ export function wipeAll() {
     if (remote) remote.touch(id);
   }
   flush.flush();
+  if (storage.wrote) storage.ok = true; // every document has just been stored: a browser that was full has room again
   bus.emit('data', '*');
 }

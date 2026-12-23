@@ -292,8 +292,23 @@ const sync = {
   },
 };
 
+const backup = (docs) => JSON.stringify({ app: 'ai-sadhana', v: 1, at: '2026-12-23T06:00:00.000Z', docs });
+const step = (u) => ({ u, steps: { s1: { u, d: 1, t: u, day: '2026-12-20' } } });
+async function erase(page) {
+  await page.click('#pf-reset');
+  await page.fill('#cd-word', 'मिटाओ');
+  await page.click('#cd-ok');
+}
+/** Is all of it in the window, below the top bar and above the bottom bar of a phone? */
+const inView = (page, sel) => page.waitForFunction((x) => {
+  const edge = (y, side) => { const e = document.querySelector(y); const r = e && e.getBoundingClientRect(); return r && r.height ? r[side] : null; };
+  const r = document.querySelector(x).getBoundingClientRect();
+  return r.height > 0 && r.top >= (edge('.topbar', 'bottom') ?? 0) && r.bottom <= (edge('.tabs-bottom', 'top') ?? window.innerHeight);
+}, sel, { timeout: 2000 }).then(() => true, () => false);
+
 const blocked = {
   name: 'prefs-blocked',
+  state,
   init: `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };`,
   async run(page, t) {
     await page.route('**/js/sync.js', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: STUB }));
@@ -303,9 +318,103 @@ const blocked = {
     t.eq(await pressed(page, 'pf-min'), ['1.5 घंटे'], 'the page works all the same');
     await page.evaluate(() => window.__sync('error', { kind: 'unreachable' }));
     t.ok(!(await page.locator('#main').textContent()).includes('सुरक्षित है'), 'and no line says that the work is safe in it');
+    const lede = page.locator('#main .lede');
+    t.ok(!(await lede.textContent()).includes('सहेज लिया जाता है'), 'nor does the first line');
+
+    // Import and erase work in the open page only, and say so where the learner is looking.
+    const said = page.locator('#pf-import-said');
+    const text = backup({ 'prog-p1m2': step(Date.now()) });
+    await paste(page, text);
+    t.ok((await said.textContent()).includes('सहेज नहीं पाया'), 'an import that was not stored is not reported as done');
+    t.ok(await inView(page, '#pf-import-said'), 'in view');
+    t.eq(await page.inputValue('#pf-text-in'), text, 'and its text stays in the box');
+    await t.shot('prefs-blocked-import');
+    await paste(page, text);
+    t.ok((await said.textContent()).includes('सहेज नहीं पाया'), 'also when the open page has it already');
+    await erase(page);
+    t.ok((await page.locator('#pf-reset-said').textContent()).includes('सहेज नहीं पाया'), 'an erase that was not stored neither');
+    t.ok(await inView(page, '#pf-reset-said'), 'in view');
+    t.eq(await said.textContent(), '', 'and the answer of the import before it is gone');
+    t.ok(!(await page.locator('#toasts').textContent()).includes('सब मिटा दिया गया'), 'and no toast says otherwise');
+    t.ok(await done(t, 'p1m1', 's1'), 'the old progress is indeed still stored');
+    await t.shot('prefs-blocked-erase');
+
+    // With the account behind it nothing is lost.
     await page.evaluate(() => window.__sync('synced'));
     t.eq(await page.locator('#pf-sync-now').textContent(), 'सहेजा गया', 'unless the account has it');
+    t.ok((await lede.textContent()).includes('सहेज लिया जाता है'), 'the first line is true again');
+    await paste(page, text);
+    t.ok((await said.textContent()).startsWith('Backup वापस आ गया।'), 'an import is safe there');
+    await erase(page);
+    t.eq([await page.locator('#pf-reset-said').textContent(), (await page.locator('#toasts').textContent()).includes('सब मिटा दिया गया')], ['', true], 'and so is an erase');
   },
 };
 
-module.exports = [main, small, files, sync, blocked];
+// The browser's space runs out for real while the page is open.
+const full = {
+  name: 'prefs-full',
+  state: { 'aisadhana:v1:doc:prog-p1m1': { ...state['aisadhana:v1:doc:prog-p1m1'], explain: { q1: { u: 1000, text: 'x'.repeat(2000) } } } },
+  async run(page, t) {
+    await t.go('#prefs');
+    await page.evaluate(() => { let n = 1 << 20; for (let i = 0; n >= 1;) { try { localStorage.setItem('fill' + i, 'x'.repeat(n)); i++; } catch { n = Math.floor(n / 2); } } });
+    const cards = Object.fromEntries(Array.from({ length: 50 }, (_, i) => ['k' + i, { u: 5000, front: 'x'.repeat(200) }]));
+    await paste(page, backup({ 'own-cards-2026-12': { u: 5000, cards } }));
+    t.ok((await page.locator('#pf-import-said').textContent()).includes('सहेज नहीं पाया'), 'a backup that found no room is not reported as restored');
+    t.eq(await t.store('own-cards-2026-12'), null, 'it is indeed not stored');
+    t.eq(await page.locator('#pf-sync').getAttribute('data-s'), 'error', 'the sync block says the same');
+    // Erasing makes room, so this time it is stored, and the page says so everywhere.
+    await erase(page);
+    t.ok((await page.locator('#toasts').textContent()).includes('सब मिटा दिया गया'), 'the erase is stored');
+    t.eq([await done(t, 'p1m1', 's1'), await page.locator('#pf-reset-said').textContent()], [false, ''], 'and only that is said');
+    t.eq(await page.locator('#pf-sync').getAttribute('data-s'), 'local', 'the browser keeps the data again');
+  },
+};
+
+// A backup edited by hand: a setting that cannot be chosen must not lock the learner out of the page that repairs it.
+const damaged = {
+  name: 'prefs-damaged',
+  async run(page, t) {
+    const bad = { minutes: 'abc', days: null, weekend: -4, newCards: 'x', theme: 'neon', start: 'garbage' };
+    const u = Date.now();
+    await t.go('#prefs');
+    await paste(page, backup({ meta: { u, settings: Object.fromEntries(Object.entries(bad).map(([key, v]) => [key, { u, v }])) } }));
+    t.eq((await t.store('meta')).settings.start.v, 'garbage', 'the damaged backup is in');
+    for (const route of ['#today', '#prefs']) {
+      await page.goto('about:blank');
+      await t.go(route);
+      t.ok(!(await page.locator('#main').textContent()).includes('यह page नहीं खुल सका'), `${route} opens after a reload`);
+    }
+    t.eq([await pressed(page, 'pf-min'), await pressed(page, 'pf-days'), await pressed(page, 'pf-wk'), await pressed(page, 'pf-theme'), await page.inputValue('#pf-cards')], [['1 घंटा'], ['7 दिन'], ['नहीं'], ['अपने आप'], '6'], 'the usual values stand in for the bad ones');
+    await page.click('#pf-min-90');
+    t.eq((await t.store('meta')).settings.minutes.v, 90, 'and a new choice replaces the bad one');
+  },
+};
+
+// A phone: the answer to a chosen file must not stay hidden below the button or behind the bottom bar.
+const phone = {
+  name: 'prefs-phone',
+  state,
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#prefs');
+    const said = page.locator('#pf-import-said');
+    const choose = async (text) => {
+      await page.locator('#pf-pick').evaluate((x) => window.scrollTo({ top: x.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2, behavior: 'instant' }));
+      await page.setInputFiles('#pf-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    };
+    await choose('{"x":1}');
+    await said.locator('p').waitFor();
+    t.ok(await inView(page, '#pf-import-said'), 'the answer to a wrong file is in view');
+    await choose(backup({ 'prog-p1m2': step(5000) }));
+    await page.click('#cd-ok');
+    await said.locator('p.info').waitFor();
+    t.ok((await said.textContent()).startsWith('Backup वापस आ गया।'), 'a good file is restored');
+    t.ok(await inView(page, '#pf-import-said'), 'and that is in view too');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await choose('{');
+    await said.locator('p.bad').waitFor();
+    t.ok(await inView(page, '#pf-import-said'), 'also on the smallest phone, with the longest answer');
+  },
+};
+
+module.exports = [main, small, files, sync, blocked, full, damaged, phone];
