@@ -237,3 +237,55 @@ ul.lab-caption { padding-left: 1.3em; }
 .lab-kern b + span { display: block; }
 .lab-kern button[aria-pressed="true"] { background: var(--genda-soft); box-shadow: inset 0 0 0 2px var(--ink); }
 @media (max-width: 350px) { .lab-kern button { font-size: 12px; } .lab-kern b { font-size: 14px; } }
+/* lab-bigram: the row to look at, the name that is being drawn, the ten names, the pairs of a typed name */
+.lab-pick { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.lab-pick > :is(select, input) { max-width: 320px; min-height: 44px; padding-block: 6px; font-size: 16px; color: var(--ink); }
+.lab-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.lab-name { flex: 1 0 118px; margin: 0; padding-top: 3px; border-top: 4px solid var(--ink); font: 700 26px/1.4 var(--font-display); overflow-wrap: anywhere; }
+.lab-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px 14px; }
+.lab-trio .lab-readout { min-width: 0; overflow-wrap: anywhere; }
+.lab .lab-ten { grid-template-columns: repeat(auto-fill, minmax(max(104px, 18%), 1fr)); gap: 4px 12px; font-size: 18px; }
+.lab-pairs :is(th, td) { padding-inline: clamp(4px, 1.4vw, 8px); white-space: nowrap; }
+.lab-pairs thead th, .lab-pairs tbody th { font-family: var(--font-body); }
+.lab-legend i[data-kind="heat"]::before { display: none; }
+.lab-legend i[data-kind="heat"]::after { left: 0; top: 1px; width: 28px; height: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--neel) 16%, transparent), var(--neel)); }
+.lab-legend i[data-kind="row"]::before { display: none; }
+.lab-legend i[data-kind="row"]::after { left: 0; top: 1px; width: 28px; height: 12px; border: 2px solid var(--ink); background: none; }
+.lab-back { align-self: flex-start; } /* a button on its own in a column */
+/* lab-attention: the three vectors of every word, boxes for own numbers, the scores of one word, all weights */
+.lab :is(.lab-qkv, .lab-heat) :is(th, td) { padding: 3px clamp(3px, 1.2vw, 8px); white-space: nowrap; }
+.lab :is(.lab-qkv, .lab-heat) th { padding-top: 6px; font-family: var(--font-body); } /* the letters sit high in their line */
+.lab .lab-qkv { align-self: flex-start; }
+.lab-qkv tbody th { text-align: left; }
+.lab-qkv tr.on { background: var(--genda-soft); }
+.lab-three { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.lab-nums caption { padding-bottom: 2px; text-align: left; font: 600 14.5px/1.5 var(--font-body); color: var(--ink-2); }
+.lab .lab-nums :is(th, td) { padding: 0 4px 4px 0; border: 0; }
+.lab-nums input[type="text"] { width: 54px; min-height: 44px; padding: 4px; text-align: center; font: 500 16px/1.4 var(--font-mono); }
+.lab-nums input[aria-invalid="true"] { border-color: var(--kumkum); }
+.lab-att { margin-top: -2px; }
+.lab-who { margin-top: 6px; }
+.lab-att-set .lab-slider { min-width: 0; }
+.lab .lab-att :is(th, td) { padding-inline: clamp(2px, 0.9vw, 8px); }
+.lab-att .bar { width: 100%; }
+.lab-att .lab-bar { min-width: 36px; }
+.lab .lab-heat { font-size: clamp(12.5px, 3.6vw, 14.5px); }
+.lab-heat thead td { border: 0; }
+.lab-heat td { background: color-mix(in srgb, var(--neel) var(--w, 0%), transparent); }
+.lab-heat tr.on { outline: 2px solid var(--ink); outline-offset: -1px; }
+.lab-heat .cut { background: var(--code-bg); color: var(--ink-2); text-align: center; }
+/* lab-diffusion: pictures side by side, each with its name above and its numbers below */
+.lab-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px clamp(10px, 2.4vw, 20px); }
+.lab-pics3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; }
+.lab-pic { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.lab-pic > b { font-size: 15px; line-height: 1.4; }
+.lab-pics3 .lab-pic > b { font-size: 14px; }
+.lab-pic .lab-readouts { gap: 4px 12px; }
+.lab-pic .lab-readout { min-width: 0; }
+.lab-pics + .lab-slider { flex: none; }
+.lab-legend i[data-kind="linear"]::before { border-top-width: 3px; }
+.lab-legend i[data-kind="cosine"]::before { border-top: 3px dashed var(--mor); }
+.lab-legend i:is([data-kind="linear"], [data-kind="cosine"])::after { display: none; }
+.lab-legend i[data-kind="spot"] { width: 14px; }
+.lab-legend i[data-kind="spot"]::before { display: none; }
+.lab-legend i[data-kind="spot"]::after { left: 0; top: 0; width: 14px; height: 14px; border: 3px solid var(--genda); outline: 1px solid var(--ink); background: none; }

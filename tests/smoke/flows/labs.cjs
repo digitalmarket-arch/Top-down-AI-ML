@@ -915,4 +915,227 @@ const convFont = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, conv, convFont, loading];
+/** Do these parts of the lab (found by selector) stand together between the bars at the top and the bottom of a phone? */
+const together = (page, ...sels) => page.evaluate((all) => {
+  const boxes = all.map((sel) => document.querySelector('.lab ' + sel).getBoundingClientRect());
+  const takes = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
+  const room = document.querySelector('.tabs-bottom').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom;
+  return { fits: takes <= room, takes: Math.round(takes), room: Math.round(room) };
+}, sels);
+
+/** Is a full cell of a heat table told by a word for light or dark? One of the two themes makes it wrong. */
+const shades = async (page) => (await lab(page).innerText()).match(/\S*(गहर|हल्क)\S*/g);
+
+const bigram = {
+  name: 'labs-bigram',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-bigram');
+    await page.locator('#lbi-next').waitFor();
+    const row = () => page.locator('.lab-chart > b').textContent();
+    const name = () => page.locator('.lab-name').textContent();
+    const start = [await row(), await name()];
+    t.eq(start[0], 'नाम सबसे ज़्यादा s से शुरू होते हैं: 200 में से 33 बार', 'a row is explained when the page opens');
+    t.eq(await page.locator('#lbi-again').isVisible(), false, 'nothing to go back from');
+    t.eq(await shades(page), null, 'the key to the table holds in both themes');
+
+    // Experiment 1: letter by letter, each from the row of the letter before, until the name ends.
+    for (let i = 0; i < 12; i++) {
+      await page.click('#lbi-next');
+      const now = await name(), said = await status(page);
+      if (!now.endsWith('_')) { t.ok(said.includes(now.endsWith('…') ? 'काट दिया' : `नाम पूरा हुआ: ${now}।`), said); break; }
+      const letter = now.at(-2).toLowerCase();
+      t.ok((await row()).startsWith(`${letter} के बाद`) && said.includes(`अगला अक्षर अब ${letter} की row से`), `${now}: ${await row()} | ${said}`);
+    }
+    t.ok(!(await name()).endsWith('_'), 'the name comes to an end');
+    t.ok((await page.locator('#lbi-next').textContent()).startsWith('पहला'), 'then the next press begins a new one');
+    const near = await together(page, '.lab-canvas', '.lab-draw', '.lab-draw + p');
+    t.ok(near.fits, `experiment 1: ${JSON.stringify(near)}`);
+
+    // Another way to a row: the list, and a touch on the table.
+    await page.selectOption('#lbi-row', { label: 'n' });
+    t.ok((await row()).startsWith('n के बाद सबसे ज़्यादा a आता है: 93 में से 31'), await row());
+    t.ok((await hidden(page))[0].includes('n के बाद'), 'read out');
+    await page.locator('.lab canvas').first().click({ position: { x: 100, y: 34 } });
+    t.ok((await row()).startsWith('नाम सबसे ज़्यादा s'), 'a touch on the first row of the table');
+    t.eq(await page.locator('.lab canvas').first().evaluate((el) => getComputedStyle(el).touchAction), 'auto', 'a finger scrolls on it');
+    await page.click('#lbi-again');
+    t.eq([await row(), await name(), await page.locator('#lbi-again').isVisible()], [...start, false], 'the way back');
+
+    // Experiments 2 and 3: smoothing gives the word a number, and costs the real names some of theirs.
+    const names = () => page.locator('.lab-ten li').evaluateAll((els) => els.map((li) => li.firstChild.textContent));
+    const first = await names();
+    t.eq([first.length, await readouts(page)], [10, ['1.93', 'हद नहीं', '443']], 'without smoothing');
+    t.ok((await lab(page).innerText()).includes('“priya”: p के बाद r और i के बाद y असली नामों में कभी नहीं आए।'), 'and why there is no number');
+    await slide(page, '#lbi-smooth', 1);
+    t.eq(await readouts(page), ['2.13', '2.82', '0'], 'with smoothing 1');
+    await slide(page, '#lbi-smooth', 10);
+    t.ok(Number((await readouts(page))[0]) > 2.13 && String(await names()) !== String(first), 'smoothing 10: worse, and other names');
+    t.ok((await lab(page).innerText()).includes('यह smoothing का असर है'), 'the strange pairs are counted');
+    const both = await together(page, '#lbi-smooth', '.lab-trio', '.lab-ten');
+    t.ok(both.fits, `experiments 2 and 3: ${JSON.stringify(both)}`);
+    await page.click('#lbi-again2');
+    t.eq([await readouts(page), await names(), await page.evaluate(() => document.activeElement.id)], [['1.93', 'हद नहीं', '443'], first, 'lbi-smooth'], 'the way back');
+    await page.click('#lbi-ten');
+    t.ok(String(await names()) !== String(first), 'other names');
+
+    // Whatever is typed, there is an answer in words and no Infinity.
+    for (const [text, says] of [['Asha ', '“asha” का NLL 1.72 है'], ['राम', 'सूची में नहीं है'], ['', 'ऊपर कोई नाम लिखिए'], ['zz', 'z के बाद z']]) {
+      await page.fill('#lbi-word', text);
+      const all = await lab(page).innerText();
+      t.ok(all.includes(says) && !/NaN|Infinity|undefined/.test(all), `typed “${text}”`);
+      t.ok(all.includes('नाम की अच्छाई नहीं नापता'), 'the number is no mark for the name');
+    }
+  },
+};
+
+const attention = {
+  name: 'labs-attention',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-attention');
+    await page.locator('#lat-story-3').waitFor();
+    const who = () => page.locator('.lab-chart > b').textContent();
+    const cells = (sel) => page.locator(`${sel} tbody tr`).evaluateAll((els) => els.map((tr) => [...tr.children].map((c) => c.innerText.trim())));
+    const start = [await who(), await readouts(page), await cells('.lab-heat')];
+    t.eq(start[0], '“उसने” का सबसे बड़ा weight “रवि” पर है: 0.704', 'the story when the page opens');
+    t.eq((await cells('.lab-att'))[0], ['रवि', '4', '2.83', '', '0.704'], 'score, ÷ √2, weight');
+    t.eq(await shades(page), null, 'the key to the table of weights holds in both themes');
+
+    // Experiment 1: another word, then another query.
+    await page.click('#lat-story-4');
+    t.ok((await who()).startsWith('“पी” का सबसे बड़ा weight “चाय” पर'), await who());
+    await page.click('#lat-story-3');
+    await slide(page, '#lat-q0', 0);
+    await slide(page, '#lat-q1', 2);
+    t.ok((await who()).startsWith('“उसने” का सबसे बड़ा weight “चाय” पर'), await who());
+    const [x, y] = (await readouts(page))[1].match(/[\d.]+/g).map(Number);
+    t.ok(y > 2 && x < 1, `the output is now mostly the value of चाय: ${x}, ${y}`);
+    t.ok(/“उसने” की query \(0,\s2\)/.test(await lab(page).innerText()), 'the sum on paper follows');
+    t.ok((await hidden(page))[0].startsWith('“उसने” का सबसे बड़ा weight “चाय”'), 'read out');
+    await page.click('#lat-again');
+    t.eq([await who(), await readouts(page), await cells('.lab-heat'), await page.locator('#lat-again').isVisible(), await page.evaluate(() => document.activeElement.id)], [...start, false, 'lat-story-3'], 'the way back');
+
+    // Experiment 2: the same key twice.
+    await page.click('#lat-story-2');
+    await slide(page, '#lat-k0', 2);
+    await page.click('#lat-story-3');
+    t.ok((await who()).startsWith('“उसने” का सबसे बड़ा weight “रवि” और “लाया” पर है: हर एक'), await who());
+    await page.click('#lat-again');
+
+    // Experiment 3: the mask.
+    await page.click('#lat-mask-on');
+    t.eq((await cells('.lab-att')).map((r) => r[4]), ['0.735', '0.043', '0.043', '0.179', 'कटा'], 'what comes later is cut, the rest is shared anew');
+    t.eq((await cells('.lab-heat')).map((r) => r.filter((c) => c.startsWith('×')).length), [4, 3, 2, 1, 0], 'crossed out in the whole table');
+    await page.click('#lat-story-0');
+    for (const v of [-3, 0, 3]) { await slide(page, '#lat-q0', v); t.eq((await cells('.lab-att')).map((r) => r[4]), ['1', 'कटा', 'कटा', 'कटा', 'कटा'], `the first word, query ${v}`); }
+    for (const sel of ['#lat-q1', '#lat-mask-on']) {
+      const near = await together(page, '#lat-story-0', '.lab-att', sel);
+      t.ok(near.fits, `${sel}: ${JSON.stringify(near)}`);
+    }
+    await page.click('#lat-again');
+
+    // Own numbers: the reference sum of the fixture, a decimal, a box without a number.
+    await page.click('#lat-mode-own');
+    t.eq([await page.locator('.lab-nums input').count(), await page.locator('#lat-q0').isVisible(), await page.locator('.lab-qkv').isVisible()], [18, false, false], 'boxes in place of the sliders');
+    t.eq((await cells('.lab-att')).map((r) => r[4]), ['0.401', '0.401', '0.198'], 'the first token');
+    await page.fill('#lat-k-3-1', '१.५');
+    t.eq((await cells('.lab-att'))[2].slice(1, 3), ['1.5', '1.06'], 'a decimal in Devanagari digits');
+    await page.fill('#lat-k-3-1', '');
+    t.ok(/एक number चाहिए.*शब्द 3, Key, पहला number/.test(await status(page)), 'an empty box says so');
+    t.eq((await cells('.lab-att'))[2][1], '1.5', 'and the number before it stays');
+    await page.fill('#lat-k-3-1', '-2');
+    t.eq([(await cells('.lab-att'))[2][1], (await status(page)).trim()], ['−2', ''], 'a minus');
+    await page.setViewportSize({ width: 320, height: 568 });
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 320, 'the boxes fit at 320 px');
+    await page.click('#lat-again');
+    t.eq([await page.inputValue('#lat-k-3-1'), await page.locator('#lat-again').isVisible()], ['0', false], 'the way back here too');
+    await page.click('#lat-mode-story');
+    t.eq(await who(), start[0], 'and the story is as it was');
+
+    // Each side goes back alone: what was typed stays, a box without a number too, and the other way round.
+    await page.click('#lat-mode-own');
+    await page.fill('#lat-q-1-1', '7');
+    await page.fill('#lat-v-3-2', '');
+    await page.click('#lat-own-1');
+    await page.click('#lat-mode-story');
+    t.eq(await page.locator('#lat-again').isVisible(), false, 'the story has not changed');
+    await page.click('#lat-story-2');
+    t.ok((await hidden(page))[0].startsWith('“लाया”'), 'and is read out, whatever stands in the boxes');
+    await page.click('#lat-again');
+    t.eq([await who(), await page.locator('#lat-again').isVisible()], [start[0], false], 'the story goes back');
+    await slide(page, '#lat-q0', 0);
+    const changed = await who();
+    await page.click('#lat-mode-own');
+    t.eq([await page.inputValue('#lat-q-1-1'), await page.inputValue('#lat-v-3-2'), await page.locator('#lat-own-1').getAttribute('aria-pressed')], ['7', '', 'true'], 'the typed numbers are still there');
+    t.ok(/शब्द 3, Value, दूसरा number/.test(await status(page)), 'and the empty box still says so');
+    await page.click('#lat-again');
+    t.eq([await page.inputValue('#lat-q-1-1'), await page.inputValue('#lat-v-3-2'), (await status(page)).trim()], ['1', '6', ''], 'the boxes go back');
+    await page.click('#lat-mode-story');
+    t.eq(await who(), changed, 'and leave the story alone');
+  },
+};
+
+const diffusion = {
+  name: 'labs-diffusion',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-diffusion');
+    await page.locator('#ldi-t').waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('.lab-pic canvas')[4].width > 60);
+    const title = (i) => page.locator('.lab b').filter({ hasText: /^Step|^Noise ठीक|^अक्षर/ }).nth(i).textContent();
+    const pictures = () => page.locator('.lab-pic canvas').evaluateAll((els) => els.map((el) => el.toDataURL()));
+    const graph = () => page.locator('.lab-side canvas').evaluate((el) => el.toDataURL());
+    /** How far two pictures are apart: the average difference of a grey, 0 to 255. */
+    const apart = (a, b) => page.evaluate(async ([p, q]) => {
+      const read = async (src) => { const im = new Image(); im.src = src; await im.decode(); const g = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; };
+      const [x, y] = [await read(p), await read(q)];
+      return x.reduce((sum, v, i) => sum + Math.abs(v - y[i]), 0) / x.length;
+    }, [a, b]);
+
+    const open = [await title(0), await readouts(page), await pictures()];
+    t.eq(open.slice(0, 2), ['Step 300: linear में noise ज़्यादा, अक्षर कम; cosine में अक्षर ज़्यादा, noise कम', ['0.63', '0.78', '0.89', '0.46']], 'when the page opens');
+    const text = await lab(page).innerText();
+    t.ok(text.includes('नया चित्र बनाते समय कोई असली चित्र छिपा नहीं होता'), 'a new picture is not dug out of the noise');
+    t.ok(text.includes('यह network का वापसी का रास्ता नहीं है'), 'nor is the slider the way of a network');
+    t.ok(!text.includes('भारी'), 'no word that can also mean “full of”');
+
+    // Experiment 1: at step 0 both are the clean letter; at 700 linear has nearly lost it.
+    await slide(page, '#ldi-t', 0);
+    const [clean, clean2] = await pictures();
+    t.eq([clean === clean2, await readouts(page)], [true, ['1', '0', '1', '0']], 'step 0');
+    await slide(page, '#ldi-t', 700);
+    t.eq([await title(0), await readouts(page)], ['Step 700: linear में अक्षर लगभग मिट चुका है; cosine में noise ज़्यादा, अक्षर कम', ['0.08', '>0.99', '0.45', '0.89']], 'step 700');
+    t.ok((await hidden(page))[0].startsWith('Step 700'), 'read out');
+    const near = await together(page, '.lab-pics', '#ldi-t', '.lab-chart > b');
+    t.ok(near.fits, `experiment 1: ${JSON.stringify(near)}`);
+
+    // Experiment 3: the way to a step does not matter. Other noise: other pictures, the same graph and numbers.
+    const [first, curve, parts] = [await pictures(), await graph(), await readouts(page)];
+    await slide(page, '#ldi-t', 1000);
+    for (const v of [900, 100, 650, 700]) await slide(page, '#ldi-t', v);
+    t.eq(await pictures(), first, 'step 700 again: the same pictures');
+    await page.click('#ldi-noise');
+    t.ok((await pictures())[0] !== first[0] && await graph() === curve && String(await readouts(page)) === String(parts), 'other noise');
+
+    // Experiment 2, the way back: exact with the noise known; the same mistake is small early and ruins the letter late.
+    t.eq([await title(1), (await apart((await pictures())[4], (await pictures())[4]))], ['Noise ठीक-ठीक पता है: अक्षर पूरा लौट आया', 0], 'nothing guessed wrong');
+    await slide(page, '#ldi-t2', 100);
+    t.eq(await page.inputValue('#ldi-t'), '100', 'both sliders are the same step');
+    const exact = (await pictures())[4];
+    await slide(page, '#ldi-miss', 0.1);
+    const early = await apart(exact, (await pictures())[4]);
+    t.eq(await title(1), 'अक्षर लगभग वैसा ही लौटा', 'step 100');
+    await slide(page, '#ldi-t2', 800);
+    const late = await apart(exact, (await pictures())[4]);
+    t.eq(await title(1), 'अक्षर वापस नहीं आया', 'step 800');
+    t.ok(early < 10 && late > 40, `off by ${early} and ${late} greys`);
+    const both = await together(page, '.lab-pics3', '#ldi-t2', '#ldi-miss');
+    t.ok(both.fits, `experiment 2: ${JSON.stringify(both)}`);
+
+    await page.click('#ldi-again');
+    t.eq([await title(0), await readouts(page), await pictures(), await page.locator('#ldi-again').isVisible(), await page.evaluate(() => document.activeElement.id)], [...open, false, 'ldi-t'], 'the way back to the first state');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, backprop, optimizers, conv, convFont, bigram, attention, diffusion, loading];

@@ -1044,6 +1044,309 @@ const CHECKS = {
     assert.deepEqual(row, [510, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -510]);
     assert.ok(conv(bar, 'horizontal').slice(MAP * 2, MAP * 2 + MAP).every((v) => v < 0), 'the other one answers all along it');
   },
+  'lab-bigram'(m, f, { START, PLAIN, LONGEST, SMOOTHEST, NAMES, tellRow, tellSum, tellNll, tellWord, tellDraw, tellTen }) {
+    const small = m.table(f.names);
+    assert.deepEqual([small.chars, small.counts], [f.chars, f.counts]);
+    near(m.probs(small.counts), f.probs);
+    near(m.nll(f.names, small.chars, m.probs(small.counts)), f.nll);
+    near(m.probs(small.counts, 1), f.smooth1.probs);
+    near(m.nll(f.names, small.chars, m.probs(small.counts, 1)), f.smooth1.nll);
+    assert.equal(m.nll(['nana', 'uu'], small.chars, m.probs(small.counts)), Infinity, 'a pair that never came');
+    assert.deepEqual(m.probs([[0, 0], [1, 3]]), [[0, 0], [0.25, 0.75]], 'a row without a count is no NaN');
+
+    // The built-in names.
+    const { chars, counts } = m.table(NAMES), at = (c) => chars.indexOf(c), names = new Set(NAMES);
+    assert.equal(counts.flat().reduce((a, b) => a + b), NAMES.join('').length + NAMES.length);
+    const levels = Array.from({ length: SMOOTHEST + 1 }, (_, s) => m.probs(counts, s));
+    const nlls = levels.map((p) => m.nll(NAMES, chars, p));
+    nlls.forEach((v, s) => { if (s) assert.ok(v > nlls[s - 1], `smoothing ${s} makes the real names more surprising`); });
+    for (const p of levels) for (const row of p) near(row.reduce((a, b) => a + b), 1);
+
+    // Every row in words: what is said to come most often does, and every number is a real count.
+    const next = (c) => (c === 'अंत' || c === 'नाम का अंत' ? 0 : at(c));
+    chars.forEach((c, row) => {
+      const { title, line } = tellRow(chars, counts, row), msg = `${title} | ${line}`, own = counts[row];
+      const all = own.reduce((a, b) => a + b), top = Math.max(...own), first = own.flatMap((n, i) => (n === top ? [i] : []));
+      const [of, times] = read(title, /(\d+) में से (\d+)/, msg);
+      assert.deepEqual([Number(of), Number(times)], [all, top], msg);
+      const said = row ? read(title, /^\S के बाद (?:सबसे ज़्यादा |हर बार )?(.*?)(?: बराबर आते हैं| आता है| आया):/, msg)[0] : read(title, /सबसे ज़्यादा (.*) से शुरू/, msg)[0];
+      assert.deepEqual(said.split(/, | और /).map(next).sort((a, b) => a - b), first, msg);
+      const listed = [...line.matchAll(/(अंत|[a-z]) (\d+)(?=[,।])/g)].map(([, a, n]) => [next(a), Number(n)]);
+      assert.deepEqual(listed.sort((a, b) => a[0] - b[0]), own.flatMap((n, i) => (n ? [[i, n]] : [])), msg);
+      const missing = own.filter((n, i) => !n && i).length;
+      assert.equal(Number((line.match(/बाकी (\d+) अक्षर/) || [0, 0])[1]), missing, msg);
+      if (row) assert.equal(/कोई नाम ख़त्म नहीं/.test(line), !own[0], msg);
+      // The sum under the picture, with and without smoothing.
+      for (const s of [0, 1, SMOOTHEST]) {
+        const text = tellSum(chars, counts, row, s);
+        const [pct] = read(text, /= ([\d.]+)%$/, text);
+        wrote(pct, 100 * m.probs(counts, s)[row][first[0]], text);
+        assert.equal(text.includes(`+ ${s}`), s > 0, text);
+      }
+    });
+
+    // Drawing. Without smoothing no name ever holds a pair that the real names do not have.
+    const pairs = (name, cut) => { const t = [...`.${name}${cut ? '' : '.'}`].map(at); return t.slice(1).map((y, i) => counts[t[i]][y]); };
+    const run = (s, n) => Array.from({ length: n }, (_, i) => m.name(levels[s], chars, rng(i)));
+    let cuts = 0;
+    for (const { name, cut } of run(0, 500)) {
+      assert.ok(pairs(name, cut).every((n) => n > 0), name);
+      assert.ok(name.length >= 1 && name.length <= LONGEST, name);
+      if (cut) { cuts++; assert.equal(name.length, LONGEST); }
+    }
+    assert.ok(cuts > 0 && cuts < 100, `${cuts} of 500 were cut`);
+    // “सिर्फ़ पिछला अक्षर”: what was before the last letter changes nothing.
+    for (const u of [0.1, 0.4, 0.7, 0.95]) assert.equal(m.next(levels[0], chars, 'ama', () => u), m.next(levels[0], chars, 'kavita', () => u));
+    // Experiment 3: with the most smoothing much of what is drawn never came, and the names look less real.
+    const strange = (s) => { const all = run(s, 300).flatMap(({ name, cut }) => pairs(name, cut)); return all.filter((n) => !n).length / all.length; };
+    assert.ok(strange(1) > 0.05 && strange(SMOOTHEST) > 2 * strange(1), `${strange(1)}, ${strange(SMOOTHEST)}`);
+
+    // One letter drawn, in words.
+    const show = (last, s = 0) => tellDraw(last, chars, levels[s], names);
+    assert.match(show({ from: 0, to: at('s'), name: 's', end: '' }), /^पहला अक्षर s निकला.*16\.5%.*अब s की row/);
+    assert.match(show({ from: at('a'), to: 0, name: 'asha', end: 'end' }), /नाम पूरा हुआ: Asha। यह असली list में भी है/);
+    assert.match(show({ from: at('a'), to: 0, name: 'sasha', end: 'end' }), /Sasha। यह असली list में नहीं है/);
+    assert.match(show({ from: 0, to: 0, name: '', end: 'end' }, 1), /नाम खाली रहा.*smoothing/);
+    assert.match(show({ from: at('a'), to: at('n'), name: 'kamananani'.slice(0, LONGEST), end: 'cut' }), new RegExp(`${LONGEST} अक्षर`));
+
+    // Ten names, in words: counted, not claimed.
+    const seen = new Set();
+    for (let s = 0; s <= SMOOTHEST; s++) for (let k = 0; k < 40; k++) {
+      const ten = Array.from({ length: 10 }, (_, i) => m.name(levels[s], chars, rng(1000 * k + i)));
+      const text = tellTen(ten, chars, counts, names, s), msg = `smoothing ${s}: ${ten.map((t) => t.name)} | ${text}`;
+      const known = ten.filter((t) => !t.cut && names.has(t.name)).length, all = ten.flatMap((t) => pairs(t.name, t.cut)), odd = all.filter((n) => !n).length;
+      if (known) assert.equal(Number(read(text, /^10 में से (\d+)/, msg)[0]), known, msg);
+      else assert.match(text, /^इन 10 में से एक भी/, msg);
+      if (odd) assert.deepEqual(read(text, /(\d+) जोड़ियों में से (\d+)/, msg).map(Number), [all.length, odd], msg);
+      else assert.match(text, s ? /इस बार हर जोड़ी/ : /हर जोड़ी असली नामों से है/, msg);
+      seen.add(`${known > 0} ${odd > 0} ${s > 0}`);
+    }
+    assert.ok(seen.size >= 4, [...seen].join('; '));
+
+    // The average NLL, in words, at every place of the slider.
+    nlls.forEach((v, s) => {
+      const text = tellNll(chars, counts, s, nlls);
+      assert.doesNotMatch(text, /NaN|Infinity|undefined/);
+      if (!s) {
+        wrote(read(text, /औसत NLL ([\d.]+)/, text)[0], v, text);
+        wrote(read(text, /मौका देता, तो ([\d.]+)/, text)[0], Math.log(chars.length), text);
+        assert.equal(Number(read(text, /में से (\d+) जोड़ियाँ/, text)[0]), counts.flat().filter((n) => !n).length);
+      } else {
+        const [from, to] = read(text, /([\d.]+) से बढ़कर ([\d.]+)/, text);
+        wrote(from, nlls[0], text);
+        wrote(to, v, text);
+      }
+    });
+    assert.ok(nlls.at(-1) < Math.log(chars.length), 'still better than knowing nothing');
+
+    // A typed word.
+    const word = (w, s = 0) => tellWord(w, chars, counts, s, nlls[s]);
+    assert.equal(word(''), 'ऊपर कोई नाम लिखिए।');
+    for (const w of ['xena', 'राम', 'a1', 'q']) assert.match(word(w), /सूची में नहीं है/, w);
+    for (const s of [0, 1, SMOOTHEST]) for (const w of [...NAMES, 'priya', 'aa', 'bcd', 'zz', START.word, 'kavitaramesh']) {
+      const text = word(w, s), v = m.nll([w], chars, levels[s]);
+      assert.doesNotMatch(text, /NaN|Infinity|undefined|∞/, text);
+      if (v === Infinity) {
+        const t = [...`.${w}.`], never = new Set(t.slice(1).flatMap((y, i) => (counts[at(t[i])][at(y)] ? [] : [`${t[i]}${y}`])));
+        assert.equal(s, 0);
+        assert.match(text, /number नहीं/, text);
+        assert.equal([...text.matchAll(/(?:शुरू में \S|\S के बाद (?:\S|नाम का अंत))(?=,| और| असली)/g)].length, never.size, text);
+      } else {
+        wrote(read(text, /का NLL ([\d.]+)/, text)[0], v, text);
+        const side = Math.abs(v - nlls[s]) < 0.05 ? /लगभग उतना ही/ : v < nlls[s] ? /से कम।/ : /से ज़्यादा।/;
+        assert.match(text, side, text);
+      }
+    }
+    // Experiment 2: the word at the start is impossible without smoothing, and gets a number with it.
+    assert.equal(m.nll([START.word], chars, levels[0]), Infinity);
+    assert.ok(m.nll([START.word], chars, levels[1]) < Infinity && !names.has(START.word));
+    assert.match(word(START.word), /p के बाद r/);
+    // The page says that a small NLL makes no name good, with two words. True wherever the smoothing slider stands.
+    assert.ok(names.has(PLAIN.name) && !names.has(PLAIN.nonsense));
+    levels.forEach((p, s) => assert.ok(m.nll([PLAIN.nonsense], chars, p) < nlls[s] && nlls[s] < m.nll([PLAIN.name], chars, p), `smoothing ${s}`));
+  },
+
+  'lab-attention'(m, f, { STORY, OWN, REACH, tellWho, tellWhy, tellMask, tellHeard, weightText, sums }) {
+    near(m.scores(f.Q, f.K), f.scores);
+    near(m.weights(f.scores), f.weights);
+    near(m.output(f.weights, f.V), f.out);
+    near(m.weights(f.scores, true), f.causal.weights);
+    near(m.output(f.causal.weights, f.V), f.causal.out);
+    near(m.scores([[1, 2, 3, 4]], [[1, 1, 1, 1]]), [[5]], 1e-9, 'd is the length of a key, here 4');
+    near(m.weights([[2000, 0], [-3000, -3000]]), [[1, 0], [0.5, 0.5]], 1e-9, 'large scores make no NaN');
+
+    // The story that the numbers tell when the page opens.
+    const at = (w) => STORY.words.indexOf(w), copy = (s) => structuredClone(s);
+    assert.ok(STORY.words.length >= 3 && STORY.words.length <= 5);
+    const look = (s, causal = false) => m.weights(m.scores(s.Q, s.K), causal);
+    const best = (row) => { const top = Math.max(...row); return row.flatMap((v, i) => (top - v < 1e-9 ? [i] : [])); };
+    const open = look(STORY);
+    assert.deepEqual([best(open[at('उसने')]), best(open[at('पी')]), best(open[at('लाया')])], [[at('रवि')], [at('चाय')], [at('रवि'), at('चाय')]]);
+    assert.ok(open[at('उसने')][at('रवि')] > 0.5 && open[at('पी')][at('चाय')] > 0.5, 'and clearly so');
+
+    // Experiment 1: the two numbers of the query change places, and the word listens to the other one.
+    const turned = copy(STORY);
+    turned.Q[at('उसने')].reverse();
+    assert.deepEqual(turned.Q[at('उसने')], [0, 2]);
+    assert.deepEqual(best(look(turned)[at('उसने')]), [at('चाय')]);
+    const mix = (s) => m.output(look(s), s.V)[at('उसने')];
+    assert.ok(mix(STORY)[0] > mix(STORY)[1] && mix(turned)[0] < mix(turned)[1], 'the output follows');
+    // Experiment 2: two words with the same key cannot be told apart.
+    const twins = copy(STORY);
+    twins.K[at('लाया')] = [...STORY.K[at('रवि')]];
+    assert.deepEqual(twins.K[at('लाया')], [2, 0]);
+    assert.deepEqual(best(look(twins)[at('उसने')]), [at('रवि'), at('लाया')]);
+    // Experiment 3: the first word behind the mask, whatever its query.
+    for (let x = -REACH; x <= REACH; x++) for (let y = -REACH; y <= REACH; y++) {
+      const s = copy(STORY);
+      s.Q[0] = [x, y];
+      near(look(s, true)[0], [1, 0, 0, 0, 0], 0, 'only itself');
+    }
+
+    // The sentences, over many numbers: who, why, what the mask did, and who listens to this word.
+    const rand = rng(11), any = () => Math.round((2 * rand() - 1) * REACH);
+    const states = [STORY, turned, twins, OWN];
+    for (let i = 0; i < 400; i++) { const s = copy(i % 2 ? STORY : OWN); for (const M of [s.Q, s.K]) for (const v of M) { v[0] = any(); v[1] = any(); } states.push(s); }
+    const flat = copy(STORY);
+    flat.Q = flat.Q.map(() => [0, 0]);
+    states.push(flat);
+    const quoted = (text) => [...text.matchAll(/“([^”]+)”/g)].map((g) => g[1]);
+    const seen = new Set();
+    for (const s of states) for (const causal of [false, true]) {
+      const w = look(s, causal), full = look(s), n = s.words.length;
+      s.words.forEach((me, i) => {
+        const free = causal ? i + 1 : n, first = best(w[i].slice(0, free));
+        const who = tellWho(s, causal, i), why = tellWhy(s, causal, i), msg = `${JSON.stringify(s)} ${causal} ${me}: ${who} | ${why}`;
+        assert.doesNotMatch(who + why, /NaN|undefined|Infinity|null/, msg);
+        const named = quoted(who).slice(1);
+        if (free === 1) { seen.add('alone'); assert.match(who, /सिर्फ़ खुद/, msg); }
+        else if (first.length === free) { seen.add('even'); assert.match(who, /सारे weights बराबर/, msg); assert.match(why, /औसत/, msg); }
+        else {
+          seen.add(first.length > 1 ? 'shared' : 'one');
+          assert.deepEqual([...named, ...(/खुद पर|खुद और|और खुद|खुद, /.test(who) ? [me] : [])].sort(), first.map((j) => s.words[j]).sort(), msg);
+          const [score] = read(why, /score (−?[\d.]+)/, msg);
+          wrote(score, s.Q[i][0] * s.K[first[0]][0] + s.Q[i][1] * s.K[first[0]][1], msg);
+        }
+        if (free > 1) assert.ok(who.endsWith(` ${weightText(w[i][first[0]])}`), msg);
+        if (free < n && free > 1 && first.length < free) assert.match(why, /दिख रहे शब्दों में/, msg);
+
+        const mask = tellMask(s, i), cut = s.words.slice(i + 1), info = `${msg} | ${mask}`;
+        if (causal) {
+          if (!cut.length) assert.match(mask, /बाद कोई शब्द नहीं/, info);
+          else if (!i) assert.match(mask, /weight 1/, info);
+          else {
+            assert.deepEqual(quoted(mask).slice(0, cut.length), cut, info);
+            const [gone, from] = read(mask, /हिस्सा ([<>]?[\d.]+) .*बँट गया.*पर weight ([<>]?[\d.]+)/, info);
+            const [to] = /ही रहा/.test(mask) ? [from] : read(mask, / से ([<>]?[\d.]+) हुआ/, info);
+            const top = first[0];
+            assert.deepEqual([gone, from, to], [weightText(full[i].slice(i + 1).reduce((a, b) => a + b)), weightText(full[i][top]), weightText(w[i][top])], info);
+            assert.ok(w[i][top] > full[i][top] || weightText(w[i][top]) === weightText(full[i][top]), info);
+          }
+        }
+        const fans = s.words.filter((_, j) => { const f1 = causal ? j + 1 : n, b = best(w[j].slice(0, f1)); return (f1 === 1 || b.length < f1) && b.includes(i) && j !== i; });
+        const heard = tellHeard(s, causal, i);
+        if (fans.length) assert.deepEqual(quoted(heard).slice(1), fans, heard); else assert.match(heard, /किसी और शब्द का सबसे बड़ा weight नहीं/, heard);
+
+        // The sum on paper ends where the table does.
+        const paper = sums(s, causal, i), out = m.output(w, s.V)[i];
+        assert.doesNotMatch(paper, /NaN|undefined|Infinity|null|--|[+×] −/, paper);
+        const ends = [...paper.matchAll(/number: .* = (−?[\d.]+)$/gm)].map((g) => g[1]);
+        assert.equal(ends.length, 2, paper);
+        ends.forEach((v, k) => wrote(v, out[k], paper));
+        assert.equal((paper.match(/^.+: कटा/gm) || []).length, n - free, paper);
+      });
+    }
+    assert.deepEqual([...seen].sort(), ['alone', 'even', 'one', 'shared']);
+    // Never a rounded 0 or 1 for something that is only near it.
+    assert.deepEqual([1e-9, 0.0004, 0.0006, 0.5, 0.9994, 0.9999].map((p) => weightText(p)), ['<0.001', '<0.001', '0.001', '0.500', '0.999', '>0.999']);
+  },
+
+  'lab-diffusion'(m, f, { T, LINEAR, COSINE, START, SEED, at, state, part, tell, tellSchedules, tellPixel, tellBack }) {
+    const lin = m.abarLinear(f.T, f.linear.beta_first, f.linear.beta_last), cos = m.abarCosine(f.T, f.cosine.s, f.cosine.beta_max);
+    assert.deepEqual([lin.length, cos.length], [f.T, f.T]);
+    f.t.forEach((t, i) => { // 1e-6 relative; the fixture has 8 digits
+      near(lin[t - 1], f.linear.abar[i], 1e-6 * f.linear.abar[i], `linear, t ${t}`);
+      near(cos[t - 1], f.cosine.abar[i], 1e-6 * f.cosine.abar[i], `cosine, t ${t}`);
+    });
+    near(m.noisy(f.noisy.x0, f.noisy.eps, f.noisy.abar), f.noisy.x);
+    assert.deepEqual([LINEAR, COSINE], [lin, cos], 'the page uses the schedules of the fixture');
+    assert.deepEqual([at(LINEAR, 0), at(LINEAR, 1), at(COSINE, T)], [1, lin[0], cos[T - 1]]);
+    for (const abar of [lin, cos]) abar.forEach((v, i) => { if (i) assert.ok(v < abar[i - 1] && v > 0, `falls at every step, ${i}`); });
+
+    // The noise: around 0, with a spread of 1, so that the numbers keep their spread at every step.
+    const rand = rng(SEED), eps = m.gauss(1024, rand), slip = m.gauss(1024, rand);
+    const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+    for (const e of [eps, slip]) { assert.ok(Math.abs(mean(e)) < 0.1, `${mean(e)}`); assert.ok(Math.abs(mean(e.map((v) => v * v)) - 1) < 0.15); }
+
+    // Knowing the noise exactly gives the letter back, even from the last step; a mistake grows by factor().
+    const x0 = eps.map((_, i) => (i % 3 ? -1 : 1)), back = (t, miss) => x0.map((x, i) => m.clean(m.noisy(x, eps[i], at(lin, t)), eps[i] + miss * slip[i], at(lin, t)));
+    const off = (t, miss) => mean(back(t, miss).map((x, i) => Math.abs(x - x0[i])));
+    for (const t of [0, 1, 300, 1000]) assert.ok(off(t, 0) < 1e-9, `step ${t}`);
+    for (const t of [100, 500, 1000]) near(off(t, 0.2) / mean(slip.map((v) => Math.abs(v * 0.2))), m.factor(at(lin, t)), 1e-6);
+
+    // Two decimals, never a 0 or a 1 for something that is only near it.
+    assert.deepEqual([1, 0.9999, 0.6301, 0.0049, 0.00001, 0].map(part), ['1', '>0.99', '0.63', '<0.01', '<0.01', '0']);
+
+    // Both sentences at every step.
+    const words = { letter: 'अक्षर ज़्यादा, noise कम', noise: 'noise ज़्यादा, अक्षर कम', gone: 'अक्षर लगभग मिट चुका है' };
+    const seen = new Set();
+    for (let t = 0; t <= T; t++) {
+      const { title, line } = tell(t), msg = `${title} | ${line}`, [a, b] = [at(lin, t), at(cos, t)], [sa, sb] = [state(a), state(b)];
+      seen.add(`${sa} ${sb}`);
+      assert.doesNotMatch(msg, /NaN|undefined|null|Infinity/, msg);
+      assert.ok(title.startsWith(`Step ${t}:`), msg);
+      if (!t) { assert.match(title, /साफ़ अक्षर/); continue; }
+      for (const [s, v] of [[sa, a], [sb, b]]) assert.equal(s, Math.sqrt(v) < 0.1 ? 'gone' : v > 1 - v ? 'letter' : 'noise', msg);
+      if (sa === sb) assert.ok(title.endsWith(`दोनों में ${words[sa]}`), msg);
+      else assert.ok(title.endsWith(`linear में ${words[sa]}; cosine में ${words[sb]}`), msg);
+      if (/ज़्यादा हिस्सा मिटा दिया/.test(line)) assert.ok(part(Math.sqrt(a)) !== part(Math.sqrt(b)) && a < b, msg);
+      if (/लगभग एक जैसे/.test(line)) assert.ok(t < T / 10 && Math.abs(Math.sqrt(a) - Math.sqrt(b)) < 0.02, msg);
+      else assert.ok(line.includes(`linear में ${part(Math.sqrt(a))} है और cosine में ${part(Math.sqrt(b))}`), msg);
+      assert.equal(/शुद्ध noise/.test(line), sa === 'gone' && sb === 'gone', msg);
+      if (/बेकार/.test(line)) {
+        const [step, rest] = read(line, /step (\d+) से आगे .* आख़िरी (\d+) steps/, msg).map(Number);
+        assert.equal(rest, lin.filter((v) => Math.sqrt(v) < 0.1).length, msg);
+        assert.ok(step + rest === T + 1 && t >= step, msg);
+      }
+    }
+    assert.deepEqual([...seen], ['clean clean', 'letter letter', 'noise letter', 'noise noise', 'gone noise', 'gone gone']);
+
+    // Experiment 1: linear loses the letter long before cosine does, by both marks.
+    const [h1, h2, g1, g2] = read(tellSchedules(), /step (\d+) पर ही .*में step (\d+) पर। .*step (\d+) पर 0\.1.*step (\d+) पर/, tellSchedules()).map(Number);
+    for (const [abar, n, v] of [[lin, h1, 0.5], [cos, h2, 0.5], [lin, g1, 0.01], [cos, g2, 0.01]]) assert.ok(at(abar, n) < v && at(abar, n - 1) >= v, tellSchedules());
+    assert.ok(h2 > h1 + 200 && g2 > g1 + 200, tellSchedules());
+
+    // The sum for one pixel: rounded numbers, but the result of the full ones.
+    for (const t of [0, 1, 300, 700, 1000]) for (const [x, e] of [[1, -0.53], [1, 1.2], [-1, 0.001], [1, -0.004]]) {
+      const text = tellPixel(x, e, t);
+      assert.doesNotMatch(text, /NaN|undefined|−0(?![.\d])|[×+] −/, text);
+      const [first, second] = read(text, /Linear: .* = (−?[\d.]+)\nCosine: .* = (−?[\d.]+)$/, text);
+      wrote(first, m.noisy(x, e, at(lin, t)), text);
+      wrote(second, m.noisy(x, e, at(cos, t)), text);
+    }
+
+    // The way back in words, for every step and mistake.
+    const kinds = new Set();
+    for (let t = 0; t <= T; t += 20) for (let k = 0; k <= 10; k++) {
+      const miss = k / 20, moved = off(t, miss), { title, line, kind } = tellBack(t, miss, moved), msg = `${t}, ${miss}, ${moved}: ${title} | ${line}`;
+      assert.doesNotMatch(msg.slice(msg.indexOf(':')), /NaN|undefined|null|Infinity/, msg);
+      assert.equal(/पूरा लौट आया/.test(title), !!t && !miss, msg);
+      if (!t || !miss) continue;
+      kinds.add(kind);
+      const [size, step, times] = read(line, /में (\d+)% .*Step (\d+) पर .*उसे ([\d.,]+) गुना/, msg);
+      assert.deepEqual([Number(size), Number(step)], [5 * k, t], msg);
+      wrote(times, m.factor(at(lin, t)), msg);
+      if (!/0\.01 से भी कम/.test(line)) wrote(read(line, /औसतन ([\d.]+) हट/, msg)[0], moved, msg);
+    }
+    assert.equal(kinds.size, 4, [...kinds].join());
+    // Experiment 2: the same 10% is harmless at step 100 and ruins the letter at step 800.
+    assert.deepEqual([100, 800].map((t) => tellBack(t, 0.1, off(t, 0.1)).kind), ['near', 'lost']);
+    assert.ok(off(800, 0.1) > 30 * off(100, 0.1));
+    // Experiment 3: other noise changes the pictures, not what is left of the letter; the same seed gives the same noise.
+    assert.deepEqual(m.gauss(1024, rng(SEED)), eps);
+    assert.notDeepEqual(m.gauss(1024, rng(SEED + 1)), eps);
+    assert.ok(state(at(lin, START.t)) === 'noise' && state(at(cos, START.t)) === 'letter', 'the page opens where the two differ');
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
