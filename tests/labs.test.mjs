@@ -84,6 +84,9 @@ const CHECKS = {
   'lab-pixels'(m, f) {
     near(m.stats(f.gray), { mean: f.mean, min: f.min, max: f.max });
     same(m.threshold(f.gray, f.threshold.t), f.threshold.out);
+
+    // shrink(): every pixel is the average of the square that it covers.
+    same(m.shrink([0, 0, 255, 255, 0, 0, 255, 255, 0, 255, 0, 0, 0, 0, 0, 0], 4, 2), [0, 255, 64, 0]);
   },
 
   'lab-overfit'(m, f) {

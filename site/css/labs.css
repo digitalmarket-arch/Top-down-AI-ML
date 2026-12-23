@@ -61,3 +61,25 @@
 .lab-merges td, .lab-merges th { padding: 3px clamp(4px, 1.2vw, 8px); }
 .lab-merges td:nth-child(2), .lab-merges td:nth-child(3), .lab-merges th:nth-child(2), .lab-merges th:nth-child(3) { text-align: left; }
 .lab-merges .lab-tok { margin: 1px 0; }
+/* Picture on the left, its controls on the right; one below the other where there is no room */
+.lab-two { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.lab-side { flex: 1 1 250px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* lab-pixels: the picture itself keeps its greys in both themes */
+.lab-pixbox { flex: 1 1 300px; min-width: min(100%, 240px); max-width: 480px; container-type: inline-size; }
+.lab-pix { display: grid; gap: 1px; padding: 1px; background: var(--line); user-select: none; }
+.lab-pix [role="row"] { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 1px; }
+.lab-pix [role="gridcell"] { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; overflow: hidden; font: 500 0/1 var(--font-mono); cursor: pointer; touch-action: manipulation; }
+.lab-pix [aria-selected="true"], .lab-near td.on { position: relative; z-index: 1; outline: 3px solid var(--genda); outline-offset: 0; box-shadow: 0 0 0 5px #151A3A; overflow: visible; }
+.lab-pix:has(:focus-visible) { outline: 3px solid var(--genda); outline-offset: 2px; } /* the chosen pixel has its ring always, so the focus shows around the grid */
+.lab-near { width: 100%; margin-top: 14px; table-layout: fixed; }
+.lab-near caption { padding-bottom: 6px; text-align: left; font: 600 14.5px/1.5 var(--font-body); color: var(--ink-2); }
+.lab-near td, .lab-near th { padding: 5px 2px; text-align: center; }
+.lab-near tr:first-of-type > *, .lab-near th { border: 0; }
+.lab-four { gap: 6px 14px; }
+@media (max-width: 480px) { .lab-four { display: grid; grid-template-columns: 1fr 1fr; } }
+@container (min-width: 400px) {
+  .lab-pix [role="gridcell"] { font-size: 11px; }
+  .lab-near { display: none; }
+}
+.lab-after { flex: 0 1 300px; min-width: min(100%, 240px); }
+.lab-out[tabindex] { margin: 8px 0 0; white-space: pre; overflow-wrap: normal; font-size: 13px; }
