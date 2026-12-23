@@ -7,7 +7,6 @@ import { cap } from '../caps.js';
 
 const HISTORY_TURNS = 20;
 const HISTORY_CHARS = 30000;
-const TURNS_AFTER_TOO_LARGE = 6;
 const PAUSE_MS = 60000;
 const ENTRY_CHARS = 4000;   // the cap of a diary entry
 const ENTRY_QUESTION = 300; // of which the question, often a long pasted error, takes at most this much
@@ -30,7 +29,8 @@ const LINES = {
   session_expired: 'Claude में दोबारा sign in कीजिए।',
   refused: 'गुरु इस सवाल का जवाब नहीं दे पाए; सवाल बदलकर पूछिए।',
 };
-const LONG_TALK = 'बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।';
+const OLDER_GONE = 'बातचीत लंबी हो गई थी, इसलिए उसका पुराना हिस्सा हटा दिया है। सवाल फिर पूछिए।';
+const ALL_GONE = 'बातचीत लंबी हो गई थी, इसलिए वह पूरी हटा दी है। सवाल पिछले जवाब के बारे में हो, तो वह बात भी साथ लिखकर फिर पूछिए।';
 const LONG_QUESTION = 'सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर पूछिए।';
 const LEAVING = 'दूसरे tab या page पर जाने से जवाब रुक जाएगा।';
 const LEFT_REPLY = 'आप दूसरे tab या page पर गए थे, इसलिए जवाब बीच में रुक गया।';
@@ -85,6 +85,16 @@ export function buildMessages(m, history, question) {
     recent.unshift({ role, content });
   }
   return [{ role: 'user', content: preface(m) }, ...recent, { role: 'user', content: question }];
+}
+
+/**
+ * What stays of a conversation when a call that carried its last `sent` messages was too long: the newer half of those,
+ * in whole pairs of question and answer. The last pair, which the next question is usually about, goes only when it was
+ * sent alone.
+ */
+export function shorten(turns, sent) {
+  const keep = 2 * Math.ceil(sent / 4);
+  return keep < sent ? turns.slice(-keep) : [];
 }
 
 /** The draft of the learner's question, kept so that a tab change, a reload or a refused chat does not lose it. */
@@ -177,11 +187,11 @@ function chatBox(m, sample, onGone) {
 
   /** The call was too long: shorten the longer of its two parts, or asking again would only fail again. */
   const tooLarge = (q) => {
-    const sent = buildMessages(m, turns(), q).slice(1, -1).reduce((n, t) => n + t.content.length, 0);
-    if (sent <= q.length) { say(LONG_QUESTION); return; }
-    session.tutor.turns = turns().length > TURNS_AFTER_TOO_LARGE ? turns().slice(-TURNS_AFTER_TOO_LARGE) : [];
+    const sent = buildMessages(m, turns(), q).slice(1, -1);
+    if (sent.reduce((n, t) => n + t.content.length, 0) <= q.length) { say(LONG_QUESTION); return; }
+    session.tutor.turns = shorten(turns(), sent.length);
     drawTurns();
-    say(LONG_TALK);
+    say(turns().length ? OLDER_GONE : ALL_GONE);
   };
 
   const fail = (e, q) => {

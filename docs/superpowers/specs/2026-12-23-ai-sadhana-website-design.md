@@ -724,8 +724,11 @@ Labs are built with the phase that first needs them: six for the first release.
     जवाब नहीं दे पाए; सवाल बदलकर पूछिए।"
   - `prompt_too_large`: the longer part of the call is to blame. If that is the question (always so without earlier
     messages), nothing is removed and the line reads "सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर
-    पूछिए।" If it is the conversation that was sent along, the kept one is cut to its last 6 messages, or to none when
-    it has no more than 6, and the line reads "बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।"
+    पूछिए।" If it is the conversation that was sent along, the older half of what was sent goes, in whole pairs of
+    question and answer (`shorten(turns, sent)`; an odd pair stays), and so does all that was not sent. The line reads
+    "बातचीत लंबी हो गई थी, इसलिए उसका पुराना हिस्सा हटा दिया है। सवाल फिर पूछिए।" Only when a single pair was sent is the
+    conversation emptied: "बातचीत लंबी हो गई थी, इसलिए वह पूरी हटा दी है। सवाल पिछले जवाब के बारे में हो, तो वह बात भी साथ
+    लिखकर फिर पूछिए।"
   - any other code: "गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।"; `e.text`, if there is one, stays and
     is marked "अधूरा"।
 - The conversation lives in memory only, as `session.tutor = { mid, turns }` (B6.9; `turns` is a list of
@@ -736,7 +739,7 @@ Labs are built with the phase that first needs them: six for the first release.
 - Leaving the tab or the page while an answer is arriving stops the call; a line next to the Stop button says so
   beforehand. Text that had arrived joins `turns` with its question, marked `cut`; without any text the question goes
   back into `#tu-input`. On return one line says, once, why the answer stopped.
-- Two pure functions carry the rules: `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
+- Three pure functions carry the rules: `shorten` (above), `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
   `buildMessages(m, history, question) → messages`.
 - In a checkpoint module the tab shows only: "यह checkpoint बिना AI के है। गुरु यहाँ बंद है; अटकें तो अपनी
   डायरी और पुराने काम देखिए।"
