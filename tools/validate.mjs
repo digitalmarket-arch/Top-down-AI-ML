@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Validates module JSON files against the authoring guide.
-// Usage: node tools/validate.mjs [file ...]   (no args: every file in site/data/modules)
+// Validates module JSON files against the authoring guide, and article pages (site/data/pages) against spec B3.
+// Usage: node tools/validate.mjs [file ...]   (no args: every module and every page; a file in a folder named
+// `pages` is checked as a page)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,8 @@ try {
 const STAGES = ['run', 'study', 'fill', 'rebuild', 'lock'];
 const STEP_TYPES = new Set(['setup', 'do', 'watch', 'read', 'practice', 'predict', 'build', 'explain', 'quiz', 'review']);
 const KINDS = new Set(['project', 'foundation', 'checkpoint', 'sprint']);
+// Where an article may link inside the site: [Settings](#prefs).
+const ROUTES = new Set(['#home', '#today', '#roadmap', '#review', '#labs', '#resources', '#glossary', '#method', '#tools', '#journal', '#prefs', '#search']);
 const DEV = /[\u0900-\u097F]/g;
 const LAT = /[A-Za-z]/g;
 
@@ -221,8 +224,13 @@ function validate(file) {
   (m.outcomes || []).forEach((o) => T(o, 'outcomes', { hinglish: true }));
   for (const k of Object.keys(pr)) T(pr[k], `project.${k}`);
 
-  // ---- shared text rules -------------------------------------------------
-  for (const { v, name, hinglish } of texts) {
+  checkTexts(texts, raw, E, W);
+  return { errors, warns };
+}
+
+/** The rules of every text a learner reads. `routes`: the text may link to pages of the site. */
+function checkTexts(texts, raw, E, W) {
+  for (const { v, name, hinglish, routes } of texts) {
     if (/https?:\/\/|www\./i.test(v)) E(`${name}: contains a URL; use [text](res:id) instead`);
     if (/<\/?[a-z][^>]*>/i.test(v.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, ''))) W(`${name}: looks like HTML`);
     if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(v)) E(`${name}: contains a control character (a LaTeX backslash was probably not doubled in JSON, e.g. \\f or \\t)`);
@@ -237,7 +245,7 @@ function validate(file) {
     }
     // links
     for (const mm of noCode.matchAll(/\]\(res:([^)\s]+)\)/g)) if (!RES.has(mm[1])) E(`${name}: resource id "${mm[1]}" is not in the registry`);
-    for (const mm of noCode.matchAll(/\]\((?!res:)([^)]*)\)/g)) E(`${name}: link target "${mm[1]}" must be res:<id>`);
+    for (const mm of noCode.matchAll(/\]\((?!res:)([^)]*)\)/g)) if (!(routes && ROUTES.has(mm[1]))) E(`${name}: link target "${mm[1]}" must be res:<id>${routes ? ' or the #route of a page' : ''}`);
     for (const mm of noCode.matchAll(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g)) if (!TERMS.has(norm(mm[1])) && !TERMS.has(base(mm[1]))) E(`${name}: glossary term [[${mm[1]}]] is not a concept term in briefs.json`);
     if (/^#{1,6}\s/m.test(noCode)) E(`${name}: headings are not allowed`);
     if (hinglish) {
@@ -249,15 +257,58 @@ function validate(file) {
     if (/[!]{1}(?!\[)/.test(noCode.replace(/!=/g, ''))) W(`${name}: exclamation mark (avoid)`);
   }
   if (/\p{Extended_Pictographic}/u.test(raw.replace(/[₹©®™↔↑↓→←✓✗×÷]/g, ''))) W('contains an emoji or pictograph; remove it');
+}
+
+function validatePage(file) {
+  const errors = [];
+  const warns = [];
+  const E = (m) => errors.push(m);
+  const W = (m) => warns.push(m);
+  const raw = fs.readFileSync(file, 'utf8');
+  let p;
+  try { p = JSON.parse(raw); } catch (e) { return { errors: [`JSON does not parse: ${e.message}`], warns }; }
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return { errors: ['a page must be an object'], warns };
+  const texts = [];
+  const T = (v, name, opts = {}) => {
+    if (typeof v !== 'string' || !v.trim()) { E(`${name}: missing or empty`); return; }
+    // Two prices in one text pass the check for an odd number of dollar signs and are drawn as maths. Pages have no maths.
+    if (v.includes('$')) E(`${name}: contains a dollar sign; write ₹ or USD`);
+    texts.push({ v, name, ...opts });
+  };
+  T(p.title, 'title');
+  T(p.lede, 'lede');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.updated || '')) E(`updated must be YYYY-MM (got "${p.updated}")`);
+  if (!Array.isArray(p.blocks) || !p.blocks.length) E('blocks: need at least 1');
+  else p.blocks.forEach((b, i) => {
+    const n = `blocks[${i}]`;
+    const type = b && b.type;
+    if (type === 'h') T(b.text, `${n}.text`);
+    else if (type === 'md') T(b.text, `${n}.text`, { hinglish: true, routes: true });
+    else if (type === 'note') {
+      if (b.kind !== 'info' && b.kind !== 'bad') E(`${n}: note kind "${b.kind}" is not valid (info, bad)`);
+      T(b.text, `${n}.text`, { hinglish: true, routes: true });
+    } else if (type === 'table') {
+      T(b.caption, `${n}.caption`);
+      if (!Array.isArray(b.head) || !b.head.length) { E(`${n}: table needs a head`); return; }
+      b.head.forEach((c, k) => T(c, `${n}.head[${k}]`));
+      if (!Array.isArray(b.rows) || !b.rows.length) { E(`${n}: table needs rows`); return; }
+      b.rows.forEach((row, r) => {
+        if (!Array.isArray(row) || row.length !== b.head.length) { E(`${n}.rows[${r}]: has ${Array.isArray(row) ? row.length : 'no'} cells, the head has ${b.head.length}`); return; }
+        row.forEach((c, k) => T(c, `${n}.rows[${r}][${k}]`, { routes: true }));
+      });
+    } else E(`${n}: type "${type}" is not valid (h, md, table, note)`);
+  });
+  checkTexts(texts, raw, E, W);
   return { errors, warns };
 }
 
 const args = process.argv.slice(2);
-const dir = path.join(ROOT, 'site/data/modules');
-const files = args.length ? args.map((a) => path.resolve(a)) : fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
+const isPage = (f) => path.basename(path.dirname(f)) === 'pages';
+const jsonIn = (dir) => { const d = path.join(ROOT, dir); return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => path.join(d, f)) : []; };
+const files = args.length ? args.map((a) => path.resolve(a)) : [...jsonIn('site/data/modules'), ...jsonIn('site/data/pages')];
 let bad = 0;
 for (const f of files) {
-  const { errors, warns } = validate(f);
+  const { errors, warns } = isPage(f) ? validatePage(f) : validate(f);
   const rel = path.relative(ROOT, f);
   if (errors.length) bad++;
   console.log(`${errors.length ? 'FAIL' : 'ok  '} ${rel}  (${errors.length} errors, ${warns.length} warnings)`);
@@ -265,7 +316,7 @@ for (const f of files) {
   for (const w of warns) console.log(`   warn  ${w}`);
 }
 if (!args.length) {
-  const have = new Set(files.map((f) => path.basename(f, '.json')));
+  const have = new Set(files.filter((f) => !isPage(f)).map((f) => path.basename(f, '.json')));
   const missing = briefs.modules.map((m) => m.id).filter((i) => !have.has(i));
   console.log(`\n${files.length} files, ${bad} failing, ${missing.length} modules not written yet${missing.length ? ': ' + missing.join(' ') : ''}`);
 }
