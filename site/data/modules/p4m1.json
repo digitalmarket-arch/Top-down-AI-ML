@@ -1,0 +1,753 @@
+{
+ "id": "p4m1",
+ "phase": "p4",
+ "title": "Text से numbers: bigram model से नाम बनाना",
+ "tagline": "एक अक्षर देखकर अगला अक्षर: पहले गिनती से, फिर gradient descent से।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p3m8"
+ ],
+ "outcomes": [
+  "नामों की सूची से character-level bigram model गिनती से बना सकेंगे: vocabulary, `stoi` और `itos`, गिनती की table `N` और probabilities की table `P`।",
+  "एक seed के साथ `torch.multinomial` से नए नाम sample कर सकेंगे और बता सकेंगे कि वे आधे सही क्यों लगते हैं।",
+  "किसी नाम या पूरे data का औसत negative log-likelihood हाथ से और code से निकाल सकेंगे, और समझा सकेंगे कि smoothing क्यों चाहिए।",
+  "वही model one-hot, एक weight matrix `W` और softmax वाले network से train कर सकेंगे और दिखा सकेंगे कि वह गिनती वाली table पर पहुँचता है।",
+  "Devanagari नामों पर वही model चलाकर बता सकेंगे कि मात्रा के अलग token होने से कौन-सी ग़लतियाँ आती हैं।"
+ ],
+ "why": "Phase 4 का लक्ष्य अपना GPT है, और GPT असल में एक ही सवाल का जवाब देता है: अब तक जो लिखा गया, उसके बाद अगला टुकड़ा क्या होगा? इस module में वही सवाल सबसे छोटे रूप में है: एक अक्षर देखकर अगला अक्षर। p0m1 में आपने browser में एक model को नाम बनाना सीखते देखा था; आज वैसा model आप खुद बनाएँगे, पहले सिर्फ़ गिनती से और फिर Phase 3 वाले gradient descent से। Softmax, cross-entropy और training loop आप जानते हैं; नया यह है कि text numbers कैसे बनता है और 'अगला अक्षर' की probability कैसे नापी जाती है। Phase 4 के आगे के modules इसी ढाँचे का एक-एक हिस्सा बड़ा करते हैं।",
+ "project": {
+  "name": "नाम-मशीन: Indian नामों पर bigram model",
+  "brief": "Python की Faker library में test data के लिए बनाई गई Indian पहले नामों की सूचियाँ हैं: लगभग 530 नाम Roman लिपि में और लगभग 390 Devanagari में। आप इनसे गिनती वाला [[Bigram]] model बनाएँगे, उससे नए नाम निकलवाएँगे और उसकी ग़लती [[Negative log-likelihood]] से नापेंगे। फिर वही model एक छोटे neural network की तरह train करेंगे और दोनों के जवाब मिलाएँगे। आख़िर में वही notebook Devanagari नामों पर चलेगी।",
+  "deliverable": "एक Kaggle notebook `p4m1-naam` जो ऊपर से नीचे बिना error चलती है और छापती है: गिनती वाले model के 10 नए नाम; उसका औसत NLL, +1 के साथ और उसके बिना; आपके अपने नाम का NLL; neural model का loss जो गिनती वाले NLL के पास पहुँचता है; और Devanagari के 100 बनाए नामों में से कितने लिपि का नियम तोड़ते हैं।",
+  "dataset": "Faker (MIT licence) की `en_IN`, `hi_IN` और `mr_IN` सूचियों के पहले नाम। ये किसी सर्वे से नहीं आए; software जाँचने के लिए बनाई गई सूचियाँ हैं, और इनमें कुछ ग़ैर-भारतीय नाम और दो टाइपिंग की ग़लतियाँ भी हैं, जिन्हें आप खुद ढूँढेंगे। Video वाली `names.txt` (32,033 अंग्रेज़ी नाम) तुलना के लिए stretch में है।",
+  "compute": "Kaggle notebook, सिर्फ़ CPU (Accelerator `None`); `pip install` के लिए Internet `On`। सबसे लंबी cell (1,000 training कदम) लगभग आधे मिनट से एक-दो मिनट में चलती है।",
+  "stretch": "makemore की `names.txt` अपनी notebook में upload करके पूरी notebook उस पर चलाइए और अपना औसत NLL video के लगभग 2.45 से मिलाइए। फिर `words = roman + deva` लेकर एक ही table में दोनों लिपियाँ रखिए और देखिए: क्या कोई बना हुआ नाम दोनों लिपियों को मिलाता है? क्यों, या क्यों नहीं?"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "Kaggle पर notebook, और गिनती से दस नए नाम",
+     "minutes": 20,
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor का Session options panel",
+     "detail": "Kaggle में नई notebook बनाइए, नाम `p4m1-naam`। **Session options** में **Accelerator** को `None` रखिए: इस module में GPU की ज़रूरत नहीं, हफ़्ते का GPU कोटा बचा रहेगा। **Internet** को `On` कीजिए, क्योंकि एक library install करनी है। (Internet का विकल्प phone verify होने के बाद ही मिलता है; यह आपने p0m2 में किया था।)\n\nपहली cell:\n\n```python\n!pip install -q -U faker\n```\n\nFaker एक Python library है जो software जाँचने के लिए नक़ली पर असली जैसे नाम, पते और phone numbers बनाती है। उसके अंदर Indian पहले नामों की सूचियाँ भी हैं; आज यही हमारा data है।\n\nदूसरी और तीसरी cell नीचे हैं। यह इस module का एक अपवाद है: **आज इन्हें copy कर सकते हैं**। इनकी हर line आप अगले steps में समझेंगे और फिर खाली notebook में खुद लिखेंगे। आगे 'cell 2' और 'cell 3' का मतलब यही दोनों रहेगा।\n\n```python\n# cell 2: नाम\nimport re, unicodedata\nfrom importlib.metadata import version\nimport torch\nfrom faker.providers.person.en_IN import Provider as en_IN\nfrom faker.providers.person.hi_IN import Provider as hi_IN\nfrom faker.providers.person.mr_IN import Provider as mr_IN\n\ndef clean(name):\n    name = unicodedata.normalize('NFC', name)\n    return name.replace('\\u200d', '').replace('\\u200c', '').strip()   # दो अदृश्य चिह्न, p4m4 में फिर मिलेंगे\n\nroman = sorted({n.lower() for n in [*en_IN.first_names_male, *en_IN.first_names_female] if re.fullmatch('[A-Za-z]+', n)})\ndeva = sorted({clean(n) for P in (hi_IN, mr_IN) for n in [*P.first_names_male, *P.first_names_female]\n                if re.fullmatch('[\\u0900-\\u0963\\u0970-\\u097f]+', clean(n))})\nwords = roman        # बाद में: words = deva\n\nprint('faker', version('faker'), '| torch', version('torch'))\nprint(len(roman), len(deva))\nprint(roman[:8])\nprint(deva[:8])\n```\n\n```python\n# cell 3: गिनती वाला model और 10 नए नाम\nchars = sorted(set(''.join(words)))\nstoi = {s: i + 1 for i, s in enumerate(chars)}\nstoi['.'] = 0\nitos = {i: s for s, i in stoi.items()}\n\nN = torch.zeros((27, 27), dtype=torch.int32)\nfor w in words:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, chs[1:]):\n        N[stoi[ch1], stoi[ch2]] += 1\n\nP = (N + 1).float()\nP /= P.sum(1, keepdim=True)\n\ng = torch.Generator().manual_seed(2147483647)\nfor i in range(10):\n    out = []\n    ix = 0\n    while True:\n        p = P[ix]\n        ix = torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()\n        if ix == 0:\n            break\n        out.append(itos[ix])\n    print(''.join(out))\n```\n\nCell 3 चलाने से पहले डायरी में एक अंदाज़ा लिखिए: यह model सिर्फ़ यह जानता है कि नामों में कौन-सा अक्षर किस अक्षर के बाद कितनी बार आया। उसके बनाए नाम कैसे होंगे?\n\nCell 2 versions, दो गिनतियाँ और दोनों सूचियों के पहले आठ नाम छापेगी। (दिसंबर 2026 में Faker 40.83.0 पर ये गिनतियाँ 531 और 387 थीं; आपका version नया हो तो थोड़ी अलग हो सकती हैं।) Cell 3 दस नाम छापेगी, हर line में एक। उन्हें **ज़ोर से पढ़िए**। कुछ नाम जैसे लगेंगे, कुछ एक-दो अक्षर के होंगे, कुछ बेतुके।\n\nहो गया जब: दस नाम छपे हों, और डायरी में आपका अंदाज़ा, तीन सबसे नाम-जैसे और तीन सबसे अजीब नाम लिखे हों।",
+     "tip": "`ModuleNotFoundError: No module named 'faker'` आए तो पहली cell नहीं चली या Internet बंद है: **Session options** देखिए, फिर पहली cell दोबारा चलाइए। Install के समय लाल रंग में dependency की चेतावनी आए और आगे की cells चलें, तो उसे छोड़ दीजिए। Kaggle में Internet न मिले तो Google Colab की नई notebook में यही तीनों cells चलती हैं; वहाँ कोई switch नहीं है। काम ख़त्म होने पर **Run → Stop Session** से session बंद कीजिए, जैसे p1m1 में।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "p0m1 वाली lab, अब अंदर से",
+     "minutes": 25,
+     "lab": "lab-first-model",
+     "detail": "p0m1 में, course के पहले ही दिन, आपने browser में एक model को नाम बनाना सीखते देखा था। नीचे वही lab है। उसे पाँच मिनट फिर चलाइए और तीन चीज़ें देखिए: training से पहले के नाम, गिरता हुआ loss, training के बाद के नाम।\n\nअब वह बात जो तब छिपी थी: वह model और आपकी cell 3 एक ही किस्म के हैं। दोनों में एक table है जिसकी हर row एक अक्षर है और हर column 'उसके बाद आने वाला अक्षर'। दोनों में `.` नाम की शुरुआत और अंत बताता है। दोनों अगला अक्षर सिर्फ़ पिछले **एक** अक्षर को देखकर चुनते हैं। फ़र्क़ इतना है कि lab में table के numbers training से आए थे, यानी loss घटाते-घटाते, और आपकी cell 3 में सीधे गिनती से। इस module के बाद वाले हिस्से में आप training वाला रास्ता भी खुद बनाएँगे और देखेंगे कि दोनों रास्ते एक ही जगह क्यों पहुँचते हैं।\n\nअब Concepts में **Language model** और **Bigram** पढ़िए। फिर डायरी में तीन सवालों के जवाब लिखिए:\n\n1. Cell 3 का एक बेतुका नाम लीजिए। उसमें दो-दो अक्षरों की जोड़ियाँ देखिए: क्या हर जोड़ी अपने-आप में किसी असली नाम में हो सकती है? फिर पूरा नाम अटपटा क्यों है?\n2. आपके दस नामों में एक या दो अक्षर वाले नाम हैं? Model को कहाँ से पता चलता है कि नाम कब ख़त्म करना है?\n3. ChatGPT भी अगला टुकड़ा चुनता है। आपके model और उसमें सबसे बड़ा फ़र्क़ क्या होगा? एक वाक्य।\n\nहो गया जब: lab में loss गिरता दिखा हो और डायरी में तीनों जवाब हों।",
+     "tip": "दूसरे सवाल का सुराग: table में `.` भी एक column है। किसी अक्षर के बाद `.` जितनी बार आया, उतनी बार नाम वहाँ ख़त्म हुआ। Lab न खुले तो page एक बार reload कीजिए; वही lab `Labs` page पर भी है।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s3",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 1: data और गिनती",
+     "minutes": 25,
+     "res": "kz2h-makemore1",
+     "part": "शुरू से 'counting bigrams in a 2D torch tensor' वाले chapter के अंत तक; 'visualizing the bigram tensor' पर रुकिए",
+     "detail": "अब यही काम Andrej Karpathy से समझिए। micrograd वाला उनका video आप p3m3 में देख चुके हैं; यह उसी [Zero to Hero](res:karpathy-zero-to-hero) series का अगला video है, अंग्रेज़ी में, लगभग दो घंटे का। हम इसे सात टुकड़ों में देखेंगे, और हर टुकड़े के बाद वही काम अपनी notebook में करेंगे।\n\nआज का टुकड़ा: शुरू से वहाँ तक, जहाँ वे गिनती को एक 2D torch tensor में भर देते हैं। Video के नीचे description में chapters की सूची है; यह टुकड़ा 'counting bigrams in a 2D torch tensor' के अंत तक है। अगला chapter 'visualizing the bigram tensor' है; वहाँ रुकिए।\n\nतीन बातें पहले से जान लीजिए:\n\n- उनका data `names.txt` है, 32,033 अंग्रेज़ी नाम। उनके numbers आपके numbers से अलग होंगे।\n- शुरू में वे start और end के लिए `<S>` और `<E>` लिखते हैं, इसलिए उनकी table 28 x 28 है। अगले टुकड़े में वे इन्हें एक `.` से बदलेंगे, जो आप पहले से इस्तेमाल कर रहे हैं।\n- Captions चालू रखिए। Code दिखे तो video रोककर पढ़िए; type करना अभी ज़रूरी नहीं।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. 'emma' जैसे एक नाम में कितने bigram उदाहरण छिपे हैं, और क्यों?\n2. `zip(chs, chs[1:])` कौन-सी जोड़ियाँ बनाता है?\n3. वे गिनती dictionary से 2D tensor में क्यों ले जाते हैं?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "tip": "Video 0.75x पर देखें तो यह step दो बैठकों में बाँटिए। English में कोई वाक्य छूटे तो 10 सेकंड पीछे जाकर captions पढ़िए।"
+    },
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "अपनी गिनती: dictionary से table तक",
+     "minutes": 35,
+     "detail": "`p4m1-naam` खोलिए। नया session है तो Internet `On` देखिए और cells 1 से 3 ऊपर से चलाइए; हर नई बैठक में यही पहला काम रहेगा।\n\n**1. पहले dictionary से, जैसे video में।** अंदाज़ा लिखिए: आपके नामों में सबसे ज़्यादा कौन-सी जोड़ी आती होगी? फिर नई cell में type कीजिए:\n\n```python\nb = {}\nfor w in words:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, chs[1:]):\n        bigram = (ch1, ch2)\n        b[bigram] = b.get(bigram, 0) + 1\nprint(len(b))\nprint(sorted(b.items(), key=lambda kv: kv[1], reverse=True)[:10])\n```\n\n`b.get(bigram, 0) + 1` p1m3 वाला गिनती का ढाँचा है; बस key अब एक tuple है, दो अक्षरों की जोड़ी। `zip(chs, chs[1:])` एक सूची को उसी की एक कदम आगे खिसकी copy के साथ चलाता है, इसलिए हर अक्षर अपने अगले अक्षर के साथ आता है: '.om.' से `('.', 'o')`, `('o', 'm')`, `('m', '.')`। `lambda kv: kv[1]` एक छोटा, बिना नाम का function है: 'हर (जोड़ी, गिनती) में से गिनती उठाओ'। `sorted` उसी के हिसाब से क्रम लगाता है, और `reverse=True` बड़े से छोटे।\n\nपहली line बताती है कि कितनी अलग जोड़ियाँ कभी दिखीं। दूसरी line की सबसे ऊपर वाली जोड़ी का मतलब शब्दों में लिखिए। (`('a', '.')` का मतलब होगा 'नाम a पर ख़त्म हुआ'।)\n\n**2. अब cell 3 की चीज़ें.** हर cell से पहले अंदाज़ा लिखिए कि क्या छपेगा:\n\n```python\nprint(len(chars), ''.join(chars))\nprint(stoi['a'], itos[1], stoi['.'], itos[0])\n```\n\n```python\nprint(N.shape)\nprint(N[0])\nprint(N[0].sum(), N[:, 0].sum(), N.sum())\n```\n\n`chars` में वे सारे अलग चिह्न हैं जो नामों में आते हैं। `stoi` (string to integer) हर चिह्न को एक number देता है और `itos` (integer to string) number से चिह्न वापस। `.` को 0 मिला है, अक्षरों को 1 से 26। Python का `.items()` dictionary की (key, value) जोड़ियाँ देता है; `itos` उन्हें उलटकर बना है।\n\n`N[i, j]` पढ़िए: 'row i वाले चिह्न के बाद column j वाला चिह्न कितनी बार आया'। `N[0]` row 0 है, यानी `.` के बाद, यानी नाम का पहला अक्षर कितनी बार कौन-सा था। `N[:, 0]` column 0 है: किस अक्षर के बाद नाम ख़त्म हुआ। `N` का type `int32` है: बिना दशमलव वाले पूरे numbers, क्योंकि गिनती आधी नहीं होती।\n\nडायरी में दो 'क्यों' लिखिए: `N[0].sum()` और `N[:, 0].sum()` बराबर क्यों हैं? और `N.sum()` नामों की गिनती से इतना बड़ा क्यों है? फिर नीचे का Tip पढ़कर मिलाइए।\n\nआख़िर में Concepts में **Token** और **Vocabulary** पढ़िए।\n\nहो गया जब: सबसे आम जोड़ी और उसका मतलब डायरी में हो, और दोनों 'क्यों' के आपके जवाब Tip से मिला लिए गए हों।",
+     "tip": "हर नाम ठीक एक बार शुरू होता है और एक बार ख़त्म, इसलिए row 0 और column 0, दोनों का जोड़ नामों की गिनती है। `N.sum()` सारी जोड़ियाँ गिनता है: n अक्षरों के नाम में आगे-पीछे `.` लगाने से n + 1 जोड़ियाँ बनती हैं, इसलिए जोड़ है सारे अक्षर + नामों की गिनती (Faker 40.83.0 पर 3,676)।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 2: table की तस्वीर और उससे नाम",
+     "minutes": 25,
+     "res": "kz2h-makemore1",
+     "part": "'visualizing the bigram tensor' से 'sampling from the model' के अंत तक; 'vectorized normalization of the rows...' पर रुकिए",
+     "detail": "Video वहीं से चलाइए जहाँ पिछली बार रुके थे: chapter 'visualizing the bigram tensor'। तीन chapters देखिए: table की तस्वीर, `<S>` और `<E>` की जगह एक `.`, और 'sampling from the model'। 'vectorized normalization of the rows, tensor broadcasting' (नाम 'efficiency' शब्द से शुरू होता है) वाले chapter पर रुकिए।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. एक `.` रखने से table कैसे छोटी और साफ़ हुई? (कौन-सी row और कौन-सा column पहले बेकार थे?)\n2. `torch.multinomial` को क्या दिया जाता है और वह क्या लौटाता है?\n3. `torch.Generator().manual_seed(...)` किसलिए है?\n4. जब वे हर अक्षर को बराबर probability देकर नाम बनाते हैं, तो नाम कैसे दिखते हैं, और गिनती वाली table से कैसे?\n\nहो गया जब: चारों जवाब डायरी में हों।",
+     "tip": "उनके बनाए नाम आपके नामों से अलग होंगे, भले seed वही हो: उनकी table दूसरे नामों से बनी है।"
+    },
+    {
+     "id": "s6",
+     "type": "do",
+     "title": "Table की हर row एक probability distribution",
+     "minutes": 45,
+     "lab": "lab-bigram",
+     "detail": "नया session हो तो cells 1 से 3 चलाइए।\n\n**1. Table की तस्वीर.** Video वाला code नई cell में type कीजिए:\n\n```python\nimport matplotlib.pyplot as plt\nplt.figure(figsize=(16, 16))\nplt.imshow(N, cmap='Blues')\nfor i in range(27):\n    for j in range(27):\n        chstr = itos[i] + itos[j]\n        plt.text(j, i, chstr, ha='center', va='bottom', color='gray')\n        plt.text(j, i, N[i, j].item(), ha='center', va='top', color='gray')\nplt.axis('off')\nplt.show()\n```\n\nहर ख़ाने में ऊपर जोड़ी है और नीचे उसकी गिनती; गहरा नीला यानी ज़्यादा बार। Row बाईं तरफ़ वाला अक्षर है (अभी वाला), column अगला। तीन चीज़ें ढूँढकर लिखिए: सबसे गहरा ख़ाना; `q` वाली row के कितने ख़ाने ख़ाली (0) हैं; और `.` वाले column में नाम ज़्यादातर किन अक्षरों पर ख़त्म होते हैं।\n\n**2. एक row, एक distribution.** पहले अंदाज़ा: नीचे की आख़िरी line क्या छापेगी, और `p` का पहला number 0 क्यों होगा?\n\n```python\np = N[0].float()\np = p / p.sum()\nprint(p)\nprint(p.sum())\n```\n\n`.float()` गिनती को दशमलव वाले numbers (float) बनाता है। Probabilities दशमलव वाली होती हैं, और cell 3 का `P /= ...` उसी table को बदलता है; पूरे numbers वाली `int32` table में दशमलव नहीं बैठ सकते।\n\n**3. एक अक्षर निकालना.**\n\n```python\ng = torch.Generator().manual_seed(2147483647)\nix = torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()\nprint(ix, itos[ix])\n```\n\n`torch.multinomial` एक पासा है जिसके हर face की probability आप `p` में देते हैं। `generator=g` उस पासे की अपनी random चाल है; `manual_seed` उसे हर बार एक ही जगह से शुरू करता है। Cell दो-तीन बार चलाइए: हर बार वही अक्षर, क्योंकि `g` हर बार नए सिरे से बनता है। अब पहली line के आगे `#` लगाकर cell तीन बार चलाइए: अब अक्षर बदल सकता है, क्योंकि `g` अब नए सिरे से नहीं बनता। इसी cell की पिछली run में बना `g` ही काम में आता है, और हर पासे के बाद उसकी चाल आगे खिसक जाती है। फिर `#` हटा दीजिए।\n\n**4. Cell 3 का loop.** उसे line दर line पढ़िए: `ix = 0` यानी शुरुआत `.` से; `P[ix]` अभी वाले अक्षर की row; उसमें से एक अगला अक्षर; वह `.` (0) हो तो नाम पूरा, वरना वही अक्षर अगली बार 'अभी वाला' बनता है। अंदाज़ा लिखिए, फिर cell 3 दोबारा चलाइए: वही दस नाम आएँगे या नए? फिर seed `2147483647` की जगह `42` लिखकर चलाइए, और बाद में वापस `2147483647` कर दीजिए।\n\n**5. हमेशा सबसे बड़ी probability.** अंदाज़ा: अगर पासा न फेंककर हर बार सबसे बड़ी probability वाला अक्षर चुनें, तो कितने अलग नाम बनेंगे?\n\n```python\nix = 0\nout = []\nwhile True:\n    ix = P[ix].argmax().item()\n    if ix == 0:\n        break\n    out.append(itos[ix])\nprint(''.join(out))\n```\n\n**6. कुछ न सीखा model.** हर अक्षर के बाद हर अक्षर बराबर, 1/27:\n\n```python\nU = torch.ones(27, 27) / 27\ng = torch.Generator().manual_seed(2147483647)\nfor i in range(5):\n    out = []\n    ix = 0\n    while True:\n        ix = torch.multinomial(U[ix], num_samples=1, replacement=True, generator=g).item()\n        if ix == 0:\n            break\n        out.append(itos[ix])\n    print(''.join(out))\n```\n\nइन नामों को cell 3 वाले नामों के बगल में रखिए। p0m1 की lab में training से पहले के नाम ऐसे ही बेतुके थे।\n\n**7. Lab.** नीचे की lab में यही table lab के अपने नामों से बनी है। एक row चुनिए और उसकी probabilities पढ़िए; फिर एक-एक अक्षर करके एक नाम निकालिए। ध्यान दीजिए: जो जोड़ी table में कभी नहीं दिखी, वह कभी नहीं निकलती।\n\nआख़िर में Concepts में **Probability distribution** और **Sampling** पढ़िए।\n\nहो गया जब: तस्वीर वाली तीन बातें, `p.sum()` का अंदाज़ा और नतीजा, seed वाले प्रयोग का नतीजा, सबसे बड़ी probability वाले नाम, और 'बराबर' बनाम 'गिनती' नामों की तुलना डायरी में हो।",
+     "tip": "तस्वीर बहुत बड़ी लगे तो `figsize=(16, 16)` को `(10, 10)` कर दीजिए; अक्षर छोटे होंगे पर पूरी table एक नज़र में दिखेगी। `p.sum()` पर `tensor(1.)` या `tensor(1.0000)` दिखे तो दोनों का मतलब 1 है; कभी आख़िरी दशमलव में ज़रा-सा फ़र्क़ float numbers की वजह से होता है।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 3: पूरी table एक साथ, broadcasting",
+     "minutes": 20,
+     "res": "kz2h-makemore1",
+     "part": "chapter 'vectorized normalization of the rows, tensor broadcasting' (नाम 'efficiency' शब्द से शुरू होता है) पूरा; 'loss function...' पर रुकिए",
+     "detail": "Chapter 'vectorized normalization of the rows, tensor broadcasting' (नाम 'efficiency' शब्द से शुरू होता है) देखिए। यहाँ वे हर row को एक-एक करके normalize करने की जगह पूरी table एक line में normalize करते हैं, और दिखाते हैं कि एक छोटी चूक बिना error के ग़लत जवाब देती है। 'loss function (the negative log likelihood of the data under our model)' वाले chapter पर रुकिए।\n\np1m4 में आपने NumPy का broadcasting देखा था; PyTorch के नियम वही हैं।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. `P.sum(1)` में 1 का मतलब क्या है: rows का जोड़ या columns का?\n2. `keepdim=True` से shape में क्या फ़र्क़ पड़ता है?\n3. `keepdim` के बिना कोई error क्यों नहीं आता, और फिर भी जवाब ग़लत क्यों है?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "tip": "Video में `keepdims=True` लिखा है और हमारी notebook में `keepdim=True`; PyTorch दोनों मानता है। Docs में `keepdim` लिखा मिलेगा।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "Broadcasting का जाल अपनी आँखों से, और docs",
+     "minutes": 30,
+     "res": "pytorch-docs",
+     "part": "'Broadcasting semantics' वाला page, और `torch.multinomial` का page (search box में नाम लिखिए)",
+     "detail": "नया session हो तो cells 1 से 3 चलाइए। पहले अंदाज़ा लिखिए: नीचे की तीसरी print में पाँचों numbers 1 होंगे या नहीं?\n\n```python\nA = N.float()\nprint(A.sum(1).shape, A.sum(1, keepdim=True).shape)\nQ = A / A.sum(1)\nprint(Q.sum(1)[:5])\nR = A / A.sum(1, keepdim=True)\nprint(R.sum(1)[:5])\n```\n\n`A`, `Q` और `R` नए नाम हैं ताकि cell 3 का `P` न बदले। पहली line में दो shapes हैं: `(27,)` और `(27, 1)`। दोनों में 27 जोड़ हैं, फ़र्क़ सिर्फ़ खड़े और लेटे का है। `(27, 27)` को `(27,)` से भाग दें तो PyTorch उसे `(1, 27)` मान लेता है, यानी एक लेटी हुई row, जो हर row के नीचे दोहराई जाती है। तब column j का हर number row j के जोड़ से बँटता है: बेमतलब हिसाब, पर कोई error नहीं। `(27, 1)` एक खड़ा column है जो हर column के बगल में दोहराया जाता है: अब हर row अपने ही जोड़ से बँटती है।\n\nअब [PyTorch docs](res:pytorch-docs) खोलिए। Docs अंग्रेज़ी में हैं; हर page पर सिर्फ़ ऊपर का हिस्सा और एक-दो उदाहरण पढ़िए। दो सवालों के जवाब लिखिए:\n\n1. 'Broadcasting semantics' page: दो shapes कब broadcast हो सकते हैं? (shapes को किस तरफ़ से मिलाया जाता है, और कौन-सा number मेल खा जाता है?)\n2. `torch.multinomial` page का Note: क्या input की हर row का जोड़ 1 होना ज़रूरी है? अगर नहीं, तो ऊपर की ग़लती `Q` से नाम बनाते समय पकड़ी जाती या चुपचाप निकल जाती?\n\nहो गया जब: ग़लत और सही rows के जोड़ छपे हों, और दोनों सवालों के जवाब डायरी में अपने शब्दों में हों।",
+     "tip": "Docs का link एक तय version (दिसंबर 2026 तक 2.16) का है। Notebook में `torch` का version cell 2 छापती है; बहुत अलग हो तो docs के page पर अपना version चुनिए। जवाब लिख लेने के बाद मिलाइए: shapes को दाईं तरफ़ से मिलाते हैं; हर जगह numbers बराबर हों, या उनमें से एक 1 हो, या एक तरफ़ वह जगह हो ही नहीं। `multinomial` को जोड़ 1 नहीं चाहिए; वह numbers को weights मान लेता है। इसीलिए `keepdim` की चूक sampling में भी चुपचाप निकल जाती।"
+    },
+    {
+     "id": "s9",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 4: loss और smoothing",
+     "minutes": 20,
+     "res": "kz2h-makemore1",
+     "part": "'loss function (the negative log likelihood of the data under our model)' से 'PART 2: the neural network approach: intro' से पहले तक",
+     "detail": "Chapter 'loss function (the negative log likelihood of the data under our model)' से देखिए, और 'model smoothing' वाला हिस्सा भी। 'PART 2: the neural network approach: intro' पर रुकिए।\n\nLikelihood, log और cross-entropy आप p2m5 और p3m1 में देख चुके हैं; यहाँ वही बातें 'अगले अक्षर' पर लगती हैं।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. वे probabilities का गुणा छोड़कर log का जोड़ क्यों लेते हैं?\n2. आख़िर में जोड़ नहीं, औसत क्यों?\n3. अपने नाम के अंत में 'q' जोड़कर जाँचने पर loss अनंत (`inf`) क्यों हो जाता है?\n4. नक़ली गिनती (fake counts) बढ़ाते जाने से probabilities पर क्या असर होता है?\n\nहो गया जब: चारों जवाब डायरी में हों।",
+     "tip": "इस हिस्से में वे बताते हैं कि उनकी पूरी table का औसत NLL लगभग 2.45 है। वह उनके data का number है; आपका अगले steps में आएगा।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "तीन जोड़ियों का NLL हाथ से",
+     "minutes": 30,
+     "detail": "आज notebook नहीं, काग़ज़, pen और calculator (phone का scientific calculator चलेगा; उसमें `ln` का button चाहिए)।\n\nइस page के Math वाले हिस्से में **m1** पढ़िए, फिर उसका हाथ वाला काम कीजिए: नाम 'om' की तीन जोड़ियाँ, उनकी शर्त वाली probabilities, उनका गुणा, logs, और औसत NLL। हर number लिखते समय साथ में एक शब्द लिखिए कि वह क्या है ('row o का जोड़', 'log-likelihood')। जवाब तभी खोलिए जब पाँचों हिस्से लिख चुके हों।\n\nफिर एक वाक्य लिखिए: अगर model ने 'om' को ज़्यादा probability दी होती, तो NLL बढ़ता या घटता, और क्यों?\n\nहो गया जब: पाँचों हिस्से काग़ज़ पर हों, answer से मिलाए गए हों (चौथे दशमलव में rounding का ज़रा-सा फ़र्क़ चलेगा), और वह एक वाक्य लिखा हो।",
+     "tip": "Calculator में `ln` न मिले तो notebook की नई cell में `import math` और फिर `math.log(18/531)` लिखिए; Python का `math.log` बिना दूसरे number के ln ही है।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "पूरे data का NLL, आपका नाम, और +1 का असर",
+     "minutes": 40,
+     "lab": "lab-bigram",
+     "detail": "नया session हो तो cells 1 से 3 चलाइए। अब हाथ वाला हिसाब code में, सारी जोड़ियों पर। नई cell में type कीजिए:\n\n```python\ndef nll_of(names):\n    log_likelihood = 0.0\n    n = 0\n    for w in names:\n        chs = ['.'] + list(w) + ['.']\n        for ch1, ch2 in zip(chs, chs[1:]):\n            prob = P[stoi[ch1], stoi[ch2]]\n            log_likelihood += torch.log(prob)\n            n += 1\n    return -log_likelihood / n\n\nprint(nll_of(words))\nprint(nll_of(['om']))\n```\n\n`torch.log` ln ही है। पहली line पूरे data का औसत NLL है, दूसरी सिर्फ़ 'om' का। Cell 3 में अभी `N + 1` है, इसलिए यह +1 वाली table का NLL है; दोनों numbers डायरी में लिखिए।\n\n**1. +1 के बिना.** Cell 3 में `(N + 1)` को `(N + 0)` कीजिए। अंदाज़ा: पूरे data का NLL बढ़ेगा या घटेगा? अब cell 3 चलाइए, फिर NLL वाली cell। (सिर्फ़ NLL वाली cell चलाएँगे तो वह पुराने `P` से ही हिसाब करेगी, क्योंकि `P` cell 3 में बनता है।) अब 'om' वाला number m1 के आपके हाथ वाले औसत NLL से मिलाइए।\n\n**2. आपका नाम.** NLL वाली cell के नीचे नई cell में `print(nll_of(['apnanaam']))` लिखिए, `apnanaam` की जगह अपना नाम: छोटे अंग्रेज़ी अक्षरों में, बिना space। फिर दो-तीन और नाम आज़माइए: परिवार के, किसी client के। जिस नाम का NLL सबसे कम हो, वह इस model की नज़र में सबसे 'आम' Indian नाम जैसा है।\n\n**3. अनंत हैरानी.** `print(nll_of(['qwerty']))` चलाइए। `tensor(inf)` का मतलब: इस नाम की कोई जोड़ी 531 नामों में एक बार भी नहीं आई, उसकी probability 0 है, और $-\\ln 0$ अनंत है। कौन-सी जोड़ी? `N[stoi['q'], stoi['w']]` छापकर देखिए। अब गिनिए कि table में ऐसे कितने ख़ाने हैं:\n\n```python\nprint((N == 0).sum(), N.numel())\n```\n\n**4. वापस +1.** Cell 3 में `(N + 1)` लौटाइए, cell 3 और फिर NLL वाली cell चलाइए, और `qwerty` फिर आज़माइए। फिर एक बार `(N + 10)` और एक बार `(N + 100)` से पूरे data का NLL देखिए। Cell 3 हर बार दस नाम भी छापती है: नक़ली गिनती बढ़ने पर नाम कैसे बदलते हैं? आख़िर में `(N + 1)` पर लौटकर cell 3 चलाइए।\n\n**5. Lab.** नीचे की lab में smoothing 0 से धीरे-धीरे बढ़ाइए और देखिए कि औसत NLL और बनने वाले नाम कैसे बदलते हैं। फिर table में कोई ख़ाली ख़ाना (गिनती 0) ढूँढिए और देखिए कि smoothing 0 पर उस जोड़ी की probability क्या है, और smoothing बढ़ाते ही वह कैसे बदलती है।\n\nआख़िर में Concepts में **Negative log-likelihood** और **Smoothing** पढ़िए।\n\nहो गया जब: डायरी में ये numbers हों: +1 और +0 पर पूरे data का NLL, 'om' का NLL (हाथ वाले से मिला हुआ), आपका अपना नाम और उसका NLL, ख़ाली ख़ानों की गिनती, और +10 व +100 के NLL; और cell 3 वापस `(N + 1)` पर हो।",
+     "tip": "दिसंबर 2026 में Faker 40.83.0 पर ये numbers आए थे: +1 पर 2.3203, +0 पर 2.2386, 729 में से 390 ख़ाने ख़ाली। आपके नाम और version से थोड़ा फ़र्क़ ठीक है। आपके नाम में `-` या space हो तो `KeyError` आएगा, क्योंकि वह चिह्न vocabulary में नहीं है: उसे हटाकर लिखिए। +0 वाली table पर कई गढ़े हुए नाम `tensor(inf)` देंगे; यह bug नहीं, step का हिस्सा 3 यही दिखाता है।"
+    },
+    {
+     "id": "s12",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 5: वही model, neural network की तरह",
+     "minutes": 30,
+     "res": "kz2h-makemore1",
+     "part": "'PART 2: the neural network approach: intro' से softmax वाले chapter के अंत तक; 'summary, preview to next steps...' पर रुकिए",
+     "detail": "Chapter 'PART 2: the neural network approach: intro' से देखिए और softmax वाले chapter ('transforming neural net outputs into probabilities: the softmax') के अंत तक चलिए। 'summary, preview to next steps...' पर रुकिए। यह टुकड़ा लंबा है; बीच में एक बार रुककर पानी पी लीजिए।\n\nध्यान रखिए: इस हिस्से में वे सिर्फ़ पहले नाम 'emma' की 5 जोड़ियों से काम करते हैं, ताकि हर number देखा जा सके। आप अगले step में यही सारे नामों पर करेंगे।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. अक्षर का number (जैसे 13) सीधे network में क्यों नहीं डालते?\n2. `xenc @ W` का shape क्या है, और उसकी एक row का मतलब क्या है?\n3. Network के output को वे 'log counts' क्यों कहते हैं, और उनसे probabilities तक कौन-से दो कदम जाते हैं?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "tip": "`exp` और 'जोड़ से भाग' वाले दो कदम p3m1 का softmax ही हैं; वहाँ आपने इन्हें तीन numbers पर हाथ से किया था।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "One-hot, `xenc @ W` और softmax अपनी notebook में",
+     "minutes": 40,
+     "lab": "lab-softmax",
+     "detail": "नया session हो तो cells 1 से 3 चलाइए। सबसे पहले cell 3 को `(N + 0)` कीजिए और चलाइए: इस हिस्से में neural network की तुलना बिना smoothing वाली गिनती से होगी, क्योंकि network में कोई नक़ली गिनती नहीं है।\n\n**1. Training के जोड़े.** हर जोड़ी को एक उदाहरण बनाइए: `xs` में अभी वाला अक्षर (input), `ys` में अगला (सही जवाब)।\n\n```python\nimport torch.nn.functional as F\n\nxs, ys = [], []\nfor w in words:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, chs[1:]):\n        xs.append(stoi[ch1])\n        ys.append(stoi[ch2])\nxs = torch.tensor(xs)\nys = torch.tensor(ys)\nnum = xs.nelement()\nprint('number of examples:', num)\nprint(words[0], xs[:7], ys[:7])\n```\n\nचलाने से पहले अंदाज़ा: पहला नाम 'aachal' है। `xs` के पहले सात numbers आप जानते हैं ('.', a, a, c, h, a, l)। `ys` के पहले सात क्या होंगे? `num` का number आपको s4 से पहले से पता होना चाहिए: कौन-सा?\n\n**2. One-hot.**\n\n```python\nxenc = F.one_hot(xs, num_classes=27).float()\nprint(xenc.shape, xenc.dtype)\nprint(xenc[1])\n```\n\n`F.one_hot` हर number को 27 जगहों वाली row बनाता है जिसमें सिर्फ़ उस number की जगह 1 है। `.float()` उसे दशमलव वाले numbers बनाता है, क्योंकि `W` दशमलव वाला है।\n\n**3. Network.** अब `W` बनाइए, एक अलग cell में, क्योंकि आगे training cell इसी `W` को बदलेगी:\n\n```python\ng = torch.Generator().manual_seed(2147483647)\nW = torch.randn((27, 27), generator=g, requires_grad=True)\n```\n\n`requires_grad=True` PyTorch से कहता है कि `W` पर हर हिसाब का record रखो, ताकि बाद में `backward()` उसका gradient निकाल सके (p3m4)। अब:\n\n```python\nlogits = xenc @ W\nprint(logits.shape)\nprint(torch.equal(logits[1], W[xs[1]]))\ncounts = logits.exp()\nprobs = counts / counts.sum(1, keepdim=True)\nprint(probs[0].sum())\nprint(ys[0], probs[0, ys[0]])\nprint(-probs[torch.arange(5), ys[:5]].log().mean())\n```\n\nहर line से पहले अंदाज़ा लिखिए। दूसरी print `True` क्यों छापती है? `xenc[1]` में 1 कहाँ था, और `W` की कौन-सी row इसलिए उठी? `probs[0, ys[0]]` वह probability है जो इस अनसीखे network ने पहले उदाहरण के सही अगले अक्षर को दी; आख़िरी line पहले पाँच उदाहरणों का औसत NLL है।\n\n**4. हाथ से.** Math में **m2** का हाथ वाला काम कीजिए: 4 tokens वाले छोटे `W` पर one-hot का गुणा और softmax।\n\n**5. Lab और एक जाँच.** नीचे की lab के पहले हिस्से में एक शब्द चुनकर उसका score बढ़ाइए, और देखिए कि बाक़ी शब्दों की probabilities क्या करती हैं जबकि उनके scores वही रहे; सातों का जोड़ भी देखिए। फिर notebook में अंदाज़ा लगाकर यह चलाइए:\n\n```python\nprint(torch.allclose(W[0].softmax(0), (W[0] + 5).softmax(0)))\n```\n\n`W[0].softmax(0)` row 0 का softmax है; `(W[0] + 5)` वही row, हर number में 5 जोड़कर; `allclose` पूछता है कि दोनों लगभग बराबर हैं या नहीं। p3m1 में आपने देखा था कि softmax में सिर्फ़ फ़र्क़ मायने रखता है। इसलिए `W` की किसी row में एक ही number जोड़ देने से उस row की probabilities नहीं बदलतीं; यह बात s17 में काम आएगी।\n\nआख़िर में Concepts में **One-hot encoding (text में)** पढ़िए।\n\nहो गया जब: `ys` और `num` के आपके अंदाज़े जाँचे गए हों, दूसरी print `True` हो और उसका कारण डायरी में लिखा हो, और m2 का हाथ वाला जवाब answer से मिला हो।",
+     "tip": "`RuntimeError` आए जिसकी आख़िरी line में `dtype` और `long` और `float` जैसे शब्द हों, तो one-hot वाली line में `.float()` छूटा है। `num` 3,676 होना चाहिए (Faker 40.83.0): हर नाम की n + 1 जोड़ियाँ। आपके version पर s4 वाला `N.sum()` जितना था, उतना ही।"
+    },
+    {
+     "id": "s14",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 6: loss, backward और update",
+     "minutes": 30,
+     "res": "kz2h-makemore1",
+     "part": "'summary, preview to next steps, reference to micrograd' से 'putting everything together' के अंत तक; 'note 1' पर रुकिए",
+     "detail": "Chapter 'summary, preview to next steps, reference to micrograd' से देखिए और 'putting everything together' के अंत तक चलिए। 'note 1: one-hot encoding really just selects a row...' पर रुकिए।\n\nयहाँ वे loss को एक line में लिखते हैं, `backward()` से gradient निकालते हैं और `W` को बदलते हैं: p3m3 के micrograd और p3m4 के training loop जैसा ही, बस एक matrix के साथ।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. `probs[torch.arange(num), ys]` क्या निकालता है? (हर row से कौन-सा number?)\n2. `W.grad = None` किस काम के लिए है, और p3m4 के training loop में यही काम किस नाम से था?\n3. Learning rate कितना रखते हैं, और इतना बड़ा number यहाँ क्यों चल जाता है?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "tip": "अगर वे loss में `(W**2).mean()` वाला एक हिस्सा जोड़ते दिखें, तो उसे अभी छोड़िए; वह अगले टुकड़े का 'note 2' है, और आप उसे बाद में अलग से आज़माएँगे।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "Training loop: पाँच चालें, 100 कदम",
+     "minutes": 35,
+     "detail": "नया session हो तो cells 1 से 3 (cell 3 में `N + 0`) और s13 की `xs`/`ys` वाली cell चलाइए। फिर `W` वाली cell चलाइए, ताकि training नए `W` से शुरू हो।\n\nअब नई cell में training loop type कीजिए। Comments p3m4 की पाँच चालें हैं:\n\n```python\nfor k in range(100):\n    # forward\n    xenc = F.one_hot(xs, num_classes=27).float()\n    logits = xenc @ W\n    counts = logits.exp()\n    probs = counts / counts.sum(1, keepdim=True)\n    # loss\n    loss = -probs[torch.arange(num), ys].log().mean()\n    print(k, loss.item())\n    # zero_grad\n    W.grad = None\n    # backward\n    loss.backward()\n    # step\n    W.data += -50 * W.grad\n```\n\nचलाने से पहले दो अंदाज़े लिखिए: (1) पहला loss लगभग कितना होगा? सुराग: 27 अक्षरों को बराबर probability देने वाले model का NLL $\\ln 27 \\approx 3.30$ है। (2) 100 कदम बाद loss गिनती वाली table के NLL (s11 में +0 वाला number) से ऊपर रहेगा, बराबर होगा, या नीचे जाएगा?\n\n100 lines छपेंगी। पहला, दसवाँ, पचासवाँ और आख़िरी loss डायरी में लिखिए।\n\nदो बातें जो video से अलग या नई हैं:\n\n- `W.data += -50 * W.grad` वह step है। `.data` से किया बदलाव autograd के record में नहीं जाता; PyTorch के optimizer (p3m4) `step()` के अंदर यही काम करते हैं।\n- यह cell `W` को बदलती है। इसे दोबारा चलाएँगे तो training वहीं से आगे बढ़ेगी, शुरू से नहीं। शुरू से चाहिए तो पहले `W` वाली cell चलाइए।\n\nअब एक वाक्य लिखिए: पहला loss $\\ln 27$ से ऊपर क्यों था? (सुराग: random `W` सब अक्षरों को बराबर नहीं देता; कुछ ग़लत अक्षरों पर वह पक्का है।)\n\nहो गया जब: चार loss numbers और दोनों अंदाज़ों का मिलान डायरी में हो, और आप बिना देखे बता सकें कि loop की कौन-सी line किस चाल की है।",
+     "tip": "हमारे यहाँ (Faker 40.83.0, CPU) loss लगभग 3.76 से शुरू होकर 10 कदम पर लगभग 2.50, 50 पर लगभग 2.30 और 100 पर लगभग 2.28 था; आपके यहाँ आख़िरी दशमलव अलग हो सकते हैं। `RuntimeError` आए जिसमें `does not require grad` लिखा हो, तो `W` वाली cell में `requires_grad=True` छूटा है। Loss `nan` हो जाए तो `-50` की जगह ग़लती से `+50` तो नहीं लिखा, यह देखिए, और `W` वाली cell से दोबारा शुरू कीजिए।"
+    },
+    {
+     "id": "s16",
+     "type": "watch",
+     "title": "makemore video, टुकड़ा 7: दो notes और network से नाम",
+     "minutes": 15,
+     "res": "kz2h-makemore1",
+     "part": "'note 1: one-hot encoding really just selects a row...' से video के अंत तक",
+     "detail": "Chapter 'note 1: one-hot encoding really just selects a row of the next Linear layer's weight matrix' से video के अंत तक देखिए। इसमें 'note 2: model smoothing as regularization loss', 'sampling from the neural net' और 'conclusion' आते हैं।\n\nदेखते समय इन सवालों के जवाब ढूँढिए:\n\n1. Note 1 में वे क्या दिखाते हैं जो आपने s13 में `torch.equal` से देखा था?\n2. Note 2: `W` के सारे numbers 0 हों तो probabilities कैसी होंगी? Loss में `(W**2).mean()` जोड़ने से `W` किस तरफ़ खिंचता है, और यह +1 जैसा क्यों है?\n3. Network से बने नाम गिनती वाले नामों से कितने मिलते हैं, और क्यों?\n\nहो गया जब: तीनों जवाब डायरी में हों।",
+     "tip": "Video का बाक़ी series वाला हिस्सा (आगे के models की झलक) सुनने लायक़ है; उसके बड़े हिस्से p4m2 और p4m6 में आएँगे।"
+    },
+    {
+     "id": "s17",
+     "type": "predict",
+     "title": "दोनों रास्ते एक जगह? exp(W) बनाम गिनती",
+     "minutes": 40,
+     "detail": "नया session हो तो cells 1 से 3 (`N + 0`), `xs`/`ys` वाली cell, `W` वाली cell और training loop एक बार चलाइए।\n\n**1. मिलान.** गिनती वाली table की probabilities और network की probabilities, तीन rows में:\n\n```python\nP0 = N.float()\nP0 /= P0.sum(1, keepdim=True)\nPn = W.detach().exp()\nPn /= Pn.sum(1, keepdim=True)\nfor ch in ['h', '.', 'a']:\n    r = stoi[ch]\n    print(ch)\n    print(P0[r, :6])\n    print(Pn[r, :6])\n```\n\n`W.detach()` यानी `W` के numbers, बिना autograd के record के। `.exp()` और जोड़ से भाग वही softmax है जो loop में होता है। अंदाज़ा पहले लिखिए: तीनों rows में दोनों lines कितनी मिलेंगी?\n\nअब चलाकर देखिए। `h` और `.` की rows लगभग दूसरे दशमलव तक मिलेंगी। अब `a` की row का पहला number देखिए (a के बाद नाम ख़त्म होने की probability)। मेल खाता है?\n\n**2. सुराग loss में.** Training वाली cell में छपे आख़िरी छह loss देखिए। वे लगातार घट रहे हैं, या ऊपर-नीचे हो रहे हैं? अब training वाली cell एक बार और चलाइए (100 कदम और) और फिर मिलान वाली cell। `a` की row सुधरी?\n\nडायरी में अपना अंदाज़ा लिखिए कि ऐसा क्यों हो रहा है, फिर आगे पढ़िए।\n\n**कारण.** `a` सबसे ज़्यादा आने वाला अक्षर है: 3,676 में से 718 उदाहरणों में input `a` है। इसलिए `W` की `a` वाली row को हर कदम सबसे बड़ा धक्का मिलता है, और learning rate 50 पर यह धक्का घाटी के तल से आगे निकल जाता है। Row एक कदम इस पार, अगले कदम उस पार कूदती रहती है; और कदम चलाने से यह ठीक नहीं होता। p1m6 में बड़े कदम पर `m` ऐसे ही कूदता रहा था, और p2m4 में आपने इसका कारण पढ़ा था। यह data पर निर्भर है: जिस row के पास कुल उदाहरणों का जितना बड़ा हिस्सा, उसका धक्का उतना बड़ा।\n\n**3. इलाज.** `W` वाली cell फिर चलाइए (नई शुरुआत)। Training वाली cell में तीन बदलाव कीजिए: `range(100)` की जगह `range(1000)`, `-50` की जगह `-25`, और `print(k, loss.item())` वाली line को दो lines से बदलिए, ताकि 1,000 lines न छपें:\n\n```python\n    if k % 100 == 0:\n        print(k, loss.item())\n```\n\n(`if` उसी जगह पर, उतना ही अंदर खिसका हुआ जितना पुरानी `print` थी; `print` उससे चार spaces और अंदर।) Cell चलाइए; इसमें आधे मिनट से एक-दो मिनट लग सकते हैं। फिर मिलान वाली cell फिर चलाइए।\n\n**4. क्या बाक़ी है.** मिलान वाली cell में `['h', '.', 'a']` को `['q', 'x']` कीजिए और चलाइए। इन rows में गिनती वाले 0 वाले ख़ानों पर network क्या देता है? `N[stoi['q']].sum()` और `N[stoi['x']].sum()` छापकर देखिए कि इन rows में कितने उदाहरण हैं।\n\nआख़िर में Concepts में **One-hot encoding (text में)** फिर पढ़िए, ख़ासकर 'सबसे अच्छा `W`' वाला हिस्सा, और डायरी में अपने शब्दों में लिखिए कि दोनों रास्ते एक ही table पर क्यों पहुँचते हैं।\n\nहो गया जब: 100 कदम वाला `a` का बेमेल, ऊपर-नीचे होता loss, learning rate 25 के बाद का मिलान, और q व x की rows का हाल डायरी में हो, साथ में 'क्यों एक ही table' वाला आपका वाक्य।",
+     "tip": "Learning rate 25 और 1,000 कदम के बाद हमारे यहाँ `a`, `h` और `.` की rows लगभग पूरी मिल गईं: छपे numbers में सबसे बड़ा फ़र्क़ 0.0004 था (`h` की row में, जैसे 0.1925 और 0.1922), और loss लगभग 2.245 था, जो गिनती वाले 2.239 के बहुत पास है। जिन ख़ानों की गिनती 0 है, वहाँ सबसे अच्छा `W` minus अनंत होगा; network वहाँ धीरे-धीरे ही उतरता है, और कम उदाहरणों वाली rows (q, x) में और धीरे।"
+    },
+    {
+     "id": "s18",
+     "type": "do",
+     "title": "Smoothing का neural रूप, और network से नाम",
+     "minutes": 30,
+     "detail": "पिछले step की session चल रही हो तो वहीं से; नया session हो तो cells 1 से 3 (`N + 0`), `xs`/`ys`, `W` और learning rate 25 वाली 1,000 कदम की training चलाइए।\n\n**1. Network से नाम.** Video के आख़िरी हिस्से वाला code:\n\n```python\ng = torch.Generator().manual_seed(2147483647)\nfor i in range(10):\n    out = []\n    ix = 0\n    while True:\n        xenc = F.one_hot(torch.tensor([ix]), num_classes=27).float()\n        logits = xenc @ W\n        counts = logits.exp()\n        p = counts / counts.sum(1, keepdim=True)\n        ix = torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()\n        if ix == 0:\n            break\n        out.append(itos[ix])\n    print(''.join(out))\n```\n\nअंदाज़ा पहले: ये दस नाम cell 3 के `N + 0` वाले दस नामों से कितने मिलेंगे? Cell 3 एक बार फिर चलाकर दोनों सूचियाँ साथ रखिए।\n\n**2. Note 2: जुर्माना.** `W` वाली cell फिर चलाइए। Training cell में loss वाली line को यह कीजिए:\n\n```python\n    loss = -probs[torch.arange(num), ys].log().mean() + 0.01 * (W**2).mean()\n```\n\nऔर cell चलाइए (learning rate 25, 1,000 कदम)। फिर मिलान वाली cell `['q', 'x']` के साथ। जिन ख़ानों पर गिनती 0 कहती थी, वहाँ अब network क्या देता है: पहले से ज़्यादा या कम? अब `0.01` की जगह `0.1` लेकर (फिर से `W` वाली cell से) दोहराइए।\n\nयह हिस्सा `W` के numbers को 0 की तरफ़ खींचता है, और `W` की row के सारे numbers बराबर हों तो softmax सबको बराबर देता है: जुर्माना जितना बड़ा, probabilities उतनी बराबर। +1, +10, +100 में भी यही हुआ था। p2m5 में आपने इसे L2 regularization कहा था, और p3m5 में weight decay।\n\nआख़िर में loss वाली line से `+ 0.01 * (W**2).mean()` हटा दीजिए, ताकि अगले steps में training cell बिना जुर्माने वाली रहे।\n\nहो गया जब: network और गिनती वाले दस नामों की तुलना, और 0.01 व 0.1 पर q या x की row का हाल डायरी में लिखा हो, और training cell फिर बिना जुर्माने वाली हो।",
+     "tip": "हमारे यहाँ learning rate 25 और 1,000 कदम के बाद network के दस नाम `N + 0` वाले दस नामों से अक्षर-अक्षर मिल गए, क्योंकि दोनों की probabilities लगभग एक हैं और पासा (seed) एक है। आपके यहाँ एक-आध नाम अलग हो तो वह probabilities के छोटे बचे फ़र्क़ से है। जुर्माने के साथ जो loss छपता है उसमें जुर्माना भी जुड़ा है, इसलिए वह NLL से थोड़ा ऊँचा दिखता है।"
+    },
+    {
+     "id": "s19",
+     "type": "do",
+     "title": "वही notebook, अब Devanagari नामों पर",
+     "minutes": 45,
+     "detail": "नया session हो तो cells 1 और 2 चलाइए।\n\n**1. Data बदलिए.** Cell 2 में `words = roman` को `words = deva` कीजिए। Cell 3 में `N + 0` को वापस `N + 1` कीजिए (s13 से वह `N + 0` पर थी; आज +1 से शुरू करना है)। फिर cell 2 और cell 3 चलाइए। अंदाज़ा पहले: cell 3 की कौन-सी line टूटेगी, और क्यों? Error आए तो उसकी आख़िरी line से पता लगाइए कि कौन-सा आकार छोटा पड़ा, और cell 3 में उसे ऐसे लिखिए कि वह vocabulary से अपने-आप आए; फिर चलाइए।\n\n**2. Vocabulary देखिए.** s4 की वह cell जो `len(chars)` और `stoi['a']` छापती है, उसमें `stoi['a']` की जगह `stoi[chr(0x0915)]` लिखकर चलाइए। `chr` एक Unicode number से उसका चिह्न बनाता है (p1m3), और `0x0915` 'क' है; इस step में आपको Devanagari टाइप नहीं करनी पड़ेगी। कितने चिह्न हैं? उनमें `ा`, `ि`, `्` (हलंत) और `़` (नुक़्ता) अलग-अलग दिखेंगे। p1m3 में आपने देखा था कि 'कि' दो code points है, 'क' और 'ि'। Character-level model के लिए ये दो tokens हैं, और मात्रा का अपना token होना ही आज की कहानी है।\n\n**3. Table कितनी ख़ाली.** `print((N == 0).float().mean())` चलाइए: यह ख़ाली ख़ानों का हिस्सा है। Roman में 729 में 390 ख़ाली थे; यहाँ हिस्सा कितना है, और क्यों?\n\n**4. लिपि का नियम.** Devanagari में मात्रा (ा ि ी ...) और हलंत (्) सिर्फ़ किसी व्यंजन के ठीक बाद आ सकते हैं: नाम की शुरुआत में नहीं, किसी स्वर-अक्षर (अ, आ, इ ...) के बाद नहीं, और दूसरी मात्रा के बाद नहीं। नीचे की दो cells type कीजिए। पहली cell 3 वाले loop को एक function बनाती है, ताकि 100 नाम एक बार में बनें:\n\n```python\ndef naam_banao(P, kitne, seed):\n    g = torch.Generator().manual_seed(seed)\n    bane = []\n    for i in range(kitne):\n        out = []\n        ix = 0\n        while True:\n            ix = torch.multinomial(P[ix], num_samples=1, replacement=True, generator=g).item()\n            if ix == 0:\n                break\n            out.append(itos[ix])\n        bane.append(''.join(out))\n    return bane\n```\n\nदूसरी नियम जाँचती है। यहाँ भी चिह्न उनके Unicode numbers से बने हैं: `0x0915` 'क' है और `0x0939` 'ह'; `range` आख़िरी number छोड़ देता है, इसलिए `0x093A` तक लिखा है। `#` के बाद वाले comments छोड़ सकते हैं।\n\n```python\nvyanjan = {chr(c) for c in range(0x0915, 0x093A)} | {'\\u093c'}   # क से ह तक, और नुक़्ता\nchinh = {chr(c) for c in range(0x093E, 0x094E)}                 # ा से ् तक: मात्राएँ और हलंत\n\ndef tooti(naam):\n    pichhla = '.'\n    for ch in naam:\n        if ch in chinh and pichhla not in vyanjan:\n            return True\n        pichhla = ch\n    return False\n\nprint(deva[0], tooti(deva[0]), tooti('\\u093f' + deva[0]), tooti('\\u0906\\u093f'))\n```\n\nआख़िरी line पहले `deva[0]` छापती है, यानी Devanagari सूची का पहला नाम, और फिर तीन जाँचें: वही नाम; उसी नाम के आगे `'\\u093f'` यानी मात्रा 'ि'; और `'\\u0906\\u093f'` यानी 'आ' के बाद 'ि'। चलाने से पहले अंदाज़ा लिखिए कि तीनों में से कौन-सी जाँच `True` (नियम टूटा) छापेगी। (यह नियम सब ग़लतियाँ नहीं पकड़ता, जैसे नाम की शुरुआत में `ं`; पर सबसे आम वाली पकड़ता है।)\n\nअब तीन तरह की smoothing पर 100-100 नाम बनाइए और गिनिए कि कितने नियम तोड़ते हैं। अंदाज़ा पहले लिखिए:\n\n```python\nfor k in [0, 0.1, 1]:\n    Pk = (N + k).float()\n    Pk /= Pk.sum(1, keepdim=True)\n    bane = naam_banao(Pk, 100, 2147483647)\n    print(k, sum(tooti(x) for x in bane), bane[:6])\n```\n\n**5. Data की जाँच.** `print([w for w in words if tooti(w)])` चलाइए। असली नामों की सूची में भी कोई नियम तोड़ रहा है? उसे ध्यान से पढ़िए: यह टाइपिंग की किस ग़लती से बना होगा?\n\n**6. Seed बदलकर.** 100-100 नाम बनाने वाली cell में `2147483647` की जगह 1, फिर 2 लिखकर चलाइए, ताकि दिखे कि numbers कितने हिलते हैं।\n\nहो गया जब: डायरी में हों: Devanagari vocabulary का आकार, ख़ाली ख़ानों का हिस्सा, तीनों smoothing पर 100 में से नियम तोड़ने वाले नाम (कम से कम दो seeds पर), सूची के अपने टूटे नाम, और एक वाक्य कि +1 ने यहाँ Roman से ज़्यादा नुक़सान क्यों किया।",
+     "tip": "10 मिनट में error न सुलझे तो: `torch.zeros((27, 27), ...)` में दोनों 27 की जगह `len(stoi)` लिखिए। s6 वाली तस्वीर की cell यहाँ मत चलाइए: उसमें भी 27 लिखा है, और Kaggle के default font में Devanagari के अक्षर डिब्बों जैसे दिखते हैं। हमारे यहाँ पाँच seeds पर 100 में से नियम तोड़ने वाले नाम थे: +0 पर 0 से 2, +0.1 पर 4 से 11, और +1 पर 31 से 49।"
+    },
+    {
+     "id": "s20",
+     "type": "do",
+     "title": "531 नाम कितने हैं? Data के बारे में ईमानदारी",
+     "minutes": 30,
+     "res": "makemore-repo",
+     "part": "Repository के ऊपर की files की सूची में `names.txt` (आज खोलना ज़रूरी नहीं; stretch के लिए)",
+     "detail": "Cell 2 में `words = roman` वापस कीजिए और cells 2 और 3 चलाइए (cell 3 में अब `len(stoi)` और `N + 1` है; `len(stoi)` की वजह से वह दोनों सूचियों पर चलती है)। s19 की `naam_banao` वाली cell भी चलाइए, अगर session नया है।\n\n```python\nprint({itos[i]: N[i].sum().item() for i in range(len(stoi))})\nprint([w for w in ['alexander', 'max', 'xavier', 'quincy'] if w in words])\nbane = naam_banao(P, 100, 2147483647)\nprint(sum(x in words for x in bane), [x for x in bane if x in words])\n```\n\nपहली line हर अक्षर की row में उदाहरणों की गिनती है। जिस row में 5 या 8 उदाहरण हों, उसकी probabilities पर कितना भरोसा किया जा सकता है? p2m1 में छोटे समूहों वाली सावधानी याद कीजिए: 20 लोगों के समूह में एक इंसान का जवाब दर को 5 अंक हिला देता था। यहाँ बिना smoothing वाली गिनती में 5 उदाहरणों वाली row की एक जोड़ी बदलने से एक probability 1/5, यानी 0.2 हिल जाती है।\n\nदूसरी line बताती है कि Faker की 'Indian' सूची में ये नाम भी हैं। ये किन अक्षरों की rows पर सबसे ज़्यादा असर डालते होंगे? Data जहाँ से आया, उसकी आदतें model में आती हैं: p0m1 और p1m6 वाली बात यहाँ भी है।\n\nतीसरी line: 100 बने नामों में से कितने सूची में हूबहू हैं? Model नाम नहीं रटता; सिर्फ़ जोड़ियाँ याद रखता है।\n\nअब तुलना। Video की `names.txt` में 32,033 नाम हैं और वहाँ गिनती वाली table का औसत NLL लगभग 2.45 है। आपका (s11 में +0 वाला) लगभग 2.24 है। इसका मतलब यह **नहीं** कि आपका model बेहतर है: दोनों data अलग हैं, और दोनों numbers उन्हीं नामों पर नापे गए जिनसे table गिनी गई। किसी model को उन नामों पर परखना जो उसने नहीं देखे (train, dev और test में बाँटकर) p4m2 का काम है, जैसे p2m3 में आपने tabular data पर किया था।\n\nडायरी में तीन वाक्य लिखिए: इस data की तीन कमज़ोरियाँ, और हर एक का model पर असर।\n\nहो गया जब: तीनों prints छपे हों और तीन कमज़ोरियाँ, हर एक के असर के साथ, डायरी में हों।",
+     "tip": "Stretch: makemore repository में `names.txt` खोलिए और raw file download कीजिए। Kaggle notebook में दाईं तरफ़ **Input** के हिस्से से **Upload** करके चढ़ाइए (p1m1 की तरह), फिर file का path copy करके cell 2 के नीचे `words = open(path).read().splitlines()` लिखिए, `path` की जगह वह पता quotes में। Cells 3 और NLL वाली cell चलाकर देखिए कि आपका number video के लगभग 2.45 के पास आता है या नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "practice",
+     "title": "ख़ाली जगह भरिए: गिनती, NLL और एक नाम",
+     "minutes": 35,
+     "detail": "`p4m1-naam` खोलिए और cells 1 और 2 चलाइए (cell 2 में `words = roman`)। सबसे नीचे नई cell में यह ढाँचा type कीजिए और नौ `____` **ऊपर देखे बिना** भरिए:\n\n```python\nchars = sorted(set(''.join(____)))\nstoi = {s: i + 1 for i, s in enumerate(chars)}\nstoi['.'] = ____\nitos = {i: s for s, i in stoi.____()}\nV = len(stoi)\n\nN = torch.zeros((V, V), dtype=torch.int32)\nfor w in words:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, ____):\n        N[stoi[ch1], stoi[ch2]] += 1\n\nP = (N + 1).float()\nP /= P.sum(1, ____=True)\n\ndef nll_of(names):\n    log_likelihood = 0.0\n    n = 0\n    for w in names:\n        chs = ['.'] + list(w) + ['.']\n        for ch1, ch2 in zip(chs, chs[1:]):\n            log_likelihood += torch.____(P[stoi[ch1], stoi[ch2]])\n            n += 1\n    return ____log_likelihood / n\n\ng = torch.Generator().manual_seed(2147483647)\nout = []\nix = 0\nwhile True:\n    ix = torch.multinomial(P[____], num_samples=1, replacement=True, generator=g).item()\n    if ix == ____:\n        break\n    out.append(itos[ix])\nprint(''.join(out), nll_of(words))\n```\n\n`V = len(stoi)` वही है जो आपने s19 में cell 3 में लिखा था; यहाँ उसे एक नाम दिया है, ताकि यही cell किसी भी सूची पर चले।\n\nअटकें तो पहले 5 मिनट खुद सोचिए, फिर सिर्फ़ उसी एक जगह के लिए ऊपर की cells देखिए और डायरी में लिखिए कि कौन-सी जगह देखनी पड़ी।\n\nभरकर चलाइए। फिर cell 2 में `words = deva` करके cell 2 और यह cell दोबारा चलाइए: बिना कोई और बदलाव किए चलनी चाहिए।\n\nहो गया जब: Roman पर छपा नाम cell 3 (+1 के साथ) के पहले नाम से, और NLL s11 के +1 वाले number से हूबहू मिले, और Devanagari पर भी cell बिना error चले।",
+     "tip": "NLL minus में छपे तो एक जगह छूटी है जो log-likelihood को loss बनाती है। Number 5 के आसपास हो तो जोड़ियाँ ग़लत बन रही हैं: `zip` के दूसरे हिस्से को देखिए। नाम बहुत लंबा और अजीब हो तो loop हर बार एक ही row से अक्षर निकाल रहा है, या `.` का number बाक़ी अक्षरों से टकरा रहा है।"
+    },
+    {
+     "id": "s22",
+     "type": "practice",
+     "title": "ख़ाली जगह भरिए: neural bigram का training loop",
+     "minutes": 35,
+     "detail": "s21 के आख़िर में cell 2 `deva` पर रह गई थी। Cell 2 में `words = deva` को वापस `words = roman` कीजिए, फिर cell 2 और s21 वाली cell दोबारा चलाइए (नया session हो तो उनसे पहले cell 1), ताकि `words`, `V`, `stoi` और `P` Roman नामों के हों। उसके नीचे नई cell में यह ढाँचा type कीजिए और आठ `____` ऊपर देखे बिना भरिए:\n\n```python\nimport torch.nn.functional as F\n\nxs, ys = [], []\nfor w in words:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, chs[1:]):\n        xs.append(stoi[____])\n        ys.append(stoi[____])\nxs = torch.tensor(xs)\nys = torch.tensor(ys)\nnum = xs.nelement()\n\ng = torch.Generator().manual_seed(2147483647)\nW = torch.randn((V, V), generator=g, requires_grad=____)\n\nfor k in range(100):\n    xenc = F.one_hot(xs, num_classes=V).____()\n    logits = xenc @ W\n    counts = logits.____()\n    probs = counts / counts.sum(1, keepdim=True)\n    loss = -probs[torch.arange(num), ____].log().mean()\n    W.grad = ____\n    loss.____()\n    W.data += -50 * W.grad\nprint(loss.item())\n```\n\nभरने के बाद, चलाने से पहले, `num = xs.nelement()` वाली line के नीचे एक line जोड़िए: `print(xs[:3], ys[:3])`। पहला नाम 'aachal' है: `xs` और `ys` के पहले तीन numbers क्या होने चाहिए? डायरी में लिखिए, फिर चलाइए।\n\nअटकें तो वही नियम: 5 मिनट खुद, फिर सिर्फ़ एक जगह देखिए और डायरी में लिखिए।\n\nहो गया जब: `xs` और `ys` के पहले तीन numbers आपके अंदाज़े से मिलें, और आख़िरी loss s15 के 100 कदम वाले आख़िरी loss से मिले।",
+     "tip": "Loss बहुत छोटा (0.01 से भी कम) आए तो model ऐसा सवाल हल कर रहा है जिसका जवाब उसे पहले से दिया गया है। दो जगह देखिए: दोनों `append` में अलग-अलग अक्षर (`ch1` और `ch2`) जा रहे हैं या एक ही; और loss वाली line में `ys` है या `xs`। `print(xs[:3], ys[:3])` वाली line यहीं काम आती है: दोनों सूचियाँ एक जैसी दिखें तो ग़लती `append` में है। आख़िरी loss s15 वाले से अलग आए (हमारे यहाँ Devanagari नामों पर 100 कदम बाद लगभग 2.39 आया), तो `print(V)` कीजिए: 27 न हो तो cell 2 अभी `deva` पर है: `words = roman` करके cell 2, s21 वाली cell और फिर यह cell चलाइए। Loss `nan` हो तो `logits` से `counts` बनाने वाली line देखिए। Error में `does not require grad` हो तो `W` वाली line, और `dtype` हो तो one-hot वाली line।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s23",
+     "type": "build",
+     "title": "खाली notebook से: गिनती वाला model",
+     "minutes": 40,
+     "aiFree": true,
+     "detail": "एक **बिल्कुल खाली** Kaggle notebook खोलिए, नाम `p4m1-rebuild`, Internet `On`। 40 मिनट का timer लगाइए।\n\nनियम:\n\n- AI से मदद नहीं।\n- `p4m1-naam` से सिर्फ़ दो cells copy कर सकते हैं: install वाली cell 1 और नामों वाली cell 2। बाक़ी सब खुद type कीजिए।\n- PyTorch docs देख सकते हैं; अपनी पुरानी notebook नहीं।\n\nबनाना है:\n\n1. `chars`, `stoi` (`.` = 0), `itos`, और `V`।\n2. गिनती की table `N`, और उससे +1 वाली `P`, हर row का जोड़ 1 (एक line में जाँचकर दिखाइए)।\n3. Seed `2147483647` से 10 नए नाम।\n4. `nll_of` और पूरे data का औसत NLL, और अपने नाम का NLL।\n\n40 मिनट में पूरा न हो तो रुकिए और लिखिए कि कहाँ अटके; अगली बार के लिए यही सबसे काम की जानकारी है।\n\nहो गया जब: notebook ऊपर से नीचे चले और NLL s11 के +1 वाले number से मिले, या आपने साफ़ लिखा हो कि कौन-सा हिस्सा याद नहीं आया।"
+    },
+    {
+     "id": "s24",
+     "type": "build",
+     "title": "खाली notebook से: neural bigram",
+     "minutes": 40,
+     "aiFree": true,
+     "detail": "उसी `p4m1-rebuild` notebook में (नया session हो तो ऊपर से चलाकर) 40 मिनट का timer। नियम वही: AI नहीं, पुरानी notebook नहीं, PyTorch docs चलेंगे।\n\nबनाना है:\n\n1. `xs`, `ys` और `num`।\n2. Seed `2147483647` से `W`, `requires_grad` के साथ।\n3. पाँच चालों वाला training loop, 100 कदम, learning rate 50; हर 10 कदम पर loss छापिए।\n4. Training के बाद `W` से probabilities, और `h` की row में उन्हें गिनती वाली (+0) probabilities से मिलाइए।\n\nआख़िर में page के ऊपर **खुद बनाओ** खोलकर तीन वाक्य लिखिए (क्या याद था, क्या देखना पड़ा, कहाँ अटके) और दर्ज कीजिए: **पूरा बन गया** या **अटक गए**।\n\nहो गया जब: loss 3 से ऊपर से गिरकर 2.3 के आसपास पहुँचे, `h` की row दोनों तरीकों से लगभग मिले, और rebuild दर्ज हो।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s25",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का Quiz वाला हिस्सा खोलिए और बिना notes, बिना notebook और बिना AI के हल कीजिए। Calculator चलेगा। हर ग़लत जवाब के बाद उसका कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए। एक हफ़्ते बाद यही quiz आपके Revision में दोबारा आएगा।"
+    },
+    {
+     "id": "s26",
+     "type": "explain",
+     "title": "एक पन्ने में समझाइए: गिनती और gradient एक जगह क्यों",
+     "minutes": 30,
+     "detail": "काग़ज़ पर, बिना कुछ देखे, एक पन्ना लिखिए जैसे किसी ऐसे दोस्त को समझा रहे हों जिसने Phase 3 किया है पर यह module नहीं। इन शब्दों का इस्तेमाल कीजिए: bigram, probability distribution, sampling, negative log-likelihood, smoothing, one-hot।\n\nपन्ने में तीन सवालों के जवाब हों: (1) गिनती वाला model नाम कैसे बनाता है? (2) उसे कैसे नापते हैं, और 'अनंत हैरानी' कब होती है? (3) One-hot और `W` वाला network उसी table पर क्यों पहुँचता है, और कब नहीं पहुँचता?\n\nफिर Concepts से मिलाइए और जो छूटा या ग़लत था उसे अलग रंग में जोड़िए। अब इस module के cards Revision में जोड़िए और 2 cards खुद बनाइए: उन दो बातों पर जो आपको सबसे ज़्यादा चौंकाने वाली लगीं। Error log में इस module की सबसे बड़ी अटकन और उसका हल लिखिए।\n\nहो गया जब: पन्ने पर तीनों सवालों के जवाब हों, छह शब्द सही अर्थ में आए हों, और Revision में इस module के cards दिखने लगें।"
+    },
+    {
+     "id": "s27",
+     "type": "explain",
+     "title": "Client के लिए पाँच वाक्य: autocomplete से ChatGPT तक",
+     "minutes": 20,
+     "detail": "Agency में कोई client पूछेगा: 'ये AI वाले chatbot अंदर से करते क्या हैं?' आपके पास अब एक छोटा, ईमानदार जवाब है।\n\nडायरी में पाँच वाक्य लिखिए, बिना jargon के: (1) language model एक सवाल का जवाब देता है, कौन-सा; (2) आपके नाम वाले model ने वह सवाल कैसे हल किया; (3) उसके नाम आधे सही क्यों थे; (4) ChatGPT जैसे models में क्या बड़ा है (पिछला कितना देखते हैं, किस data पर, कितने numbers); (5) इसका client के लिए एक ख़तरा: model 'जो आम तौर पर आता है' लिखता है, 'जो सच है' नहीं, इसलिए जाँच ज़रूरी है (sprint s1 की verification habit)।\n\nफिर डायरी में p4m2 के लिए दो सवाल लिखिए जो इस module ने खड़े किए (जैसे: 'पिछले तीन अक्षर कैसे देखें, जब table इतनी फूल जाती है?')।\n\nहो गया जब: पाँचों वाक्य और p4m2 के दो सवाल डायरी में हों।",
+     "tip": "पाँचवें वाक्य के लिए sprint s1 का Hallucination वाला concept याद कीजिए।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Language model",
+   "hi": "भाषा का model",
+   "oneLine": "ऐसा model जो अब तक के text को देखकर अगले टुकड़े की हर संभावना की probability बताता है।",
+   "explain": "आपकी cell 3 का model एक ही सवाल का जवाब देता है: अभी यह अक्षर है, तो अगला क्या होगा? जवाब एक अक्षर नहीं, **हर संभव अगले अक्षर की probability** है: `P` की एक row। Language model यही है: text का एक हिस्सा देखकर अगले टुकड़े पर probabilities।\n\nइससे दो काम होते हैं। **नया text बनाना:** probabilities से एक टुकड़ा निकालो, उसे जोड़ो, फिर अगला; आपके नाम ऐसे ही बने। **किसी text को परखना:** असली text के हर अगले टुकड़े को model ने कितनी probability दी, उसके $-\\ln$ का औसत। यह model की हैरानी है, और training इसे घटाती है।\n\nGPT भी यही करता है। फ़र्क़ तीन जगह है: वह अक्षर नहीं, शब्दों के टुकड़े पढ़ता है (p4m4); पिछला एक नहीं, सैकड़ों-हज़ारों टुकड़े देखता है (p4m5, p4m6); और probabilities किसी table में लिखी नहीं होतीं, करोड़ों से अरबों weights वाले network से निकलती हैं। सवाल वही रहता है: 'अगला क्या?'\n\nध्यान दीजिए: language model तथ्य नहीं, आदतें सीखता है। आपका model नहीं जानता कि 'ka' कोई असली नाम नहीं; वह बस जानता है कि k के बाद a अक्सर आता है और a के बाद नाम अक्सर ख़त्म होता है।",
+   "analogy": "Phone का keyboard 'Happy' के बाद 'birthday' सुझाता है, क्योंकि उसने यह जोड़ी बहुत बार देखी है। उसे जन्मदिन का मतलब नहीं पता; उसे बस पता है कि इसके बाद आम तौर पर क्या आता है। Language model वही सुझाव-मशीन है, और नया text बनाते समय वह अपने ही सुझाव को अगला शब्द मानकर आगे बढ़ता है।",
+   "misconception": "ग़लतफ़हमी: language model के अंदर वाक्यों या नामों की सूची रखी होती है, जिसमें से वह उठाकर देता है। असल में उसके पास सिर्फ़ 'अगला क्या आता है' की probabilities हैं; इसीलिए आपके model ने ऐसे नाम भी बनाए जो सूची में कहीं नहीं थे, और ऐसे भी जो किसी भाषा में नाम नहीं हैं।",
+   "lab": "lab-first-model",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "शुरुआत का 'intro', जहाँ वे बताते हैं कि makemore क्या बनाता है"
+    },
+    {
+     "res": "karpathy-zero-to-hero",
+     "part": "Series का page: कौन-सा video आगे किस model तक जाता है"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Token",
+   "hi": "टुकड़ा",
+   "oneLine": "Text का वह सबसे छोटा टुकड़ा जिसे model एक इकाई मानकर पढ़ता और बनाता है।",
+   "explain": "आपके model के लिए 'kavita' छह tokens हैं: k, a, v, i, t, a; और `.` भी एक token है, जो शुरुआत और अंत बताता है। Model कभी अक्षर नहीं देखता, सिर्फ़ उनके number: `stoi['k']` यानी 11। Text को टुकड़ों में काटकर हर टुकड़े को number देना tokenization कहलाता है।\n\nToken कितना बड़ा हो, यह हमारा फ़ैसला है। यहाँ एक token एक character है, इसलिए इसे character-level model कहते हैं। GPT जैसे models में token अक्सर शब्द का हिस्सा होता है, जैसे 'play' और 'ing'।\n\nDevanagari में यह फ़ैसला भारी पड़ता है। Python की string code points की बनी है (p1m3), इसलिए character-level पर 'कि' दो tokens बनता है: 'क' और 'ि'। Model को अलग से सीखना पड़ता है कि 'ि' कभी नाम की शुरुआत में नहीं आता, और यह सीख सिर्फ़ उन्हीं जोड़ियों से आती है जो data में दिखीं। Devanagari वाले step में आप देखेंगे कि इससे क्या होता है। पूरे अक्षर को, या अक्सर साथ आने वाले टुकड़ों को, एक token बनाने वाला tokenizer आप p4m4 में बनाएँगे।",
+   "analogy": "रेल का सफ़र स्टेशनों में गिना जाता है: दिल्ली, आगरा, झाँसी। आप चाहें तो हर छोटे halt को भी गिन सकते हैं, या सिर्फ़ बड़े junctions को। Tokens भी ऐसे ही पड़ाव हैं: text को किन टुकड़ों में बाँटना है, यह फ़ैसला आपका है, और model सिर्फ़ इन्हीं पड़ावों को जानता है।",
+   "misconception": "ग़लतफ़हमी: token मतलब शब्द। यहाँ एक token एक character है, GPT में अक्सर शब्द का टुकड़ा, और Devanagari में character-level पर कई बार अक्षर का भी टुकड़ा (मात्रा अलग)। Token वही है जो tokenizer बनाता है।",
+   "deep": [
+    {
+     "res": "kz2h-tokenizer",
+     "part": "शुरुआत, जहाँ वे बताते हैं कि tokens क्या हैं और character-level से आगे क्यों जाते हैं (p4m4 में पूरा)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Vocabulary",
+   "hi": "tokens की सूची",
+   "oneLine": "वे सारे अलग tokens जिन्हें model जानता है, हर एक का अपना number।",
+   "explain": "`chars` में 26 अक्षर थे; `.` जोड़कर 27। यही इस model का vocabulary है, और इसका आकार हर जगह दिखता है: `N` का shape (27, 27), one-hot की लंबाई 27, `W` के 27 x 27 = 729 numbers।\n\nVocabulary दो dictionaries में रहता है। `stoi` (string to integer) text से number बनाता है: model में डालने के लिए। `itos` (integer to string) number से text: model के जवाब पढ़ने के लिए। दोनों एक-दूसरे के उल्टे हैं: `itos[stoi['k']]` फिर 'k' देता है। `.` को 0 देना एक सुविधा है: शुरुआत भी 0, और 0 निकले तो नाम ख़त्म।\n\nजो token vocabulary में नहीं, model उसे लिख ही नहीं सकता, और ऐसे चिह्न वाले text पर `stoi` में `KeyError` आता है। Vocabulary बदलेगा तो ऊपर के सारे आकार बदलेंगे, इसलिए code में आकार को vocabulary से निकालना (`len(stoi)`) ज़्यादा सुरक्षित है।\n\nGPT-2 का vocabulary 50,257 tokens का है। p4m4 में आप Devanagari के लिए अपना बनाएँगे और तय करेंगे कि वह कितना बड़ा हो।",
+   "analogy": "किराना दुकान की billing machine: हर चीज़ का एक code। Billing में code डालते हैं और bill पर नाम छपता है। `stoi` code डालना है, `itos` bill छापना; और जो चीज़ list में नहीं, वह bill पर आ ही नहीं सकती।",
+   "misconception": "ग़लतफ़हमी: vocabulary जितना बड़ा, model उतना अच्छा। हर token के लिए model को अलग से सीखना पड़ता है कि उसके बाद क्या आता है, और बहुत बड़े vocabulary में ज़्यादातर tokens के बहुत कम उदाहरण होते हैं। आकार एक समझौता है, जिसे p4m4 में आप खुद तौलेंगे।"
+  },
+  {
+   "id": "c4",
+   "term": "Bigram",
+   "hi": "दो tokens की जोड़ी",
+   "oneLine": "लगातार आने वाले दो tokens की जोड़ी; bigram model अगला token सिर्फ़ पिछले एक token से चुनता है।",
+   "explain": "'.kavita.' में सात bigrams हैं: .k, ka, av, vi, it, ta, a.। n अक्षरों का नाम आगे-पीछे `.` लगाकर n + 1 जोड़ियाँ देता है। Bigram model इन जोड़ियों से इतना ही सीखता है: **किस token के बाद कौन-सा token कितनी बार आया**। बाक़ी सब भूल जाता है: नाम कब शुरू हुआ था, कितना लंबा हो चुका, दो अक्षर पहले क्या था।\n\nइसीलिए नाम 'आधे सही' लगते हैं। ज़्यादातर जोड़ियाँ असली नामों में दिखी हुई होती हैं (+1 की वजह से कभी-कभी अनदेखी भी), पर पूरे नाम को किसी ने नहीं देखा। 'a' के बाद `.` आम है, इसलिए नाम 'ka' पर ख़त्म हो सकता है; model को याद ही नहीं कि वह दो अक्षर पहले शुरू हुआ था।\n\nनाम n-gram परिवार से है: bigram पिछला 1 token देखता है, trigram पिछले 2। ज़्यादा पीछे देखने में मुश्किल यह है कि table फूल जाती है: 27 tokens पर पिछले 2 देखने से $27^2 = 729$ rows बनती हैं और हर row में 27 ख़ाने, और ज़्यादातर ख़ाने ख़ाली रहते हैं। p4m2 में यह मुश्किल embeddings और एक neural network से सुलझेगी।",
+   "analogy": "अंताक्षरी, पर एक बदलाव के साथ: अगला खिलाड़ी पिछले गाने का सिर्फ़ आख़िरी अक्षर सुनता है, पूरा गाना नहीं। हर कड़ी नियम से जुड़ती है, फिर भी पूरी लड़ी का कोई एक मतलब नहीं बनता।",
+   "misconception": "ग़लतफ़हमी: bigram model अब तक का पूरा नाम देखकर अगला अक्षर चुनता है। नहीं; उसके लिए 'kavi' के बाद और 'ravi' के बाद की हालत एक ही है, क्योंकि दोनों में पिछला अक्षर 'i' है।",
+   "lab": "lab-bigram",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "'exploring the bigrams in the dataset' और 'counting bigrams in a python dictionary'"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Probability distribution",
+   "hi": "संभावनाओं का बँटवारा",
+   "oneLine": "सारे संभव नतीजों की probabilities की सूची: हर एक 0 या उससे ज़्यादा, और जोड़ ठीक 1।",
+   "explain": "`P` की हर row एक probability distribution है: पिछले token के बाद आने वाले 27 संभव tokens, हर एक की probability, और जोड़ 1, क्योंकि उसके बाद **कुछ न कुछ** आएगा (`.` भी एक विकल्प है)। बिना +1 वाली गिनती से h के बाद a की probability 112/239, यानी लगभग 0.47 है: h के बाद लगभग आधी बार a।\n\nगिनती को distribution बनाना सीधा है: row के हर number को row के जोड़ से भाग दीजिए। `P /= P.sum(1, keepdim=True)` यही सारी rows के लिए एक साथ करता है। `keepdim=True` के बिना भाग ग़लत दिशा में होता है और rows का जोड़ 1 नहीं रहता; error कोई नहीं आता, इसलिए यह जाल ख़तरनाक है।\n\nइसलिए `P` एक distribution नहीं, **27 अलग distributions** है, हर पिछले token के लिए एक: शर्त वाली probabilities (conditional probabilities) $P(\\text{अगला} \\mid \\text{पिछला})$। Neural network वाले रास्ते में यही काम softmax करता है (p3m1): कोई भी numbers लो, $e$ की घात लो, जोड़ से भाग दो।\n\nदो जाँचें आदत बनाइए: हर row का जोड़ 1 के पास (`P.sum(1)`), और कोई number minus में नहीं।",
+   "analogy": "Cricket में अगली गेंद पर क्या होगा: dot, एक रन, चौका, छक्का या wicket। Commentator हर नतीजे को कुछ संभावना देता है, पर सबका जोड़ पूरा 1 होना चाहिए, क्योंकि गेंद पर कुछ न कुछ तो होगा। और यह सूची बल्लेबाज़ पर टिकी है: हर बल्लेबाज़ की अपनी सूची, जैसे हर पिछले अक्षर की अपनी row।",
+   "misconception": "ग़लतफ़हमी: सबसे बड़ी probability वाला token ही model का जवाब है और बाक़ी बेकार। पूरा distribution model का जवाब है: h के बाद a लगभग आधी बार आता है, यानी बाक़ी आधी बार कुछ और। हर बार सिर्फ़ सबसे बड़ा चुनेंगे तो नाम एक ही बनेगा।",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "chapter 'vectorized normalization of the rows, tensor broadcasting': गिनती की हर row को probabilities में बदलना"
+    },
+    {
+     "res": "pytorch-docs",
+     "part": "'Broadcasting semantics' page: `keepdim=True` वाला जाल क्यों बिना error के ग़लत भाग करता है"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Sampling",
+   "hi": "नमूना निकालना",
+   "oneLine": "Probability distribution के हिसाब से random तरीके से एक नतीजा चुनना।",
+   "explain": "`torch.multinomial(p, num_samples=1, replacement=True, generator=g)` एक पासा फेंकता है जिसके faces की probabilities `p` में हैं। 0.47 वाला token लगभग 47% बार निकलता है, 0.01 वाला लगभग 1% बार, और 0 वाला कभी नहीं। (`replacement=True` का मतलब है कि एक बार निकला token दोबारा निकल सकता है; एक ही निकालते हैं तो इसका असर नहीं।)\n\nनाम बनाना sampling की कड़ी है: `.` की row से एक token, फिर उस token की row से अगला, जब तक `.` न निकले। हर नाम अलग बनता है क्योंकि हर कदम पर पासा फिर फेंका जाता है।\n\nRandom को दोहराने लायक़ बनाने के लिए `generator=g` है। `torch.Generator().manual_seed(2147483647)` से बना पासा हर बार ठीक उसी क्रम में गिरता है, इसलिए वही seed वही नाम देता है (p2m9 का reproducibility)। PyTorch का version या machine बदले तो एक ही seed पर भी नतीजे बदल सकते हैं।\n\nहमेशा सबसे बड़ी probability चुनना (`argmax`) भी एक तरीका है, पर आपकी table पर उसने हर बार एक ही नाम दिया। Sampling की randomness से ही विविधता आती है। p4m7 में temperature, top-k और top-p से आप इस randomness को कसना और ढीला करना सीखेंगे; 'Softmax और temperature' वाली lab में उसकी झलक है।",
+   "analogy": "डिब्बे में पर्चियाँ: a की 47, i की 17, `.` की 19 ... हाथ डालकर एक पर्ची निकालिए। ज़्यादा पर्चियों वाला अक्सर निकलेगा, पर हमेशा नहीं; और जिसकी पर्ची डिब्बे में है ही नहीं, वह कभी नहीं। Seed वह तरीका है जिससे हर बार पर्चियाँ ठीक उसी क्रम में हाथ आएँ।",
+   "misconception": "ग़लतफ़हमी: same seed पर same नाम आना मतलब model random नहीं है। Model हर कदम पर पासा ही फेंकता है; seed सिर्फ़ पासे की शुरुआती चाल तय करता है, ताकि आप या कोई और वही नतीजा दोबारा देख सके।",
+   "lab": "lab-bigram",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "chapter 'sampling from the model'"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Negative log-likelihood",
+   "hi": "उल्टा log-likelihood (औसत हैरानी)",
+   "oneLine": "Data के हर असली अगले token को model ने जो probability दी, उसके −ln का औसत; जितना छोटा, उतना अच्छा।",
+   "explain": "s11 में `nll_of(words)` ने यही निकाला। हर असली जोड़ी पर, जैसे 'kavita' में k के बाद a, model से पूछा गया: 'तुमने a को कितनी probability दी थी?' फिर $-\\ln$, और सब जोड़ियों का औसत:\n\n$$\\text{NLL} = -\\frac{1}{n}\\sum_{i=1}^{n} \\ln P(\\text{अगला}_i \\mid \\text{पिछला}_i)$$\n\nनाम के तीनों हिस्से: **Likelihood** यानी model के हिसाब से ठीक यही data आने की probability, सब जोड़ियों की probabilities का गुणा (p2m5)। **Log** गुणा को जोड़ बनाता है, वरना हज़ारों छोटी probabilities का गुणा 0 बन जाता। **Negative** इसलिए कि log minus में होता है; उल्टा करके ऐसा number मिलता है जिसे घटाना है।\n\nपैमाने के लिए दो खूँटे: हर असली जोड़ी को 1 दे तो NLL 0 (यहाँ असंभव, क्योंकि k के बाद कई अक्षर आते हैं); 27 tokens को बराबर दे तो $\\ln 27 \\approx 3.30$।\n\nयह p3m1 का cross-entropy ही है, बस 'class' अब 'अगला token' है। Maximum likelihood (p2m5) कहता है: वे probabilities चुनो जिनसे असली data सबसे संभव लगे; NLL घटाना वही काम है। किसी जोड़ी को 0 मिला हो तो $-\\ln 0$ अनंत है, पूरा औसत अनंत: model 'अनंत हैरान' है।",
+   "analogy": "मौसम विभाग रोज़ कहता है 'बारिश की संभावना 70%'। साल के अंत में हिसाब होता है: जो सच में हुआ, उसे उस दिन कितनी probability दी गई थी। जो विभाग असली मौसम को रोज़ ऊँची probability देता रहा, उसकी औसत हैरानी कम है। और जिसने कहा 'आज बारिश बिल्कुल नहीं, 0%' और बारिश हो गई, उसकी हैरानी अनंत है।",
+   "misconception": "ग़लतफ़हमी: NLL 0 तक ले जाना लक्ष्य है। Data में खुद अनिश्चितता है: 'a' के बाद कभी `.`, कभी 'n', कभी 'r'। एक अक्षर देखने वाला कोई भी model इन नामों पर गिनती वाली table से नीचे नहीं जा सकता; वह table उसी data पर सबसे नीचा बिंदु है।",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "chapter 'loss function (the negative log likelihood of the data under our model)'"
+    },
+    {
+     "res": "colah-info-theory",
+     "part": "Cross-entropy वाला हिस्सा: हैरानी को bits में नापना (अंग्रेज़ी, चित्रों के साथ)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Smoothing",
+   "hi": "नक़ली गिनती से चिकना करना",
+   "oneLine": "हर गिनती में एक छोटा number जोड़ना ताकि कोई भी जोड़ी बिल्कुल असंभव न रहे।",
+   "explain": "आपकी Roman table के 729 ख़ानों में से 390 ख़ाली थे: वे जोड़ियाँ 531 नामों में कभी नहीं दिखीं। बिना smoothing उनकी probability 0 है, और ऐसी एक भी जोड़ी वाले नाम का NLL अनंत। पर 'कभी नहीं देखा' और 'असंभव' एक बात नहीं; 531 नाम दुनिया के सारे नाम नहीं हैं।\n\n`N + 1` हर ख़ाने में एक नक़ली गिनती जोड़ता है। अब हर जोड़ी को थोड़ी probability मिलती है, और बदले में देखी हुई जोड़ियों से थोड़ी कटती है। इसीलिए अपने ही नामों पर NLL 2.239 से बढ़कर 2.320 हुआ: model अपने data पर थोड़ा कम पक्का है, पर किसी अनजाने नाम पर अनंत हैरान नहीं होता।\n\nकितना जोड़ें, यह फ़ैसला है। जिन rows में गिनती कम है वहाँ +1 का असर बड़ा है: Roman 'q' की row में 8 असली जोड़ियाँ हैं और 27 नक़ली। बहुत बड़ा number जोड़ेंगे तो हर row बराबर probabilities वाली बन जाएगी, यानी कुछ न सीखा model। और नक़ली गिनती लिपि के नियम नहीं जानती: वह असंभव जोड़ियों को भी उतना ही देती है।\n\nNeural network वाले रास्ते में यही काम loss में जुड़ा एक छोटा जुर्माना करता है, जो p2m5 के L2 regularization जैसा है; उसे आप s18 में आज़माएँगे।",
+   "analogy": "नए restaurant की rating: सिर्फ़ 2 reviews, दोनों 5 star, तो क्या वह शहर का सबसे अच्छा restaurant है? समझदार हिसाब हर restaurant को पहले से कुछ औसत reviews देकर शुरू करता है। असली reviews कम हों तो यह शुरुआत भारी पड़ती है, ज़्यादा हों तो असली reviews जीतते हैं। +1 वही शुरुआती reviews हैं।",
+   "misconception": "ग़लतफ़हमी: smoothing model को बेहतर बनाती है, इसलिए जितनी ज़्यादा उतना अच्छा। वह अनजाने data के लिए बचाव है, जिसकी क़ीमत देखे हुए data पर चुकती है; ज़्यादा smoothing में model वह भी भूलने लगता है जो उसने सच में देखा। सही मात्रा अलग रखे data पर चुनी जाती है (p4m2)।",
+   "lab": "lab-bigram",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "'model smoothing' वाला हिस्सा और 'note 2: model smoothing as regularization loss'"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "One-hot encoding (text में)",
+   "hi": "एक जगह 1",
+   "oneLine": "हर token को vocabulary जितनी लंबी सूची से लिखना, जिसमें सिर्फ़ उसके number वाली जगह 1 हो।",
+   "explain": "`F.one_hot(xs, num_classes=27)` हर token-number को 27 जगहों वाली row बनाता है: 'a' (number 1) बनता है `[0, 1, 0, 0, ...]`। यह वही one-hot है जो p2m6 में categories के लिए और p3m1 में labels के लिए मिला; यहाँ category है 'अभी वाला अक्षर'।\n\nक्यों? Number 2 ('b') सीधे network में डालें तो गुणा-जोड़ उसे मात्रा मानेगा, जैसे 'b' दो गुना 'a' हो। One-hot में हर token बाक़ी सबसे बराबर दूर है।\n\nअब असली बात। One-hot row को `W` से गुणा करें तो शून्य कुछ नहीं जोड़ते और 1 वाली जगह `W` की **एक row** उठा लेती है:\n\n$$[0, 1, 0] \\; @ \\begin{bmatrix} 2 & 5 \\\\ 7 & 1 \\\\ 4 & 3 \\end{bmatrix} = [7, 1]$$\n\nइसलिए `xenc @ W` असल में 'हर उदाहरण के लिए `W` की उस अक्षर वाली row उठाओ' है, जैसे गिनती वाले model में `P[ix]`। **सबसे अच्छा `W`:** हर row अलग है, और किसी row का NLL तब सबसे कम होता है जब उसकी probabilities असली गिनती के हिस्से हों। Softmax $e^W$ लेता है, इसलिए वहाँ $W = \\ln(\\text{गिनती}) + $ कोई भी constant; constant softmax में कट जाता है। 0 गिनती पर $\\ln 0$ minus अनंत है, जहाँ network कभी पहुँचता नहीं, बस धीरे-धीरे उतरता है।\n\nबड़े vocabulary पर हज़ारों शून्यों से गुणा फ़िज़ूल है, इसलिए असली code सीधे row उठाता है: यही p4m2 का embedding table है।",
+   "analogy": "Hotel के reception पर चाबियों का board: हर room की एक खूँटी। Room number बताते ही receptionist उसी खूँटी से चाबी उठाता है, बाक़ी को छूता भी नहीं। One-hot वह room number है, और `@ W` उस खूँटी से चाबी, यानी `W` की वह row, उठाना।",
+   "misconception": "ग़लतफ़हमी: one-hot सिर्फ़ data सजाने का तरीका है और network का असली काम कहीं और होता है। यहाँ `xenc @ W` ही पूरा network है: one-hot तय करता है कि `W` की कौन-सी row इस्तेमाल होगी, और training हर row को सिर्फ़ उन्हीं उदाहरणों से बदलती है जिनमें वह अक्षर input था।",
+   "lab": "lab-softmax",
+   "deep": [
+    {
+     "res": "kz2h-makemore1",
+     "part": "'feeding integers into neural nets? one-hot encodings' और 'note 1: one-hot encoding really just selects a row...'"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Conditional probability, log-likelihood और औसत NLL: 3 जोड़ियों पर हाथ से",
+   "need": "Model की हर row एक शर्त वाली probability है, और model कितना अच्छा है यह इन्हीं के log के औसत से नापा जाता है। Code में `-log(...).mean()` लिखने से पहले उसका हर हिस्सा हाथ से।",
+   "explain": "**Conditional probability (शर्त वाली probability).** $P(\\text{m} \\mid \\text{o})$ पढ़िए: 'अभी o है, तो अगला m होने की probability'। खड़ी लकीर के बाद शर्त है। गिनती वाले model में यह सीधा भाग है:\n\n$$P(\\text{m} \\mid \\text{o}) = \\frac{N[\\text{o}, \\text{m}]}{\\text{row o का जोड़}}$$\n\np2m5 में आपने देखा था कि शर्त लगाने से probability बदलती है। यहाँ हर row एक अलग शर्त है।\n\n**एक नाम की probability.** Model के लिए 'om' तीन फ़ैसलों की कड़ी है: शुरुआत के बाद o, o के बाद m, m के बाद अंत। Bigram model मानता है कि हर फ़ैसला सिर्फ़ पिछले अक्षर पर टिका है, इसलिए पूरे नाम की probability तीनों का गुणा है:\n\n$$P(\\text{.om.}) = P(\\text{o} \\mid \\text{.}) \\times P(\\text{m} \\mid \\text{o}) \\times P(\\text{.} \\mid \\text{m})$$\n\nयही likelihood है (p2m5): data वही, और सवाल यह कि model ने उसे कितनी probability दी।\n\n**Log क्यों.** हज़ारों जोड़ियों का गुणा इतना छोटा होता है कि computer उसे 0 लिख देता है। $\\ln$ गुणा को जोड़ बना देता है, $\\ln(a \\times b) = \\ln a + \\ln b$, और क्रम नहीं बदलता: जो likelihood में ऊपर, वही log-likelihood में भी।\n\n**Minus और औसत.** हर probability 1 से कम है, इसलिए हर $\\ln$ minus में है। आगे minus लगाने से एक plus number बनता है जिसे घटाना है। औसत इसलिए कि छोटे और बड़े data की तुलना हो सके:\n\n$$\\text{औसत NLL} = -\\frac{1}{n} \\sum_{i=1}^{n} \\ln P(\\text{अगला}_i \\mid \\text{पिछला}_i)$$",
+   "res": "kz2h-makemore1",
+   "handTask": "आपकी Roman table (Faker 40.83.0) से ये गिनतियाँ हैं: row `.` का जोड़ 531, उसमें `.o` 18 बार; row `o` का जोड़ 57, उसमें `om` 7 बार; row `m` का जोड़ 94, उसमें `m.` 10 बार।\n\n1. तीनों शर्त वाली probabilities, 4 दशमलव तक।\n2. नाम 'om' की probability (तीनों का गुणा)।\n3. तीनों के $\\ln$, उनका जोड़ (log-likelihood), और औसत NLL।\n4. जाँच: $e^{\\text{log-likelihood}}$ निकालिए और 2 के जवाब से मिलाइए।\n5. अगर `om` की गिनती 7 की जगह 0 होती, तो 2 और 3 में क्या आता?",
+   "answer": "1. $P(\\text{o} \\mid \\text{.}) = 18/531 = 0.0339$; $P(\\text{m} \\mid \\text{o}) = 7/57 = 0.1228$; $P(\\text{.} \\mid \\text{m}) = 10/94 = 0.1064$।\n\n2. $0.0339 \\times 0.1228 \\times 0.1064 \\approx 0.000443$। एक दो अक्षर के नाम की probability भी बहुत छोटी है, क्योंकि model हज़ारों संभव नामों में probability बाँटता है।\n\n3. $\\ln 0.0339 = -3.3844$, $\\ln 0.1228 = -2.0971$, $\\ln 0.1064 = -2.2407$। जोड़ (log-likelihood) $= -7.7222$। औसत NLL $= 7.7222 / 3 = 2.5741$। (4 दशमलव वाली probabilities से log लें तो चौथे दशमलव में 1-2 का फ़र्क़ आ सकता है, जैसे $-3.3843$; ठीक है।)\n\n4. $e^{-7.7222} \\approx 0.000443$: वही गुणा। Log से जोड़ में गए और वापस वही जवाब आया।\n\n5. $P(\\text{m} \\mid \\text{o}) = 0$, इसलिए गुणा 0। $\\ln 0$ minus अनंत है, इसलिए log-likelihood minus अनंत और NLL अनंत: एक अनदेखी जोड़ी पूरे नाम को 'असंभव' बना देती है। यही smoothing की वजह है।",
+   "part": "chapter 'loss function (the negative log likelihood of the data under our model)'"
+  },
+  {
+   "id": "m2",
+   "topic": "One-hot का गुणा एक row उठाता है, फिर softmax: हाथ से",
+   "need": "`xenc @ W` को 3,676 rows पर एक साथ देखने से पहले एक row पर, ताकि दिखे कि network की पहली परत असल में एक lookup है, और उसके बाद softmax से एक row की probabilities।",
+   "explain": "p3m1 का नियम: matrix गुणा में जवाब की जगह $j$ = बाईं row और दाईं matrix के column $j$ का dot product। बाईं row one-hot हो, जैसे $[0, 0, 1, 0]$, तो dot product में सिर्फ़ एक पद बचता है:\n\n$$0 \\cdot W_{0j} + 0 \\cdot W_{1j} + 1 \\cdot W_{2j} + 0 \\cdot W_{3j} = W_{2j}$$\n\nहर column $j$ के लिए यही, इसलिए पूरा जवाब `W` की row 2 है। फिर softmax: हर number का $e^z$, और जोड़ से भाग।",
+   "handTask": "Vocabulary 4 tokens का है: `.`, `a`, `b`, `c` (numbers 0 से 3)। Network का `W`:\n\n$$W = \\begin{bmatrix} 0.5 & -1 & 2 & 0 \\\\ 1 & 0 & -0.5 & 3 \\\\ -2 & 1 & 1 & 0 \\\\ 0 & 2 & 0 & -1 \\end{bmatrix}$$\n\n1. 'b' का one-hot लिखिए।\n2. One-hot @ W हाथ से निकालिए (हर column का dot product)।\n3. उस row का softmax 3 दशमलव तक: इस model के हिसाब से 'b' के बाद हर token की probability।\n4. अगर असली अगला token 'a' था, तो इस एक जोड़ी का NLL।",
+   "answer": "1. 'b' का number 2 है: $[0, 0, 1, 0]$।\n\n2. हर column में सिर्फ़ row 2 का number बचता है: $[-2, 1, 1, 0]$।\n\n3. $e^{-2} = 0.1353$, $e^{1} = 2.7183$, $e^{1} = 2.7183$, $e^{0} = 1$; जोड़ $6.5719$। Probabilities: `.` 0.021, `a` 0.414, `b` 0.414, `c` 0.152। (3 दशमलव पर जोड़ 1.001 दिखता है; यह rounding है।) 'a' और 'b' बराबर हैं, क्योंकि उनके scores बराबर थे।\n\n4. $-\\ln(2.7183 / 6.5719) = -\\ln 0.4136 = 0.883$।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "आपके गिनती वाले model ने अब तक 'kavi' लिखा है। अगला अक्षर चुनते समय वह किस जानकारी का इस्तेमाल करता है?",
+   "options": [
+    "सिर्फ़ आख़िरी अक्षर 'i' की row",
+    "पूरा 'kavi', ताकि नाम किसी असली नाम की तरह पूरा हो",
+    "आख़िरी दो अक्षर 'vi'",
+    "नाम की अब तक की लंबाई और आख़िरी अक्षर"
+   ],
+   "answer": 0,
+   "why": "Bigram model के पास हर पिछले token की एक row है, और कुछ नहीं। 'kavi' के बाद और 'ravi' के बाद वह एक ही row (i) से अगला अक्षर निकालता है। पिछले दो अक्षर देखना trigram होता; लंबाई उसे कहीं याद नहीं रहती, इसीलिए 'ka' जैसे छोटे और बहुत लंबे नाम भी बनते हैं।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c8",
+   "q": "एक नई सूची की table में 'z' वाली row की गिनती यह है: 'a' 6 बार, 'e' 1 बार, `.` 3 बार, बाक़ी 24 tokens 0 बार। Vocabulary 27 tokens का है। +1 smoothing के बाद $P(\\text{a} \\mid \\text{z})$ कितना है? (3 दशमलव तक)",
+   "answer": 0.189,
+   "tolerance": 0.002,
+   "unit": "",
+   "why": "+1 हर ख़ाने में एक जोड़ता है: 'a' की गिनती 6 + 1 = 7, और row का जोड़ 10 + 27 = 37। $7/37 = 0.189$। बिना smoothing यह 6/10 = 0.6 होता: कम गिनती वाली row में 27 नक़ली गिनतियाँ असली 10 पर भारी पड़ती हैं।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c7",
+   "q": "नीचे का code तीन जोड़ियों की वे probabilities लेता है जो model ने असली अगले अक्षरों को दीं। क्या छपेगा?",
+   "code": "import math\nprobs = [0.5, 0.25, 0.1]\nll = sum(math.log(p) for p in probs)\nprint(round(-ll / len(probs), 3))",
+   "answer": "1.461",
+   "why": "$\\ln 0.5 = -0.693$, $\\ln 0.25 = -1.386$, $\\ln 0.1 = -2.303$; जोड़ $-4.382$। Minus लगाकर 3 से भाग: 1.461। यही औसत NLL है: जितनी छोटी probability, उतना बड़ा हिस्सा। 0.1 वाली एक जोड़ी ने अकेले आधे से ज़्यादा हैरानी दी।"
+  },
+  {
+   "id": "q4",
+   "type": "predict",
+   "concept": "c4",
+   "q": "दो नामों से bigrams की गिनती। क्या छपेगा?",
+   "code": "b = {}\nfor w in ['anna', 'ana']:\n    chs = ['.'] + list(w) + ['.']\n    for ch1, ch2 in zip(chs, chs[1:]):\n        b[(ch1, ch2)] = b.get((ch1, ch2), 0) + 1\nprint(b[('n', 'a')], b[('a', '.')], len(b))",
+   "answer": "2 2 5",
+   "why": "'.anna.' से .a, an, nn, na, a. और '.ana.' से .a, an, na, a.। ('n', 'a') दोनों में एक-एक बार: 2। ('a', '.') भी 2। अलग जोड़ियाँ: .a, an, nn, na, a., यानी 5। 'nn' सिर्फ़ पहले नाम में है, बाक़ी चारों दोनों में।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "बिना smoothing वाली table से आप 'qwerty' का NLL निकालते हैं और `tensor(inf)` आता है। सबसे सही व्याख्या क्या है?",
+   "options": [
+    "नाम लंबा है, इसलिए probabilities का गुणा इतना छोटा हुआ कि computer ने 0 लिख दिया",
+    "Code में bug है, क्योंकि NLL कभी अनंत नहीं हो सकता",
+    "इसकी कम से कम एक जोड़ी 531 नामों में कभी नहीं दिखी; उसकी probability 0 है और $-\\ln 0$ अनंत है",
+    "'q' vocabulary में नहीं है, इसलिए उसका number अनंत माना गया"
+   ],
+   "answer": 2,
+   "why": "`nll_of` गुणा नहीं करता, logs जोड़ता है, इसलिए लंबाई से 0 नहीं बनता। 'qw' जैसी एक भी जोड़ी जिसकी गिनती 0 है, उसका $\\ln 0$ minus अनंत है और पूरा औसत अनंत हो जाता है। 'q' vocabulary में है (वह कुछ नामों में आता है); vocabulary से बाहर का चिह्न होता तो `KeyError` आता। +1 smoothing से यही नाम एक बड़ा पर सीमित NLL देता है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "`xenc` की एक row `[0, 0, 1, 0, ..., 0]` (27 जगहें) है और `W` का shape (27, 27) है। उस row का `xenc @ W` क्या है?",
+   "options": [
+    "`W` का column 2",
+    "`W` की row 2",
+    "`W` के सारे numbers का जोड़",
+    "एक नई (27, 27) matrix"
+   ],
+   "answer": 1,
+   "why": "One-hot row और `W` के हर column का dot product लेने पर सिर्फ़ 1 वाली जगह का पद बचता है: column j के लिए $W_{2j}$। सारे columns मिलाकर यह `W` की row 2 है। Column 2 तब मिलता जब one-hot दाईं तरफ़ खड़े vector की तरह होता। Shape (1, 27) @ (27, 27) = (1, 27), इसलिए नई matrix नहीं बनती।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "आपने cell 3 दो बार चलाई और दोनों बार ठीक वही दस नाम आए। क्यों?",
+   "options": [
+    "`multinomial` हर बार सबसे बड़ी probability वाला अक्षर चुनता है",
+    "`P` हर बार वही है, इसलिए नाम भी वही होंगे, seed कुछ भी हो",
+    "Cell में `g` हर बार उसी seed से नए सिरे से बनता है, इसलिए पासा उसी क्रम में गिरता है",
+    "Kaggle पिछली बार का output याद रखकर दोबारा दिखा देता है"
+   ],
+   "answer": 2,
+   "why": "`multinomial` probabilities के हिसाब से random चुनता है; हमेशा सबसे बड़ा चुनता तो हर बार 'a' बनता। `P` वही हो पर seed बदल दें तो नाम बदलते हैं, यह आपने s6 में 42 से देखा। एक ही seed वाला generator वही random क्रम देता है, इसलिए वही नाम।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "Neural bigram 1,000 कदम बाद भी गिनती वाली table के NLL (लगभग 2.24) से नीचे नहीं जाता। सबसे सही कारण क्या है?",
+   "options": [
+    "Learning rate छोटा है; और कदम चलें तो loss 0 तक जाएगा",
+    "Neural network हमेशा गिनती से ख़राब होता है",
+    "One-hot में जानकारी खो जाती है, इसलिए network पूरी table नहीं सीख पाता",
+    "एक अक्षर देखने वाले किसी भी model में, इन्हीं नामों पर, गिनती वाली probabilities ही सबसे कम NLL देती हैं; उससे नीचे जाने के लिए ज़्यादा पीछे देखना होगा"
+   ],
+   "answer": 3,
+   "why": "किसी row का NLL तब सबसे कम होता है जब उसकी probabilities असली गिनती के हिस्से हों; गिनती वाली table ठीक यही है। Network उसी बिंदु के पास पहुँचता है, उससे नीचे नहीं जा सकता, क्योंकि data में खुद अनिश्चितता है। One-hot कुछ नहीं खोता, वह `W` की row चुनता है; और network 'हमेशा ख़राब' नहीं, यहाँ वह गिनती के बराबर पहुँचता है।"
+  },
+  {
+   "id": "q9",
+   "type": "numeric",
+   "concept": "c3",
+   "q": "Devanagari नामों में 50 अलग चिह्न हैं, और `.` अलग से। Neural bigram के `W` में कितने numbers होंगे?",
+   "answer": 2601,
+   "tolerance": 0,
+   "unit": "numbers",
+   "why": "Vocabulary 50 + 1 = 51 tokens का है। `W` की हर row एक पिछला token और हर column एक अगला token है: $51 \\times 51 = 2601$।"
+  },
+  {
+   "id": "q10",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "Devanagari नामों पर +1 smoothing वाले model के 100 में से 30 से ज़्यादा नामों में 'ि' जैसी मात्रा नाम की शुरुआत में या किसी स्वर-अक्षर के बाद आती है; बिना smoothing यह 100 में 0 से 2 बार होता है। इसका सबसे सही कारण क्या है?",
+   "options": [
+    "Devanagari पर neural network ठीक से train नहीं होता",
+    "मात्रा अलग token है, इसलिए 'स्वर के बाद मात्रा' जैसी जोड़ियाँ table में ख़ाने हैं; data में वे लगभग कभी नहीं आतीं, पर +1 उन्हें भी probability देता है",
+    "Faker के Devanagari नाम ग़लत लिखे हैं, इसलिए model ने ग़लतियाँ सीखीं",
+    "Seed बदलने से ऐसा होता है; दूसरे seed पर ग़लतियाँ नहीं आएँगी"
+   ],
+   "answer": 1,
+   "why": "गिनती वाले model में कोई network नहीं है। Faker की सूची में दो नाम सच में ग़लत हैं, और बिना smoothing की कुछ ग़लतियाँ उन्हीं से आती हैं; पर +1 वाला उछाल उन दो नामों से नहीं, उन सैकड़ों ख़ानों से है जिन्हें +1 ने probability दे दी। Seed बदलने पर numbers हिलते हैं, पर +1 पर ग़लतियाँ बहुत रहती हैं। अगर हर token एक पूरा अक्षर (grapheme cluster, p4m4) हो, तो 'कि' एक ही token होगा और मात्रा व्यंजन से जुड़कर ही आएगी; तब ऐसी जोड़ियाँ बनती ही नहीं, सिवाय उन अकेली मात्राओं के जो data की टाइपिंग वाली ग़लतियों में ही हैं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c9",
+   "q": "किसी ऐसे दोस्त को समझाइए जिसने Phase 3 किया है: one-hot, `W` और softmax वाला network, gradient descent से train होकर, गिनती वाली table पर ही क्यों पहुँचता है? और कहाँ वह पूरा नहीं पहुँचता?",
+   "rubric": [
+    "One-hot @ W हर उदाहरण के लिए `W` की उसी अक्षर वाली row उठाता है, इसलिए हर row अलग-अलग सीखी जाती है",
+    "Softmax उस row को probabilities बनाता है, और loss उसी data का औसत NLL है जो गिनती वाले model को नापता है",
+    "किसी row का NLL तब सबसे कम है जब probabilities असली गिनती के हिस्से हों; यानी $W = \\ln(\\text{गिनती}) + \\text{constant}$, जिसे softmax गिनती/जोड़ बना देता है",
+    "0 गिनती वाले ख़ानों का सबसे अच्छा W minus अनंत है, इसलिए वहाँ (और कम उदाहरणों वाली rows में) network धीरे पहुँचता है; बहुत बड़ा learning rate सबसे भरी row को कुदाता रहता है",
+    "Loss में $(W^2)$ का जुर्माना smoothing जैसा असर देता है"
+   ],
+   "model": "Network में `xenc @ W` एक lookup है: one-hot की 1 वाली जगह `W` की उस अक्षर वाली row उठाती है। इसलिए 27 rows एक-दूसरे से अलग सीखती हैं, हर row सिर्फ़ उन उदाहरणों से जिनमें वह अक्षर पहले आया। Softmax उस row से probabilities बनाता है, और loss वही औसत NLL है जिससे हमने गिनती वाली table को नापा। किसी row का NLL तब सबसे कम है जब उसकी probabilities ठीक उतनी हों जितनी बार अगले अक्षर सच में आए, यानी गिनती/row का जोड़। Softmax $e^W$ लेता है, इसलिए सबसे अच्छा W = ln(गिनती) + कोई भी constant, और softmax उसे वापस गिनती वाली probabilities बना देता है। Gradient descent इसी बिंदु की तरफ़ चलता है। पूरा नहीं पहुँचता वहाँ जहाँ गिनती 0 है: वहाँ सबसे अच्छा W minus अनंत है, network बस धीरे-धीरे उतरता है, और q या x जैसी कम उदाहरणों वाली rows में और धीरे। और learning rate बहुत बड़ा हो (हमारे data पर 50) तो सबसे ज़्यादा उदाहरणों वाली 'a' की row घाटी के दोनों तरफ़ कूदती रहती है; 25 पर वह भी मिल गई। Loss में 0.01 × W² का जुर्माना जोड़ने से W 0 की तरफ़ खिंचता है, जो +1 smoothing जैसा है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c8",
+   "q": "एक साथी कहता है: 'Smoothing बेकार है; उससे अपने ही data पर NLL 2.239 से बढ़कर 2.320 हो गया। Model ख़राब हुआ।' आप क्या जवाब देंगे?",
+   "rubric": [
+    "बिना smoothing, किसी भी अनदेखी जोड़ी वाले नए नाम की probability 0 और NLL अनंत है",
+    "+1 हर जोड़ी को थोड़ी probability देता है, जो देखी हुई जोड़ियों से कटती है; इसीलिए training वाले नामों पर NLL थोड़ा बढ़ता है",
+    "असली सवाल अनदेखे नामों पर प्रदर्शन है, जिसे अलग रखे data पर नापना चाहिए (p4m2)",
+    "Smoothing की मात्रा एक फ़ैसला है: बहुत ज़्यादा में model बराबर probabilities की तरफ़ जाता है, और नक़ली गिनती असंभव जोड़ियों (जैसे मात्रा से शुरुआत) को भी probability देती है"
+   ],
+   "model": "जिन नामों से table गिनी गई, उन्हीं पर NLL नापेंगे तो बिना smoothing वाली table हमेशा जीतेगी, क्योंकि वह इन्हीं नामों का सबसे अच्छा हिसाब है। पर model नए नामों के लिए है। बिना smoothing 729 में से 390 जोड़ियों की probability 0 है, और ऐसी एक भी जोड़ी वाले नए नाम पर NLL अनंत: model कहता है 'यह नाम असंभव है', जो झूठ है। +1 हर जोड़ी को थोड़ी probability देता है और बदले में देखी हुई जोड़ियों से थोड़ी लेता है; 2.239 से 2.320 वही क़ीमत है। फ़ैसला उन नामों पर होना चाहिए जो model ने नहीं देखे, अलग रखे data पर, जो p4m2 में करेंगे। हाँ, smoothing की मात्रा सोचकर चुननी है: +100 पर NLL 3.09 हो गया, यानी लगभग अनसीखा model; और Devanagari में +1 ने मात्रा से शुरू होने वाले नामों को भी probability दे दी।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "concept": "c1",
+   "front": "Language model किस सवाल का जवाब देता है?",
+   "back": "अब तक के text के बाद अगला token क्या होगा: हर संभव token की probability के रूप में।"
+  },
+  {
+   "id": "k2",
+   "concept": "c4",
+   "front": "n अक्षरों वाले नाम में आगे-पीछे `.` लगाकर कितने bigrams बनते हैं?",
+   "back": "n + 1, जैसे '.ravi.' में 5।"
+  },
+  {
+   "id": "k3",
+   "concept": "c4",
+   "front": "Bigram model के बनाए नाम 'आधे सही' क्यों लगते हैं?",
+   "back": "ज़्यादातर जोड़ियाँ असली नामों में दिखी हुई होती हैं, पर model सिर्फ़ पिछला एक अक्षर देखता है; पूरे नाम पर उसकी नज़र नहीं होती।"
+  },
+  {
+   "id": "k4",
+   "concept": "c3",
+   "front": "`stoi` और `itos` क्या करते हैं?",
+   "back": "`stoi`: token से number (model में डालने को)। `itos`: number से token (जवाब पढ़ने को)।"
+  },
+  {
+   "id": "k5",
+   "concept": "c5",
+   "front": "गिनती की row को probability distribution कैसे बनाते हैं?",
+   "back": "Row के हर number को row के जोड़ से भाग देकर: `P /= P.sum(1, keepdim=True)`।"
+  },
+  {
+   "id": "k6",
+   "concept": "c5",
+   "front": "`P.sum(1)` में `keepdim=True` भूलने पर क्या होता है, और यह ख़तरनाक क्यों है?",
+   "back": "(27,) को (1, 27) मानकर भाग ग़लत दिशा में होता है, rows का जोड़ 1 नहीं रहता, और कोई error नहीं आता।"
+  },
+  {
+   "id": "k7",
+   "concept": "c6",
+   "front": "एक ही seed पर हर बार वही नाम क्यों आते हैं?",
+   "back": "`manual_seed` generator की शुरुआती चाल तय करता है; वही चाल, वही random क्रम, वही नाम।"
+  },
+  {
+   "id": "k8",
+   "concept": "c7",
+   "front": "औसत negative log-likelihood शब्दों में क्या है?",
+   "back": "हर असली अगले token को model ने जो probability दी, उसके −ln का औसत।"
+  },
+  {
+   "id": "k9",
+   "concept": "c7",
+   "front": "Likelihood की जगह log-likelihood क्यों लेते हैं?",
+   "back": "हज़ारों छोटी probabilities का गुणा 0 बन जाता है; ln गुणा को जोड़ बनाता है और क्रम नहीं बदलता।"
+  },
+  {
+   "id": "k10",
+   "concept": "c7",
+   "front": "27 tokens वाले bigram model का पहला loss 3.9 आया। इसका क्या मतलब है?",
+   "back": "बराबर अंदाज़े (ln 27 ≈ 3.30) से भी बुरा: शुरुआती weights कुछ ग़लत अक्षरों पर पक्के हैं। Training से गिरना चाहिए; न गिरे तो code जाँचिए।"
+  },
+  {
+   "id": "k11",
+   "concept": "c8",
+   "front": "Client के 200 product नामों पर bigram model है। नए नाम की एक जोड़ी कभी नहीं दिखी थी। Smoothing न हो तो?",
+   "back": "उस नाम की probability 0 और NLL अनंत; +k smoothing से उसे छोटी पर असली probability मिलती है।"
+  },
+  {
+   "id": "k12",
+   "concept": "c9",
+   "front": "One-hot row को `W` से गुणा करने पर क्या मिलता है?",
+   "back": "`W` की वही row जिसकी जगह पर 1 है: असल में एक lookup।"
+  },
+  {
+   "id": "k13",
+   "concept": "c9",
+   "front": "Neural bigram का सबसे अच्छा `W` गिनती से कैसे जुड़ा है?",
+   "back": "हर row में W = ln(गिनती) + कोई भी constant; softmax उसे वापस गिनती/जोड़ बना देता है।"
+  },
+  {
+   "id": "k14",
+   "concept": "c2",
+   "front": "Character-level पर 'कि' कितने tokens बनता है, और इससे क्या दिक़्क़त आती है?",
+   "back": "दो: 'क' और 'ि'। Model को अलग से सीखना पड़ता है कि मात्रा कहाँ आ सकती है; smoothing ग़लत जगह भी probability दे देती है।"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Kaggle notebook में Roman नामों पर bigram model दोनों तरह बनाइए: गिनती से (+1 smoothing, seed के साथ 10 नए नाम, पूरे data का और अपने नाम का औसत NLL), और one-hot, `W` और softmax वाले network से (100 कदम, learning rate 50), फिर `h` की row में network की probabilities को गिनती वाली (+0) probabilities से मिलाइए।",
+  "criteria": [
+   "AI की मदद के बिना; पुरानी notebook से सिर्फ़ install वाली cell और नामों वाली cell copy; PyTorch docs देख सकते हैं",
+   "दो बैठकें, हर एक 40 मिनट के अंदर: पहली में गिनती वाला model, दूसरी में network",
+   "+1 वाली table की हर row का जोड़ 1 है, यह एक line में जाँचकर दिखाया गया हो",
+   "औसत NLL छपा हो और s11 के +1 वाले number से मिले",
+   "Network का loss 3 से ऊपर से गिरकर 2.3 के आसपास पहुँचे, और `h` की row दोनों तरीकों से लगभग मिले",
+   "अंत में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 80
+ },
+ "checkpoint": {
+  "title": "बिना सहारे की नाम-मशीन",
+  "tasks": [
+   "Rebuild दोनों बैठकों में नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes और बिना AI के दीजिए।",
+   "अपने नाम की पहली तीन जोड़ियाँ लीजिए (जैसे 'priya' से `.p`, `pr`, `ri`; किसी जोड़ी की गिनती 0 हो तो नाम की अगली जोड़ी लीजिए)। `N` से उनकी गिनती और rows के जोड़ छापिए, फिर काग़ज़ पर बिना smoothing वाली तीनों probabilities, उनके ln और औसत NLL निकालिए, और आख़िर में code में उन्हीं तीन जोड़ियों पर यही हिसाब चलाकर मिलाइए।",
+   "Bigram, sampling, negative log-likelihood और smoothing को बिना देखे एक-एक वाक्य में लिखिए।"
+  ],
+  "pass": "Rebuild की notebook चलती है (या आपने साफ़ लिखा है कि कौन-सा हिस्सा देखना पड़ा); हाथ वाला NLL code वाले से rounding के फ़र्क़ तक मिलता है; quiz में 12 में से कम से कम 9 सही; और चारों शब्द सही अर्थ में समझाए गए हैं।"
+ },
+ "tutorPrompts": [
+  "मैं Karpathy के makemore (bigram) video के साथ अपनी notebook बना रहा/रही हूँ और यह error आया है। हल सीधे मत बताइए; पहले मुझसे पूछिए कि error की आख़िरी line से मुझे क्या लगता है, फिर एक-एक hint दीजिए: [error और cell यहाँ चिपकाइए]",
+  "मुझसे एक-एक करके 5 सवाल पूछिए जिनसे पता चले कि मुझे bigram, probability distribution, sampling और negative log-likelihood सच में समझ आए हैं। हर जवाब के बाद बताइए कि क्या छूटा, पर सही जवाब तुरंत मत लिखिए।",
+  "मैं समझा रहा/रही हूँ कि one-hot @ W और softmax वाला network गिनती वाली table पर क्यों पहुँचता है। मेरी व्याख्या में कमियाँ बताइए, पूरा जवाब खुद मत लिखिए: [अपनी व्याख्या यहाँ]",
+  "इस line को टुकड़ों में तोड़कर समझाइए, और हर टुकड़े के बाद मुझसे पूछिए कि उसका shape क्या होगा: `loss = -probs[torch.arange(num), ys].log().mean()`"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`P.sum(1)` में `keepdim=True` छूटना: कोई error नहीं, पर नाम और NLL ग़लत।",
+   "fix": "हर normalization के बाद `P.sum(1)` छापकर देखिए कि सारे numbers 1 के पास हैं। `multinomial` ग़लत rows को भी चुपचाप weights मान लेता है, इसलिए वह आपको नहीं रोकेगा।"
+  },
+  {
+   "trap": "अगले दिन बीच की cell चलाना: `NameError: name 'words' is not defined` या `No module named 'faker'`।",
+   "fix": "Session बंद होते ही चर और install की हुई libraries मिट जाती हैं, code बचता है। हर बैठक में Internet `On` देखिए और cell 1 से उस cell तक ऊपर से चलाइए जहाँ आप रुके थे।"
+  },
+  {
+   "trap": "Training वाली cell दोबारा चलाकर सोचना कि नई training शुरू से हुई।",
+   "fix": "Loop पुराने `W` को आगे बदलता है। शुरू से train करना हो, या learning rate बदलकर तुलना करनी हो, तो पहले `W` वाली cell चलाइए।"
+  },
+  {
+   "trap": "Cell 3 में `N + 0` या `N + 1` बदलकर सिर्फ़ नीचे की cell चलाना; नतीजा नहीं बदलता।",
+   "fix": "`P` cell 3 में बनता है। बदलाव के बाद पहले cell 3, फिर उसे इस्तेमाल करने वाली cell। हर प्रयोग के बाद वापस वही रखिए जो अगला step माँगता है।"
+  },
+  {
+   "trap": "Video के numbers अपने numbers से मिलाना (2.45 बनाम 2.24) और घबराना।",
+   "fix": "Video `names.txt` के 32,033 अंग्रेज़ी नामों पर है, आप Faker के लगभग 530 नामों पर। Numbers अलग होंगे; तरीका वही है।"
+  },
+  {
+   "trap": "AI से पूरा loop या पूरी notebook लिखवा लेना।",
+   "fix": "Notebook चल जाएगी, पर p4m2 से p4m7 तक हर module इसी ढाँचे पर खड़ा है। AI से सिर्फ़ hint माँगिए; हर line खुद type कीजिए।"
+  }
+ ],
+ "refresh": "Faker की नाम-सूचियाँ versions के साथ बदल सकती हैं: इस module की गिनतियाँ (531 और 387 नाम, 3,676 जोड़ियाँ, 390 ख़ाली ख़ाने) Faker 40.83.0 की हैं (दिसंबर 2026)। Code PyTorch 2.16 पर चलाकर जाँचा गया; Kaggle का pre-installed version अलग हो सकता है, और training के numbers आख़िरी दशमलवों में अलग आ सकते हैं। Video 2022 का है; उसका code आज भी चलता है, पर कोई line न चले तो video के नीचे comments और makemore repository देखिए। Kaggle के menu और switch के नाम भी बदल सकते हैं; काम वही रहता है: Internet चालू करना।"
+}
