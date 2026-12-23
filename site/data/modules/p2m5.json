@@ -1,0 +1,705 @@
+{
+ "id": "p2m5",
+ "phase": "p2",
+ "title": "Logistic regression scratch से: probability और cross-entropy",
+ "tagline": "रेखा वही, ऊपर एक मोड़: हर lead के आगे एक ईमानदार probability।",
+ "hours": 12,
+ "kind": "project",
+ "prereq": [
+  "p2m4"
+ ],
+ "outcomes": [
+  "सिर्फ़ NumPy में logistic regression खुद लिख सकेंगे, मोड़ से लेकर training के loop तक, और उसके सीखे हुए numbers scikit-learn से चार स्थान तक मिला सकेंगे।",
+  "किसी model की probability को परख सकेंगे: जहाँ वह 10% कहता है, वहाँ सच में कितने 'हाँ' निकले, और client को 0.72 का मतलब बता सकेंगे।",
+  "एक lead पर sigmoid, log loss, gradient और एक पूरा क़दम काग़ज़ पर कर सकेंगे, और समझा सकेंगे कि सब कटकर (p − y) × x क्यों बचता है।",
+  "Loss की चाल देखकर पहचान सकेंगे कि features का नाप बेमेल है, और उन्हें एक नाप पर लाकर बिगड़ी हुई training बचा सकेंगे।",
+  "बड़े weights पर लगाम (L2 regularization) कब मदद करती है और कब नहीं, यह अपने निकाले हुए numbers से दिखा सकेंगे।"
+ ],
+ "why": "p2m4 का model कोई भी number बोल सकता था; client का सवाल अक्सर 'कितने' नहीं, 'होगा या नहीं' होता है। उसका सबसे भरोसेमंद पहला जवाब logistic regression है, और अंदर से वह p2m4 की रेखा पर एक ही नया मोड़ है। यहाँ बना loss, यानी cross-entropy, वही है जिससे p1m5 का अक्षर पहचानने वाला model सीखा था और जिससे आपका अपना GPT सीखेगा। और जो चीज़ आप यहाँ पूरी लिखेंगे, वह एक अकेला neuron है: p3m1 में उसी को जोड़-जोड़कर network बनेगा।",
+ "project": {
+  "name": "Lead conversion की probability, शून्य से",
+  "brief": "पहले scikit-learn से bank की 905 अलग रखी leads के आगे probability लिखेंगे और जाँचेंगे कि वे numbers भरोसे के हैं या नहीं। फिर वही model NumPy में खुद बनाएँगे: sigmoid, log loss, gradient, training। असली columns जोड़ते ही training बिगड़ेगी; कारण ढूँढकर उसे ठीक करेंगे, और आख़िर में अपने weights scikit-learn से अंक-दर-अंक मिलाएँगे।",
+  "deliverable": "Kaggle notebook `p2m5-lead-probability` (आपका लिखा `fit_logistic`, scikit-learn से मिलान, बिगड़ी और सुधरी training के losses); खाली notebook से बना `p2m5-khali`; काग़ज़ पर log loss का gradient; और client के लिए 6-7 वाक्य।",
+  "dataset": "[Bank Marketing](res:bank-marketing) की `bank.csv`: 4,521 rows, जो p2m1 में आपके Kaggle dataset में रखी जा चुकी है। आख़िरी step में उसी zip की बड़ी file `bank-full.csv`। Data CC BY 4.0 licence पर है: कहीं दिखाएँ तो UCI और बनाने वालों का नाम दीजिए।",
+  "compute": "सब कुछ CPU पर; GPU की ज़रूरत नहीं। पूरी notebook ऊपर से चलने में लगभग एक-दो मिनट। Colab में भी यही code चलेगा: `bank.csv` upload करके `path = 'bank.csv'` लिखिए।",
+  "stretch": "दो-तीन और 0/1 columns बनाइए, जैसे `marital` या `job` की किसी एक श्रेणी से, और एक-एक करके जोड़िए। हर बार पहले अंदाज़ा, फिर valid का log loss लिखिए। किससे सच में सुधार हुआ, और कौन-सा सुधार इतना छोटा है कि संयोग हो सकता है?"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "हर lead के आगे एक probability, scikit-learn से",
+     "minutes": 40,
+     "res": "bank-marketing",
+     "part": "वही `bank.csv` जो p2m1 में आपके Kaggle dataset में रखी थी; नया download नहीं",
+     "detail": "p2m2 में forest ने एक lead को 0.82 दिया था, और वहाँ लिखा था कि यह 'पक्की संभावना' नहीं, 100 में से 82 पेड़ों के वोट हैं। इस module में ऐसा model बनेगा जिसका number सच में probability (संभावना, 0 से 1 के बीच का number) बनने की कोशिश करता है, और आप जाँचेंगे कि वह उसमें कितना खरा है। पहले चलता हुआ model देखिए, फिर वही शून्य से बनाएँगे।\n\nKaggle पर नई notebook बनाइए, नाम `p2m5-lead-probability`। Accelerator `None` रहे। **Add Input** से अपना `bank-marketing-uci` dataset जोड़िए। पहली cell वही data cell है जो p2m1 में थी:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\n\npath = next(Path('/kaggle/input').rglob('bank.csv'))\ndf = pd.read_csv(path, sep=';')\n\nprint(path)\nprint(df.shape)\nif df.shape != (4521, 17):\n    print('रुकिए: यह वह file नहीं है जिस पर यह course चलता है')\n```\n\nदूसरी cell में features। Model को numbers चाहिए, इसलिए 'हाँ/नहीं' वाली चार बातें 0 और 1 बनती हैं:\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\n\nnp.set_printoptions(suppress=True, precision=4)\n\ndf['yes'] = (df['y'] == 'yes').astype(int)\ndf['housing_yes'] = (df['housing'] == 'yes').astype(int)\ndf['loan_yes'] = (df['loan'] == 'yes').astype(int)\ndf['past_success'] = (df['poutcome'] == 'success').astype(int)\ndf['contact_unknown'] = (df['contact'] == 'unknown').astype(int)\n\ncols = ['age', 'balance', 'housing_yes', 'loan_yes', 'past_success', 'contact_unknown']\ntrain, valid = train_test_split(df, test_size=0.2, random_state=42, stratify=df['yes'])\nX_train, y_train = train[cols].to_numpy(), train['yes'].to_numpy()\nX_valid, y_valid = valid[cols].to_numpy(), valid['yes'].to_numpy()\nprint(X_train.shape, y_train.sum(), X_valid.shape, y_valid.sum())\n```\n\n`set_printoptions` वाली line numbers को `1.2e-05` जैसे रूप की जगह सीधे दशमलव में, चार स्थान तक छपवाती है। बँटवारा p2m2 वाला ही है (`random_state=42`, `stratify`), इसलिए अलग रखे 905 लोग भी वही हैं जो वहाँ परीक्षा में बैठे थे; यहाँ उन्हें `valid` कहेंगे। छहों features call से **पहले** पता होते हैं; `duration` इसीलिए बाहर है, जैसा p2m2 में सीखा था।\n\nतीसरी cell, model:\n\n```python\nmodel = LogisticRegression()\nmodel.fit(X_train, y_train)\n```\n\nलाल रंग में `ConvergenceWarning` दिखेगी: 100 चक्करों में training ठहरी नहीं (p2m4 का convergence)। डायरी में लिख लीजिए, यह इस module की पहेली है और s14 में सुलझेगी। अभी चक्कर बढ़ाकर काम चलाइए: उसी cell में पहली line को `model = LogisticRegression(max_iter=5000)` कीजिए और फिर चलाइए। चेतावनी चली जाएगी।\n\nअब हर lead की probability:\n\n```python\nleads = valid[cols + ['yes']].copy()\nleads['p'] = model.predict_proba(X_valid)[:, 1]\nleads.sort_values('p', ascending=False).head()\n```\n\n`predict_proba(...)[:, 1]` आप p2m2 में लिख चुके हैं: दो columns में से दूसरा, यानी 'हाँ' वाला। (`yes` असली जवाब है; वह model को नहीं दिया गया, सिर्फ़ मिलाने के लिए साथ रखा है।)\n\nहो गया जब: दूसरी cell `(3616, 6) 417 (905, 6) 104` छापे, सबसे ऊपर वाली lead का `p` 0.72 के आसपास हो, और डायरी में लिखा हो कि उस lead ने असल में क्या जवाब दिया था।",
+     "tip": "`StopIteration` आए तो dataset notebook से जुड़ा नहीं है। Numbers न मिलें तो `random_state=42` और `stratify` देखिए। चेतावनी न दिखे तो भी ठीक है: scikit-learn के अलग version में गिनती थोड़ी बदल सकती है, आगे के steps वैसे ही चलेंगे।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "0.7 का मतलब क्या है? Model के भरोसे की जाँच",
+     "minutes": 30,
+     "res": "seeing-theory",
+     "part": "पहला chapter, Basic Probability: सिक्का उछालने वाला हिस्सा (Chance Events)",
+     "detail": "सबसे ऊपर वाली lead को 0.72 मिला था और उसने 'नहीं' कहा। क्या model झूठा है?\n\n**पहले सिक्का (5 मिनट).** ऊपर दिए link पर सिक्के वाला हिस्सा खोलिए। (Site अंग्रेज़ी में है, पर पढ़ना कम है और देखना ज़्यादा।) हिस्सों के नाम बदल गए हों तो पहले chapter में जहाँ सिक्का दिखे, वही लीजिए। सिक्का पहले 10 बार, फिर 100 या ज़्यादा बार उछालिए और देखिए कि 'heads' का हिस्सा कब डगमगाता है और कब ठहरता है। एक उछाल probability को न सही साबित कर सकती है, न ग़लत। बहुत सारी उछालें कर सकती हैं।\n\n**वही जाँच model पर.** जिन leads को model ने मिलती-जुलती probability दी, उन्हें एक समूह में रखिए और गिनिए कि उनमें से सच में कितनों ने 'हाँ' कहा। `p2m5-lead-probability` की cells ऊपर से चलाकर, नई cell में:\n\n```python\nleads['band'] = pd.cut(leads['p'], [0, 0.05, 0.1, 0.2, 1])\ntable = leads.groupby('band', observed=True)[['p', 'yes']].mean()\ntable['count'] = leads.groupby('band', observed=True)['yes'].count()\ntable\n```\n\nचलाने से **पहले** लिखिए: अगर model के numbers भरोसे के हैं, तो हर row में `p` और `yes` का रिश्ता क्या होना चाहिए?\n\n`p` उस समूह में model की औसत probability है, और `yes` असल में 'हाँ' कहने वालों का हिस्सा।\n\n**Client के काम की बात.** Client सबको phone नहीं कर सकता। मान लीजिए वह सिर्फ़ 20% को कर सकता है, यानी 905 में से 181:\n\n```python\ntop = leads.sort_values('p', ascending=False).head(181)\nprint(top['yes'].sum(), leads['yes'].sum())\nprint(round(top['yes'].mean(), 3), round(leads['yes'].mean(), 3))\n```\n\nपहली line में ऊपर के 181 की 'हाँ' और सारी 905 की 'हाँ' हैं। Sprint s2 वाला lift इन्हीं numbers से निकालिए।\n\nफिर **Concepts** में [[Probability]] पढ़िए।\n\nहो गया जब: चारों समूहों के `p` और `yes` साथ लिखे हों, lift लिखा हो, और यह वाक्य पूरा हो: 'Model ने 0.72 कहा और lead ने मना किया। इससे model ग़लत साबित नहीं होता, क्योंकि ___।'",
+     "tip": "आख़िरी समूह में सिर्फ़ 31 leads हैं, इसलिए वहाँ 3-4 अंकों का फ़र्क़ संयोग भी हो सकता है। p2m1 का नियम यहाँ भी चलता है: प्रतिशत हमेशा गिनती के साथ पढ़िए।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "Lab: वह रेखा जिसके पार जवाब बदल जाता है",
+     "minutes": 30,
+     "lab": "lab-neuron",
+     "detail": "आपके model के अंदर क्या है? दो चीज़ें। पहली, p2m4 वाला गुणा-जोड़, जिसके नतीजे को lab में `z` लिखा है। दूसरी, उसके ऊपर एक आख़िरी मोड़, **sigmoid**: वह नियम जो किसी भी `z` को 0 और 1 के बीच के number में बदलता है (पूरा हिसाब s4 में)। नीचे की lab p1m6 वाला, आम पहचानने वाला neuron है। वहाँ आपने रेखा को घुमाना और खिसकाना सीखा था; आज सवाल उस रेखा का **हिसाब** है।\n\n**1. रेखा काग़ज़ पर (10 मिनट).** Lab में `w1 = 1`, `w2 = 1`, `b = −8` रखिए। मोटी रेखा वहाँ है जहाँ `z = 0`, यानी\n\n$$1 \\times \\text{पीलापन} + 1 \\times \\text{नरमी} - 8 = 0$$\n\nपीलापन 3 हो तो नरमी कितनी होने पर आम ठीक रेखा पर होगा? और पीलापन 6 पर? दोनों points काग़ज़ पर निकालिए, फिर lab की मोटी रेखा पर उन्हें ढूँढिए।\n\n**2. टूटी हुई रेखाएँ (5 मिनट).** 0.1 और 0.9 वाली टूटी रेखाएँ मोटी रेखा के साथ किस तरह चल रही हैं? मान लीजिए मंडी का नियम है: 'जब तक 90% भरोसा न हो, पका मत कहो।' तब decision की रेखा कौन-सी होगी? Weights बदलने पड़े, या सिर्फ़ threshold?\n\n**3. अंदाज़ा, फिर जाँच (5 मिनट).** तीनों numbers को आधा कर दें (0.5, 0.5, −4) तो मोटी रेखा हिलेगी? टूटी रेखाएँ पास आएँगी या दूर जाएँगी? लिखकर देखिए।\n\n**4. अब आपका अपना model (5 मिनट).** `p2m5-lead-probability` को ऊपर से चलाकर, नई cell में:\n\n```python\nfor name, w in zip(cols, model.coef_[0]):\n    print(name, round(w, 5))\nprint('b', model.intercept_[0])\n```\n\n`zip` दो सूचियों को साथ-साथ चलाता है: हर column के नाम के साथ उसका weight। छह features हैं, इसलिए काग़ज़ पर रेखा नहीं बन सकती, पर बात वही है: `z = 0` के एक तरफ़ 'हाँ', दूसरी तरफ़ 'नहीं'। निशान देखकर बताइए: कौन-सी बातें 'हाँ' की तरफ़ धकेलती हैं, कौन-सी 'नहीं' की तरफ़?\n\n**Concepts** में [[Decision boundary]] पढ़िए।\n\nहो गया जब: काग़ज़ के दोनों points lab की रेखा पर मिलें, काम 2 और 3 के जवाब लिखे हों, और छहों features के आगे 'हाँ' या 'नहीं' की दिशा लिखी हो।",
+     "tip": "`balance` के आगे `1e-05` छपेगा, यानी 0.00001। इससे यह मत समझिए कि balance बेकार है: वह हज़ारों में नापा गया है, इसलिए उसका weight छोटा होना ही था। अलग नाप वाले weights की तुलना कैसे हो, यह s16 में आएगा।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "predict",
+     "title": "सीधी रेखा क्यों नहीं, और sigmoid क्या करता है",
+     "minutes": 35,
+     "detail": "आपने p2m4 में रेखा बिठाना सीखा। तो 0 और 1 पर सीधे linear regression क्यों न चला दें?\n\n`p2m5-lead-probability` ऊपर से चलाइए। **पहले अंदाज़ा:** रेखा के जवाब 0 और 1 के बीच ही रहेंगे?\n\n```python\nfrom sklearn.linear_model import LinearRegression\n\nline = LinearRegression().fit(X_train, y_train)\nq = line.predict(X_valid)\nprint(q.min(), q.max(), (q < 0).sum())\n```\n\nतीनों numbers अपने अंदाज़े के नीचे लिखिए। तीसरा number कितनी leads का है, और उन्हें कैसी 'probability' मिली? पहले number को प्रतिशत बनाकर इस वाक्य में रखिए: 'इस ग्राहक के मानने की संभावना ___% है।' क्या यह वाक्य client को भेजा जा सकता है?\n\nLinear regression में ऐसी कोई चीज़ है ही नहीं जो उसके जवाब को 0 और 1 के बीच रोके।\n\nइलाज: गुणा-जोड़ वही रखिए, पर उसके नतीजे `z` को एक ऐसे नियम से गुज़ारिए जो किसी भी number को 0 और 1 के बीच ले आए। वही **sigmoid** है:\n\n$$\\sigma(z) = \\frac{1}{1 + e^{-z}}$$\n\n$e$ एक तय number है, लगभग 2.718, और `np.exp(-z)` यही $e^{-z}$ निकालता है (घात का पूरा मतलब अगले step में)।\n\n```python\ndef sigmoid(z):\n    return 1 / (1 + np.exp(-z))\n```\n\n**चलाने से पहले** सूत्र देखकर तीन अंदाज़े लिखिए: (1) `sigmoid(0)` ठीक कितना होगा? इसके लिए बस $e^0 = 1$ जानना काफ़ी है। (2) `sigmoid(2)` और `sigmoid(-2)` को जोड़ें तो क्या मिलेगा? (3) `z` 1 से 2 होने पर जवाब ज़्यादा बदलेगा, या 4 से 5 होने पर?\n\n```python\nfor z in [-5, -2, -1, 0, 1, 2, 4, 5]:\n    print(z, round(sigmoid(z), 4))\n\nzs = np.linspace(-8, 8, 161)\nplt.plot(zs, sigmoid(zs))\nplt.xlabel('z')\nplt.ylabel('probability')\nplt.show()\n```\n\n**अब scikit-learn का पर्दा हटाइए.** उसके छह weights और एक bias लेकर वही probability खुद निकालिए:\n\n```python\nz = (X_valid * model.coef_[0]).sum(axis=1) + model.intercept_[0]\nprint(sigmoid(z)[:5])\nprint(leads['p'].to_numpy()[:5])\n```\n\n`(X * w).sum(axis=1) + b` वही line है जो p2m4 के `fit_many` में थी: हर row का अपना गुणा-जोड़।\n\n**Concepts** में [[Logistic regression]] और [[Sigmoid]] पढ़िए।\n\nहो गया जब: तीनों अंदाज़ों के आगे असली जवाब लिखा हो, और आख़िरी दोनों lines एक जैसी छपें।",
+     "tip": "आख़िरी दोनों lines न मिलें तो देखिए कि `+ model.intercept_[0]` छूटा तो नहीं। `np.exp(-z)` में minus भूल जाएँ तो S उल्टा दिखेगा: बाईं तरफ़ ऊँचा, दाईं तरफ़ नीचा।"
+    },
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "Exponent और log, हाथ से",
+     "minutes": 30,
+     "res": "khan-maths",
+     "part": "सिर्फ़ तब जब m1 के बाद और सवाल चाहिए: site की खोज में 'logarithm properties' लिखिए (link कक्षा 11 का page खोलता है; सब अंग्रेज़ी में)",
+     "detail": "आगे के हर step में दो बटन लगेंगे: $e^x$ और $\\ln$। p1m5 में `ln` एक बंद मशीन थी जिससे loss निकलता था; आज वह खुलती है। Notebook की ज़रूरत नहीं। Phone का calculator आड़ा कर दीजिए, ज़्यादातर phones में तब `ln` और `eˣ` के बटन दिखते हैं।\n\n**पढ़िए (12 मिनट).** **गणित** tab का m1, धीरे-धीरे। जहाँ भी बराबर का निशान आए, calculator से जाँचिए।\n\n**हल कीजिए (15 मिनट).** m1 का अभ्यास (क) से (ङ) तक, फिर जवाब खोलकर मिलाइए।\n\nआख़िर में calculator बंद करके इन दो सवालों के जवाब एक-एक वाक्य में लिखिए:\n\n1. बहुत सारी छोटी probabilities को गुणा करने की जगह उनके $\\ln$ क्यों जोड़ते हैं?\n2. 0 और 1 के बीच के number का $\\ln$ हमेशा minus में क्यों आता है?\n\nहो गया जब: पाँचों जवाब मिलाए जा चुके हों और दोनों वाक्य लिखे हों।",
+     "tip": "Calculator पर `log` और `ln` अलग बटन हैं। `log` आम तौर पर 10 वाली घात पूछता है, `ln` 2.718 वाली। इस module में और Python के `np.log` में हमेशा `ln` चलता है। जाँच: `ln(2)` का जवाब 0.693 आना चाहिए।"
+    },
+    {
+     "id": "s6",
+     "type": "do",
+     "title": "Odds और logit: weight को पढ़ना सीखिए",
+     "minutes": 35,
+     "detail": "अब एक ऐसा model बनाइए जिसे हाथ से जाँचा जा सके: सिर्फ़ **एक** feature, `past_success` (पिछली campaign में 'हाँ' कहा था या नहीं)।\n\n`p2m5-lead-probability` ऊपर से चलाकर:\n\n```python\ntrain.groupby('past_success')['yes'].agg(['count', 'sum', 'mean'])\n```\n\n**काग़ज़ पर (15 मिनट).** हर समूह के लिए तीन numbers निकालिए:\n\n1. **Odds** = 'हाँ' की गिनती ÷ 'नहीं' की गिनती। पहले समूह में 352 'हाँ' और 3517 − 352 = 3165 'नहीं' हैं, इसलिए odds = 0.111: हर 9 'नहीं' पर लगभग 1 'हाँ'। दूसरे समूह का आप निकालिए।\n2. **Logit** = $\\ln$(odds)। इसे log-odds भी कहते हैं।\n3. दोनों logits का फ़र्क़: दूसरा घटा पहला।\n\n**अब model से पूछिए:**\n\n```python\none = train[['past_success']].to_numpy()\none_model = LogisticRegression(C=1e9, tol=1e-10).fit(one, y_train)\nprint(one_model.intercept_, one_model.coef_)\nprint(sigmoid(one_model.intercept_[0]), sigmoid(one_model.intercept_[0] + one_model.coef_[0, 0]))\n```\n\n(`C=1e9` एक लगाम ढीली करता है, जो s15 में खुलेगी; `tol` रुकने की शर्त है, जैसे p2m4 में थी; फ़र्क़ यह कि वहाँ वह loss के बदलाव पर लगी थी, यहाँ ढलानों पर लगती है: सारी ढलानें इससे छोटी हो जाएँ तो रुक जाओ। Scikit-learn 1.10 या उससे नए में यहाँ `FutureWarning` दिखेगी कि `C` की जगह आगे `alpha` आएगा। नतीजे पर असर नहीं है, अनदेखा कीजिए।)\n\nपहली line को अपने काग़ज़ से मिलाइए: `b` किसके बराबर निकला, और `w` किसके? दूसरी line को ऊपर की table के `mean` से मिलाइए।\n\nतो logistic regression की `z` कोई रहस्यमय score नहीं है। **`z` ही logit है**, और sigmoid उसे वापस probability बनाता है।\n\n**w को client की भाषा में.** `np.exp(one_model.coef_)` चलाइए। जवाब लगभग 17.2 है: पिछली बार 'हाँ' कहने वालों के **odds** 17 गुना हैं। क्या उनकी **probability** भी 17 गुना है? table के `mean` से जाँचकर लिखिए कि असल में कितने गुना है, और client को आप कौन-सा number बताएँगे।\n\n**Concepts** में [[Logit]] पढ़िए।\n\nहो गया जब: आपके काग़ज़ के दोनों logits और उनका फ़र्क़ `b` और `w` से दो स्थान तक मिलें, और यह लिखा हो कि 'odds 17 गुना' और 'probability कितने गुना' में से client को क्या कहेंगे।",
+     "tip": "Odds में नीचे **'नहीं'** की गिनती आती है, कुल की नहीं। 352/3517 लिख दिया तो वह probability है (0.1001), odds नहीं (0.1112)। छोटी probability पर दोनों पास-पास दिखते हैं, इसलिए यह चूक पहले समूह में पकड़ में नहीं आती। दूसरे समूह में दोनों निकालकर उनका फ़र्क़ खुद देखिए।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "StatQuest: कौन-सा S सबसे अच्छा, यह कैसे तय होता है",
+     "minutes": 30,
+     "res": "statquest",
+     "part": "दो छोटे videos: 'StatQuest: Logistic Regression' और 'Logistic Regression Details Pt 2: Maximum Likelihood'",
+     "detail": "आपने देखा कि S की शक्ल `w` और `b` से बनती है। अब सवाल: अनगिनत S में से data पर सबसे अच्छा कौन-सा बैठता है, और 'अच्छा' नापते कैसे हैं?\n\nLink StatQuest की site खोलता है। वहाँ या YouTube पर ये दो videos ढूँढिए, बोलने वाले Josh Starmer हैं और हर एक लगभग 10 मिनट का है:\n\n1. **'StatQuest: Logistic Regression'**: तेज़ी से देख लीजिए, इसमें से ज़्यादातर आप कर चुके हैं।\n2. **'Logistic Regression Details Pt 2: Maximum Likelihood'**: यह असली वाला है, रोक-रोककर देखिए।\n\nअंग्रेज़ी धीमी और साफ़ है; captions चालू रखिए। उनके यहाँ चूहों का वज़न `x` है और 'obese है या नहीं' `y`। अपने data से जोड़िए: चूहा = lead, वज़न = कोई feature, obese = 'हाँ'।\n\nतीन जवाब ढूँढिए:\n\n1. जब y-axis को probability से log(odds) में बदलते हैं, तो 0 और 1 वाले असली points कहाँ चले जाते हैं? इसी वजह से p2m4 वाला 'चूक का वर्ग' वहाँ क्यों नहीं चल सकता?\n2. किसी एक S का likelihood कैसे निकालते हैं? 'हाँ' वाले point का हिस्सा क्या है, और 'नहीं' वाले का?\n3. Line को घुमाते हुए वे किस number को बड़ा होते देख रहे हैं?\n\nहो गया जब: तीनों जवाब लिखे हों, और दूसरे जवाब में साफ़ लिखा हो कि 'नहीं' वालों के लिए p नहीं, कुछ और लिया जाता है। अगले step में यही आप अपने 3,616 leads पर करेंगे।",
+     "tip": "'Pt 1: Coefficients' नाम का video भी सूची में दिखेगा; उसकी ज़रूरत नहीं, वह काम आप s6 में कर चुके हैं। Hinglish में दूसरी बार समझना हो तो [CampusX की playlist](res:campusx-ml) में logistic regression वाले videos हैं; वे ज़्यादा लंबे हैं, इसलिए उन्हें इस step की जगह नहीं, छुट्टी के दिन देखिए।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "Likelihood: वह p, जिसे यह data सबसे कम हैरान करे",
+     "minutes": 35,
+     "detail": "Josh ने S घुमाया था। आप उससे भी छोटे model से शुरू कीजिए: एक ही `p`, जो हर lead को बता दिया जाए। सबसे अच्छा `p` कौन-सा है?\n\n**काग़ज़ पर (15 मिनट).** **गणित** tab का m2 पढ़िए और अभ्यास कीजिए। उसमें 10 leads हैं, 3 'हाँ' और 7 'नहीं'। जवाब मिलाकर आगे बढ़िए।\n\n**अब 3,616 leads पर.** `p2m5-lead-probability` ऊपर से चलाइए। नीचे की cell हर lead के **असली जवाब** को model की दी हुई probability निकालती है और फिर सबको आपस में गुणा करती है। चलाने से **पहले** अंदाज़ा लिखिए: 3,616 probabilities का गुणा लगभग कितना आएगा?\n\n```python\np = 0.12\neach = np.where(y_train == 1, p, 1 - p)\nprint(y_train[28:34])\nprint(each[28:34])\nprint(each.prod())\n```\n\n`np.where(शर्त, यह, वह)` हर lead के लिए चुनता है: 'हाँ' वाली को `p`, 'नहीं' वाली को `1 - p`। पहली दो lines में बीच की छह leads हैं, ऊपर जवाब और नीचे उसकी probability: देखिए कि 1 के नीचे क्या है और 0 के नीचे क्या। `prod()` सबका गुणा है।\n\nअपना अंदाज़ा और छपा हुआ गुणा साथ लिखिए। क्या इतनी सारी probabilities का गुणा सच में ठीक यही हो सकता है? सोच लें, तब आगे पढ़िए।\n\nअसली गुणा 0 से ज़रा-सा बड़ा है, पर इतना छोटा कि computer उसे रख नहीं पाता और 0 लिख देता है। अब हर `p` पर 0 ही मिलेगा और कोई तुलना नहीं हो सकती। इलाज s5 में है: गुणा की जगह $\\ln$ का जोड़।\n\n```python\nprint(np.log(each).sum())\n```\n\nयह log-likelihood है: minus में, पर तुलना लायक़। दो बदलाव और: औसत लीजिए, ताकि number leads की गिनती पर न टिका रहे, और आगे minus लगाइए, ताकि **छोटा = अच्छा** हो जाए, जैसा loss में होता है। 99 अलग-अलग `p` आज़माइए:\n\n```python\nps = np.linspace(0.01, 0.99, 99)\nlosses = [-np.log(np.where(y_train == 1, p, 1 - p)).mean() for p in ps]\nplt.plot(ps, losses)\nplt.xlabel('p')\nplt.ylabel('loss')\nplt.show()\nprint(ps[np.argmin(losses)], min(losses))\nprint(y_train.mean())\n```\n\nGraph चलाने से **पहले** लिखिए: तली किस `p` पर होगी, और क्यों?\n\n`argmin` सबसे छोटे loss की जगह बताता है। p2m4 की कटोरी याद कीजिए: यह भी एक तली वाली कटोरी है, बस नाप बदल गया है।\n\n**Concepts** में [[Maximum likelihood]] पढ़िए।\n\nहो गया जब: गुणा वाली line ने जो छापा, उसका कारण एक वाक्य में लिखा हो, कटोरी की तली का `p` और `y_train.mean()` साथ लिखे हों, और एक वाक्य हो कि दोनों पास-पास क्यों हैं।",
+     "tip": "तली का `p` और औसत ठीक बराबर नहीं दिखेंगे, क्योंकि हमने सिर्फ़ 0.01, 0.02, 0.03 ... आज़माए। `np.log` के बाद औसत लेना है; पहले औसत और फिर `np.log` दूसरा हिसाब है।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Log loss: कितनी हैरानी हुई",
+     "minutes": 40,
+     "detail": "s8 का loss हर lead को एक ही `p` देता था। असली model हर lead को अलग `p` देगा, पर नाप वही रहेगा: **असली जवाब को model ने जो probability दी, उसका $-\\ln$, और सबका औसत।** यही log loss है; p1m5 की 46 अक्षरों वाली `valid_loss` भी यही चीज़ थी, यहाँ जवाब सिर्फ़ दो हैं।\n\n**काग़ज़ पर (10 मिनट).** चार leads हैं। हर एक का loss निकालिए, फिर औसत:\n\n- p = 0.9, जवाब 'हाँ'\n- p = 0.9, जवाब 'नहीं'\n- p = 0.2, जवाब 'नहीं'\n- p = 0.5, जवाब 'हाँ'\n\nकिस एक lead ने औसत का ज़्यादातर हिस्सा बनाया?\n\n**एक सूत्र में दोनों मामले.** `y` 1 या 0 है, इसलिए यह चाल चलती है:\n\n$$L = -\\big[\\, y \\ln(p) + (1 - y) \\ln(1 - p) \\,\\big]$$\n\n`y = 1` रखिए: दूसरा हिस्सा 0 से गुणा होकर ग़ायब। `y = 0` पर पहला ग़ायब। Code में (पहले `p2m5-lead-probability` ऊपर से चलाइए):\n\n```python\ndef bce(y, p):\n    return -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()\n\ny4 = np.array([1, 0, 0, 1])\np4 = np.array([0.9, 0.9, 0.2, 0.5])\nprint(bce(y4, p4))\n```\n\n`bce` यानी binary cross-entropy: log loss का दूसरा नाम, 'binary' क्योंकि जवाब दो ही हैं।\n\n**अब उसे तोड़िए.** चलाने से पहले सोचिए: model ने 1.0 कहा और lead ने मना कर दिया, तो loss कितना?\n\n```python\nprint(bce(np.array([0, 1]), np.array([1.0, 1.0])))\n```\n\nजो छपा, उसे अपने अंदाज़े के आगे लिखिए। वह number भी है? फिर आगे पढ़िए।\n\n`nan` यानी 'यह कोई number नहीं' (not a number)। पहली lead पर $\\ln(0)$ बना, जो minus अनंत है; दूसरी पर 0 गुणा अनंत, जिसका कोई मतलब नहीं। एक भी ऐसी lead हो तो पूरा loss बेकार। इसलिए `p` को 0 और 1 से बाल भर दूर रोकते हैं। ऊपर वाली cell में, जहाँ `bce` लिखा था, `np.clip` वाली एक line **जोड़िए**, ताकि function ऐसा दिखे:\n\n```python\ndef bce(y, p):\n    p = np.clip(p, 1e-15, 1 - 1e-15)\n    return -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()\n```\n\n`np.clip` number को दो हदों के बीच रोकता है। पहले यह cell चलाइए (चार leads वाला औसत वही रहना चाहिए), फिर `nan` वाली cell दोबारा। अब loss बहुत बड़ा है, पर number है।\n\n**असली model.** इसे scikit-learn के अपने function से मिलाइए, और उस baseline से भी जो सबको train का औसत बता दे:\n\n```python\nfrom sklearn.metrics import log_loss\n\np = leads['p'].to_numpy()\nbase = np.full(len(y_valid), y_train.mean())\nprint(bce(y_valid, p), log_loss(y_valid, p))\nprint(bce(y_valid, base))\nprint(((p >= 0.5) == y_valid).mean(), (y_valid == 0).mean())\n```\n\nआख़िरी line में model की accuracy और 'सबको नहीं' वाली accuracy है (p2m2)। लिखिए: baseline से model का सुधार कितना है? छोटा है या बड़ा, ईमानदारी से।\n\n**Concepts** में [[Log loss (binary cross-entropy)|Log loss]] पढ़िए।\n\nहो गया जब: काग़ज़ वाला औसत `bce(y4, p4)` से मिले, तोड़ने वाली cell अब एक number छापे, और आपका `bce` scikit-learn के `log_loss` से मिले।",
+     "tip": "तोड़ने वाली cell पर `RuntimeWarning: divide by zero` भी दिखेगी; वह $\\ln(0)$ की ख़बर है, आपकी typing की ग़लती नहीं। काग़ज़ पर सबसे आम फिसलन: 'नहीं' वाली lead पर भी p का ln ले लेना। वहाँ 1 − p का लेना है।"
+    },
+    {
+     "id": "s10",
+     "type": "practice",
+     "title": "काग़ज़ पर gradient: सब कटकर (p − y) कैसे बचता है",
+     "minutes": 50,
+     "detail": "p2m4 का चक्कर याद कीजिए: अंदाज़ा, loss, gradient, क़दम। अंदाज़ा और loss बदल गए, इसलिए gradient नया निकालना है। कड़ियाँ अब तीन हैं: `w` से `z`, `z` से `p`, `p` से loss।\n\n**1. बीच की कड़ी (15 मिनट).** **गणित** tab का m3 पढ़िए, और `p2m5-lead-probability` को ऊपर से चलाकर sigmoid की ढलान पहले **हिलाकर** देखिए:\n\n```python\nh = 0.001\nfor z in [0, 2, -2, 5]:\n    p = sigmoid(z)\n    print(z, round((sigmoid(z + h) - p) / h, 4), round(p * (1 - p), 4))\n```\n\nचारों जगह दोनों columns का मिलना मज़बूत इशारा है कि सूत्र सही है, पर चार जगह की जाँच सबूत नहीं होती। हर `z` पर वह सही क्यों है, इसका सबूत m3 के आख़िरी हिस्से में है ('यह आता कहाँ से है')। फिर m3 का अभ्यास।\n\n**2. पूरी chain (25 मिनट).** m4 पढ़िए। हल किए हुए उदाहरण का हर number खुद निकालिए, फिर अभ्यास वाले दो leads पर एक पूरा क़दम लीजिए। काग़ज़ को आड़ा रखिए, columns: `x`, `y`, `z`, `p`, loss, `p − y`, `(p − y) × x`।\n\n**3. जाँच (5 मिनट).** m4 का हल खोलने से पहले अपनी दोनों ढलानें हिलाकर मिलाइए:\n\n```python\nx2 = np.array([1, 3])\ny2 = np.array([0, 1])\n\ndef loss_at(w, b):\n    return bce(y2, sigmoid(w * x2 + b))\n\nh = 0.0001\nprint(loss_at(1, -2))\nprint((loss_at(1 + h, -2) - loss_at(1, -2)) / h)\nprint((loss_at(1, -2 + h) - loss_at(1, -2)) / h)\n```\n\nहो गया जब: काग़ज़ वाला loss और दोनों ढलानें code से तीन स्थान तक मिलें, और आप बिना देखे लिख सकें कि log loss की ढलान में $p(1-p)$ कहाँ जाकर कट गया।",
+     "tip": "यह module का सबसे भारी step है। थक जाएँ तो पहले हिस्से के बाद रुकिए और बाक़ी कल कीजिए। `b` की ढलान code में 0.00001 जैसी कोई बहुत छोटी चीज़ दिखे तो उसे 0 पढ़िए: वह `h` के ठीक 0 न होने का बचा हुआ हिस्सा है। ढलान ठीक दोगुनी आए तो आपने p2m4 वाला 2 यहाँ भी लगा दिया; वह वर्ग से आता था, और यहाँ वर्ग है ही नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "भरिए: probability, gradient और उसका परीक्षक",
+     "minutes": 40,
+     "detail": "काग़ज़ वाला सूत्र अब code बनेगा, और एक feature की जगह कितने भी features पर चलेगा। `p2m5-lead-probability` ऊपर से चलाइए (`sigmoid` और सुधरा हुआ `bce` उसमें पहले से हैं)। Notes बंद करके भरिए:\n\n```python\ndef predict_p(w, b, X):\n    z = (X * w).sum(axis=____) + ____\n    return ____\n\ndef grad(w, b, X, y):\n    error = ____                                      # हर lead की चूक\n    dw = (error.reshape(-1, 1) * ____).mean(axis=____)\n    db = ____\n    return dw, db\n\ndef nudge_grad(w, b, X, y, h=0.0001):\n    now = bce(y, predict_p(w, b, X))\n    dw = np.zeros(len(w))\n    for i in range(len(w)):\n        w2 = w.copy()\n        w2[i] = w2[i] + ____                          # सिर्फ़ एक weight हिला\n        dw[i] = (bce(y, predict_p(w2, b, X)) - ____) / h\n    db = (bce(y, predict_p(w, ____, X)) - now) / h\n    return dw, db\n```\n\nShapes पहले सोचिए: `X` में 3,616 rows हैं। `z` और `error` में कितने numbers होंगे, और `dw` में कितने?\n\nजाँच के लिए 0/1 वाले तीन columns लीजिए और कोई भी एक जगह:\n\n```python\nthree = ['housing_yes', 'loan_yes', 'past_success']\nS_train = train[three].to_numpy()\nw = np.array([0.5, -1.0, 2.0])\nb = -1.0\ndw, db = grad(w, b, S_train, y_train)\nprint(dw, db)\ndw, db = nudge_grad(w, b, S_train, y_train)\nprint(dw, db)\n```\n\nदोनों lines तीन स्थान तक मिलनी चाहिए।\n\n**अब एक चुपचाप वाली ग़लती कीजिए.** `error` वाली line में घटाने का क्रम उल्टा कर दीजिए। फिर functions वाली cell और उसके बाद जाँच वाली cell, दोनों चलाइए। Error आया? परीक्षक ने क्या दिखाया? सोचकर लिखिए कि यही ग़लती training के loop में होती तो loss किस तरफ़ जाता। फिर line सही करके **दोनों cells दोबारा चलाइए**।\n\nआख़िर में अपना `grad` p2m4 के `fit_many` वाले हिसाब के साथ रखकर देखिए। दो ही फ़र्क़ हैं। कौन-से?\n\nहो गया जब: 'सूत्र' और 'हिलाकर' वाली दोनों lines मिलें, और p2m4 से दोनों फ़र्क़ लिखे हों।",
+     "tip": "`operands could not be broadcast together` आए तो किसी `axis` में गड़बड़ है: `predict_p(w, b, S_train).shape` छापिए, उसमें 3,616 numbers होने चाहिए। पहले 10-15 मिनट खुद जूझिए, फिर `गुरु से पूछो` से hint लीजिए, हल नहीं।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "भरिए: training का loop, और scikit-learn से मुक़ाबला",
+     "minutes": 45,
+     "detail": "Gradient जाँचा जा चुका है। `p2m5-lead-probability` ऊपर से चलाइए। Loop वही है जो p2m4 में लिखा था; याद से भरिए:\n\n```python\ndef fit_logistic(X, y, lr, steps):\n    w = np.zeros(____)                  # हर feature का एक weight, सब 0\n    b = 0.0\n    history = []\n    for step in range(steps):\n        history.append(____)            # अभी का loss\n        dw, db = ____\n        w = ____\n        b = ____\n    return w, b, history\n```\n\n**चलाने से पहले एक अंदाज़ा जो bug पकड़ता है.** शुरुआत में सारे weights और `b` 0 हैं। तब हर lead की `z` कितनी, `p` कितना, और पहला loss कितना होगा? Calculator से निकालकर लिखिए। यह number data पर नहीं टिका है: log loss से सीखने वाले, हाँ/नहीं के हर model का पहला loss, शून्य से शुरू करने पर, यही आएगा।\n\n```python\nw, b, history = fit_logistic(S_train, y_train, lr=1, steps=1000)\nprint(np.round(history[:5], 4), round(history[-1], 4))\nprint(w, b)\nplt.plot(history)\nplt.xlabel('step')\nplt.ylabel('log loss')\nplt.show()\n```\n\nपहला loss आपके हिसाब से न मिले तो आगे मत बढ़िए। (Learning rate 1 उन rates से बहुत बड़ी लगेगी जो p2m4 में चली थीं। यहाँ चल जाती है, क्योंकि तीनों features सिर्फ़ 0 या 1 हैं और `p - y` कभी 1 से बड़ा नहीं होता।)\n\n**मुक़ाबला:**\n\n```python\nsk = LogisticRegression(C=1e9, tol=1e-10).fit(S_train, y_train)\nprint(sk.coef_[0], sk.intercept_[0])\n```\n\n1,000 क़दम पर कितने स्थान मिले? अंदाज़ा लगाइए कि 100 और 3,000 क़दम पर क्या होगा, फिर दोनों चलाइए। तीन में से कौन-सा weight सबसे धीरे पहुँचता है? उस feature का औसत `S_train.mean(axis=0)` से देखिए: 3,616 में से कितनी leads में वह 1 है? अब सोचिए कि बाक़ी leads उस weight की ढलान में कितना जोड़ती हैं।\n\nहो गया जब: 3,000 क़दम पर आपके तीनों weights और `b` scikit-learn से तीन स्थान तक मिलें, और सबसे धीरे पहुँचने वाले weight का कारण एक वाक्य में लिखा हो।",
+     "tip": "Loss बढ़े तो `w` और `b` वाली lines में निशान देखिए। Loss पहले घटे और फिर एक ही जगह अटका रहे, और सिर्फ़ `b` बदले, तो `w` वाली line अपने ही पुराने मान को लौटा रही है।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "अब उम्र और balance भी: code वही, rate वही",
+     "minutes": 40,
+     "detail": "आपका code 0/1 वाले features पर scikit-learn से मिल गया। अब सारे छह features दीजिए, `age` और `balance` समेत। Code की एक भी line नहीं बदलेगी।\n\n`p2m5-lead-probability` ऊपर से चलाकर, **पहले अंदाज़ा:** वही `lr=1` चलेगी?\n\n```python\nw, b, history = fit_logistic(X_train, y_train, lr=1, steps=1000)\nprint(np.round(history[:8], 2), round(history[-1], 2))\nprint(w)\n```\n\nपहला loss और दूसरा loss साथ लिखिए। आठों में सबसे बड़ा कौन-सा है? आख़िरी loss शुरुआत से नीचे है या ऊपर? लिख लें, तब आगे पढ़िए।\n\nशुरू में `RuntimeWarning: overflow` भी दिख सकती है: कुछ leads की `z` इतनी नीचे minus में चली गई कि $e^{-z}$ computer में नहीं समाया। और p2m4 से एक फ़र्क़ देखिए: वहाँ loss लाखों-करोड़ों में भागा था; यहाँ वह एक हद के अंदर उछलता रहता है, क्योंकि sigmoid `p` को 0 और 1 के बीच ही रखता है और `bce` में हमने हद बाँध दी है। शक्ल अलग है, बीमारी वही।\n\np2m4 का पहला इलाज: rate घटाओ।\n\n```python\nfor lr in [0.01, 0.0001, 0.000001]:\n    w, b, history = fit_logistic(X_train, y_train, lr=lr, steps=1000)\n    print(lr, np.round(history[:6], 2), 'आख़िरी', round(history[-1], 3))\n```\n\nआख़िरी rate पर loss कहीं नहीं उछला। जीत गए? इससे मिलाइए:\n\n```python\nprint(bce(y_train, np.full(len(y_train), y_train.mean())))\n```\n\nयह वह loss है जो छहों features को **अनदेखा** करके, सबको एक ही probability देने से मिलता है। आख़िरी rate वाला model 1,000 क़दम बाद इससे आगे है या पीछे? अब उसे बीस गुना क़दम दीजिए (कुछ seconds से आधा मिनट लगेगा)। पहले अंदाज़ा: इस बार वह इससे आगे निकलेगा?\n\n```python\nw, b, history = fit_logistic(X_train, y_train, lr=0.000001, steps=20000)\nprint(round(history[-1], 3))\n```\n\nदोनों numbers फिर मिलाइए। इस rate पर loss हर क़दम पर घट रहा है, इसलिए दिक़्क़त उछलने की नहीं, रफ़्तार की है।\n\n**कारण ढूँढिए.** शुरुआत वाली जगह का gradient छापिए:\n\n```python\ndw, db = grad(np.zeros(6), 0.0, X_train, y_train)\nfor name, slope in zip(cols, dw):\n    print(name, round(slope, 4))\nprint('b', round(db, 4))\n```\n\n`balance` की ढलान और `past_success` की ढलान का अनुपात निकालिए (निशान छोड़कर)। अब सोचिए: rate एक ही है और सबके लिए वही है। `balance` के लिए जो क़दम बस ठीक है, वह `past_success` के लिए कितना छोटा पड़ेगा? और `past_success` के लिए ठीक rate रखें तो `balance` का क्या होगा?\n\nडायरी में अपना इलाज सोचकर लिखिए, अगला step खोलने से पहले।\n\nहो गया जब: चारों rates का आख़िरी loss लिखा हो, सबको एक probability देने वाला loss उनके बगल में हो, और अनुपात के साथ एक वाक्य हो कि कोई भी एक rate यहाँ काम के समय में मंज़िल तक क्यों नहीं पहुँचाती: बड़ी पर क्या होता है, छोटी पर क्या।",
+     "tip": "`nan` छपे तो आपका `bce` पुराना वाला है, बिना `np.clip` के; s9 वाला सुधार कीजिए और ऊपर से चलाइए। यहाँ code में कुछ ठीक नहीं करना है: s11 का परीक्षक इसे सही बता चुका है। बीमारी data के नाप में है।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "Feature scaling: सबको एक नाप पर लाइए",
+     "minutes": 45,
+     "detail": "p2m4 में औसत घटाने से training बच गई थी। **पहले वही आज़माइए** (notebook ऊपर से चलाकर)। अंदाज़ा: काफ़ी होगा?\n\n```python\nmean = X_train.mean(axis=0)\nC_train = X_train - mean\nw, b, history = fit_logistic(C_train, y_train, lr=0.00001, steps=1000)\nprint(np.round(history[:6], 2), round(history[-1], 2))\n```\n\nLoss की चाल देखकर अपने अंदाज़े के आगे 'सही' या 'ग़लत' लिखिए।\n\nध्यान दीजिए कि यहाँ rate 1 से घटाकर उसका एक लाखवाँ हिस्सा कर दी गई है, और loss फिर भी उछल रहा है। औसत घटाने से numbers 0 के आसपास आए, पर **फैलाव** नहीं बदला:\n\n```python\nstd = X_train.std(axis=0)\nfor name, m, s in zip(cols, mean, std):\n    print(name, round(m, 3), round(s, 3))\n```\n\n`std` यानी standard deviation: values अपने औसत से आम तौर पर कितनी दूर रहती हैं। हाथ से एक बार: 2, 4, 6 का औसत 4 है; दूरियाँ −2, 0, 2; वर्गों का औसत 8/3; वर्गमूल 1.63। (p2m4 के RMSE का हिसाब भी यही था, बस वहाँ दूरी model के अंदाज़े से नापी थी, औसत से नहीं।) `age` का फैलाव 10 के आसपास है, `balance` का 2,800 के, और `past_success` का 0.16।\n\nइलाज: औसत घटाकर हर column को उसके अपने std से भाग दीजिए। तब हर column का फैलाव ठीक 1 हो जाता है:\n\n```python\nZ_train = (X_train - mean) / std\nprint(Z_train.mean(axis=0), Z_train.std(axis=0))\nw, b, history = fit_logistic(Z_train, y_train, lr=1, steps=300)\nprint(np.round(history[:6], 3), round(history[-1], 4))\nprint(w, b)\n```\n\nवही code, वही `lr=1` जो पिछले step में फटी थी। अब 300 क़दम में loss s13 के हर नतीजे से नीचे है।\n\n**तस्वीर में देखिए कि बदला क्या.** Loss की कटोरी को ऊपर से देखते हैं: नीचे वाली axis पर `age` का weight, बाईं axis पर `balance` का। `plt.contour` बराबर loss वाली जगहों को एक रेखा से जोड़ता है, जैसे पहाड़ के नक़्शे में बराबर ऊँचाई वाली रेखाएँ। (बीच की `L` वाली line हर जोड़ी पर loss निकालती है।)\n\n```python\ndef bowl(D, r):\n    grid = np.linspace(-r, r, 41)\n    L = [[bce(y_train, predict_p(np.array([u, v]), -2.05, D)) for u in grid] for v in grid]\n    plt.contour(grid, grid, L, levels=20)\n    plt.xlabel('w for age')\n    plt.ylabel('w for balance')\n    plt.show()\n\nbowl(C_train[:, :2], 0.05)     # सिर्फ़ औसत घटाया\nbowl(Z_train[:, :2], 2)        # std से भाग भी दिया\n```\n\n(−2.05 वह `b` है जो सिर्फ़ इन दो features पर training से निकलता है; उसे यहाँ रोक दिया है।) पहली तस्वीर कटोरी नहीं, लंबी सँकरी नाली है: `balance` की तरफ़ ज़रा हिलो तो दीवार, `age` की तरफ़ चलते रहो तो loss लगभग हिलता ही नहीं। दूसरी में घेरे लगभग गोल हैं, इसलिए ढलान सीधे तली की तरफ़ इशारा करती है और एक ही rate सब तरफ़ चल जाती है।\n\n**Concepts** में [[Feature scaling]] पढ़िए।\n\nहो गया जब: scaling के बाद 300 क़दम का loss s13 के सारे losses के बगल में लिखा हो, दोनों तस्वीरों पर एक-एक वाक्य हो, और आप बता सकें कि सिर्फ़ औसत घटाने का नतीजा यहाँ p2m4 से अलग क्यों रहा।",
+     "tip": "`mean` और `std` हमेशा `X_train` से निकालिए, `X_valid` से या पूरे data से नहीं। s1 की `ConvergenceWarning` की वजह भी यही थी, और उसने इलाज लिखा भी था: 'scale the data'। Scikit-learn के अंदर का तरीका gradient descent से ज़्यादा चालाक है, पर बेमेल नाप उसे भी धीमा करता है। Pipeline के अंदर यह काम अपने-आप कैसे हो, यह p2m6 में।"
+    },
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: L2, यानी weights पर लगाम",
+     "minutes": 45,
+     "res": "google-mlcc-hindi",
+     "part": "Logistic regression module का 'Loss and regularization' page, सिर्फ़ regularization वाला हिस्सा",
+     "detail": "Scikit-learn से मिलान में आप `C=1e9` लिखते आए हैं। अब देखिए वह किस चीज़ को बंद कर रहा था। आठ leads का बनाया हुआ data: site पर कितने मिनट रहे, और 'हाँ' या नहीं। 5 मिनट पर साफ़ बँटवारा है: उससे कम वाले सब 'नहीं', ज़्यादा वाले सब 'हाँ'। Notebook ऊपर से चलाइए, और नई cell चलाने से **पहले** अंदाज़ा लिखिए: क़दम 100 से 100,000 तक बढ़ाने पर `w` कहीं ठहरेगा?\n\n```python\nminutes = np.array([1, 2, 3, 4, 6, 7, 8, 9]).reshape(-1, 1)\nsaid_yes = np.array([0, 0, 0, 0, 1, 1, 1, 1])\nm_mean, m_std = minutes.mean(), minutes.std()\nM = (minutes - m_mean) / m_std\nnew_lead = np.array([[(5.5 - m_mean) / m_std]])\n\nfor steps in [100, 1000, 10000, 100000]:\n    w, b, history = fit_logistic(M, said_yes, lr=1, steps=steps)\n    print(steps, w, round(history[-1], 5), predict_p(w, b, new_lead))\n```\n\nचारों `w` और आख़िरी column लिखिए। अंदाज़ा सही निकला? अब कारण।\n\nजब कोई रेखा दोनों तरफ़ को पूरा बाँट दे, तो `w` जितना बड़ा, हर `p` 0 या 1 के उतना पास, और loss उतना कम। Loss 0 तक कभी पहुँचता नहीं, इसलिए `w` हमेशा बढ़ता रहता है। आख़िरी column देखिए: सिर्फ़ 8 leads देखकर model 5.5 मिनट वाली lead पर कितना पक्का हो गया है?\n\n**इलाज:** loss में बड़े weights का जुर्माना जोड़ दो।\n\n$$\\text{नया loss} = \\text{log loss} + \\lambda \\, (w_1^2 + w_2^2 + \\dots)$$\n\n$\\lambda$ (lambda) आप चुनते हैं: 0 यानी कोई लगाम नहीं। p2m4 के power rule से खुद निकालिए कि $\\lambda w^2$ की ढलान क्या होगी, फिर भरिए:\n\n```python\ndef fit_logistic(X, y, lr, steps, lam=0.0):\n    w = np.zeros(X.shape[1])\n    b = 0.0\n    history = []\n    for step in range(steps):\n        history.append(bce(y, predict_p(w, b, X)) + lam * ____)\n        dw, db = grad(w, b, X, y)\n        dw = dw + ____                  # जुर्माने की ढलान\n        w = w - lr * dw\n        b = b - lr * db\n    return w, b, history\n\nfor steps in [100, 1000, 10000, 100000]:\n    w, b, history = fit_logistic(M, said_yes, lr=1, steps=steps, lam=0.01)\n    print(steps, w, predict_p(w, b, new_lead))\n```\n\n`b` पर जुर्माना नहीं लगता: वह सिर्फ़ कुल स्तर तय करता है, किसी feature पर भरोसा नहीं।\n\n**असली data पर कितना फ़र्क़?**\n\n```python\nZ_valid = (X_valid - mean) / std\nfor lam in [0, 0.001, 0.01, 0.1, 1]:\n    w, b, history = fit_logistic(Z_train, y_train, lr=0.5, steps=1000, lam=lam)\n    print(lam, np.round(w, 2), round(bce(y_train, predict_p(w, b, Z_train)), 4), round(bce(y_valid, predict_p(w, b, Z_valid)), 4))\n```\n\nआख़िरी दो numbers train और valid का log loss हैं, जुर्माने के बिना। लिखिए: `lam` बढ़ने पर weights का क्या हुआ? कहाँ तक valid loss लगभग वही रहा, और कहाँ बिगड़ा? लिख लें, तब आगे पढ़िए।\n\n3,616 leads और सिर्फ़ 6 features पर L2 से फ़ायदा न के बराबर है, और यही ईमानदार जवाब है। वह तब काम आता है जब features बहुत हों और data कम।\n\n**पढ़िए (5 मिनट).** ऊपर दिए page का regularization वाला हिस्सा (हिंदी machine से अनुवाद की हुई है, इसलिए कुछ वाक्य अटपटे लगेंगे; ऊपर भाषा बदलने का विकल्प भी है)। एक सवाल: L2 के अलावा weights को बेलगाम होने से रोकने का दूसरा कौन-सा तरीका वहाँ लिखा है? (इशारा: ऊपर की पहली table में वह आपके सामने था।)\n\n**Concepts** में [[Regularization (L2)|Regularization]] पढ़िए।\n\nहो गया जब: `lam=0.01` वाली table में `w` ठहर जाए, 5.5 मिनट वाली lead की दोनों probabilities (100,000 क़दम पर, लगाम के बिना और साथ) लिखी हों, और दूसरे तरीके का नाम लिखा हो।",
+     "tip": "`lam=0.01` पर भी `w` बढ़ता ही जाए तो जुर्माना सिर्फ़ `history` में जुड़ा है, `dw` में नहीं: loss छपा हुआ बदलता है, training नहीं। `lam` नाम इसलिए, कि `lambda` Python का अपना शब्द है और variable का नाम नहीं बन सकता।"
+    },
+    {
+     "id": "s16",
+     "type": "do",
+     "title": "पूरा मिलान, और अलग रखी leads पर असली परख",
+     "minutes": 45,
+     "detail": "अब वह दावा जिसके लिए यह module था: आपका NumPy वाला model और scikit-learn का `LogisticRegression`, दोनों एक ही चीज़ हैं।\n\nआप `C` न लिखें तो scikit-learn उसे 1 मानता है, यानी लगाम चुपचाप लगी रहती है। उसकी `C` हमारी `lam` की उल्टी है (बड़ी C = ढीली लगाम), और हमारे loss में log loss का औसत है जबकि `C` जोड़ के हिसाब से बनी है। इसलिए दोनों को बराबर करने का हिसाब यह है, जहाँ $n$ leads की गिनती है:\n\n$$\\lambda = \\frac{1}{2 \\, C \\, n}$$\n\nइसे मान लीजिए और नतीजे से जाँचिए। Notebook ऊपर से चलाकर:\n\n```python\nC = 1.0\nlam = 1 / (2 * C * len(y_train))\nw, b, history = fit_logistic(Z_train, y_train, lr=1, steps=1000, lam=lam)\n\nsk = LogisticRegression(tol=1e-10).fit(Z_train, y_train)     # C नहीं लिखा, यानी 1\nprint(w, b)\nprint(sk.coef_[0], sk.intercept_[0])\n\np_mine = predict_p(w, b, Z_valid)\np_sk = sk.predict_proba(Z_valid)[:, 1]\nprint(np.abs(p_mine - p_sk).max())\n```\n\nआख़िरी number 905 leads में सबसे बड़ा फ़र्क़ है। `1e-08` जैसा छपे तो उसे 0.00000001 पढ़िए। और इस बार कोई `ConvergenceWarning` नहीं आई: s1 की पहेली पूरी हुई।\n\n**अब परख, सिर्फ़ `valid` पर:**\n\n```python\nfrom sklearn.metrics import roc_auc_score\n\nprint('log loss', bce(y_valid, p_mine), 'baseline', bce(y_valid, np.full(len(y_valid), y_train.mean())))\nprint('AUC', roc_auc_score(y_valid, p_mine))\norder = np.argsort(-p_mine)\nfor n in [100, 181, 300]:\n    print(n, 'calls:', y_valid.sum(), 'में से', y_valid[order[:n]].sum())\n```\n\n`np.argsort(-p_mine)` सबसे ऊँची probability वाली lead से शुरू होने वाला क्रम देता है। हर line पूछती है: सिर्फ़ `n` calls करें तो 104 में से कितनी 'हाँ' मिल जाएँगी?\n\n**चार सवाल, जवाब डायरी में:**\n\n1. बिना किसी model के, किसी भी 181 लोगों को call करते तो औसतन कितनी 'हाँ' मिलतीं? आपका model उससे कितने गुना है?\n2. AUC 0.5 का मतलब सिक्का उछालना है और 1 का मतलब सही क्रम (p2m3)। आपका number कहाँ है? और p2m2 का एक line वाला नियम ('पिछली बार हाँ, तो इस बार भी') इन्हीं 905 में से 30 लोग चुनता था, 18 सही। `(p_mine >= 0.5).sum()` से देखिए कि आपका model 0.5 पर कितने चुनता है। तो इस model का फ़ायदा नियम से आगे कहाँ शुरू होता है?\n3. Scale किए हुए weights में, एक std बदलने पर किस feature का असर सबसे बड़ा है? अब सावधानी: 0/1 वाले feature में 'एक std' कोई असली बदलाव नहीं होता, वहाँ असली बदलाव 0 से 1 होना है। `print(w / std)` से वह असर निकालिए: feature अपनी इकाई में 1 बढ़े तो logit में कितना जुड़ता है। `past_success` और `contact_unknown` में से अब कौन आगे है? इसी line को s3 के weights से मिलाइए और बताइए कि वहाँ `balance` का weight 0.00001 क्यों दिखा था। (यहाँ उसकी जगह `0.` छपेगा; असली number 0.000006 है, जो चार स्थान में दिखता नहीं।)\n4. `contact_unknown` = 1 का मतलब सिर्फ़ इतना है कि बैंक ने contact का तरीका लिखा नहीं, और `bank.csv` में ऐसी 1,324 rows में से 1,298 May, June और July की हैं। Client से इस feature के बारे में क्या **नहीं** कहना चाहिए?\n\nहो गया जब: दोनों models के weights चार स्थान तक मिलें, और डायरी में client के लिए तीन वाक्य हों: model क्या कर सकता है, कितना, और क्या नहीं।",
+     "tip": "Weights मिलें पर `p` न मिलें तो `X_valid` बिना scale किए चला गया है। वहाँ भी train वाले ही `mean` और `std` लगते हैं। Weights तीसरे स्थान पर अलग हों तो `steps` बढ़ाइए या `tol` देखिए।"
+    },
+    {
+     "id": "s17",
+     "type": "do",
+     "title": "पुल: आपने एक neuron train कर लिया",
+     "minutes": 25,
+     "lab": "lab-softmax",
+     "detail": "**चित्र बनाइए (5 मिनट).** बाईं तरफ़ छह गोले, छह features। हर एक से एक तीर, तीर पर उसका weight। सब एक बड़े गोले में मिलते हैं, जिसमें लिखिए: 'जोड़ + b, फिर sigmoid'। दाईं तरफ़ एक तीर: p। p1m6 की भाषा में यह **एक neuron** है। p3m1 में ऐसे कई neurons साथ रखेंगे, और उनका output अगली परत के लिए features बनेगा। Loss, gradient और क़दम का चक्कर वही रहेगा।\n\n**दो से ज़्यादा जवाब (10 मिनट).** Sigmoid 'हाँ/नहीं' के लिए है। अगला शब्द चुनने वाले model के सामने हज़ारों विकल्प होते हैं, और हर विकल्प का अपना score (logit) होता है। Scores से probabilities बनाने वाला नियम **softmax** है: हर score को $e^{\\text{score}}$ बनाओ, फिर सबके जोड़ से भाग दो।\n\nनीचे की lab खोलिए और सिर्फ़ पहले हिस्से पर रहिए। (Temperature और top-k, top-p वाला हिस्सा Phase 4 के लिए है।) एक शब्द का score बढ़ाइए और देखिए: बाक़ी शब्दों की probabilities का क्या हुआ, जबकि उनके scores आपने छुए ही नहीं? सबका जोड़ कितना रहता है?\n\n**दोनों का रिश्ता (5 मिनट).** `p2m5-lead-probability` ऊपर से चलाइए। नई cell चलाने से पहले अंदाज़ा: दो scores हों, `z` और 0, तो softmax का पहला number किसके बराबर आएगा?\n\n```python\nz = 1.5\nscores = np.array([z, 0.0])\ne = np.exp(scores)\nprint(e / e.sum())\nprint(sigmoid(z))\n```\n\n**Threshold और logit (5 मिनट).** Client कहता है: 'जिनकी probability 0.15 या ज़्यादा हो, सबको call करो।' `logit(0.15)` calculator से निकालिए। फिर जाँचिए कि दोनों तरीकों से वही leads चुनी जाती हैं:\n\n```python\nz_valid = (Z_valid * w).sum(axis=1) + b\nprint((p_mine >= 0.15).sum(), (z_valid >= np.log(0.15 / 0.85)).sum())\n```\n\nThreshold बदलने पर `w` और `b` नहीं बदले; सिर्फ़ रेखा `z = 0` से खिसककर दूसरी जगह गई। s3 की टूटी रेखाएँ यही थीं।\n\nहो गया जब: neuron का चित्र weights के निशान के साथ बना हो, softmax और sigmoid वाली lines मिलें, और आख़िरी line के दोनों numbers बराबर हों।",
+     "tip": "आख़िरी cell में `w` और `b` s16 वाले होने चाहिए। बीच में कोई पुरानी cell चला दी हो तो `w` बदल चुका होगा; s16 की cell फिर चला लीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s18",
+     "type": "build",
+     "title": "खाली notebook से: 12 leads वाला model",
+     "minutes": 45,
+     "aiFree": true,
+     "detail": "**बिल्कुल खाली** Kaggle notebook, नाम `p2m5-khali`। 45 मिनट का timer। एक coaching centre की 12 leads हैं (numbers बनाए हुए हैं):\n\n```python\nimport numpy as np\nminutes = np.array([2, 3, 5, 6, 8, 9, 12, 14, 4, 10, 7, 1])   # site पर कितने मिनट\ndays = np.array([9, 7, 8, 2, 6, 1, 3, 2, 1, 9, 4, 5])         # पूछताछ को कितने दिन हुए\ny = np.array([0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0])            # admission लिया?\nX = np.array([minutes, days]).T                               # .T: 2 rows को 2 columns बनाता है\n```\n\nयह cell copy कर सकते हैं। बाक़ी सब बिना पुरानी notebook और बिना AI के:\n\n1. `sigmoid`, `predict_p` और `bce` (जो 0 और 1 पर `nan` न दे)।\n2. `grad`, और हिलाकर उसकी जाँच, किसी एक जगह पर।\n3. Training का loop, जो हर क़दम का loss जमा करे। पहला loss वही आए जो आप जानते हैं।\n4. बिना scaling के `lr=1` पर पहले पाँच loss छापिए।\n5. Scaling, फिर वही rate। Loss का graph।\n6. `LogisticRegression(C=1e9, tol=1e-10)` से मिलान, तीन स्थान तक।\n7. एक नई lead: 11 मिनट, 2 दिन पुरानी। उसकी probability। (उसके साथ भी वही करना है जो training के data के साथ किया।)\n8. दो वाक्य: `days` के weight का निशान client की भाषा में क्या कहता है, और 12 leads वाले model पर कितना भरोसा करें।\n\nNumPy, matplotlib और scikit-learn के official docs देख सकते हैं। `C` वाली `FutureWarning` पहले की तरह अनदेखी कीजिए। Gradient का सूत्र भूल जाएँ तो काग़ज़ पर तीनों कड़ियों से दोबारा निकालिए।\n\nहो गया जब: notebook ऊपर से नीचे बिना error चले और छठा मिलान सही हो, या 45 मिनट पर साफ़ लिखा हो कि कौन-सी line याद नहीं आई।",
+     "tip": "सबसे पहले तीसरे काम का पहला loss जाँचिए; वह ग़लत है तो आगे सब ग़लत होगा। किसी एक line पर 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर अगला काम कीजिए।"
+    },
+    {
+     "id": "s19",
+     "type": "build",
+     "title": "कोरा काग़ज़: एक lead, एक पूरा क़दम",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "Computer बंद, calculator चालू। कोरे काग़ज़ पर, 20 मिनट में, याद से:\n\n1. Log loss लिखिए और तीन कड़ियों से उसकी `w` वाली ढलान निकालिए, `y = 1` के लिए। हर कड़ी अलग line में।\n2. एक lead: features $(3, 1)$, जवाब 'नहीं'। अभी $w = (1, -1)$, $b = -1$। निकालिए: `z`, `p`, loss, तीनों ढलानें।\n3. Learning rate 0.1 से एक क़दम। नए `w`, `b`, और नया loss।\n\nआख़िरी 5 मिनट में `p2m5-khali` खोलकर अपने ही functions से जाँचिए: `X = np.array([[3, 1]])`, `y = np.array([0])`, `w = np.array([1.0, -1.0])`, `b = -1.0`।\n\nहो गया जब: काग़ज़ के दोनों loss और नए `w`, `b` आपके code से तीन स्थान तक मिलें। न मिलें तो ग़लत line पर घेरा हो और error log में उसकी वजह।",
+     "tip": "दूसरा loss पहले से छोटा न आए तो किसी निशान में गड़बड़ है। Lead ने 'नहीं' कहा था, इसलिए क़दम के बाद `p` को घटना चाहिए; सबसे तेज़ जाँच यही है।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s20",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Calculator चलेगा, `ln` और `eˣ` बटन के साथ। Code वाले सवाल चलाकर नहीं, काग़ज़ पर कीजिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो: क्या सोचा था, और सही क्या है।"
+    },
+    {
+     "id": "s21",
+     "type": "explain",
+     "title": "दो लोगों को समझाइए: client को, और p2m4 तक पहुँचे साथी को",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "डायरी में, बिना कुछ देखे, दो छोटे लेख:\n\n**1. Client के लिए (6-7 वाक्य, तकनीकी शब्द एक भी नहीं).** वह पूछता है: 'इस ग्राहक के आगे 72% लिखा था और उसने मना कर दिया। आपका model बेकार है?' जवाब में ये चार बातें आएँ: 72% का मतलब बहुत सारे ग्राहकों पर क्या है; आपने उसे कैसे जाँचा; कम calls में कितना फ़ायदा मिला, असली गिनती के साथ; और model क्या नहीं जानता।\n\n**2. साथी के लिए (8-10 वाक्य).** 'Linear regression से logistic regression तक क्या बदला और क्या वही रहा?' इन शब्दों को सही अर्थ में लाइए: sigmoid, logit, log loss, gradient, feature scaling।\n\nफिर **Concepts** tab से मिलाइए और जो छूटा या ग़लत निकला, उसे अलग रंग में जोड़िए।\n\nहो गया जब: पहले लेख में कम से कम एक असली गिनती हो और कोई अनसमझा शब्द न हो, और दूसरे में पाँचों शब्द अपने सही अर्थ में आ चुके हों।"
+    },
+    {
+     "id": "s22",
+     "type": "review",
+     "title": "दस गुना data, GitHub और cards",
+     "minutes": 30,
+     "res": "github",
+     "part": "Repo में file चढ़ाना (Add file) और README बदलना",
+     "detail": "**बड़ी file (15 मिनट).** अब तक 4,521 rows थीं। `bank-full.csv` में 45,211 हैं, और notebook वही है। **चलाने से पहले** लिखिए: (क) पहला loss, (ख) `past_success` का weight, (ग) s2 वाले समूहों में `p` और `yes` का मेल, (घ) training का समय: इनमें से क्या वैसा ही रहेगा और क्या बदलेगा?\n\nData cell में `'bank.csv'` को `'bank-full.csv'` कीजिए और **Run All**। 'रुकिए' वाला संदेश इस बार ठीक है। चलने में कुछ मिनट लग सकते हैं, क्योंकि s13 के 20,000 क़दम अब दस गुना rows पर हैं; इंतज़ार न करना हो तो वहाँ `steps=2000` कर दीजिए। 181 जैसी गिनतियाँ अब 20% नहीं रहेंगी, उन्हें अनदेखा कीजिए। s16 का मिलान अब भी होना चाहिए, क्योंकि `lam` में `len(y_train)` अपने-आप बदल जाता है। चारों जवाब लिखिए, फिर **`'bank.csv'` वापस लिखकर** (और s13 में `steps` घटाया था तो उसे वापस 20000 करके) Run All कीजिए।\n\n**GitHub (10 मिनट).** `p2m5-lead-probability` और `p2m5-khali` को अपनी `ai-sadhana` repo में चढ़ाइए, जैसे p2m4 में किया था। README में चार lines: क्या बनाया, scikit-learn से मिलान कितना, valid पर log loss बनाम baseline, और model की एक सीमा।\n\n**Cards (5 मिनट).** इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक सबसे ग़लत अंदाज़े पर, एक काग़ज़ वाली अपनी फिसलन पर।\n\nहो गया जब: बड़ी file के चारों जवाब लिखे हों, notebook `bank.csv` के numbers के साथ repo में दिखे, और Revision में नए cards हों।",
+     "tip": "बड़ी file पर `StopIteration` आए तो `bank-full.csv` आपके Kaggle dataset में नहीं चढ़ी थी; p2m1 का s1 देखिए। यह हिस्सा छोड़ना पड़े तो भी module पूरा है।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Probability",
+   "hi": "संभावना",
+   "oneLine": "0 से 1 के बीच का number, जो बताता है कि ऐसे बहुत सारे मामलों में कोई बात लगभग कितने हिस्से में होगी।",
+   "explain": "s2 में सबसे ऊपर वाली lead को 0.72 मिला और उसने मना कर दिया। फिर भी वह number झूठा नहीं था। 0.72 का दावा उस एक इंसान पर नहीं, **उस जैसे बहुत सारे लोगों पर** है: ऐसे 100 में से लगभग 72 मानेंगे, और 28 नहीं।\n\nइसीलिए जाँच भी समूह में होती है। आपने leads को चार समूहों में बाँटा: जहाँ model ने औसतन 13.6% कहा, वहाँ असल में 13.0% ने 'हाँ' कहा; जहाँ 7.0% कहा, वहाँ 6.3% ने। जिस model के numbers असल हिस्से से ऐसे मिलें, उसे **calibrated** कहते हैं। (यहाँ आख़िरी समूह में सिर्फ़ 31 leads थीं, वहाँ 62% और 58% का फ़र्क़ संयोग हो सकता है।)\n\nतीन नियम जो आगे काम आएँगे:\n\n- 'नहीं' की probability = 1 − 'हाँ' की।\n- दो **स्वतंत्र** बातें (एक का दूसरी पर असर नहीं) साथ होने की probability = दोनों का गुणा।\n- शर्त लगाने पर probability बदल जाती है। सारी leads में 'हाँ' 11.5% है, पर 'जिन्होंने पिछली बार हाँ कहा' उनमें लगभग 66%। Logistic regression इसी शर्त वाली probability का अंदाज़ा है: features देखकर।",
+   "analogy": "मौसम विभाग ने 70% बारिश कहा और बारिश नहीं हुई। एक दिन से कुछ साबित नहीं होता। साल भर के उन सारे दिनों को देखिए जब 70% कहा गया था: उनमें से लगभग 70% दिन भीगे हों तो विभाग भरोसे का है। दिन = lead, '70% कहा गया' वाले दिन = एक समूह, भीगे दिनों का हिस्सा = असल में 'हाँ' का हिस्सा।",
+   "misconception": "ग़लतफ़हमी: 0.5 से ऊपर यानी 'हाँ होगी', नीचे यानी 'नहीं होगी'। 0.3 वाली leads में से भी लगभग हर तीसरी मानती है। Probability एक अंदाज़ा है; उस पर call करना है या नहीं, यह threshold का अलग फ़ैसला है, जो call की लागत से तय होता है (p2m3)।",
+   "deep": [
+    {
+     "res": "seeing-theory",
+     "part": "Basic Probability और Compound Probability वाले chapters (अंग्रेज़ी में, चित्रों से)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Logistic regression",
+   "hi": "हाँ/नहीं की संभावना वाला model",
+   "oneLine": "ऐसा model जो features का गुणा-जोड़ करके उसे sigmoid से गुज़ारता है और 'हाँ' की probability देता है।",
+   "explain": "s4 में आपने scikit-learn के model को दो lines में खोल दिया:\n\n$$z = w_1x_1 + w_2x_2 + \\dots + b \\qquad p = \\sigma(z)$$\n\nपहला हिस्सा ठीक वही है जो p2m4 में था। नया सिर्फ़ sigmoid है, जो `z` को 0 और 1 के बीच लाता है। पूरे model में सीखने वाले numbers सात थे: छह weights और एक bias।\n\nनाम में 'regression' है, पर इस्तेमाल classification में होता है, यानी श्रेणी चुनने में। वजह: अंदर वह एक number (logit) का ही अंदाज़ा लगाता है; श्रेणी तब बनती है जब आप threshold लगाते हैं।\n\nAgency के काम में यह अक्सर सबसे पहला model होना चाहिए:\n\n- **पढ़ा जा सकता है:** हर weight की दिशा और ताक़त client को दिखा सकते हैं।\n- **Probability देता है,** सिर्फ़ 'हाँ/नहीं' नहीं, इसलिए leads को क्रम में लगा सकते हैं।\n- **Baseline है:** बाद का भारी model (p2m7) इससे बेहतर न निकले तो उसका ख़र्च क्यों उठाना?\n\nसीमा भी साफ़ है: हर feature का असर एक सीधी दिशा में जुड़ता है। '30 से कम और 60 से ज़्यादा, दोनों ज़्यादा मानते हैं' जैसी मुड़ी हुई बात यह `age` के एक weight से नहीं पकड़ सकता।",
+   "analogy": "Loan देने वाला अधिकारी काग़ज़ देखकर अंक जोड़ता है: नौकरी पक्की है तो +2, पुराना कर्ज़ है तो −1, और शुरुआत के अंक सबके बराबर। कुल अंक = z, शुरुआती अंक = b, हर बात के अंक = weights। फिर एक चार्ट से देखता है कि इतने अंक वालों में से कितने लौटाते हैं: वह चार्ट = sigmoid।",
+   "misconception": "ग़लतफ़हमी: weight बड़ा है तो वह feature सबसे ज़रूरी है। s3 में balance का weight 0.00001 था, सिर्फ़ इसलिए कि वह हज़ारों में नापा गया है। उम्र और balance जैसे numbers वाले features की तुलना scale करने के बाद कीजिए; 0/1 वाले features में देखिए कि 0 से 1 होने पर logit कितना बदला। दोनों हाल में वह 'साथ चलना' बताती है, कारण नहीं। और `contact_unknown` जैसा feature ग्राहक के बारे में है भी नहीं: वह बताता है कि बैंक ने क्या नहीं लिखा, इसलिए उसे ग्राहक की ख़ूबी या कमी बताकर मत बेचिए।",
+   "deep": [
+    {
+     "res": "mlu-explain",
+     "part": "'Logistic Regression' वाला चित्र-निबंध (अंग्रेज़ी में)"
+    },
+    {
+     "res": "sklearn-guide",
+     "part": "Linear Models → 'Logistic regression'"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Sigmoid",
+   "hi": "S के आकार का मोड़",
+   "oneLine": "वह नियम जो किसी भी number को 0 और 1 के बीच के number में बदलता है: बड़ा plus 1 के पास, बड़ा minus 0 के पास, और 0 ठीक 0.5 पर।",
+   "explain": "$$\\sigma(z) = \\frac{1}{1 + e^{-z}}$$\n\nसूत्र को तीन जगह रखकर पढ़िए:\n\n- `z = 0`: $e^0 = 1$, इसलिए 1/2 = 0.5।\n- `z` बड़ा plus: $e^{-z}$ लगभग 0, इसलिए जवाब 1 के पास।\n- `z` बड़ा minus: $e^{-z}$ बहुत बड़ा, इसलिए जवाब 0 के पास।\n\ns4 की table में तीन ख़ूबियाँ दिखी थीं। **बराबरी:** `sigmoid(2)` = 0.88 और `sigmoid(-2)` = 0.12, जोड़ 1। **क्रम नहीं बदलता:** `z` बड़ा तो `p` भी बड़ा, इसलिए leads को `z` से लगाएँ या `p` से, क्रम एक ही रहेगा। **किनारों पर असर घटता है:** `z` के 1 से 2 होने पर `p` 0.15 बढ़ा, 4 से 5 होने पर सिर्फ़ 0.01।\n\nतीसरी ख़ूबी काम की है (जो lead पहले से 99% पक्की है, उसमें एक और अच्छी बात से ज़्यादा फ़र्क़ नहीं पड़ना चाहिए) और ख़तरनाक भी: किनारों पर ढलान लगभग 0 है, इसलिए sigmoid को कई परतों में रखने पर सीखना रुक सकता है। वह कहानी p3m2 में है।",
+   "analogy": "मोहल्ले में फैलती ख़बर: शुरू में गिने-चुने लोग जानते हैं, इसलिए धीरे बढ़ती है; बीच में सबसे तेज़ फैलती है; और जब लगभग सब जान चुके हों, तो बताने को कोई बचता ही नहीं। जिस दिन आधे लोग जान गए, वह दिन z = 0; उससे पहले के दिन minus, बाद के plus। जान चुके लोगों का हिस्सा (0 से 100%) = p।",
+   "misconception": "ग़लतफ़हमी: sigmoid ही model को 'समझदार' बनाता है। वह सिर्फ़ नाप बदलता है, और उसके अंदर सीखने वाला कोई number नहीं है। किस lead का score ऊँचा होगा, यह सारा काम weights और b का है।",
+   "lab": "lab-neuron"
+  },
+  {
+   "id": "c4",
+   "term": "Logit",
+   "hi": "odds का log",
+   "oneLine": "ln(p / (1 − p)): probability को ऐसे नाप पर लिखना जो minus अनंत से plus अनंत तक जाता है; logistic regression की z यही है।",
+   "explain": "Probability 0 और 1 के बीच बंद है, जबकि गुणा-जोड़ से कोई भी number निकल सकता है। दोनों को जोड़ने का रास्ता दो क़दम का है।\n\n**Odds:** 'हाँ' ÷ 'नहीं', यानी $p/(1-p)$। p = 0.8 पर odds 4 हैं: 4 'हाँ' पर 1 'नहीं'। अब number 0 से अनंत तक जा सकता है।\n\n**Log:** odds का $\\ln$। 1 से बड़े odds plus में, छोटे minus में, और p = 0.5 ठीक 0 पर।\n\nयह sigmoid का उल्टा रास्ता है: `sigmoid(logit(p))` वापस `p` देता है।\n\ns6 में एक feature वाले model का `b` = −2.196 निकला, जो पहले समूह (3,517 में से 352 'हाँ') का logit है, और `w` = 2.844 दोनों समूहों के logits का फ़र्क़। यही weight का असली मतलब है: **feature 1 बढ़ने पर logit में w जुड़ता है, यानी odds $e^w$ गुना हो जाते हैं।** $e^{2.844}$ = 17.2।\n\nClient को odds नहीं, probability बताइए: 10% से 66%।\n\nGPT की भाषा में भी यही शब्द मिलेगा। वहाँ model अगले हर token के लिए जो कच्चा score निकालता है, उसे logit कहते हैं; softmax उन्हें probabilities बनाता है।",
+   "analogy": "Cricket में बढ़त के runs और TV पर दिखती जीत की संभावना। बढ़त = logit: वह जुड़ती-घटती है, 0 यानी बराबरी, और पिछड़ने पर minus में जाती है। जीत की संभावना = p: बराबरी पर 50%, और बढ़त जितनी भी हो जाए, 100% से आगे नहीं। हर अच्छे over के runs = किसी feature का w, जो बढ़त में सीधा जुड़ता है।",
+   "misconception": "ग़लतफ़हमी: odds 17 गुना यानी मानने की संभावना 17 गुना। Probability 10% से 66% हुई, यानी 6.6 गुना। 17 गुना तो 170% हो जाता, जो होता ही नहीं। छोटी probability पर दोनों पास-पास लगते हैं, इसलिए यह चूक reports में छिप जाती है।"
+  },
+  {
+   "id": "c5",
+   "term": "Log loss (binary cross-entropy)",
+   "hi": "हैरानी का नाप",
+   "oneLine": "Model ने असली जवाब को जो probability दी, उसका −ln; सब leads पर औसत। छोटा नाम BCE।",
+   "explain": "$$L = -\\big[\\, y\\ln(p) + (1-y)\\ln(1-p) \\,\\big]$$\n\nसूत्र डरावना है, बात सीधी: **जो सच में हुआ, उसे आपने कितनी probability दी थी?** उसका $-\\ln$ आपकी हैरानी है। 0.9 दी और वही हुआ: 0.105, हल्की हैरानी। 0.9 दी और उल्टा हुआ, यानी सच को 0.1 दी थी: 2.303, बीस गुना से ज़्यादा।\n\nइसके तीन गुण (पहले दो s9 में दिखे, तीसरा s10 में निकलेगा):\n\n- **झूठा भरोसा सबसे महँगा है।** 1.0 कहकर ग़लत निकलना अनंत हैरानी है; इसीलिए `np.clip` लगाना पड़ा।\n- **आधा-आधा कहने की क़ीमत तय है।** p = 0.5 पर जवाब कुछ भी हो, loss $\\ln 2$ = 0.693।\n- **इसकी ढलान बहुत साफ़ है:** $(p - y) \\times x$। Sigmoid पर 'चूक का वर्ग' लगाते तो ढलान में $p(1-p)$ बचा रहता, जो पक्के भरोसे वाली ग़लती पर लगभग 0 होता है। Model ठीक तब सीखना छोड़ देता, जब उसे सबसे ज़्यादा सीखना था।\n\nतुलना का सही baseline 0.693 नहीं है। सबको train का औसत (11.5%) बता देने से ही valid loss 0.357 मिल जाता है। हमारा model 0.323 तक पहुँचा: सुधार असली है, पर छोटा।",
+   "analogy": "दोस्त match से पहले भरोसा बताता है। 'India 90% जीतेगी' कहा और जीत गई: कोई चौंकता नहीं। वही कहा और हार गई: सब उसे याद दिलाते हैं। '50-50' कहने वाले को न शाबाशी, न ताना। भरोसा = p, ताना = loss, और साल भर के तानों का औसत = log loss।",
+   "misconception": "ग़लतफ़हमी: accuracy वही है तो loss भी वही होगा, या loss 0.32 यानी 32% ग़लती। Log loss प्रतिशत नहीं है। दो models एक जितनी leads पर सही हो सकते हैं, और जो ग़लती पर भी 99% पक्का था, उसका loss कहीं बड़ा होगा।",
+   "deep": [
+    {
+     "res": "google-mlcc-hindi",
+     "part": "Logistic regression module का 'Loss and regularization' page: log loss वाला हिस्सा"
+    },
+    {
+     "res": "colah-info-theory",
+     "part": "Cross-entropy वाला हिस्सा; अभी भारी लगेगा, Phase 4 में लौटकर पढ़िए (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Maximum likelihood",
+   "hi": "data को सबसे मुमकिन बनाने वाला चुनाव",
+   "oneLine": "वे parameters चुनना जिनके हिसाब से ठीक वही data, जो सच में मिला, सबसे ज़्यादा संभव ठहरे।",
+   "explain": "आम सवाल: 'model पता है, data क्या आएगा?' Maximum likelihood उल्टा सवाल है: '**data आ चुका है; किस model से ऐसा data आना सबसे स्वाभाविक था?**'\n\ns8 में model एक ही number था, `p`। हर lead के असली जवाब को उसने कितनी probability दी, यह निकाला (हाँ को $p$, नहीं को $1-p$), और सबका गुणा likelihood हुआ। 10 leads में 3 'हाँ' हों तो p = 0.3 पर गुणा 0.00222 है, 0.5 पर 0.00098। इसलिए 0.3 जीता, और यह वही है जो सीधी गिनती कहती: 3/10।\n\n3,616 leads पर गुणा इतना छोटा हुआ कि computer ने 0.0 लिख दिया। $\\ln$ ने गुणा को जोड़ में बदलकर बचा लिया। $\\ln$ क्रम नहीं बदलता: जो likelihood में सबसे ऊपर, वही log-likelihood में भी।\n\nअब कड़ी जोड़िए: log-likelihood का औसत लो, आगे minus लगाओ, और **log loss बन गया**। यानी log loss घटाना और likelihood बढ़ाना एक ही काम के दो नाम हैं। Log loss कोई मनमाना सूत्र नहीं है, इसी सवाल का जवाब है। GPT की training भी यही है: ऐसे weights ढूँढना जिनसे असली text सबसे संभव लगे।",
+   "analogy": "चाय के ठेले पर ग्राहक पर्ची बिना नाम के छोड़ गया: 'कम चीनी, दो बार अदरक'। चायवाला सोचता है कि किस ग्राहक से ऐसी पर्ची सबसे ज़्यादा उम्मीद की जा सकती है। पर्ची = data, ग्राहक = parameters के अलग-अलग चुनाव, 'इससे ऐसी पर्ची की उम्मीद' = likelihood।",
+   "misconception": "ग़लतफ़हमी: likelihood बताती है कि model के सही होने की probability कितनी है। वह उल्टी दिशा की बात है: model मान लो, तो यह data कितना संभव था। इसीलिए likelihood का 0.00222 'बुरा' नहीं है; वह सिर्फ़ दूसरे p से तुलना में काम का है।",
+   "deep": [
+    {
+     "res": "statquest",
+     "part": "'Logistic Regression Details Pt 2: Maximum Likelihood', अपना s8 करने के बाद दोबारा"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Decision boundary",
+   "hi": "जवाब बदलने की रेखा",
+   "oneLine": "Features की वे जगहें जहाँ model की probability ठीक threshold के बराबर है; एक तरफ़ 'हाँ', दूसरी तरफ़ 'नहीं'।",
+   "explain": "Threshold 0.5 हो तो रेखा वहाँ है जहाँ $p = 0.5$, यानी $z = 0$:\n\n$$w_1x_1 + w_2x_2 + b = 0$$\n\nयह सीधी रेखा का समीकरण है, इसलिए logistic regression की रेखा **हमेशा सीधी** होती है, चाहे sigmoid खुद मुड़ा हुआ हो। दो features पर रेखा, तीन पर समतल काग़ज़, छह पर वही चीज़, जिसका चित्र नहीं बन सकता।\n\ns3 की lab में तीन बातें दिखी थीं:\n\n- **Weights** रेखा का झुकाव तय करते हैं, **b** उसे खिसकाता है।\n- सारे numbers (weights और b) आधे या दोगुने कर दो तो मोटी रेखा वहीं रहती है, पर टूटी रेखाएँ दूर या पास हो जाती हैं: भरोसा कितनी तेज़ी से बदलता है, यह weights के आकार में है।\n- **Threshold** बदलने पर रेखा अपने समांतर खिसकती है। कितना खिसकती है, इसका हिसाब s17 में आप खुद करेंगे।\n\nइसलिए 'ज़्यादा leads को call करना है' सुनकर model दोबारा train करने की ज़रूरत नहीं; threshold घटाइए।\n\nअसली data में रेखा के दोनों तरफ़ मिले-जुले जवाब रहते हैं। Bank वाले data में 0.5 के पार सिर्फ़ 29 leads थीं, और उनमें भी 11 'नहीं'।",
+   "analogy": "Exam का cut-off: अंकों का जोड़ वही रहता है (z), cut-off 60 से 45 कर दो तो pass होने वाले बढ़ जाते हैं, पर किसी के अंक नहीं बदलते। अंक = z, cut-off = threshold, cut-off पर खड़े बच्चे = decision boundary।",
+   "misconception": "ग़लतफ़हमी: sigmoid टेढ़ा है, इसलिए decision boundary भी टेढ़ी होगी। रेखा z के एक तय मान पर बनती है, और z सीधा गुणा-जोड़ है। मुड़ी हुई रेखा के लिए नए features चाहिए (p2m6) या कई neurons (p3m1)।",
+   "lab": "lab-neuron"
+  },
+  {
+   "id": "c8",
+   "term": "Regularization (L2)",
+   "hi": "बड़े weights पर जुर्माना",
+   "oneLine": "Loss में weights के वर्गों का जुर्माना जोड़ना, ताकि model data के सहारे के बिना बहुत पक्का न हो जाए।",
+   "explain": "s15 में 8 leads थीं और 5 मिनट पर साफ़ बँटवारा। बिना लगाम के `w` 100 क़दम पर 5.2, 1,000 पर 10.0, 100,000 पर 22.2 था और बढ़ता जा रहा था। 5.5 मिनट वाली नई lead की probability 72% से 98% हो गई, जबकि data में एक भी नई चीज़ नहीं आई थी। Data ने इतना भरोसा कमाया नहीं था।\n\nL2 loss में $\\lambda \\sum w^2$ जोड़ता है। अब हर weight को बड़ा होने के लिए log loss में उतनी कमी 'कमाकर' दिखानी पड़ती है। $\\lambda$ = 0.01 पर `w` 2.92 पर ठहर गया और उस lead की probability 63% रही।\n\n$\\lambda$ का चुनाव समझौता है। Bank वाले data पर:\n\n- 0 से 0.01 तक valid loss लगभग वही, 0.323। 3,616 leads पर 6 features के लिए लगाम की ज़रूरत ही नहीं थी।\n- 1 पर 0.351: weights इतने दबे कि model लगभग 'सबको औसत' वाला बन गया। यह p2m3 का underfitting है।\n\nइसलिए $\\lambda$ valid data पर चुना जाता है, train पर नहीं: train का log loss तो $\\lambda = 0$ पर ही सबसे कम होगा।\n\nScikit-learn में यह अपने-आप लगा रहता है, और उसका `C` उल्टा चलता है: C छोटा = लगाम कसी। (Version 1.10 से `C` की जगह `alpha` आ रहा है, जो सीधा चलता है: alpha = 1/C।) Neural networks में इसी विचार का नाम weight decay है।",
+   "analogy": "Agency में ख़र्च का नियम: हर अतिरिक्त ख़र्च के साथ कारण लिखो। काम का ख़र्च फिर भी होता है, फ़िज़ूल का नहीं। ख़र्च = weight का आकार, कारण = log loss में असली कमी, नियम की सख़्ती = λ। सख़्ती हद से ज़्यादा हो तो काम का ख़र्च भी रुक जाता है।",
+   "misconception": "ग़लतफ़हमी: regularization लगाने से train का loss घटता है, या वह हमेशा model बेहतर करता है। वह train loss को बढ़ाता ही है; उम्मीद यह होती है कि अनदेखे data पर फ़ायदा मिले। Data बहुत हो और features कम, तो फ़र्क़ न के बराबर रहता है।",
+   "deep": [
+    {
+     "res": "google-mlcc-hindi",
+     "part": "Logistic regression module का 'Loss and regularization' page: regularization वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Feature scaling",
+   "hi": "सब features एक नाप पर",
+   "oneLine": "हर feature में से उसका औसत घटाकर उसके फैलाव (std) से भाग देना, ताकि एक ही learning rate सब weights पर चले।",
+   "explain": "$$x' = \\frac{x - \\text{औसत}}{\\text{std}}$$\n\nनतीजा हर feature के लिए एक भाषा बोलता है: 0 यानी औसत, +1 यानी औसत से एक std ऊपर।\n\nज़रूरत gradient के सूत्र से आती है। हर weight की ढलान में उसका `x` गुणा होता है: औसत का $(p - y) \\times x$। `balance` हज़ारों में है, `past_success` 0 या 1। शुरुआत वाली जगह पर `balance` की ढलान 517 थी और `past_success` की 0.004: एक लाख गुना से ज़्यादा का फ़र्क़, और learning rate दोनों की एक। `balance` के हिसाब से rate रखो तो बाक़ी सब रेंगते हैं; उनके हिसाब से रखो तो `balance` फट जाता है। s14 की पहली तस्वीर की सँकरी नाली यही है।\n\np2m4 में सिर्फ़ औसत घटाना काफ़ी था, क्योंकि वहाँ फैलाव पास-पास थे: `bmi` का 4 के आसपास, `bp` का 14 के आसपास। इतने फ़र्क़ का भी असर दिखा था: `bp` जुड़ते ही rate 0.03 से घटाकर 0.004 करनी पड़ी थी। यहाँ फैलाव 0.16 से 2,800 तक है, यानी हज़ारों गुना का फ़र्क़, इसलिए भाग देना भी ज़रूरी हुआ।\n\nदो नियम:\n\n- `mean` और `std` **सिर्फ़ train** से, और वही numbers valid पर, और कल आने वाली नई lead पर भी।\n- Scaling से data की जानकारी न घटती है, न बढ़ती है। वह training को आसान करती है, और regularization को न्यायपूर्ण: वरना जुर्माना नाप की इकाई पर टिका रहता।\n\nDecision tree को इसकी ज़रूरत नहीं पड़ती: वह एक बार में एक column को काटता है, इसलिए इकाई से उसे फ़र्क़ नहीं पड़ता।",
+   "analogy": "दो judges के अंक जोड़कर विजेता चुनना है: एक 10 में से देता है, दूसरा 1,000 में से। सीधे जोड़ दो तो पहला judge मायने ही नहीं रखता। दोनों के अंक 'अपने औसत से कितना ऊपर, अपने फैलाव के हिसाब से' में बदल दो, तब तुलना बनती है। Judge = feature, अंक = x, उसका फैलाव = std।",
+   "misconception": "ग़लतफ़हमी: scaling से model ज़्यादा सही हो जाता है। पूरी training के बाद, और बिना लगाम के, scaling के साथ और उसके बिना एक ही probability निकलती है; weights बस उसी हिसाब से बदल जाते हैं। फ़र्क़ रास्ते का है: बिना scaling के हमारे gradient descent को वहाँ पहुँचने में करोड़ों क़दम लगेंगे। (s1 में scikit-learn का ज़्यादा चालाक तरीका बिना scaling के भी पहुँच गया था, पर 100 से ज़्यादा चक्करों में।)",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Preprocessing data → 'Standardization, or mean removal and variance scaling' (p2m6 की तैयारी)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Exponent और log: गुणा को जोड़ में बदलने वाली मशीन",
+   "need": "Sigmoid में e की घात है और log loss में ln। दोनों एक-दूसरे के उल्टे बटन हैं, और इन्हीं के एक नियम की वजह से हज़ारों probabilities का गुणा computer पर सँभल पाता है।",
+   "explain": "**घात यानी बार-बार गुणा।** $2^3 = 2 \\times 2 \\times 2 = 8$ और $2^4 = 16$। इन्हें गुणा करें तो 2 कुल 7 बार आता है:\n\n$$2^3 \\times 2^4 = 2^{3+4} = 2^7 = 128$$\n\n**नियम 1: गुणा करने पर घातें जुड़ती हैं।**\n\n**Minus वाली घात** भाग है: $2^{-3} = 1/2^3 = 0.125$। और $2^0 = 1$, क्योंकि $2^3 \\times 2^{-3} = 2^0$ और $8 \\times 0.125 = 1$।\n\n**Log उल्टा सवाल है:** '2 की कौन-सी घात 8 देगी?' जवाब 3। इसे $\\log_2 8 = 3$ लिखते हैं।\n\nनियम 1 को उल्टी तरफ़ से पढ़िए। 8 की घात 3, 16 की घात 4, और उनके गुणा 128 की घात 7:\n\n$$\\log(a \\times b) = \\log(a) + \\log(b)$$\n\n**नियम 2: log गुणा को जोड़ बना देता है।** यही हमारे काम की चीज़ है।\n\n**$e$ और $\\ln$।** नीचे 2 की जगह कोई भी number हो सकता है। Machine learning में $e \\approx 2.718$ चलता है, क्योंकि उस पर ढलान के सूत्र सबसे साफ़ निकलते हैं: $e^x$ की ढलान खुद $e^x$ है, और $\\ln(x)$ की $1/x$। $\\ln$ का मतलब है '$e$ की कौन-सी घात'।\n\n- $\\ln(1) = 0$, क्योंकि $e^0 = 1$।\n- 1 से छोटे number का $\\ln$ minus में: $\\ln(0.5) = -0.693$, $\\ln(0.1) = -2.303$।\n- $\\ln(0)$ का कोई जवाब नहीं: $e$ की कोई घात ठीक 0 नहीं देती। Number 0 के जितने पास, $\\ln$ उतना नीचे।\n\n**मिसाल:** $0.9 \\times 0.8 = 0.72$। $\\ln(0.9) + \\ln(0.8) = -0.1054 - 0.2231 = -0.3285$, और $e^{-0.3285} = 0.72$। जोड़कर गए, वही जवाब लाए।",
+   "res": "khan-maths",
+   "part": "Site की खोज में 'logarithm properties' लिखिए; अभ्यास के सवाल भी मिलेंगे (अंग्रेज़ी में)",
+   "handTask": "Calculator ($\\ln$ और $e^x$ बटन) चलेगा।\n\n(क) $3^2 \\times 3^3$ को 3 की एक घात में लिखिए। फिर बिना गुणा किए बताइए: $\\log_3(9 \\times 27)$ कितना है?\n\n(ख) $\\ln(0.5)$ और $\\ln(0.2)$ निकालकर जोड़िए। फिर $\\ln(0.1)$ निकालिए। दोनों बराबर क्यों हैं?\n\n(ग) $e^{-2}$ कितना है? और उसका $\\ln$? दूसरे के लिए calculator की ज़रूरत क्यों नहीं?\n\n(घ) 0.9 को 10 बार आपस में गुणा करना है। गुणा किए बिना, $\\ln$ से निकालिए।\n\n(ङ) Sigmoid का उल्टा: किस $z$ पर $\\frac{1}{1 + e^{-z}} = 0.8$ होगा?",
+   "answer": "(क) $3^{2+3} = 3^5 = 243$। $\\log_3 9 = 2$ और $\\log_3 27 = 3$, इसलिए जोड़ 5।\n\n(ख) $-0.69315 + (-1.60944) = -2.30259$, और $\\ln(0.1) = -2.30259$। नियम 2: $0.5 \\times 0.2 = 0.1$, इसलिए logs का जोड़ गुणा का log है।\n\n(ग) $e^{-2} = 0.1353$। उसका $\\ln$ ठीक $-2$, क्योंकि $\\ln$ यही पूछता है कि $e$ की कौन-सी घात से यह number बना।\n\n(घ) $\\ln(0.9) = -0.10536$। दस बार जोड़ा: $-1.0536$। $e^{-1.0536} = 0.3487$, और सच में $0.9^{10} = 0.3487$।\n\n(ङ) $1 + e^{-z} = 1/0.8 = 1.25$, इसलिए $e^{-z} = 0.25$। दोनों तरफ़ $\\ln$: $-z = \\ln(0.25) = -1.386$, यानी $z = 1.386$। यही $\\ln(0.8/0.2) = \\ln 4$ भी है; s6 में इसका अपना नाम मिलेगा।"
+  },
+  {
+   "id": "m2",
+   "topic": "Probability के नियम और likelihood",
+   "need": "s8 में हज़ारों leads के जवाब एक साथ तौलने हैं। उसके लिए दो नियम काफ़ी हैं: 'नहीं' वाला और 'दोनों साथ' वाला।",
+   "explain": "**नियम 1, उल्टा मामला.** कोई lead 'हाँ' कहेगी, इसकी probability $p$ है, तो 'नहीं' की $1 - p$। $p = 0.3$ पर 'नहीं' की 0.7।\n\n**नियम 2, दोनों साथ.** दो बातें एक-दूसरे पर असर न डालें (स्वतंत्र हों), तो दोनों के साथ होने की probability उनका गुणा है। सोचकर देखिए: 100 दिनों में से 30 दिन पहली lead मानती है। उन 30 दिनों में से भी 30%, यानी 9 दिन, दूसरी भी मानती है। $0.3 \\times 0.3 = 0.09$।\n\n**Likelihood.** अब तीन leads के जवाब आ चुके हैं: हाँ, नहीं, हाँ। कोई model कहता है कि हर lead 'हाँ' की probability $p$ है। तो ठीक **यही** नतीजा आने की probability:\n\n$$p \\times (1 - p) \\times p$$\n\n$p = 0.5$ पर $0.125$; $p = 0.7$ पर $0.7 \\times 0.3 \\times 0.7 = 0.147$; $p = 0.9$ पर $0.081$। तीनों में से 0.7 ने इस data को सबसे संभव बताया। (और बारीक चलें तो सबसे ऊपर 2/3 मिलेगा: तीन में से दो 'हाँ'।)\n\n$p$ बदलता रहा, data वही रहा। इसी नज़र से देखने पर इस number को likelihood कहते हैं।\n\n**सावधानी:** गुणा तभी ठीक है जब leads सच में स्वतंत्र हों। एक ही परिवार के चार लोग एक साथ फ़ैसला करते हैं; उन्हें चार अलग सबूत मानना ग़लत होगा।",
+   "handTask": "(क) हर call पर 'हाँ' की probability 0.1 है। 5 अलग-अलग लोगों को call की। पाँचों के मना करने की probability? कम से कम एक 'हाँ' मिलने की?\n\n(ख) 10 leads में से 3 ने 'हाँ' कहा, 7 ने 'नहीं'। Likelihood $p^3 (1-p)^7$ को $p = 0.1$, $0.3$ और $0.5$ पर निकालिए। कौन जीता?\n\n(ग) वही तीनों, $\\ln$ से: $3\\ln(p) + 7\\ln(1-p)$। विजेता बदला?\n\n(घ) $p = 0.3$ वाले जवाब को 10 से भाग देकर minus लगाइए। यह s8 के graph में किस चीज़ के बराबर है?",
+   "answer": "(क) पाँचों मना करें: $0.9^5 = 0.5905$। कम से कम एक 'हाँ' इसका उल्टा मामला है: $1 - 0.5905 = 0.4095$। (पाँच बार 10% जोड़कर 50% कहना ग़लत होता।)\n\n(ख) $p = 0.1$: $0.001 \\times 0.4783 = 0.000478$। $p = 0.3$: $0.027 \\times 0.0824 = 0.00222$। $p = 0.5$: $0.5^{10} = 0.000977$। 0.3 जीता, जो 3/10 ही है।\n\n(ग) $p = 0.1$: $-7.645$; $p = 0.3$: $-6.109$; $p = 0.5$: $-6.931$। सबसे बड़ा (0 के सबसे पास) फिर 0.3 वाला। $\\ln$ क्रम नहीं बदलता।\n\n(घ) $6.109/10 = 0.611$। यह log loss है: इन 10 leads पर, सबको $p = 0.3$ बताने वाले model का औसत loss, यानी कटोरी की तली।"
+  },
+  {
+   "id": "m3",
+   "topic": "Sigmoid की ढलान: p × (1 − p)",
+   "need": "Gradient में `w` से loss तक पहुँचने की बीच वाली कड़ी यही है: z ज़रा हिले तो p कितना हिलता है।",
+   "explain": "**पहले आँख से.** S के बीच में रेखा सबसे खड़ी है, दोनों किनारों पर लगभग लेटी हुई। Step s10 में हिलाकर जो ढलानें निकलीं:\n\n- $z = 0$: $p = 0.5$, ढलान $0.25$\n- $z = 2$: $p = 0.8808$, ढलान $0.105$\n- $z = -2$: $p = 0.1192$, ढलान $0.105$\n- $z = 5$: $p = 0.99331$, ढलान $0.00665$ (code चार स्थान तक `0.0066` छापता है)\n\nहर line में $p \\times (1 - p)$ निकालिए: $0.5 \\times 0.5 = 0.25$; $0.8808 \\times 0.1192 = 0.105$; $0.99331 \\times 0.00669 = 0.00665$। हर बार वही:\n\n$$\\frac{dp}{dz} = p\\,(1 - p)$$\n\nयानी ढलान के लिए अलग हिसाब ही नहीं करना पड़ता; $p$ पहले से हाथ में है।\n\n**यह आता कहाँ से है (चाहें तो).** बीच की चीज़ को नाम दीजिए: $u = 1 + e^{-z}$, इसलिए $p = u^{-1}$। Power rule से $\\frac{dp}{du} = -\\frac{1}{u^2}$, और $e$ वाले नियम से $\\frac{du}{dz} = -e^{-z}$। दोनों का गुणा:\n\n$$\\frac{dp}{dz} = \\frac{e^{-z}}{(1 + e^{-z})^2} = \\frac{1}{1 + e^{-z}} \\times \\frac{e^{-z}}{1 + e^{-z}} = p \\times (1 - p)$$\n\nआख़िरी हिस्सा $1 - p$ इसलिए है कि $1 - \\frac{1}{1 + e^{-z}} = \\frac{e^{-z}}{1 + e^{-z}}$।",
+   "res": "3b1b-calculus",
+   "part": "Chain rule वाला chapter ('Visualizing the chain rule and product rule'), अगर कड़ियों का गुणा धुँधला लगे",
+   "handTask": "(क) $z = 1$ पर $p$ और ढलान निकालिए।\n\n(ख) किस $p$ पर ढलान सबसे बड़ी है, और वहाँ कितनी?\n\n(ग) एक lead ने 'हाँ' कहा ($y = 1$), पर model की $z = -5$ है। अगर हम p2m4 वाला loss $(p - y)^2$ लगाते, तो $z$ वाली ढलान $2(p - y) \\times p(1-p)$ होती। निकालिए।\n\n(घ) उसी lead पर log loss की ढलान $p - y$ है (यह m4 में निकलेगा)। दोनों में कितने गुना का फ़र्क़ है, और training के लिए इसका मतलब क्या है?",
+   "answer": "(क) $p = 0.7311$, ढलान $0.7311 \\times 0.2689 = 0.1966$।\n\n(ख) $p = 0.5$ पर, 0.25। (0.4 और 0.6 पर 0.24; दोनों तरफ़ घटती है।)\n\n(ग) $p = \\sigma(-5) = 0.0067$। $2 \\times (-0.9933) \\times 0.0067 \\times 0.9933 = -0.0132$।\n\n(घ) $p - y = -0.9933$, यानी लगभग 75 गुना। Model यहाँ पक्के भरोसे से ग़लत है। वर्ग वाला loss उसे लगभग न के बराबर धक्का देता है, क्योंकि sigmoid किनारे पर लेटा हुआ है; log loss पूरा धक्का देता है। इसीलिए sigmoid के साथ log loss की जोड़ी बनती है।"
+  },
+  {
+   "id": "m4",
+   "topic": "Log loss का gradient, और एक पूरा क़दम हाथ से",
+   "need": "s11 के `grad` function का सूत्र यही है। और यही तीन कड़ियाँ p3m2 में एक पूरे network के पीछे चलते हुए दोबारा मिलेंगी, वहाँ softmax के साथ।",
+   "explain": "एक lead, एक feature। `w` ज़रा हिले तो असर तीन कड़ियों से होकर loss तक जाता है: $w \\to z \\to p \\to L$। हर कड़ी की ढलान, फिर सबका गुणा (p2m4 की chain rule)।\n\n**जब $y = 1$:** $L = -\\ln(p)$\n\n- $\\frac{dL}{dp} = -\\frac{1}{p}$ ($\\ln$ वाला नियम)\n- $\\frac{dp}{dz} = p(1-p)$ (m3)\n- $\\frac{\\partial z}{\\partial w} = x$\n\nपहली दो का गुणा: $-\\frac{1}{p} \\times p(1-p) = -(1-p) = p - 1$। नीचे का $p$ कट गया।\n\n**जब $y = 0$:** $L = -\\ln(1-p)$\n\n- $\\frac{dL}{dp} = \\frac{1}{1-p}$ (दो minus मिलकर plus: एक आगे वाला, एक अंदर के $1 - p$ से)\n- गुणा: $\\frac{1}{1-p} \\times p(1-p) = p$, यानी $p - 0$।\n\nदोनों मामले एक ही सूत्र में: $\\frac{dL}{dz} = p - y$। अब आख़िरी कड़ी जोड़िए और सारी leads का औसत लीजिए:\n\n$$\\frac{\\partial L}{\\partial w} = \\frac{1}{n}\\sum (p_i - y_i)\\,x_i \\qquad \\frac{\\partial L}{\\partial b} = \\frac{1}{n}\\sum (p_i - y_i)$$\n\np2m4 से मिलाइए: वही शक्ल, 'चूक × x का औसत'। वहाँ का 2 वर्ग से आया था, इसलिए यहाँ नहीं है।\n\n**हल किया हुआ उदाहरण.** एक lead: $x = 2$, $y = 1$। शुरुआत $w = 0.5$, $b = -1$; learning rate 1।\n\n- $z = 0.5 \\times 2 - 1 = 0$, इसलिए $p = 0.5$\n- $L = -\\ln(0.5) = 0.6931$\n- $p - y = -0.5$। ढलानें: $w$ के लिए $-0.5 \\times 2 = -1$, $b$ के लिए $-0.5$\n- $w = 0.5 + 1 = 1.5$ और $b = -1 + 0.5 = -0.5$\n- नई $z = 1.5 \\times 2 - 0.5 = 2.5$, $p = 0.9241$, $L = 0.0789$\n\nLead ने 'हाँ' कहा था; क़दम के बाद $p$ बढ़ा और loss गिरा।",
+   "handTask": "दो leads, एक feature $x$ (site पर कितनी बार आए):\n\n- Lead 1: $x = 1$, $y = 0$\n- Lead 2: $x = 3$, $y = 1$\n\nशुरुआत $w = 1$, $b = -2$; learning rate 1।\n\n(क) दोनों की $z$, $p$ और loss। औसत loss?\n\n(ख) दोनों का $p - y$, फिर दोनों ढलानें।\n\n(ग) नए $w$ और $b$।\n\n(घ) नई जगह पर दोनों का loss और औसत। क्या **हर** lead का loss घटा? जो दिखे, उसका कारण एक वाक्य में।",
+   "answer": "(क) $z_1 = 1 - 2 = -1$, $p_1 = 0.2689$, loss $= -\\ln(1 - 0.2689) = 0.313$। $z_2 = 3 - 2 = 1$, $p_2 = 0.7311$, loss $= -\\ln(0.7311) = 0.313$। औसत $0.313$।\n\n(ख) $p_1 - y_1 = 0.2689$; $p_2 - y_2 = -0.2689$।\n\n- $w$ की ढलान: $(0.2689 \\times 1 - 0.2689 \\times 3)/2 = -0.5378/2 = -0.2689$\n- $b$ की ढलान: $(0.2689 - 0.2689)/2 = 0$\n\n(ग) $w = 1 + 0.2689 = 1.2689$; $b = -2$ (नहीं हिला)।\n\n(घ) $z_1 = -0.7311$, $p_1 = 0.3250$, loss $0.3930$। $z_2 = 1.8067$, $p_2 = 0.8590$, loss $0.1520$। औसत $0.2725$, यानी घटा। पर Lead 1 का loss **बढ़ा**: $w$ दोनों का साझा है, और बड़े $x$ वाली Lead 2 ने उसे ज़्यादा ज़ोर से अपनी तरफ़ खींचा। Gradient descent औसत घटाता है, हर एक lead का loss नहीं। अगले क़दमों में $b$ नीचे जाकर Lead 1 को सँभालेगा।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "एक EdTech client के model ने 200 leads को 0.3 के आसपास probability दी। इनमें से किसी को भी 0.5 नहीं मिला। Model के numbers भरोसे के (calibrated) हैं, तो इन 200 से क्या उम्मीद रखें?",
+   "options": [
+    "लगभग कोई admission नहीं लेगा, क्योंकि सब 0.5 से नीचे हैं",
+    "लगभग 100 लेंगे, क्योंकि हर lead के सामने दो ही रास्ते हैं",
+    "लगभग 60 लेंगे, पर कौन-से 60, यह इस number से पता नहीं चलता",
+    "ठीक 60 लेंगे; 55 या 66 आए तो model ग़लत साबित हुआ"
+   ],
+   "answer": 2,
+   "why": "0.3 का दावा समूह पर है: 200 × 0.3 = 60 के आसपास। 0.5 से नीचे होने का मतलब 'नहीं होगा' नहीं है; हर तीसरी lead के आसपास मानेगी। 'दो ही रास्ते हैं, इसलिए आधा-आधा' पुरानी ग़लतफ़हमी है: दो नतीजे होना और बराबर संभव होना अलग बातें हैं। और 55 या 66 जैसा थोड़ा ऊपर-नीचे होना संयोग से हमेशा होगा।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c3",
+   "q": "एक logistic regression model में एक ही feature है: lead ने website पर कितने page देखे। w = 0.4 और b = −3 है। 5 page देखने वाली lead के 'हाँ' कहने की probability कितनी होगी? (तीन स्थान तक)",
+   "answer": 0.269,
+   "tolerance": 0.003,
+   "unit": "",
+   "why": "z = 0.4 × 5 − 3 = −1। p = 1 / (1 + e^1) = 1 / 3.718 = 0.269। 0.731 आया हो तो घात का minus छूट गया। −1 लिखा हो तो आप logit पर रुक गए; sigmoid लगाना बाक़ी है।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "concept": "c5",
+   "q": "वही model (w = 0.4, b = −3)। दूसरी lead ने 12 page देखे और आख़िर में 'नहीं' कहा। इस एक lead का log loss कितना है? (दो स्थान तक)",
+   "answer": 1.95,
+   "tolerance": 0.01,
+   "unit": "",
+   "why": "z = 4.8 − 3 = 1.8, p = 0.858। जवाब 'नहीं' था, और 'नहीं' को model ने 1 − 0.858 = 0.142 दिया था। −ln(0.142) = 1.95। 0.15 आया हो तो आपने p का ln ले लिया: वह loss तब होता जब lead 'हाँ' कहती।"
+  },
+  {
+   "id": "q4",
+   "type": "predict",
+   "concept": "c5",
+   "q": "चलाए बिना, calculator से बताइए कि क्या छपेगा।",
+   "code": "import numpy as np\n\ny = np.array([1, 0])\np = np.array([0.9, 0.2])\ngiven = np.where(y == 1, p, 1 - p)\nprint(given)\nprint(round(-np.log(given).mean(), 3))",
+   "answer": "[0.9 0.8]\n0.164",
+   "why": "पहली lead ने 'हाँ' कहा, इसलिए सच को 0.9 मिला था। दूसरी ने 'नहीं', इसलिए 1 − 0.2 = 0.8। −ln(0.9) = 0.105, −ln(0.8) = 0.223, औसत 0.164। दूसरी जगह 0.2 लिखने वाले ने 'नहीं' की probability की जगह 'हाँ' की ले ली।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "आपका logistic regression model चल रहा है और threshold 0.5 है। Client की sales team बढ़ गई है; वह ज़्यादा leads को call करना चाहता है। आप threshold 0.2 कर देते हैं। क्या-क्या बदला?",
+   "options": [
+    "Weights और b वही रहे; decision boundary अपने समांतर खिसकी और ज़्यादा leads 'हाँ' की तरफ़ आईं",
+    "Model दोबारा train करना पड़ेगा, क्योंकि weights 0.5 के हिसाब से सीखे गए थे",
+    "Decision boundary घूम गई, क्योंकि हर feature का असर अब कम गिना जाएगा",
+    "हर lead की probability बढ़ गई, इसलिए ज़्यादा leads पार हुईं"
+   ],
+   "answer": 0,
+   "why": "Training में threshold कहीं आता ही नहीं; log loss सिर्फ़ probability देखता है। इसलिए weights, b और हर lead की probability वही रहते हैं। बदलता है सिर्फ़ यह कि z के किस मान पर 'हाँ' बोला जाए: 0 की जगह logit(0.2) = −1.39। झुकाव weights से आता है, और वे नहीं बदले, इसलिए रेखा घूमती नहीं, खिसकती है।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "एक साथी ने logistic regression खुद लिखा। Features: 'सालाना कमाई ₹ में' और 'पहले ख़रीदा या नहीं (0/1)'। Learning rate 0.1 पर loss ऐसे चला: 0.69, 14.2, 9.8, 17.5, 11.1। हिलाकर की गई gradient की जाँच ठीक है। सबसे पहले क्या करेंगे?",
+   "options": [
+    "Steps 5 से 5,000 कर देंगे, क्योंकि loss को ठहरने का समय नहीं मिला",
+    "Log loss की जगह MSE लगाएँगे, क्योंकि log loss बहुत बड़े numbers दे रहा है",
+    "Threshold 0.5 से हटाएँगे, क्योंकि 'हाँ' बहुत कम हैं",
+    "कमाई वाले column से उसका औसत घटाकर std से भाग देंगे, क्योंकि उसकी ढलान दूसरे feature से लाखों गुना बड़ी है"
+   ],
+   "answer": 3,
+   "why": "Gradient सही है, फिर भी पहले ही क़दम में loss उछला: क़दम बहुत लंबा है। हर weight की ढलान में उसका x गुणा होता है, और कमाई लाखों में है। Scaling दोनों की ढलान एक दर्जे की कर देती है। ज़्यादा steps से उछलता हुआ loss नहीं ठहरता। Loss function बदलने से x का आकार नहीं बदलता। Threshold का training से कोई लेना-देना नहीं।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक gym के model में 'free trial लिया' (0/1) का weight 0.7 है, और e^0.7 लगभग 2 है। Client को कौन-सा वाक्य सही बताया जा सकता है?",
+   "options": [
+    "Trial लेने वालों की सदस्य बनने की probability 0.7 है",
+    "बाक़ी features एक जैसे हों, तो trial लेने वालों के सदस्य बनने के odds लगभग दोगुने हैं",
+    "Trial लेने से सदस्य बनने की probability हमेशा दोगुनी हो जाती है",
+    "सबको trial दे दें तो सदस्यता लगभग दोगुनी हो जाएगी"
+   ],
+   "answer": 1,
+   "why": "Weight logit में जुड़ता है, इसलिए odds e^w गुना होते हैं। Probability दोगुनी नहीं हो सकती जब वह पहले से 0.6 हो: वह 1.2 बन जाती। 0.7 खुद probability नहीं है; वह logit के नाप का number है। और 'सबको trial दे दें' कारण का दावा है, जबकि हो सकता है कि trial वही लेते हों जिनका मन पहले से बना हुआ था।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "एक नए client के पास सिर्फ़ 15 पुरानी leads हैं। आपका model उन पर 100% सही है। 1,000 क़दम पर एक weight 11 था, 10,000 पर 18, 100,000 पर 25; loss हर बार थोड़ा और घटा। सबसे सही समझ कौन-सी है?",
+   "options": [
+    "Learning rate बहुत बड़ी है, इसलिए weight भाग रहा है; उसे घटाने पर weight ठहर जाएगा",
+    "Loss घट रहा है, इसलिए training जारी रखनी चाहिए; model हर बार बेहतर हो रहा है",
+    "ये 15 leads पूरी तरह बँट जाती हैं, इसलिए weight को ठहरने की कोई वजह नहीं; थोड़ा L2 उसे रोकेगा",
+    "Gradient का सूत्र ग़लत है, क्योंकि सही सूत्र में weight को कहीं न कहीं ठहरना ही होता है"
+   ],
+   "answer": 2,
+   "why": "जब data पूरा बँट जाए, तो weight जितना बड़ा, हर p सही सिरे के उतना पास, और loss उतना कम; 0 तक वह कभी नहीं पहुँचता। इसलिए सही gradient और छोटी rate के साथ भी weight बढ़ता रहेगा। बड़ी rate की निशानी loss का उछलना होती, यहाँ वह लगातार घट रहा है। और वही 15 leads बार-बार देखने से model उन पर ज़्यादा पक्का होता है, नई leads पर बेहतर नहीं।"
+  },
+  {
+   "id": "q9",
+   "type": "predict",
+   "concept": "c2",
+   "q": "Training की बिल्कुल शुरुआत, एक feature और दो leads। चलाए बिना बताइए कि क्या छपेगा (calculator की ज़रूरत नहीं)।",
+   "code": "import numpy as np\n\nx = np.array([1, 2])\ny = np.array([0, 1])\nw, b = 0.0, 0.0\np = 1 / (1 + np.exp(-(w * x + b)))\nerror = p - y\nprint(p)\nprint((error * x).mean(), error.mean())",
+   "answer": "[0.5 0.5]\n-0.25 0.0",
+   "why": "w और b दोनों 0, इसलिए z = 0 और p = 0.5, दोनों leads पर। चूकें 0.5 और −0.5। x से गुणा: 0.5 और −1, औसत −0.25। b की ढलान चूकों का औसत है: 0। w की ढलान minus में है, इसलिए अगला क़दम w को बढ़ाएगा, और यह ठीक है: बड़े x वाली lead ने ही 'हाँ' कहा था।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c5",
+   "q": "साथी पूछता है: 'मुझे MSE आता है। जवाब 0 या 1 है, model p देता है, तो (p − y) का वर्ग ही क्यों न घटा लूँ? log loss क्यों?' उसे ऐसे model का उदाहरण देकर समझाइए जो बहुत भरोसे से ग़लत है।",
+   "rubric": [
+    "Log loss का मतलब शब्दों में: असली जवाब को दी गई probability का −ln, और उसका औसत",
+    "भरोसे से ग़लत होने की सज़ा log loss में बहुत बढ़ती जाती है, जबकि वर्ग वाली चूक 1 से आगे नहीं जाती",
+    "MSE के साथ gradient में sigmoid की ढलान p(1−p) बची रहती है, जो p के 0 या 1 के पास होने पर लगभग 0 है, इसलिए सीखना लगभग रुक जाता है",
+    "Log loss में वह हिस्सा कट जाता है और (p − y) × x बचता है, इसलिए बड़ी ग़लती पर बड़ा धक्का मिलता है",
+    "एक ठोस उदाहरण, numbers के साथ"
+   ],
+   "model": "मान लो lead ने 'हाँ' कहा और model ने सिर्फ़ 0.0067 दिया था, यानी z = −5। वर्ग वाला loss लगभग 0.99 है और इससे ज़्यादा कभी हो ही नहीं सकता, चाहे model और भी पक्का हो जाए। Log loss पूछता है कि जो सच में हुआ, उसे कितनी probability दी थी: −ln(0.0067) = 5, और भरोसा और बढ़े तो यह बढ़ता ही जाता है। असली फ़र्क़ सीखने में है। Gradient तीन कड़ियों का गुणा है और बीच की कड़ी sigmoid की ढलान p(1−p) है, जो यहाँ लगभग 0.007 है। MSE में वह गुणा होकर रह जाती है, इसलिए z वाली ढलान सिर्फ़ −0.013 निकलती है: model पक्का ग़लत है और उसे कोई धक्का नहीं मिल रहा। Log loss की ढलान में 1/p आता है और p को काट देता है; बचता है p − y = −0.99। जितनी बड़ी ग़लती, उतना बड़ा धक्का।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "'Log loss किसी ने मनमाने ढंग से नहीं चुना; वह एक सीधे सवाल का जवाब है।' इस दावे को शुरू से समझाइए: 4 leads लीजिए जिनमें 1 ने 'हाँ' कहा, और बताइए कि likelihood से log loss तक कैसे पहुँचते हैं और बीच में log क्यों आता है।",
+   "rubric": [
+    "सवाल: कौन-से parameters के साथ यही data सबसे संभव होता",
+    "हर lead के असली जवाब की probability ('हाँ' पर p, 'नहीं' पर 1 − p) और उनका गुणा = likelihood",
+    "यह गुणा leads को स्वतंत्र मानकर है",
+    "Log गुणा को जोड़ बनाता है: बहुत छोटे गुणा को computer 0 कर देता है, और log विजेता नहीं बदलता",
+    "Minus और औसत लगाते ही वही log loss; likelihood बढ़ाना = log loss घटाना"
+   ],
+   "model": "Data आ चुका है: एक 'हाँ', तीन 'नहीं'। सवाल यह है कि किस p को मानने पर ठीक यही नतीजा सबसे स्वाभाविक लगता है। 'हाँ' वाली lead के जवाब की probability p थी, और हर 'नहीं' वाली की 1 − p। Leads एक-दूसरे पर असर न डालती हों तो सब साथ होने की probability गुणा है: p × (1−p)³। p = 0.25 पर यह 0.105 है और p = 0.5 पर 0.0625, इसलिए 0.25 बेहतर बैठता है, जो सीधी गिनती 1/4 ही है। हज़ारों leads पर यह गुणा इतना छोटा होता है कि computer 0 लिख देता है। इसलिए ln लेते हैं: गुणा जोड़ बन जाता है, और जो सबसे ऊपर था वही ऊपर रहता है। अब minus लगाओ, ताकि छोटा बेहतर हो, और औसत लो, ताकि leads की गिनती से फ़र्क़ न पड़े। जो बना, वही log loss है। यानी log loss घटाना और data को सबसे संभव बनाना एक ही काम है।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c9",
+   "q": "एक junior ने आपका model client के server पर लगाया। Training में features scale किए गए थे, पर नई lead के लिए उसने age = 45 और balance = 2,000 सीधे `predict_p(w, b, X)` में डाल दिए। इस lead को, और अच्छे balance वाली लगभग हर lead को, 0.99 से ऊपर probability मिल रही है। उसे समझाइए कि क्या हुआ, सही तरीका क्या है, और 'नई leads का अपना mean और std निकाल लो' सही इलाज क्यों नहीं है।",
+   "rubric": [
+    "Weights scale किए हुए features की भाषा में सीखे गए हैं: वहाँ 1 का मतलब एक std है, एक साल या एक euro नहीं",
+    "2,000 सीधे डालने पर z बहुत बड़ा हो जाता है और sigmoid सिरे पर चिपक जाता है",
+    "सही: (x − train का mean) / train का std, और वही numbers model के साथ सँभालकर रखना",
+    "नई leads के अपने mean और std से वही ग्राहक हर दिन अलग number बन जाएगा, और अकेली lead का std तो 0 है"
+   ],
+   "model": "Model ने training में age और balance कभी देखे ही नहीं; उसने देखा था कि value औसत से कितने std ऊपर या नीचे है। Balance का weight मान लो 0.016 है: इसका मतलब '1 std ज़्यादा balance पर logit 0.016 बढ़ता है'। तुमने 2,000 डाला, तो model समझा कि यह ग्राहक औसत से 2,000 std ऊपर है; अकेले इसी से z में 32 जुड़ गया और sigmoid 1 पर चिपक गया। सही तरीका यह है कि नई lead से train वाला औसत घटाओ और train वाले std से भाग दो। इसलिए weights के साथ mean और std भी model का हिस्सा हैं और साथ में save होने चाहिए। नई leads का अपना mean निकालोगे तो आज 45 साल 'औसत' होगा और कल 'बहुत ऊपर', जबकि इंसान वही है; और एक अकेली lead का तो std 0 होगा, जिससे भाग ही नहीं दे सकते।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Model ने 0.7 कहा और lead ने मना कर दिया। Model ग़लत साबित हुआ?",
+   "back": "एक lead से कुछ साबित नहीं होता। 0.7 वाली बहुत सारी leads में लगभग 70% मानें, जाँच यह है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Logistic regression में linear regression से नया क्या जुड़ता है?",
+   "back": "गुणा-जोड़ के ऊपर sigmoid, और MSE की जगह log loss।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "Logistic regression classification करता है, फिर नाम में regression क्यों?",
+   "back": "अंदर वह एक number (logit) का अंदाज़ा लगाता है; श्रेणी तब बनती है जब आप threshold लगाते हैं।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "sigmoid(0) कितना, और क्यों?",
+   "back": "0.5, क्योंकि e⁰ = 1 और 1/(1+1) = 1/2।",
+   "concept": "c3"
+  },
+  {
+   "id": "k5",
+   "front": "sigmoid(2) = 0.88 है। sigmoid(−2) कितना होगा?",
+   "back": "0.12। z का निशान पलटने पर p की जगह 1 − p मिलता है।",
+   "concept": "c3"
+  },
+  {
+   "id": "k6",
+   "front": "p = 0.8 का logit निकालने के दो क़दम?",
+   "back": "Odds = 0.8/0.2 = 4, फिर ln(4) = 1.39।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "Weight 0.7 को client की भाषा में कैसे कहेंगे?",
+   "back": "बाक़ी बातें एक जैसी हों तो odds लगभग दोगुने (e^0.7)। Probability दोगुनी नहीं।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "एक lead का log loss एक वाक्य में?",
+   "back": "असली जवाब को model ने जो probability दी थी, उसका −ln।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "Sigmoid के साथ MSE की जगह log loss क्यों?",
+   "back": "भरोसे वाली ग़लती पर MSE की ढलान लगभग 0 हो जाती है; log loss की ढलान p − y रहती है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k10",
+   "front": "Likelihood में गुणा की जगह ln का जोड़ क्यों?",
+   "back": "हज़ारों छोटी probabilities का गुणा computer में 0 हो जाता है; ln उसे जोड़ बना देता है और विजेता नहीं बदलता।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "Client ज़्यादा leads चाहता है। Model दोबारा train करेंगे या कुछ और?",
+   "back": "Threshold घटाएँगे: रेखा खिसकेगी, weights वही रहेंगे।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "Training बढ़ाते जाने पर weight बढ़ता ही जा रहा है और loss घटता ही जा रहा है। पहला शक?",
+   "back": "Data पूरी तरह बँट रहा है (थोड़ी leads); L2 लगाकर देखिए।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "दो features वाले model का loss पहले क़दम में ही उछला, जबकि gradient की जाँच ठीक है। पहले क्या देखेंगे?",
+   "back": "हर feature का std। बहुत अलग हों तो औसत घटाकर std से भाग।",
+   "concept": "c9"
+  },
+  {
+   "id": "k14",
+   "front": "नई lead को scale करने के लिए mean और std कहाँ से लेंगे?",
+   "back": "Train से, वही numbers जो training में लगे थे।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook से, सिर्फ़ NumPy में, दो features वाला logistic regression लिखिए: `sigmoid`, `bce`, `grad`, हिलाकर जाँच, scaling, training का loop, और scikit-learn से मिलान (पहली बार step s18 की 12 leads पर, अगली बार अपने बनाए 10-12 numbers पर, जिनमें एक-दो leads उल्टी निकलें)।",
+  "criteria": [
+   "AI और पुरानी notebook के बिना; सिर्फ़ NumPy, matplotlib और scikit-learn के official docs",
+   "45 मिनट के अंदर",
+   "पहला loss पहले से लिखकर रखा हो और वही आए",
+   "सूत्र वाली और हिलाकर निकाली ढलानें तीन स्थान तक मिलें",
+   "बिना scaling के बिगड़ता और scaling के साथ घटता loss, दोनों छपे हों",
+   "Weights और b `LogisticRegression(C=1e9, tol=1e-10)` से तीन स्थान तक मिलें"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "एक neuron, बिना सहारे के",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s18) नियमों के साथ पूरा कीजिए।",
+   "काग़ज़ पर log loss की ढलान तीन कड़ियों से निकालिए और एक lead पर एक पूरा क़दम लीजिए (step s19)।",
+   "`p2m5-lead-probability` में छहों features वाले model का scikit-learn से मिलान दिखाइए (step s16)।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "`p2m5-khali` ऊपर से नीचे बिना error चलती है और तीन स्थान तक मिलती है; छह features वाले weights चार स्थान तक मिलते हैं; काग़ज़ के दोनों loss आपके code से मिले (फिसलन हुई तो आपने खुद ढूँढी); quiz में 12 में से कम से कम 10 सही। एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा 2 दिन बाद नए numbers पर दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मैं log loss की `w` वाली ढलान काग़ज़ पर निकाल रहा/रही हूँ। मेरी lines ये हैं: [अपनी lines]। सही सूत्र मत बताइए। सिर्फ़ यह बताइए कि पहली ग़लत line कौन-सी है, और मुझसे पूछिए कि उस कड़ी में मैंने क्या सोचा था।",
+  "मुझे एक-एक करके 6 छोटी स्थितियाँ दीजिए: model की probability और असली जवाब। हर बार मैं calculator से पहले बताऊँगा/बताऊँगी कि log loss 0.7 से कम होगा या ज़्यादा, और क्यों। ग़लत होने पर जवाब की जगह इशारा दीजिए।",
+  "मेरा training loop यह है: [code]। पहले 6 loss ये हैं: [numbers]। हर feature का mean और std यह है: [numbers]। कारण मत बताइए; एक-एक सवाल पूछिए ताकि मैं खुद तय करूँ कि दिक़्क़त gradient में है, learning rate में, या features के नाप में।",
+  "आप एक coaching centre के मालिक हैं। मैंने कहा कि इस lead की probability 72% है और उसने admission नहीं लिया। आप नाराज़ हैं। मेरी सफ़ाई सुनिए और जहाँ मैं तकनीकी शब्द बोलूँ, या data से ज़्यादा दावा करूँ, वहाँ टोकिए: [अपनी सफ़ाई]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "'नहीं' वाली lead के loss में भी −ln(p) ले लेना।",
+   "fix": "हर बार पूछिए: जो सच में हुआ, उसे model ने कितनी probability दी? 'नहीं' हुआ तो वह 1 − p है।"
+  },
+  {
+   "trap": "Loss कहीं उछला नहीं और धीरे-धीरे घट रहा है, इसलिए मान लेना कि training ठीक चल रही है।",
+   "fix": "हमेशा उस baseline से मिलाइए जो सबको train का औसत बता दे। s13 में सबसे शांत दिखने वाली training भी उससे पीछे थी।"
+  },
+  {
+   "trap": "Train को scale किया, पर valid या नई lead को वैसे ही model में डाल दिया, या उनका अपना mean और std लगा दिया।",
+   "fix": "`mean` और `std` train से एक बार निकालिए और हर जगह वही लगाइए। वे model का हिस्सा हैं, जैसे `w` और `b`।"
+  },
+  {
+   "trap": "बिना scale किए weights देखकर client को बताना कि कौन-सा feature सबसे ज़रूरी है।",
+   "fix": "उम्र, balance जैसे numbers वाले features की तुलना scale किए हुए weights से कीजिए। 0/1 वाले features में 0 से 1 होने का असर देखिए (`w / std`), एक std का नहीं। और कहिए 'साथ चलता है', 'की वजह से होता है' नहीं।"
+  },
+  {
+   "trap": "Scikit-learn से मिलान करते समय `C` भूल जाना और अपने सही code में ग़लती ढूँढते रहना।",
+   "fix": "Scikit-learn अपने-आप L2 लगाता है। या तो `C=1e9` दीजिए, या अपने code में `lam = 1 / (2 * C * n)` रखिए।"
+  },
+  {
+   "trap": "अगले दिन बीच की cell चलाना और `NameError` पाना, या `w` और `b` किसी पुराने प्रयोग के रह जाना।",
+   "fix": "काम शुरू करते समय **Run All** कीजिए। इस notebook में `w`, `b`, `history` कई बार बदलते हैं, इसलिए क्रम मायने रखता है।"
+  }
+ ],
+ "refresh": "गणित पुराना नहीं पड़ता। बदल सकते हैं: scikit-learn के `LogisticRegression` के options (दिसंबर 2026 तक: version 1.10 में `C` की जगह `alpha` = 1/C आ गया है और `C` 1.14 में हटेगा; जिस दिन `C=1e9` पर error आए, `alpha=1e-9` लिखिए। Kaggle और Colab पर पुराना version भी मिल सकता है, जिसमें `alpha` है ही नहीं, इसलिए यहाँ `C` रखा है), `ConvergenceWarning` के शब्द, Kaggle के menu, और videos के पते। यहाँ का code pandas 2.2 और 3 तथा scikit-learn 1.6 और 1.10, दोनों पर जाँचा गया है। अपने versions `print(pd.__version__)` और `import sklearn; print(sklearn.__version__)` से देखिए; numbers आख़िरी स्थान पर थोड़े अलग हों तो चिंता की बात नहीं।"
+}
