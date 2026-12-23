@@ -546,7 +546,7 @@ its last section for the same kind of host-drawn control.
 ### labs/kit.js and labs/draw.js
 A lab is one file `js/labs/<id>.js`, id matching `/^lab-[a-z0-9-]+$/` and listed in `briefs.json` → `labs`. It exports
 `mount(root, ctx)` and `model` (its pure maths, fed by `tests/labs.test.mjs` with the numbers of
-`tests/fixtures/labs-reference.json`). `root` is an empty `div.lab[data-lab=<id>]` (also class `lab-hero` on the start
+`tests/fixtures/labs-reference.json`); most labs export more, see "Other exports of the lab files" below. `root` is an empty `div.lab[data-lab=<id>]` (also class `lab-hero` on the start
 page). `mount` is called synchronously and may return a stop function; a returned promise is ignored. Rules in the file
 header: no outside libraries or network; works from 320 px wide; every control reachable by keyboard; colours only from
 `ctx.colors()`; text in Hinglish; no animation that starts by itself when `ctx.reduced` is true.
@@ -589,6 +589,44 @@ removed.
   `lab-nn-playground`, `lab-kmeans`, `lab-vectors`, `lab-softmax`, `lab-tokenizer`. Their control ids carry a short
   prefix of their own (`lfm-`, `llf-`, `lth-`, `lnu-`, `lnn-`, `lkm-`, `lve-`, `lsm-`, `ltk-`, …), which the smoke flow
   `labs` uses.
+- Other exports of the lab files. `tests/labs.test.mjs` imports each lab file whole and hands it to that lab's check as
+  the third argument (`check(file.model, FIX[id], file)`), which tests these names too. The pattern for a new lab: the
+  data the learner sees and every sentence worked out from numbers are exported as plain values and pure functions (no
+  DOM), so that the test can reach them. `lab-pixels` and `lab-tokenizer` export only `mount` and `model`. Two names
+  occur in more than one lab with different meanings (`START`, `tell`).
+  - `lab-first-model`: `NAMES` → array of the 200 first names the model reads (lower case a to z, 3 to 10 letters, none
+    twice; mixed so that the first 10 are as varied as all of them).
+  - `lab-kmeans`: `CUSTOMERS` → 50 `[visits a month, average bill in ₹100]`. `GOOD`, `BAD` → for k = 2 to 6, k starting
+    centres (`GOOD[k]` ends at the smallest inertia known for that k, `BAD[k]` gets stuck far above it).
+    `tell(s, best)` → `{ title, line }` about a run `s` of `model.begin`/`model.half` (`phase` start, assigned, updated
+    or done); `best` is the smallest inertia known for its k. `tellElbow(tried, best)` → one string about the ks run to
+    the end so far (`tried` and `best`: k → inertia).
+  - `lab-line-fit`: `MONTHS` → 12 `[ad money in ₹1,000, leads]`. `FROM` → `[1, 10]`, the `[slope, intercept]` where
+    the runs start. `RATES` → `[0.0003, 0.03, 0.06]`, too small, good and too large. `RUN` → 100, the steps of one long
+    run. `LIMIT` → 10000, a loss above it has run away. `SLIDERS` → `[[-2, 8], [0, 20]]`, the ranges of slope and
+    intercept. `namePlaces(curves, box, floor)` → `[{ x, y }, …]`, the top left corner of each curve's name in the
+    picture of the losses (`curves`: `{ line: [[x, y], …], w }`, `box`: `{ x0, x1, y0, y1 }`, `floor`: the y of one
+    more line to keep clear of).
+  - `lab-neuron`: `MANGOES` → 16 `[yellow, soft, ripe]`, both inputs 0 to 10, ripe 1 or 0.
+  - `lab-nn-playground`: `whyNot({ activation, rate, units }, losses)` → one string: why training ended short of all
+    the points (no activation, a rate above or below the one that suits, else too few units or a new start).
+  - `lab-overfit`: `FIRST_SET` → 8, the seed of the first points (`model.sales(ctx.rng(FIRST_SET))`; "नए आँकड़े
+    लीजिए" adds 1).
+  - `lab-softmax`: `WORDS` → 7 `[word, score at the start]`. `pct(p)` → a percent with one decimal ("0%" and "100%"
+    only for exactly 0 and 1, "<0.1%" and ">99.9%" next to them). `tellScores(scores, chosen)` → `{ title, line }`.
+    `tellNext(r, { T, k, p })` → one string about temperature, top-k and top-p (`r` is what `model.next` gave).
+    `tellDraws(counts, probs, earlier)` → one string about the 100 draws (`earlier`: the counts of the leading word in
+    the draws before, with the same settings).
+  - `lab-threshold`: `SCORES` → the 60 scores of the model (two decimals, between 0 and 1; the first 9 bought).
+    `LABELS` → 60 × 1 (bought) or 0. `START` → `{ t: 0.5, cost: 150, gain: 2000 }`. `COST` → `[10, 600]`, ₹ for one
+    call. `GAIN` → `[500, 10000]`, ₹ earned from one customer. `stack(xs, gap)` → the row of each mark (0 is the
+    lowest) so that marks in one row are at least `gap` apart.
+  - `lab-vectors`: `EDGE` → 8 (both numbers of an arrow run from −8 to 8, whole numbers). `START` →
+    `{ a: [4, 1], b: [2, 4] }` (a the customer, b the dish). `TURN` → `{ customer, dishes }`, the arrows of the first
+    experiment, all 5 long. `cosText(c)` → a cosine as text: two decimals, more where two would show 1 or 0 for what
+    is only near it, "−" as the minus. `tell(a, b)` → `{ kind, title, line }`, `kind` one of zero, right, same,
+    opposite, near, far. `tellScale(a, b, which, times)` → one string about making arrow `which` ('a' or 'b') `times`
+    (2 or 0.5) as long.
 
 ## 4. What the views do
 Every view below is a function of the view contract (section 1) unless it says otherwise.
