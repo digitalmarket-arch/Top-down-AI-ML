@@ -1,0 +1,45 @@
+// The site inside its host with a database: the same sync.js as in tests/sync.test.mjs, here through caps.js.
+const fs = require('fs');
+const path = require('path');
+
+const rail = (page) => page.$eval('#sync', (el) => [el.dataset.s, el.textContent]);
+const reads = (page, s) => page.waitForFunction((want) => document.getElementById('sync').dataset.s === want, s, { timeout: 3000 }).then(() => true, () => false);
+
+module.exports = [{
+  name: 'sync',
+  claude: "window.claude = { use: (n) => import('/__fake-db.mjs').then((m) => (window.__fake ||= m.makeFake())[n] || null) };",
+  async run(page, t) {
+    const body = fs.readFileSync(path.join(__dirname, '../../fake-db.mjs'), 'utf8');
+    await page.route('**/__fake-db.mjs', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body }));
+    await t.go('#m-p1m1-steps');
+    t.ok(await reads(page, 'synced'), 'the rail says that the work is saved');
+    await page.locator('#main input[type="checkbox"]').first().check();
+    t.ok(await reads(page, 'saving'), 'a tick is on its way');
+    t.ok(await reads(page, 'synced'), 'within 3 seconds it is saved');
+    t.eq(await rail(page), ['synced', 'सहेजा गया'], 'the rail when everything is saved');
+    t.ok(await page.evaluate(() => window.__fake.writes.some((w) => w.doc === 'prog-p1m1' && w.path === 'data/users/u1/prog-p1m1')), 'the tick is in the database');
+    await t.shot('sync-saved');
+
+    // A tick made on the phone shows on the open page.
+    await page.evaluate(() => window.__fake.remoteSet('srs-p1m1', { u: 5, on: { u: 5, v: 1 }, cards: {} }));
+    t.eq(await page.evaluate(() => import('./js/store.js').then((m) => m.peek('srs-p1m1'))), { u: 5, on: { u: 5, v: 1 }, cards: {} }, 'a change from another device arrives');
+
+    await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
+    t.eq(await rail(page), ['error', 'Sync रुका है'], 'the rail when sync has stopped');
+    await t.shot('sync-stopped');
+    const again = page.locator('#sync button');
+    t.eq(await again.count(), 1, 'the text is a button');
+    await again.focus();
+    await page.keyboard.press('Enter');
+    t.ok(await reads(page, 'synced'), 'the button connects again');
+    t.eq(await page.evaluate(() => [window.__fake.opened, window.__fake.listeners]), [2, 1], 'one listener is open');
+    t.eq(await page.locator('#sync button').count(), 0, 'a status that needs nothing is no button');
+  },
+}, {
+  name: 'sync-none',
+  async run(page, t) {
+    await t.go('#today');
+    await page.waitForTimeout(300); // sync.js is loaded after the first drawing
+    t.eq(await rail(page), ['local', 'सिर्फ़ इस browser में सहेजा जा रहा है'], 'the rail without a host');
+  },
+}];

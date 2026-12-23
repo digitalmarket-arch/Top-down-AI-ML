@@ -27,6 +27,7 @@ const NAV = [
   ['method', 'तरीका', 'method'], ['tools', 'Tools और खर्च', 'tools'], ['journal', 'डायरी', 'journal'], ['prefs', 'Settings', 'prefs'],
 ];
 const BOTTOM = ['today', 'roadmap', 'review', 'labs'];
+const SYNC_TEXT = { local: 'सिर्फ़ इस browser में सहेजा जा रहा है', saving: 'सहेजा जा रहा है', synced: 'सहेजा गया', error: 'Sync रुका है' };
 
 let main = null;
 let current = { key: '', cleanup: null };
@@ -63,7 +64,7 @@ function buildShell(app) {
     h('nav', { class: 'nav', 'aria-label': 'मुख्य' }, NAV.map((n) => (n ? navLink(n) : h('hr')))),
     h('div', { class: 'rail-foot' },
       h('a', { class: 'btn quiet small', href: '#search' }, icon('search', 17), 'खोजिए'),
-      h('div', { class: 'sync', id: 'sync', 'data-s': 'local' }, h('i'), h('span', { text: 'इसी browser में सहेजा जा रहा है' }))));
+      h('div', { class: 'sync', id: 'sync', 'data-s': 'local' }, h('i'), h('span', { text: SYNC_TEXT.local }))));
   const top = h('header', { class: 'topbar' }, wordmark(),
     h('a', { class: 'iconbtn', href: '#search', 'aria-label': 'खोजिए' }, icon('search', 22)),
     h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Light या dark theme', onclick: toggleTheme }, icon('sun', 22)));
@@ -88,6 +89,17 @@ function openMore() {
   const scrim = h('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim || e.target.closest('a')) close(); } }, sheet);
   document.body.append(scrim);
   document.addEventListener('keydown', esc);
+}
+
+/** The rail says where the work is kept. When sync has stopped, the text is a button that tries again. */
+function drawSync({ status, retry }) {
+  const s = status();
+  const el = $('#sync');
+  if (el.dataset.s === s) return;
+  el.dataset.s = s;
+  el.lastChild.replaceWith(s === 'error'
+    ? h('button', { class: 'btn quiet small', type: 'button', title: 'दोबारा कोशिश कीजिए', text: SYNC_TEXT[s], onclick: retry })
+    : h('span', { text: SYNC_TEXT[s] }));
 }
 
 function markNav(route) {
@@ -150,7 +162,7 @@ async function start(saved) {
   bus.on('onboard', openOnboarding);
   refreshCounts();
   await render(saved && typeof saved.y === 'number' ? saved.y : undefined);
-  import('./sync.js').then((m) => m.initSync()).catch(() => {});
+  import('./sync.js').then((m) => { bus.on('sync', () => drawSync(m)); return m.initSync(); }).catch(() => {});
 }
 
 const hot = window.claude && window.claude.hot;
