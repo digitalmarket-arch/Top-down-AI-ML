@@ -218,3 +218,9 @@ openai-docs | OpenAI API documentation | OpenAI | docs | English | Free | tier A
 gemini-docs | Gemini API documentation | Google | docs | English | Free | tier A | Gemini API with a free tier.
 timm | PyTorch Image Models (timm) | Ross Wightman / Hugging Face | code | English | Free | tier A | Pretrained vision backbones.
 diffusers-docs | Diffusers documentation | Hugging Face | docs | English | Free | tier A | Pipelines, schedulers and training scripts for diffusion models.
+openai-hallucinate | Why language models hallucinate | OpenAI (paper: Kalai, Nachum, Ve | article | English | Free | tier A | Why a language model states false things with confidence: some errors are unavoidable statistically, and most tests reward a guess over "I do not know
+dpdp-rules-2025 | DPDP Rules, 2025 Notified (backgrounder) | Press Information Bureau, Govern | docs | English | Free | tier A | The rules under the Digital Personal Data Protection Act: what they ask of a business, and the phased start (November 2025, November 2026, May 2027).
+chatgpt-data-controls | Data Controls FAQ | OpenAI Help Center | docs | English | Free | tier A | How to switch off the use of your chats for training in ChatGPT, and what stays stored.
+claude-privacy-settings | What are the Model Improvement privacy settings? | Anthropic Privacy Center | docs | English | Free | tier A | How to switch off the use of your chats for training in Claude, and what stays stored.
+gemini-privacy-hub | Gemini Apps Privacy Hub | Google | docs | English, Hindi and oth | Free | tier A | What Google stores from Gemini chats, who may read them, and how to switch activity and training off.
+rohrer-taylor-2007 | The shuffling of mathematics problems improves learning | Rohrer and Taylor (2007), Instru | paper | English | Free | tier A | Maths problems mixed by type against the same problems grouped by type: mixing makes practice harder and a later test better.

@@ -23,7 +23,7 @@
  "kaggle-notebooks": {"url": "https://www.kaggle.com/code", "checked": "2026-12-23", "note": "Kaggle's own page for Notebooks instead of the general home page."},
  "hf-hub": {"checked": "2026-12-23"},
  "gradio": {"checked": "2026-12-23"},
- "github": {"checked": "2026-12-23"},
+ "github": {"url": "https://github.com/", "checked": "2026-12-23", "note": "The home page, where a beginner signs up; the registry's address was GitHub Pages (https://pages.github.com)."},
  "anki": {"checked": "2026-12-23"},
  "chatgpt-study": {"url": "https://chatgpt.com/features/study-mode/", "checked": "2026-12-23", "note": "Official page without a language code. The hi-IN address was seen in one search and could not be reproduced in four others."},
  "gemini-guided": {"checked": "2026-12-23"},
@@ -55,5 +55,15 @@
  "fastai-lesson2": {"checked": "2026-12-23"},
  "fastai-lesson3": {"checked": "2026-12-23"},
  "unicode-devanagari": {"checked": "2026-12-23"},
- "anthropic-docs": {"checked": "2026-12-23"}
+ "anthropic-docs": {"checked": "2026-12-23"},
+ "openai-hallucinate": {"checked": "2026-12-23"},
+ "dpdp-rules-2025": {"checked": "2026-12-23"},
+ "chatgpt-data-controls": {"checked": "2026-12-23"},
+ "claude-privacy-settings": {"checked": "2026-12-23"},
+ "gemini-privacy-hub": {"checked": "2026-12-23"},
+ "rohrer-taylor-2007": {"checked": "2026-12-23"},
+ "karpathy-deep-dive": {"checked": "2026-12-23"},
+ "kizilcec-2020": {"checked": "2026-12-23"},
+ "roediger-karpicke-2006": {"checked": "2026-12-23"},
+ "dpdp-act": {"url": "https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf", "checked": "2026-12-23", "note": "Gazette text on the ministry's own site; found by a search restricted to meity.gov.in, indiacode.nic.in and egazette.gov.in. India Code keeps a consolidated copy (as on 19 November 2025): https://www.indiacode.nic.in/bitstream/123456789/22037/1/a2023-22.pdf"}
 }

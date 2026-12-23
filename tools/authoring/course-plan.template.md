@@ -179,7 +179,7 @@ Modules इसी क्रम में चलते हैं (क्रम �
 **पैसे लगाने हों, तो इस क्रम में**
 
 1. एक AI plan: Google AI Plus या ChatGPT Go, दोनों लगभग ₹399 महीना दिखे।
-2. Colab के pay-as-you-go compute units (US$9.99 के 100 units, लगभग ₹950): सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT free GPU पर भी बन जाता है।
+2. Colab के pay-as-you-go compute units (USD 9.99 के 100 units, लगभग ₹950): सिर्फ़ उन महीनों में जब training भारी हो। Phase 4 का mini-GPT free GPU पर भी बन जाता है।
 3. किताबें वैकल्पिक हैं; course free सामग्री पर चलता है। अगर एक ही लेनी हो: *Make It Stick* (लगभग ₹350 से ₹600), सीखने के तरीके पर। Phase 5 में Chip Huyen की *AI Engineering* बार-बार काम आती है (paid; क़ीमत ख़रीदते समय देखिए)।
 4. एक वैकल्पिक बड़ा training run (`p4m8`): Karpathy के nanochat का पूरा run लगभग USD 48 बताया गया है (क़रीब ₹4,500)। यह ज़रूरी नहीं है।
 
