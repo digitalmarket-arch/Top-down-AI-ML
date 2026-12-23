@@ -2,6 +2,7 @@
 
 export function h(tag, attrs, ...kids) {
   const el = tag === 'frag' ? document.createDocumentFragment() : document.createElement(tag);
+  let value;
   if (attrs && tag !== 'frag') {
     for (const [k, v] of Object.entries(attrs)) {
       if (v === null || v === undefined || v === false) continue;
@@ -9,13 +10,15 @@ export function h(tag, attrs, ...kids) {
       else if (k === 'text') el.textContent = v;
       else if (k === 'style' && typeof v === 'object') for (const [p, val] of Object.entries(v)) el.style.setProperty(p, val);
       else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-      else if (k === 'value') el.value = v;
+      else if (k === 'value') value = v;
       else if (k === 'checked') el.checked = !!v;
       else if (v === true) el.setAttribute(k, '');
       else el.setAttribute(k, String(v));
     }
   }
   append(el, kids);
+  // After the children: a <select> can only take the value of an <option> it already has.
+  if (value !== undefined) el.value = value;
   return el;
 }
 
@@ -164,3 +167,9 @@ export async function copyText(text) {
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/\s+/g, ' ').trim();
 export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * State of the open page that a new published version must not lose: `quiz` (an attempt in progress) and `tutor`
+ * (the conversation). Plain JSON. app.js hands it to the host's snapshot; it is never stored or synced.
+ */
+export const session = {};

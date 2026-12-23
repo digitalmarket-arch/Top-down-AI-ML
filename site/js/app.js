@@ -1,5 +1,5 @@
 // Boot, shell (navigation) and hash router.
-import { h, clear, icon, bus, $, $$, debounce, toast } from './core.js';
+import { h, clear, icon, bus, $, $$, debounce, toast, session } from './core.js';
 import { loadLocal, uiAll, uiRestore, storage } from './store.js';
 import { course, loadIndex, loadResources, mod, termEntries, settings, setSettings, cardCounts, dueWork } from './course.js';
 import { setLookups } from './md.js';
@@ -130,6 +130,7 @@ export const rerender = () => render(window.scrollY);
 async function start(saved) {
   loadLocal();
   if (saved && saved.ui) uiRestore(saved.ui);
+  if (saved && saved.session) Object.assign(session, saved.session);
   applyTheme();
   const app = $('#app');
   try {
@@ -153,5 +154,5 @@ async function start(saved) {
 }
 
 const hot = window.claude && window.claude.hot;
-try { if (hot && hot.snapshot) hot.snapshot(() => ({ ui: uiAll(), hash: location.hash, y: window.scrollY })); } catch { /* optional */ }
+try { if (hot && hot.snapshot) hot.snapshot(() => ({ ui: uiAll(), hash: location.hash, y: window.scrollY, session })); } catch { /* optional */ }
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});

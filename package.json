@@ -1,0 +1,10 @@
+{
+  "name": "ai-sadhana",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "smoke": "node tests/smoke/run.cjs",
+    "check": "node tools/validate.mjs && node tools/validate-resources.mjs"
+  }
+}
