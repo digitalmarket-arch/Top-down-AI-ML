@@ -980,7 +980,7 @@
 - ध्यान रखें: FSRS अपने-आप चालू नहीं होता। AnkiMobile में भारत के लिए family sharing नहीं है। दूसरों के share किए हुए ML decks जाँचे-परखे नहीं हैं; अपने बनाए cards ही बेहतर हैं।
 
 **[Google Colab (free tier)](https://colab.research.google.com)**, Google
-- भाषा: English। खर्च: Free (कोई तय quota publish नहीं है; limits बदलती रहती हैं (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m2, p3m4, p4m7, p1m3। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (कोई तय quota publish नहीं है; limits बदलती रहती हैं (दिसंबर 2026 तक)।)। दर्जा: S। Modules: p0m2, p1m2, p3m4, p4m7, p1m3, s3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Browser में चलने वाली Python notebooks, जिनके लिए कुछ install नहीं करना पड़ता: मुफ़्त T4 GPU (जब उपलब्ध हो), Google Drive में storage, अंदर ही बना हुआ Gemini, Data Science Agent और Learn Mode वाला tutor। Interface English में है, पर Gemini से कहें तो वह Hindi या Hinglish में जवाब देता है।
 - कैसे इस्तेमाल करें: पहले दिन से यही आपका मुख्य workspace है और पहला project यहीं चलता है (setup में लगभग 30 मिनट)। Learn Mode चालू रखिए ताकि Gemini code लिखकर न दे बल्कि रास्ता दिखाए, और अपने checkpoints Drive में save कीजिए।
 - ध्यान रखें: GPU मिलने की guarantee नहीं है। Idle रहने पर session कट जाता है (reports के अनुसार लगभग 90 मिनट में) और third-party guides के अनुसार एक session लगभग 12 घंटे तक ही चलता है; Google ये आँकड़े publish नहीं करता।
@@ -1082,7 +1082,7 @@
 - ध्यान रखें: Free quota का आँकड़ा Google की एक PDF से है और एक blog उससे अलग बताता है। Summaries में बारीकियाँ छूट सकती हैं; यह exercises खुद करने की जगह नहीं ले सकता। Link पुराने पते का है; reports के अनुसार वह अपने-आप नए पते (notebook.google.com) पर ले जाता है।
 
 **[Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud)**, Streamlit (Snowflake)
-- भाषा: English। खर्च: Free (GitHub से जितने चाहें public apps; 12 घंटे traffic न आए तो app sleep हो जाता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p5m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (GitHub से जितने चाहें public apps; 12 घंटे traffic न आए तो app sleep हो जाता है (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p5m7, s3। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: GitHub repository से सीधे Python web apps को एक click में host करने की सेवा। Public apps जितने चाहें मुफ़्त बनते हैं, और 12 घंटे तक traffic न आए तो app sleep हो जाता है।
 - कैसे इस्तेमाल करें: पहले project और छोटे models के हर demo (scikit-learn, या CPU पर छोटा PyTorch model) के लिए यही default मुफ़्त deployment है, ताकि हर project एक share करने लायक link पर ख़त्म हो। पहली बार deploy करने के लिए 1-2 घंटे रखिए।
 - ध्यान रखें: Memory limit साफ़ नहीं है (sources लगभग 1 GB से 2.7 GB बताते हैं), इसलिए बड़े models इसमें नहीं आएँगे। Limits बिना सूचना के बदल सकती हैं; sleep की सीमा भी पहले 24 घंटे थी और अब 12 घंटे है।
