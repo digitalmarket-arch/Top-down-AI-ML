@@ -486,7 +486,7 @@ gradeNumeric(item, text)   → boolean          |parseNumber(text) - item.answer
 normOutput(text)           → string           \r\n to \n; trailing spaces off every line; blank lines off both ends
 gradePredict(item, text)   → boolean          normOutput(text) === normOutput(item.answer)
 gradeExplain(item, ticked) → boolean          ticked.length >= ceil(0.6 * item.rubric.length)
-scaleWord(text)            → 'thousand' | 'lakh' | 'crore' | 'million' | ''    the word (either script) that multiplies the number, or `80k`
+scaleWord(text)            → 'thousand' | 'lakh' | 'crore' | 'million' | ''    the word (either script) that multiplies the number, or `80k`, `80 K`, `1.5L`
 plain(text)                → string           mini-markdown and LaTeX as plain text, for the diary entry of a missed question
 optionOrder(n, attempt)    → number[]         identity for attempt 0; after that a seeded shuffle of 0..n-1 that is
                                               never the identity when n > 1
@@ -498,9 +498,9 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
   stand below it, so that they cannot push it away.
 - Questions (`.q[data-q=<id>]`) appear one below another, each answered and checked on its own. `mcq`: click an
   option, it locks, right and wrong are marked, `why` appears. `numeric` and `predict`: input and `जाँचिए`.
-  `explain`: a text area (draft saved with `setExplain`), then `Model जवाब देखिए` shows the rubric as checkboxes
+  `explain`: a text area (draft saved with `setExplain`), then `नमूना जवाब देखिए` shows the rubric as checkboxes
   and the model answer; the learner ticks what their answer covered. A number typed with a scale word (`1.5 लाख`,
-  `2 crore`, `80k`) is asked for again in digits, unless the question's unit is that word. No answer, `why`, rubric or model text is
+  `2 crore`, `80k`, `1.5L`) is asked for again in digits, unless the question's unit is that word. No answer, `why`, rubric or model text is
   in the DOM before its question is checked.
 - From the second attempt on, `mcq` options are shown in `optionOrder(4, attempt)`.
 - While an opened explanation has no tick, `#qz-unticked` beside `#qz-finish` names it; the button works all the same.

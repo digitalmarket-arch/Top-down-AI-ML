@@ -19,10 +19,10 @@ export function parseNumber(text) {
 
 // In Latin script only as whole words: there is a `cr` in "credits" and a `lac` in "black". \u093c is the dot of ज़ and ड़.
 const SCALES = {
-  thousand: /हज\u093c?ार|(?<![a-z])(?:hazaa?r|thousands?)(?![a-z])|\dk(?![a-z])/i,
-  lakh: /लाख|(?<![a-z])(?:lakh|lac)s?(?![a-z])/i,
+  thousand: /हज\u093c?ार|(?<![a-z])(?:hazaa?r|thousands?)(?![a-z])|\d ?k(?!-?[a-z])/i,
+  lakh: /लाख|(?<![a-z])(?:lakh|lac)s?(?![a-z])|\dl(?!-?[a-z])/i,
   crore: /करोड\u093c?|(?<![a-z])(?:crores?|cr)(?![a-z])/i,
-  million: /(?<![a-z])millions?(?![a-z])/i,
+  million: /मिलियन|(?<![a-z])millions?(?![a-z])/i,
 };
 /** The word that multiplies a typed number, or '': parseNumber reads `1.5 lakh`, `2 करोड़` and `80k` as 1.5, 2 and 80. */
 export function scaleWord(text) {

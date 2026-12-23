@@ -20,11 +20,11 @@ test('parseNumber gives null where the number is in doubt', () => {
 });
 test('scaleWord: a number of thousands, lakhs or crores is noticed, in either script', () => {
   const cases = {
-    thousand: ['80k', '80K', '८०k', '1.5k images', '5 hazar', '5 hazaar', '5 Thousand', '5 हज़ार', '5 हजार', '5 ह\u095bार'],
-    lakh: ['1.5 lakh', '1.5lakh', '2 lakhs', '3 lac', '3 LACS', '1.5 लाख'],
+    thousand: ['80k', '80K', '80 K', '80 k', '८० k', '८०k', '1.5k images', '5 hazar', '5 hazaar', '5 Thousand', '5 हज़ार', '5 हजार', '5 ह\u095bार'],
+    lakh: ['1.5 lakh', '1.5lakh', '2 lakhs', '3 lac', '3 LACS', '1.5 लाख', '1.5L', '10L', '१.५L', '₹5L।'],
     crore: ['2 crore', '2 Crores', '2cr', '2 cr.', '2 करोड़'],
-    million: ['1 million', '1.5 MILLION'],
-    '': ['80', '80 kg', '80kg', '80 kernels', '80 credits', '80 cricket', '80 black', '80 तस्वीरें', 'k 80', '', null, undefined],
+    million: ['1 million', '1.5 MILLION', '2 मिलियन', '1.5मिलियन'],
+    '': ['80', '80 kg', '80kg', '80 kernels', '80 credits', '80 cricket', '80 black', '80 तस्वीरें', 'k 80', '80  kb', '5 k-means', '3 k-fold', '1.5 L', 'L2', '80Lines', '5LPA', '2L-shaped', '0.5 loss', '', null, undefined],
   };
   for (const [want, texts] of Object.entries(cases)) for (const text of texts) assert.equal(scaleWord(text), want, String(text));
 });

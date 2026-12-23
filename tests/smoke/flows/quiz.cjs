@@ -30,7 +30,7 @@ async function answer(page, q, right = true) {
   if (q.type === 'mcq') await box.locator(`.opt[data-i="${right ? q.answer : (q.answer + 1) % q.options.length}"]`).click();
   else if (q.type === 'explain') {
     await box.locator('textarea').fill('मेरे शब्दों में जवाब।');
-    await box.getByRole('button', { name: 'Model जवाब देखिए' }).click();
+    await box.getByRole('button', { name: 'नमूना जवाब देखिए' }).click();
     if (right) for (const c of await box.locator('.rubric .check').all()) await c.check();
   } else {
     await box.locator('input, textarea').fill(right ? String(q.answer) : '-12345');
@@ -71,7 +71,7 @@ module.exports = [{
 
     // An explanation: a cap, a draft, and nothing opens before something is written.
     const exp = page.locator(at(firstExplain));
-    await exp.getByRole('button', { name: 'Model जवाब देखिए' }).click();
+    await exp.getByRole('button', { name: 'नमूना जवाब देखिए' }).click();
     t.eq(await exp.locator('.rubric').count(), 0, 'an empty explanation does not open the model answer');
     await exp.locator('textarea').fill('क'.repeat(4001));
     t.eq((await exp.locator('textarea').inputValue()).length, 4000, 'the box holds 4,000 characters');
@@ -315,7 +315,14 @@ module.exports = [{
     await t.go('#m-p1m1-steps');
     await t.go('#m-p1m1-quiz');
     t.eq(await left.isVisible(), true, 'the line is there again after a tab change');
+    // The count is read aloud whenever it is written: a tick that leaves it as it was must not write it again.
+    await page.evaluate(() => {
+      window.__counts = [];
+      const line = document.querySelector('.qend [aria-live]');
+      new MutationObserver(() => window.__counts.push(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
+    });
     await page.locator(`${at(a)} .check`).first().check();
+    t.eq(await page.evaluate(() => window.__counts), [], 'the count of checked questions is not said again after a tick');
     t.eq(await verdict(a), `${a.rubric.length} में से 1 बात आई। आधी से ज़्यादा बातें आ जाएँ, तो जवाब सही गिना जाता है।`, 'one point');
     t.eq(await left.innerText(), `सवाल ${nb} में tick लगाना बाक़ी है। बिना tick के वह ग़लत गिना जाएगा।`, 'only the other one is left');
     await page.locator(`${at(a)} .check`).nth(1).check();
@@ -354,27 +361,30 @@ module.exports = [{
     t.eq((await session(page)).quiz.n, 1, 'the press that was under way starts the attempt, as the second one');
   },
 }, {
-  // On a narrow screen used with a keyboard, no control of a question takes the focus behind one of the two bars.
+  // On a narrow screen used with a keyboard, no control of a question or of the result takes the focus behind one of the two bars.
   name: 'quiz-keyboard-narrow',
   viewport: { width: 390, height: 640 },
   async run(page, t) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await t.go('#m-p1m1-quiz');
     await page.click('#qz-start');
+    let ids = []; // the controls that the last run came past
     const hidden = async (key) => {
       const bad = [];
       const seen = new Set();
+      ids = [];
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press(key);
         const at = await page.evaluate(() => {
           const el = document.activeElement;
-          if (!el.closest('.q, .qend')) return null;
+          if (!el.closest('#main .mbody')) return null;
           const bar = (s) => document.querySelector(s).getBoundingClientRect();
           const r = el.getBoundingClientRect();
-          return { q: (el.closest('.q') || { dataset: {} }).dataset.q || 'end', what: el.textContent.slice(0, 20) || el.tagName, top: Math.round(r.top - bar('.topbar').bottom), bottom: Math.round(bar('.tabs-bottom').top - r.bottom) };
+          return { q: (el.closest('.q') || { dataset: {} }).dataset.q || 'end', what: el.id || el.textContent.slice(0, 20) || el.tagName, top: Math.round(r.top - bar('.topbar').bottom), bottom: Math.round(bar('.tabs-bottom').top - r.bottom) };
         });
         if (!at) break;
         seen.add(at.q);
+        ids.push(at.what);
         if (at.top < 0 || at.bottom < 0) bad.push(at);
       }
       return [seen.size, bad];
@@ -383,5 +393,17 @@ module.exports = [{
     await page.locator(`${at(m.quiz[total - 1])} button`).last().focus();
     const [, up] = await hidden('Shift+Tab');
     t.eq(up, [], 'and going up');
+
+    // The result page of the same attempt, at the sizes where its two buttons used to go under the bar.
+    for (const q of m.quiz) await answer(page, q, q !== firstMcq);
+    await page.click('#qz-finish');
+    for (const [width, height] of [[390, 640], [320, 568], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.locator('.score').evaluate((el) => el.focus({ preventScroll: true }));
+      const [, bad] = await hidden('Tab');
+      t.ok(ids.includes('qz-log') && ids.includes('qz-again'), `${width}x${height}: the keyboard comes past both buttons of the result`);
+      t.eq(bad, [], `${width}x${height}: and nothing on the result page is behind a bar`);
+    }
   },
 }];
