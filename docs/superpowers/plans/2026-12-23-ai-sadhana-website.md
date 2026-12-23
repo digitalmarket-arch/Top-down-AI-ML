@@ -45,7 +45,7 @@ site/js/plan.js            new   Task 3     pure time model
 site/js/quizlogic.js       new   Task 4     pure grading helpers
 site/js/ui/dialog.js       new   Task 1     in-page confirm dialog
 site/js/boot-guard.js      new   Task 13    message when a script file fails to load
-site/js/caps.js            new   Task 1, 12 claude.use wrapper
+site/js/caps.js            new   Task 1     claude.use wrapper
 site/js/sync.js            new   Task 1, 12 database sync
 site/js/views/quiz.js      new   Task 4     tutor.js Task 11 · review.js Task 5 · journal.js Task 6
 site/js/views/library.js   new   Task 7     pages.js Task 8 · prefs.js Task 9 · search.js Task 10
@@ -67,7 +67,7 @@ Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12
 
 **Files:**
 - Modify: `site/js/core.js` (defect V35, `session`), `site/js/app.js` (`session` in the `hot` snapshot)
-- Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `tests/smoke/flows/dialog.cjs`, `tests/smoke/flows/hot.cjs`, `site/js/ui/dialog.js`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
+- Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `tests/smoke/flows/dialog.cjs`, `tests/smoke/flows/host.cjs`, `site/js/ui/dialog.js`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
 
 **Interfaces:**
 - Consumes: the view contract and the list of expected exports in the reference, sections 1 and 5.
@@ -76,7 +76,8 @@ Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12
   - `node tests/smoke/run.cjs [--only <flow,...>] [--shots]`: serves `site/` on a free local port; runs every `tests/smoke/flows/*.cjs`; exits 1 with a list of failures.
   - A flow file: `module.exports = { name, state, claude, init, viewport, allow, run }`; only `name` and `run` are required. Each flow gets a fresh browser context (`viewport` defaults to `{ width: 1280, height: 800 }`). `state` is an object of `localStorage` keys set before the page loads (a document `X` is the key `aisadhana:v1:doc:X` holding JSON; where a task says "State: `X = {...}`" it means that key); `claude` is a script source that defines `window.claude` before the page loads; `init` is a script source run before the page loads (blocking storage, for instance); `run(page, t)` drives the page, and may use `page.clock`, `page.route` and `page.setViewportSize` (Playwright 1.63 is installed). `allow` is an optional list of regular expressions: a console error or failed request whose text or address matches one is expected and does not fail the flow. `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it. The site is first loaded by the flow's first `t.go()`, so a `page.route` set before it applies from the first request. The runner answers every request to `fonts.googleapis.com` and `fonts.gstatic.com` with an empty 200, so no flow depends on the network; with `--shots` it lets them through, so the screenshots show the real fonts.
   - `site/js/ui/dialog.js`: `confirmDialog({ title, body, okLabel, danger = false, word }) → Promise<boolean>`. Markup `.scrim > .dialog[role=dialog][aria-modal=true]` (both classes exist). Focus stays inside; Escape and a click on the scrim resolve `false`; focus returns to the element that had it. With `word`, the confirm button is disabled until exactly that word is typed.
-  - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `status()` (returns `'local'`), `problem()` (returns `null`), `retry()` (does nothing), `cap(name, ms = 60000)` (resolves `null`).
+  - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `status()` (returns `'local'`), `problem()` (returns `null`), `retry()` (does nothing).
+  - `site/js/caps.js`, complete (Tasks 9 and 11 use it before Task 12 does): `cap(name, ms = 60000) → Promise<capability | null>`. It calls `window.claude.use(name)` once per name and keeps that promise; it resolves `null` when there is no `window.claude.use`, when the call rejects, and after `ms` without an answer. `cap(name, Infinity)` waits without a limit, so a caller can still take a capability that answers late.
   - `core.js` exports `session` (spec B6.9): a plain object, empty at load, for state that a new published version must not lose. `app.js` adds it to the `hot` snapshot (`{ ui, hash, y, session }`) and, in `start(saved)`, copies `saved.session` into it before the first render. Tasks 4 and 11 keep `session.quiz` and `session.tutor` in it.
 
 - [ ] **Step 1: Pre-flight**
@@ -92,21 +93,21 @@ Expected: the FSRS test reports 22,400 matching values; `validate` reports 0 fai
 
 The flow `dialog` loads the module in the page (`page.evaluate(() => import('./js/ui/dialog.js').then((m) => { window.__d = m.confirmDialog({ title: 'x', body: 'y', word: 'मिटाओ' }); }))`) and asserts: the confirm button is disabled; after typing `मिटाओ` it is enabled; Escape resolves `false`; a second dialog confirmed with the button resolves `true`; focus is back on the element that had it.
 
-The flow `hot` sets `claude` to `window.claude = { use: async () => null, hot: { data: { session: { quiz: { mid: 'p1m1', n: 1, done: {} } } }, snapshot(fn) { window.__snap = fn; } } }` and asserts after `t.go('#home')`: `page.evaluate(() => import('./js/core.js').then((m) => m.session.quiz.mid))` is `'p1m1'`, and `window.__snap().session.quiz.mid` is the same.
+The flow `host` sets `claude` to `window.claude = { use: (n) => n === 'slow' ? new Promise(() => {}) : Promise.resolve(n === 'x' ? { ok: 1 } : null), hot: { data: { session: { quiz: { mid: 'p1m1', n: 1, done: {} } } }, snapshot(fn) { window.__snap = fn; } } }` and asserts after `t.go('#home')`: `page.evaluate(() => import('./js/core.js').then((m) => m.session.quiz.mid))` is `'p1m1'`, and `window.__snap().session.quiz.mid` is the same; through `import('./js/caps.js')`, `cap('x')` gives `{ ok: 1 }`, `cap('db')` gives `null` and `cap('slow', 50)` gives `null`. A second run without `claude`: `cap('db')` gives `null`.
 
 - [ ] **Step 3: Run it and see it fail**
 
 Run: `node tests/smoke/run.cjs`
 Expected: FAIL on the first route, `#boot` still present (the view files do not exist).
 
-- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js`, `sync.js` and `ui/dialog.js`; fix V35 and add `session` in `core.js`; wire `session` in `app.js`**
+- [ ] **Step 4: Add `package.json`, the placeholders (with `sync.js`), `caps.js` and `ui/dialog.js`; fix V35 and add `session` in `core.js`; wire `session` in `app.js`**
 
 V35: `h()` applies `value` after the children are appended, so `h('select', { value: 'b' }, options)` selects `b`. The `dialog` flow also asserts this through `import('./js/core.js')` in the page.
 
 - [ ] **Step 5: Run it and see it pass**
 
 Run: `node tests/smoke/run.cjs`
-Expected: PASS: `boot` (22 routes × 2 widths × 2 themes), `dialog` and `hot`.
+Expected: PASS: `boot` (22 routes × 2 widths × 2 themes), `dialog` and `host`.
 
 - [ ] **Step 6: Commit**
 
@@ -605,12 +606,14 @@ Without `window.claude`: `#m-p1m1-tutor` shows `.contract` with five rules and `
 
 Fakes that reject (B8), each on a fresh page:
 
-- `{ code: 'rate_limited', message: 'x' }`: the line "बहुत जल्दी-जल्दी सवाल हो गए। एक मिनट रुकिए।" and `#tu-send` is disabled.
+- `{ code: 'rate_limited', message: 'x' }`: the line "बहुत जल्दी-जल्दी सवाल हो गए। एक मिनट रुकिए।", `#tu-send` is disabled, no `.msg` is left and `#tu-input` holds the question again.
 - `{ code: 'rate_limited', reason: 'usage_limit' }`: the line that starts "आपके Claude plan की सीमा", and `#tu-send` stays enabled.
 - `{ code: 'not_granted' }`: the chat is removed and the prompts stay.
 - after `opts.onText({ text: 'नम' })`, `{ code: 'refused' }`: `.msg.ai` no longer holds `नम`, and the line "गुरु इस सवाल का जवाब नहीं दे पाए; सवाल बदलकर पूछिए।" shows.
 - a fake that rejects `{ code: 'cancelled', text: 'नम' }` when `opts.signal` aborts: pressing Stop leaves `नम` as the reply and shows no error line.
 - a resolve with `{ text: 'नम', truncated: true }`: the line "जवाब बीच में कट गया; छोटा सवाल पूछिए।" follows the reply.
+- `{ code: 'prompt_too_large' }`, the flow's `claude` also carrying `hot: { data: { session: { tutor: { mid: 'p1m1', turns: <10 turns of { role, content }> } } }, snapshot() {} }`: the tab opens with the 10 turns; after the rejected question `session.tutor.turns` (read through `import('./js/core.js')`) has 6, the line that starts "बातचीत लंबी हो गई थी" shows, and `#tu-input` holds the question.
+- `{ code: 'boom', text: 'नम' }`: the reply `नम` stays, marked "अधूरा", with the line "गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।"
 
 In no case does the fake get a second call without a click.
 
@@ -626,16 +629,18 @@ git commit -m "Add the tutor: rules, ready prompts and the in-page chat"
 ### Task 12: Sync with the artifact's database
 
 **Files:**
-- Modify: `site/js/caps.js`, `site/js/sync.js`, `site/js/app.js` (rail status), `site/js/views/prefs.js` (status block)
+- Modify: `site/js/sync.js`, `site/js/app.js` (rail status), `site/js/views/prefs.js` (status block), `tests/shim.mjs` (`w.load`)
 - Create: `tests/fake-db.mjs`, `tests/sync.test.mjs`, `tests/smoke/flows/sync.cjs`
 
 **Interfaces:**
-- Consumes: `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types. Three facts about them: `adopt()` does not mark a document for upload, so sync compares the merged document with the server's copy (`stable()`) to decide whether to write; `meta` is merged before any other document, and `prune(doc, resetAt())` follows every merge; merging is last-writer-wins on device clocks.
-- Produces: `cap(name, ms = 60000) → Promise<capability | null>` (a capability that answers later is still handed to `initSync`, B4 step 1); `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc? }`; `retry()`; `bus` event `sync` on every change of either. All of B4's steps 1 to 8: one listener on the collection, no write before a snapshot from the server, at most 4 writes in flight.
+- Consumes: `cap` (caps.js, Task 1); `setRemote`, `adopt`, `merge`, `stable`, `prune`, `resetAt`, `docIds`, `peek`, `uiGet`, `uiSet` (store.js); the `db` and `user` capability types. Three facts about them: `adopt()` does not mark a document for upload, so sync compares the merged document with the server's copy (`stable()`) to decide whether to write; `meta` is merged before any other document, and `prune(doc, resetAt())` follows every merge; merging is last-writer-wins on device clocks.
+- Produces: `initSync(deps = {}) → Promise<void>` where `deps` may replace `cap`, `setTimeout`, `clearTimeout` and `online` (an event target) for tests; `status() → 'local' | 'saving' | 'synced' | 'error'`; `problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc? }`; `retry()`; `bus` event `sync` on every change of either. All of B4's steps 1 to 8: one listener on the collection, no write before a snapshot from the server, at most 4 writes in flight.
 
 - [ ] **Step 1: Read the capability documentation**
 
-Call `guide` (topic `pages`) and `describe_capabilities` for `db` and `user` with types. Where they differ from B4, follow them and correct B4 in the same commit. Write `tests/fake-db.mjs`: `makeFake({ id = 'u1' } = {}) → { db, user, ...controls }` with the method names and shapes of the real ones. `db.collection(path)` gives `onSnapshot(next, error) → unsubscribe` and `doc(id).set(data) → Promise`; a path that is not `data/users/<id>` throws, as the real builder does for a wrong segment count. A collection snapshot is `{ docs, docChanges(), metadata: { fromCache } }`; each of `docs` is `{ id, exists, data() }` with `exists` a boolean and `data()` frozen. `user.id() → Promise<string | null>`. Test controls: `fake.delay(ms)` (holds back the first server snapshot), `fake.cacheOnlyFirst()` (an empty snapshot with `fromCache` true comes before the server's), `fake.failNextWrite(n, code = 'unavailable')`, `fake.endListener(error)`, `fake.remoteSet(docId, data)` (a change from another device, delivered as a server snapshot), `fake.noIdentity()` (`user.id()` resolves `null`), `fake.listeners` (how many are open), `fake.writes` (a log) and `fake.maxInFlight`.
+Call `guide` (topic `pages`) and `describe_capabilities` for `db` and `user` with types. Where they differ from B4, follow them and correct B4 in the same commit. Write `tests/fake-db.mjs`: `makeFake({ id = 'u1' } = {}) → { db, user, ...controls }` with the method names and shapes of the real ones. `db.collection(path)` gives `onSnapshot(next, error) → unsubscribe` and `doc(id).set(data) → Promise`; a path that is not `data/users/<id>` throws, as the real builder does for a wrong segment count. A collection snapshot is `{ docs, docChanges(), metadata: { fromCache } }`; each of `docs` is `{ id, exists, data() }` with `exists` a boolean and `data()` frozen. `user.id() → Promise<string | null>`. Test controls: `fake.delay(ms)` (holds back the first server snapshot), `fake.cacheOnlyFirst()` (an empty snapshot with `fromCache` true comes before the server's), `fake.failNextWrite(n, code = 'unavailable')`, `fake.endListener(error)`, `fake.remoteSet(docId, data)` (a change from another device, delivered as a server snapshot), `fake.noIdentity()` (`user.id()` resolves `null`), `fake.listeners` (how many are open), `fake.writes` (a log) and `fake.maxInFlight`. The file imports nothing, so the `sync` flow can load it in the page.
+
+`tests/shim.mjs` gets one addition: `w.load(file) → Promise<module>` imports `site/js/<file>` into that world (with the world's own copies of `store.js` and `core.js`) and counts the window and document listeners registered during the import as the world's, so that `w.fire()`, `sleepTab(w)` and `closeTab(w)` reach them. For that reason `sync.js` registers its `pagehide` and `visibilitychange` listeners when it is imported, not inside `initSync()`. A test starts with `const w = await world(); const sync = await w.load('sync.js'); await sync.initSync({ cap: ... })`.
 
 - [ ] **Step 2: Write `tests/sync.test.mjs`**
 
@@ -644,7 +649,8 @@ One test per line; each builds a `world()` and a fake database:
 ```js
 test('no host', ...)                      // cap resolves null → status 'local'; fake.writes is empty
 test('no identity', ...)                  // noIdentity → 'local'; no listener is opened and nothing is written
-test('a late capability is still used', ...)         // use() answers after cap's timeout → 'local' first, then sync runs
+test('a late capability is still used', ...)         // deps.cap gives null for the timed call and the capability, later,
+                                          // for cap(name, Infinity) → 'local' first, then sync runs
 test('one listener for everything', ...)  // 30 local documents → fake.listeners is 1, on 'data/users/u1'
 test('no write before the first server snapshot', ...)  // local change while the snapshot is held back → fake.writes
                                           // is empty until it comes
@@ -670,8 +676,8 @@ test('a terminal code is not retried', ...)          // endListener({ code: 'rev
 test('a failed write is tried once more, then waits', ...)  // failNextWrite(2) → two attempts and no third until
                                           // remoteSet brings a server snapshot
 test('one write in flight per document', ...)        // three quick changes → writes to that document never overlap; the last holds all three
-test('waiting writes go out when the page is hidden', ...)  // a change, then fire('visibilitychange') with the page
-                                          // hidden, before the debounce → the write is sent at once
+test('waiting writes go out when the page is hidden', ...)  // a change, then sleepTab(w) before the debounce → the
+                                          // write is in fake.writes
 test('dirty documents survive a reload', ...)        // change, reload before the debounce → the write is sent after initSync
 test('a document over the size cap is not sent', ...) // a diary month of Devanagari text: under 250,000 characters, over
                                           // 250,000 UTF-8 bytes → not in fake.writes; problem() is { kind: 'too-big',
@@ -682,7 +688,7 @@ The flow `sync` runs the same code in the browser, through `caps.js`. It serves 
 
 - [ ] **Step 3: Run them and see them fail** (`node --test tests/sync.test.mjs`; `node tests/smoke/run.cjs --only sync`)
 
-- [ ] **Step 4: Write `caps.js` and `sync.js` (B4); show the status in the rail, and the status with its problem line in Settings**
+- [ ] **Step 4: Write `sync.js` (B4); show the status in the rail, and the status with its problem line in Settings**
 
 - [ ] **Step 5: Run them and see them pass; run the whole suite**
 
@@ -895,7 +901,7 @@ git commit -m "Accessibility, visual and loading-time pass"
 - Modify: `tools/authoring/published-ids.json`
 
 **Interfaces:**
-- Consumes: spec B12; the artifact server tools `guide`, `list_artifacts`, `publish_files`, `declare_capabilities`, `read_declaration`, `list_files`, `db_usage`, `db_whoami`, `db_list`.
+- Consumes: spec B12; the artifact server tools `guide`, `list_artifacts`, `get_artifact`, `publish_files`, `declare_capabilities`, `read_declaration`, `list_files`, `db_usage`, `db_whoami`, `db_list`.
 - Produces: one private artifact titled "AI साधना", its link, and its `slug` in `tools/authoring/published.json` (`{ "slug": "…" }`). Every later publish, in this task and in Task 19, names that slug. This task's Step 2 runs once in the life of the course.
 
 - [ ] **Step 1: Final checks**
@@ -912,7 +918,7 @@ Expected: no output (22 files, the same as the package's).
 
 Read `katex.min.css` and `katex.min.js` whole, and look at a specimen of the 20 fonts. If the fonts still cannot be published, take the other path of B12 and tell the owner.
 
-Then, in this order: `guide` with `intent: "other"`; `publish_files` with every file under `site/` (`as`: the path relative to `site/`, so `index.html` is at the root; `path`: the absolute path), `title: "AI साधना"`, `icon: "book"` and no `slug`; write the returned `slug` to `tools/authoring/published.json` and commit it; `read_declaration`; `declare_capabilities` with the slug, the `base_version` that `read_declaration` gave and the whole declaration `{ db: {}, user: {}, sample: {}, downloads: true, ui: { claims: "all" } }`; `read_declaration` again.
+Then, in this order: `guide` with `intent: "other"`; `publish_files` with every file under `site/` (`as`: the path relative to `site/`, so `index.html` is at the root; `path`: the absolute path), `title: "AI साधना"`, `icon: "book"` and no `slug`; write the returned `slug` to `tools/authoring/published.json` and commit it; `read_declaration` (the tool that declares asks for it first); `declare_capabilities` with the slug, the version that `read_declaration` returned as `base_version`, and the whole declaration `{ db: {}, user: {}, sample: {}, downloads: true, ui: { claims: "all" } }`; `read_declaration` again.
 Expected: the declaration lists the five capabilities.
 
 - [ ] **Step 3: Record the published ids**
@@ -935,7 +941,7 @@ With the link, tell the owner once, in Hinglish: their progress lives inside thi
 
 The tick showing on the phone is the proof that sync works. `db_usage` (slug) shows that the database holds documents. When the session runs in the owner's own account, `db_whoami` (slug) gives the id, and `db_list` with `collection: "data/users/<id>"` lists `meta`, `prog-p0m1` and `act-<year>` (`data/users` alone is not a collection). Another person's documents never show. Tell the owner in one line what was checked and what could not be.
 
-Fix anything that fails and republish as B12 says for a later release: `read_declaration`, `list_files`, then `publish_files` with the `slug` and `base_version`.
+Fix anything that fails and republish as B12 says for a later release: `get_artifact`, `read_declaration`, `list_files`, then `publish_files` with the `slug` and `base_version`.
 
 - [ ] **Step 5: Commit and push**
 
@@ -978,4 +984,4 @@ Search again for every tool, price, free-tier limit and library version named in
 
 - [ ] **Step 6: Test, publish as a new version, record ids, commit**
 
-Task 18, Steps 1, 3 and 5, with `node tools/check-ids.mjs` passing before the publish. The publish itself is B12's "Every later release": the slug from `tools/authoring/published.json`, `read_declaration`, `list_files`, then `publish_files` with `slug` and `base_version`, and `remove` for files that left `site/`. Never run Task 18 Step 2 again: a publish without `slug` creates a second artifact whose database is empty, and the learner's progress would seem gone. Afterwards ask the owner to open the page on both devices and confirm that their progress is there and the rail reads "सहेजा गया"।
+Task 18, Steps 1, 3 and 5, with `node tools/check-ids.mjs` passing before the publish. The publish itself is B12's "Every later release": the slug from `tools/authoring/published.json`, `get_artifact`, `read_declaration`, `list_files`, then `publish_files` with `slug` and `base_version`, and `remove` for files that left `site/`. Never run Task 18 Step 2 again: a publish without `slug` creates a second artifact whose database is empty, and the learner's progress would seem gone. Afterwards ask the owner to open the page on both devices and confirm that their progress is there and the rail reads "सहेजा गया"।
