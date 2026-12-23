@@ -675,4 +675,69 @@ const bigram = {
   },
 };
 
-module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, bigram, loading];
+const attention = {
+  name: 'labs-attention',
+  viewport: { width: 390, height: 664 },
+  async run(page, t) {
+    await t.go('#lab-attention');
+    await page.locator('#lat-story-3').waitFor();
+    const who = () => page.locator('.lab-chart > b').textContent();
+    const cells = (sel) => page.locator(`${sel} tbody tr`).evaluateAll((els) => els.map((tr) => [...tr.children].map((c) => c.innerText.trim())));
+    const start = [await who(), await readouts(page), await cells('.lab-heat')];
+    t.eq(start[0], '“उसने” का सबसे बड़ा weight “रवि” पर है: 0.704', 'the story when the page opens');
+    t.eq((await cells('.lab-att'))[0], ['रवि', '4', '2.83', '', '0.704'], 'score, ÷ √2, weight');
+
+    // Experiment 1: another word, then another query.
+    await page.click('#lat-story-4');
+    t.ok((await who()).startsWith('“पी” का सबसे बड़ा weight “चाय” पर'), await who());
+    await page.click('#lat-story-3');
+    await slide(page, '#lat-q0', 0);
+    await slide(page, '#lat-q1', 2);
+    t.ok((await who()).startsWith('“उसने” का सबसे बड़ा weight “चाय” पर'), await who());
+    const [x, y] = (await readouts(page))[1].match(/[\d.]+/g).map(Number);
+    t.ok(y > 2 && x < 1, `the output is now mostly the value of चाय: ${x}, ${y}`);
+    t.ok(/“उसने” की query \(0,\s2\)/.test(await lab(page).innerText()), 'the sum on paper follows');
+    t.ok((await hidden(page))[0].startsWith('“उसने” का सबसे बड़ा weight “चाय”'), 'read out');
+    await page.click('#lat-again');
+    t.eq([await who(), await readouts(page), await cells('.lab-heat'), await page.locator('#lat-again').isVisible(), await page.evaluate(() => document.activeElement.id)], [...start, false, 'lat-story-3'], 'the way back');
+
+    // Experiment 2: the same key twice.
+    await page.click('#lat-story-2');
+    await slide(page, '#lat-k0', 2);
+    await page.click('#lat-story-3');
+    t.ok((await who()).startsWith('“उसने” का सबसे बड़ा weight “रवि” और “लाया” पर है: हर एक'), await who());
+    await page.click('#lat-again');
+
+    // Experiment 3: the mask.
+    await page.click('#lat-mask-on');
+    t.eq((await cells('.lab-att')).map((r) => r[4]), ['0.735', '0.043', '0.043', '0.179', 'कटा'], 'what comes later is cut, the rest is shared anew');
+    t.eq((await cells('.lab-heat')).map((r) => r.filter((c) => c.startsWith('×')).length), [4, 3, 2, 1, 0], 'crossed out in the whole table');
+    await page.click('#lat-story-0');
+    for (const v of [-3, 0, 3]) { await slide(page, '#lat-q0', v); t.eq((await cells('.lab-att')).map((r) => r[4]), ['1', 'कटा', 'कटा', 'कटा', 'कटा'], `the first word, query ${v}`); }
+    for (const sel of ['#lat-q1', '#lat-mask-on']) {
+      const near = await together(page, '#lat-story-0', '.lab-att', sel);
+      t.ok(near.fits, `${sel}: ${JSON.stringify(near)}`);
+    }
+    await page.click('#lat-again');
+
+    // Own numbers: the reference sum of the fixture, a decimal, a box without a number.
+    await page.click('#lat-mode-own');
+    t.eq([await page.locator('.lab-nums input').count(), await page.locator('#lat-q0').isVisible(), await page.locator('.lab-qkv').isVisible()], [18, false, false], 'boxes in place of the sliders');
+    t.eq((await cells('.lab-att')).map((r) => r[4]), ['0.401', '0.401', '0.198'], 'the first token');
+    await page.fill('#lat-k-3-1', '१.५');
+    t.eq((await cells('.lab-att'))[2].slice(1, 3), ['1.5', '1.06'], 'a decimal in Devanagari digits');
+    await page.fill('#lat-k-3-1', '');
+    t.ok(/एक number चाहिए.*शब्द 3, Key, पहला number/.test(await status(page)), 'an empty box says so');
+    t.eq((await cells('.lab-att'))[2][1], '1.5', 'and the number before it stays');
+    await page.fill('#lat-k-3-1', '-2');
+    t.eq([(await cells('.lab-att'))[2][1], (await status(page)).trim()], ['−2', ''], 'a minus');
+    await page.setViewportSize({ width: 320, height: 568 });
+    t.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 320, 'the boxes fit at 320 px');
+    await page.click('#lat-again');
+    t.eq([await page.inputValue('#lat-k-3-1'), await page.locator('#lat-again').isVisible()], ['0', false], 'the way back here too');
+    await page.click('#lat-mode-story');
+    t.eq(await who(), start[0], 'and the story is as it was');
+  },
+};
+
+module.exports = [every, words, lineFit, threshold, softmax, vectors, kmeans, bigram, attention, loading];

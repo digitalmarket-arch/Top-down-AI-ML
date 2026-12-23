@@ -818,6 +818,101 @@ const CHECKS = {
     assert.ok(m.nll([START.word], chars, levels[1]) < Infinity && !names.has(START.word));
     assert.match(word(START.word), /p के बाद r/);
   },
+
+  'lab-attention'(m, f, { STORY, OWN, REACH, tellWho, tellWhy, tellMask, tellHeard, weightText, sums }) {
+    near(m.scores(f.Q, f.K), f.scores);
+    near(m.weights(f.scores), f.weights);
+    near(m.output(f.weights, f.V), f.out);
+    near(m.weights(f.scores, true), f.causal.weights);
+    near(m.output(f.causal.weights, f.V), f.causal.out);
+    near(m.scores([[1, 2, 3, 4]], [[1, 1, 1, 1]]), [[5]], 1e-9, 'd is the length of a key, here 4');
+    near(m.weights([[2000, 0], [-3000, -3000]]), [[1, 0], [0.5, 0.5]], 1e-9, 'large scores make no NaN');
+
+    // The story that the numbers tell when the page opens.
+    const at = (w) => STORY.words.indexOf(w), copy = (s) => structuredClone(s);
+    assert.ok(STORY.words.length >= 3 && STORY.words.length <= 5);
+    const look = (s, causal = false) => m.weights(m.scores(s.Q, s.K), causal);
+    const best = (row) => { const top = Math.max(...row); return row.flatMap((v, i) => (top - v < 1e-9 ? [i] : [])); };
+    const open = look(STORY);
+    assert.deepEqual([best(open[at('उसने')]), best(open[at('पी')]), best(open[at('लाया')])], [[at('रवि')], [at('चाय')], [at('रवि'), at('चाय')]]);
+    assert.ok(open[at('उसने')][at('रवि')] > 0.5 && open[at('पी')][at('चाय')] > 0.5, 'and clearly so');
+
+    // Experiment 1: the two numbers of the query change places, and the word listens to the other one.
+    const turned = copy(STORY);
+    turned.Q[at('उसने')].reverse();
+    assert.deepEqual(turned.Q[at('उसने')], [0, 2]);
+    assert.deepEqual(best(look(turned)[at('उसने')]), [at('चाय')]);
+    const mix = (s) => m.output(look(s), s.V)[at('उसने')];
+    assert.ok(mix(STORY)[0] > mix(STORY)[1] && mix(turned)[0] < mix(turned)[1], 'the output follows');
+    // Experiment 2: two words with the same key cannot be told apart.
+    const twins = copy(STORY);
+    twins.K[at('लाया')] = [...STORY.K[at('रवि')]];
+    assert.deepEqual(twins.K[at('लाया')], [2, 0]);
+    assert.deepEqual(best(look(twins)[at('उसने')]), [at('रवि'), at('लाया')]);
+    // Experiment 3: the first word behind the mask, whatever its query.
+    for (let x = -REACH; x <= REACH; x++) for (let y = -REACH; y <= REACH; y++) {
+      const s = copy(STORY);
+      s.Q[0] = [x, y];
+      near(look(s, true)[0], [1, 0, 0, 0, 0], 0, 'only itself');
+    }
+
+    // The sentences, over many numbers: who, why, what the mask did, and who listens to this word.
+    const rand = rng(11), any = () => Math.round((2 * rand() - 1) * REACH);
+    const states = [STORY, turned, twins, OWN];
+    for (let i = 0; i < 400; i++) { const s = copy(i % 2 ? STORY : OWN); for (const M of [s.Q, s.K]) for (const v of M) { v[0] = any(); v[1] = any(); } states.push(s); }
+    const flat = copy(STORY);
+    flat.Q = flat.Q.map(() => [0, 0]);
+    states.push(flat);
+    const quoted = (text) => [...text.matchAll(/“([^”]+)”/g)].map((g) => g[1]);
+    const seen = new Set();
+    for (const s of states) for (const causal of [false, true]) {
+      const w = look(s, causal), full = look(s), n = s.words.length;
+      s.words.forEach((me, i) => {
+        const free = causal ? i + 1 : n, first = best(w[i].slice(0, free));
+        const who = tellWho(s, causal, i), why = tellWhy(s, causal, i), msg = `${JSON.stringify(s)} ${causal} ${me}: ${who} | ${why}`;
+        assert.doesNotMatch(who + why, /NaN|undefined|Infinity|null/, msg);
+        const named = quoted(who).slice(1);
+        if (free === 1) { seen.add('alone'); assert.match(who, /सिर्फ़ खुद/, msg); }
+        else if (first.length === free) { seen.add('even'); assert.match(who, /सारे weights बराबर/, msg); assert.match(why, /औसत/, msg); }
+        else {
+          seen.add(first.length > 1 ? 'shared' : 'one');
+          assert.deepEqual([...named, ...(/खुद पर|खुद और|और खुद|खुद, /.test(who) ? [me] : [])].sort(), first.map((j) => s.words[j]).sort(), msg);
+          const [score] = read(why, /score (−?[\d.]+)/, msg);
+          wrote(score, s.Q[i][0] * s.K[first[0]][0] + s.Q[i][1] * s.K[first[0]][1], msg);
+        }
+        if (free > 1) assert.ok(who.endsWith(` ${weightText(w[i][first[0]])}`), msg);
+        if (free < n && free > 1 && first.length < free) assert.match(why, /दिख रहे शब्दों में/, msg);
+
+        const mask = tellMask(s, i), cut = s.words.slice(i + 1), info = `${msg} | ${mask}`;
+        if (causal) {
+          if (!cut.length) assert.match(mask, /बाद कोई शब्द नहीं/, info);
+          else if (!i) assert.match(mask, /weight 1/, info);
+          else {
+            assert.deepEqual(quoted(mask).slice(0, cut.length), cut, info);
+            const [gone, from] = read(mask, /हिस्सा ([<>]?[\d.]+) .*बँट गया.*पर weight ([<>]?[\d.]+)/, info);
+            const [to] = /ही रहा/.test(mask) ? [from] : read(mask, / से ([<>]?[\d.]+) हुआ/, info);
+            const top = first[0];
+            assert.deepEqual([gone, from, to], [weightText(full[i].slice(i + 1).reduce((a, b) => a + b)), weightText(full[i][top]), weightText(w[i][top])], info);
+            assert.ok(w[i][top] > full[i][top] || weightText(w[i][top]) === weightText(full[i][top]), info);
+          }
+        }
+        const fans = s.words.filter((_, j) => { const f1 = causal ? j + 1 : n, b = best(w[j].slice(0, f1)); return (f1 === 1 || b.length < f1) && b.includes(i) && j !== i; });
+        const heard = tellHeard(s, causal, i);
+        if (fans.length) assert.deepEqual(quoted(heard).slice(1), fans, heard); else assert.match(heard, /किसी और शब्द का सबसे बड़ा weight नहीं/, heard);
+
+        // The sum on paper ends where the table does.
+        const paper = sums(s, causal, i), out = m.output(w, s.V)[i];
+        assert.doesNotMatch(paper, /NaN|undefined|Infinity|null|--|[+×] −/, paper);
+        const ends = [...paper.matchAll(/number: .* = (−?[\d.]+)$/gm)].map((g) => g[1]);
+        assert.equal(ends.length, 2, paper);
+        ends.forEach((v, k) => wrote(v, out[k], paper));
+        assert.equal((paper.match(/^.+: कटा/gm) || []).length, n - free, paper);
+      });
+    }
+    assert.deepEqual([...seen].sort(), ['alone', 'even', 'one', 'shared']);
+    // Never a rounded 0 or 1 for something that is only near it.
+    assert.deepEqual([1e-9, 0.0004, 0.0006, 0.5, 0.9994, 0.9999].map((p) => weightText(p)), ['<0.001', '<0.001', '0.001', '0.500', '0.999', '>0.999']);
+  },
 };
 
 const built = fs.readdirSync(LABS).filter((n) => /^lab-.*\.js$/.test(n)).map((n) => n.slice(0, -3));
