@@ -1,0 +1,747 @@
+{
+ "id": "p1m5",
+ "phase": "p1",
+ "title": "Devanagari अक्षर पहचानने वाला model: पहला असली project",
+ "tagline": "46 अक्षर, आपका neural network, और एक link जो दोस्त अपने phone पर खोले।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p1m4"
+ ],
+ "outcomes": [
+  "खाली notebook से fastai का classifier train कर सकेंगे और उसकी accuracy को अपने baseline से उसी data पर ईमानदारी से मिला सकेंगे।",
+  "Training की table पढ़कर बता सकेंगे कि model सीख रहा है, रट रहा है, या learning rate ग़लत है।",
+  "Confusion matrix और सबसे बड़ी ग़लतियाँ पढ़कर तय कर सकेंगे कि अगला सुधार data में चाहिए या model में।",
+  "किसी नए काम के लिए सही augmentation चुन सकेंगे और उसका कारण समझा सकेंगे।",
+  "Model को file में निकालकर एक चलता हुआ web demo बना सकेंगे और किसी दूसरे इंसान से परखवा सकेंगे।"
+ ],
+ "why": "p1m1 में model चला, पर classes दो-तीन ही थीं और आप ज़्यादातर बने-बनाए रास्ते पर थे। p1m4 में आपने सिर्फ़ औसत और दूरी से एक baseline नापा। अब दोनों मिलते हैं: असली dataset, 46 classes, और एक सवाल जिसका जवाब number में है: neural network आपके baseline से कितना बेहतर है, और कहाँ नहीं? यहीं आप loss का हिसाब पहली बार खुद करेंगे, और overfitting और learning rate का असर अपनी table में देखेंगे। आगे अपना GPT train करते समय भी यही शब्द और यही table सामने होगी।",
+ "project": {
+  "name": "लिखिए, और model पढ़कर बताए",
+  "brief": "आप एक [[Pretrained model]] को हाथ से लिखे 46 Devanagari अक्षरों और अंकों पर fine-tune करेंगे, उसे p1m4 वाले [[Baseline]] से उन्हीं तस्वीरों पर मिलाएँगे, उसकी ग़लतियाँ पढ़कर सुधारेंगे, और आख़िर में एक web page बनाएँगे जिस पर कोई भी उँगली से अक्षर लिखकर model का जवाब देखे।",
+  "deliverable": "दो Kaggle notebooks (एक आख़िरी training की, एक demo की), test की एक बार नापी हुई accuracy baseline के साथ, सबसे उलझी तीन जोड़ियाँ कारण समेत, और किसी दूसरे इंसान का demo पर लिखा हुआ अक्षर।",
+  "dataset": "Devanagari Handwritten Character Dataset: 92,000 grayscale तस्वीरें, 46 classes, 32x32 pixels, licence CC BY 4.0। वही तस्वीरों वाली Kaggle copy जो आपने p1m4 में जोड़ी थी।",
+  "compute": "Kaggle का free GPU (T4) training के लिए; demo CPU पर। ज़्यादातर प्रयोग कम तस्वीरों पर हैं ताकि GPU का हफ़्ते वाला कोटा बचे।",
+  "stretch": "Demo में दूसरा रास्ता जोड़िए: काग़ज़ की photo। Photo को grayscale कीजिए, रंग उलटिए (`255 - a`), हल्के धब्बों को threshold से 0 कीजिए, फिर वही `to_dataset_style` लगाइए। अलग-अलग रोशनी की 20 photos पर देखिए कि यह कहाँ टूटता है।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "Notebook, GPU, Internet और versions की जाँच",
+     "minutes": 15,
+     "res": "kaggle-notebooks",
+     "part": "Notebook editor की Session options और Input panel",
+     "detail": "Kaggle में नई notebook बनाइए, नाम `p1m5-devanagari`। p1m4 में GPU बंद रखा था; इस बार चाहिए। **Session options** में **Accelerator** को `GPU T4 x2` और **Internet** को `On` कीजिए। (Internet से pretrained model उतरेगा और आगे demo का link बनेगा।) फिर **Add Input** से वही Devanagari dataset जोड़िए जो p1m4 में जोड़ा था।\n\nपहली cell में यह type कीजिए और चलाइए। `'Train'` की जगह वही नाम रखिए जो p1m4 में **आपकी** copy में निकला था।\n\n```python\nfrom importlib.metadata import version\nfrom fastai.vision.all import *\n\nprint('GPU:', torch.cuda.is_available())\nprint('fastai', version('fastai'), '| torch', version('torch'))\n\nfirst = next(Path('/kaggle/input').rglob('*.png'))\nbase = first.parents[2]\ntrain_dir = base / 'Train'\nfolders = sorted(f for f in train_dir.iterdir() if f.is_dir())\nprint(len(folders), folders[0].name)\n```\n\nहर नई notebook में पहली दो print lines सबसे पहले चलाने की आदत डालिए। `GPU: True` बताता है कि GPU सच में मिला है, सिर्फ़ चुना नहीं गया। Version लिख लेने का फ़ायदा तब दिखता है जब छह महीने बाद वही notebook न चले। (इस module का code fastai 2.9.2 पर चलाकर जाँचा गया है, दिसंबर 2026।)\n\nहो गया जब: `GPU: True`, दोनों versions, और आख़िरी line में 46 छपे। Versions डायरी में लिख लीजिए।",
+     "tip": "`GPU: False` आए तो Accelerator फिर से चुनिए; session दोबारा शुरू होगा, इसलिए cell फिर चलाइए। `ModuleNotFoundError: fastai` आए तो ऊपर एक cell में `!pip install -q fastai` चलाइए। GPU के दो हिस्सों (T4 x2) में से fastai अपने-आप एक ही इस्तेमाल करता है; दूसरा ख़ाली दिखे तो कुछ बिगड़ा नहीं है। Free कोटा दिसंबर 2026 तक लगभग 30 घंटे हफ़्ते का बताया जाता है; आपका असली कोटा Kaggle की settings में दिखता है।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "पहला neural network, 46 अक्षरों पर",
+     "minutes": 40,
+     "res": "devanagari-dataset",
+     "part": "Dataset का परिचय: 46 classes, train और test का बँटवारा",
+     "detail": "तुलना तभी ईमानदार है जब दोनों models को एक ही परीक्षा मिले। p1m4 के step s13 में आपके baseline ने हर अक्षर की पहली 400 तस्वीरों से सीखा था और अगली 100 पर परखा गया था। नया model भी ठीक उन्हीं पर चलेगा। दूसरी cell:\n\n```python\ndef make_dls(n_train, valid=(400, 500), size=64, tfms=None, bs=64):\n    train_files, valid_files = [], []\n    for folder in folders:\n        files = sorted(folder.glob('*.png'))\n        train_files += files[:n_train]\n        valid_files += files[valid[0]:valid[1]]\n    n = len(train_files)\n    block = DataBlock(\n        blocks=(ImageBlock, CategoryBlock),\n        splitter=IndexSplitter(range(n, n + len(valid_files))),\n        get_y=parent_label,\n        item_tfms=Resize(size),\n        batch_tfms=tfms)\n    return block.dataloaders(train_files + valid_files, bs=bs, path='/kaggle/working')\n\ndef train(dls, epochs, lr=2e-3, arch=resnet18):\n    learn = vision_learner(dls, arch, metrics=accuracy)\n    learn.fine_tune(epochs, lr)\n    return learn\n```\n\n`DataBlock` आप p1m1 से जानते हैं। यहाँ चार बातें अलग हैं:\n\n- `get_items` नहीं है, क्योंकि files की सूची हम खुद बनाकर `dataloaders(...)` को दे रहे हैं।\n- `IndexSplitter` random बँटवारे की जगह बताता है कि उस सूची में कौन-सी जगहें validation की हैं।\n- `Resize(size)` में यहाँ `size=64` है, यानी 32x32 की तस्वीर दोगुनी **बड़ी** होकर model तक जाती है। इस pretrained model ने कहीं बड़ी तस्वीरों पर सीखा था, इसलिए बहुत छोटी तस्वीर की बारीक रेखाएँ उससे छूट सकती हैं। Size का असर आप s16 में खुद नापेंगे।\n- `batch_tfms` में training की तस्वीरों को हर बार थोड़ा बदलने का नुस्ख़ा आता है। अभी वह ख़ाली (`None`) है; s12 में भरेंगे।\n\n`path` वह folder है जहाँ fastai ज़रूरत पड़ने पर अपनी files लिखता है, जैसे s9 में। वहाँ `/kaggle/working` रखा है; dataset वाला `/kaggle/input` कभी मत दीजिए, क्योंकि उसमें लिखना मना है। `lr` यानी learning rate; वह भी s9 में खुलेगी, अभी उसे छोड़ दीजिए।\n\nतीसरी cell चलाकर देखिए कि तस्वीर और label सही जुड़े हैं:\n\n```python\ndls = make_dls(400)\ndls.show_batch(max_n=9)\n```\n\n**अब रुकिए।** डायरी में दो numbers लिखिए: p1m4 के s13 वाली baseline accuracy, और neural network की accuracy का आपका अंदाज़ा। फिर:\n\n```python\nlearn = train(dls, 3)\n```\n\np1m1 की तरह दो tables छपेंगी: पहली में 1 epoch (सिर्फ़ नया आख़िरी हिस्सा सीखता है), दूसरी में 3 (पूरा model)। Accuracy दशमलव में है: 0.90 मतलब 90%।\n\nहो गया जब: दूसरी table की आख़िरी line की `accuracy` डायरी में हो, आपके अंदाज़े और baseline के ठीक बगल में।",
+     "tip": "`URLError` या `name resolution` वाला error: Internet बंद है, इसलिए pretrained model नहीं उतरा। Accuracy 0.02 के आसपास अटकी रहे तो label ग़लत जुड़े हैं: `show_batch` में देखिए कि तस्वीर के ऊपर उसी के folder का नाम है या नहीं। Error की आख़िरी line पहले खुद पढ़िए, 10-15 मिनट खुद जूझिए, फिर `गुरु से पूछो` से hint लीजिए।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "नतीजा देखिए और baseline से हिसाब कीजिए",
+     "minutes": 20,
+     "res": "fastai-lesson1",
+     "part": "जहाँ Jeremy Howard train हुए model से prediction लेकर दिखाते हैं (भूल गए हों तो)",
+     "detail": "उसी session में रहिए। Folder के नाम `character_1_ka` जैसे होते हैं; उन्हें असली अक्षर में बदलने वाला function बनाते हैं। चौथी cell:\n\n```python\nletters = 'क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह क्ष त्र ज्ञ'.split()\ndigits = '०१२३४५६७८९'\n\ndef to_letter(name):\n    kind, number = name.split('_')[:2]\n    if kind == 'digit':\n        return digits[int(number)]\n    return letters[int(number) - 1]\n\nfor name in dls.vocab:\n    print(name, to_letter(name), end='   ')\n```\n\n`dls.vocab` classes की सूची है, और model के लिए class का मतलब बस इस सूची में उसकी जगह है। क्रम अजीब लगेगा, `character_10` पहले और `character_1` बाद में, क्योंकि नाम text की तरह क्रम में लगे हैं, गिनती की तरह नहीं।\n\nअब सूची जाँचिए: `ka` के आगे क, `digit_3` के आगे ३। पर हर नाम आवाज़ से नहीं मिलेगा। यह लिखावट नेपाल के एक school के बच्चों की है, और कुछ folders में अक्षर की आवाज़ की जगह उसे पुकारने का नाम लिखा है: `taamatar` = ट, `adna` = ण, `tabala` = त, `motosaw` = श, `petchiryakha` = ष, `patalosaw` = स। ऐसे नाम पर आवाज़ नहीं, number देखिए: `letters` में अक्षर वर्णमाला के क्रम में हैं, इसलिए 11वाँ ट है और 30वाँ श।\n\nअब model के जवाब देखिए:\n\n```python\nlearn.show_results(max_n=9, figsize=(9, 9))\n\nf = sorted(folders[0].glob('*.png'))[450]\nname, index, probs = learn.predict(f)\nprint(to_letter(name), int(index), round(float(probs[index]), 3))\n```\n\n`probs` में 46 numbers हैं, हर अक्षर की एक probability, और उनका जोड़ 1 है।\n\nआख़िर में हिसाब। Validation में 46 x 100 = 4,600 तस्वीरें हैं। दोनों models के लिए निकालिए: कितनी तस्वीरें **ग़लत** हुईं? नए model की ग़लतियाँ baseline से कितने गुना कम हैं? '80% से 95%' सुनने में 15 का फ़र्क़ है, पर ग़लतियाँ 20% से 5% हुईं, यानी चार गुना कम। (ये numbers उदाहरण हैं; अपने numbers रखिए।)\n\nहो गया जब: `character_1` के आगे क, `character_11` के आगे ट, `character_36` के आगे ज्ञ और `digit_9` के आगे ९ छपे, और डायरी में यह वाक्य पूरा हो: '4,600 में से baseline ___ पर ग़लत था, neural network ___ पर; यानी ___ गुना कम।'",
+     "tip": "आपकी copy के folder-नाम किसी और ढंग के हों और `to_letter` पर error आए तो p1m3 वाली dictionary बनाइए: `names = {'folder का नाम': 'क', ...}`, और function में `return names[name]`।"
+    },
+    {
+     "id": "s4",
+     "type": "build",
+     "title": "Model को file में सहेजिए और पहला demo दोस्त को भेजिए",
+     "minutes": 40,
+     "res": "gradio",
+     "part": "Interface का परिचय: function, inputs, outputs, और share वाला link",
+     "detail": "Model अभी सिर्फ़ इस session की memory में है। उसे file बनाइए, और उसी file से वापस खोलिए:\n\n```python\nlearn.export('/kaggle/working/devanagari_v1.pkl')\napp_learn = load_learner('/kaggle/working/devanagari_v1.pkl')\n```\n\n`load_learner` एक चेतावनी छापता है कि `.pkl` file ख़तरनाक हो सकती है। यह सच है: ऐसी file खोलते समय उसके अंदर रखा code चल सकता है। अपनी बनाई file खोल रहे हैं, इसलिए ठीक है; अनजान जगह से आई `.pkl` कभी मत खोलिए।\n\nअब Gradio। यह एक library है जो आपके function के आगे एक web page लगा देती है:\n\n```python\nimport gradio as gr\n\ndef guess(photo):\n    name, index, probs = app_learn.predict(PILImage.create(photo))\n    return {to_letter(n): float(p) for n, p in zip(app_learn.dls.vocab, probs)}\n\nexamples = [str(sorted(f.glob('*.png'))[450]) for f in folders[:4]]\ndemo = gr.Interface(fn=guess, inputs=gr.Image(type='pil'),\n                    outputs=gr.Label(num_top_classes=3), examples=examples)\ndemo.launch(share=True)\n```\n\n`guess` एक dictionary लौटाता है: अक्षर और उसकी probability। `gr.Label` उसमें से ऊपर के 3 दिखाता है। चलने पर `gradio.live` वाला एक public link छपेगा; उसे phone पर खोलिए और एक दोस्त को भी भेजिए। पहले page के नीचे के example पर दबाइए, फिर Submit।\n\nअब असली इम्तिहान: सफ़ेद काग़ज़ पर काले pen से एक अक्षर लिखिए, photo खींचिए और उसी page पर दीजिए। जवाब अक्सर ग़लत निकलेगा, और कई बार ऊँची probability के साथ। **इसे अभी ठीक मत कीजिए।** डायरी में लिखिए: आपकी photo और dataset की तस्वीर में कौन-से तीन फ़र्क़ दिखते हैं? इनका इलाज s19 में है।\n\nहो गया जब: link आपके phone पर खुले, dataset वाली example पर जवाब आए, और photo के तीन फ़र्क़ डायरी में हों।",
+     "tip": "`import gradio` पर `ModuleNotFoundError` आए तो `!pip install -q gradio` चलाइए। Link न बने तो Internet देखिए और `demo.close()` के बाद cell फिर चलाइए। Link session चलने तक ही ज़िंदा है, और ज़्यादा से ज़्यादा लगभग एक हफ़्ता (दिसंबर 2026 के Gradio में; पुराने versions में 72 घंटे। असली अवधि link के नीचे छपती है)। Link जिसके पास हो, वही page खोल सकता है: client की कोई चीज़ इसमें मत डालिए।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s5",
+     "type": "predict",
+     "title": "Batch को हाथ में लीजिए: सात अंदाज़े",
+     "minutes": 40,
+     "res": "fastbook",
+     "part": "Chapter 4 (04_mnist_basics.ipynb): 'SGD and Mini-Batches' की शुरुआत, जहाँ batch क्यों चाहिए यह बताया है (अटकने पर)",
+     "detail": "अब तक 'model तस्वीरों से सीखता है' कहकर काम चला। वह एक बार में कितनी देखता है? नया दिन या नया session हो तो पहले **शुरुआती cells** चलाइए: s1 वाली cell, `make_dls` और `train` वाली, और `to_letter` वाली। उन्हें notebook में सबसे ऊपर साथ-साथ रख लीजिए; आगे हर बैठक इन्हीं से शुरू होगी। (जहाँ `learn` चाहिए, वह step खुद बनाएगा।)\n\nनई cell में:\n\n```python\ndls = make_dls(400)\nxb, yb = dls.one_batch()\n```\n\n`make_dls(400)` हर अक्षर की पहली 400 तस्वीरें training में और अगली 100 validation में रखता है। अक्षर 46 हैं, और `bs=64` है। हर line का जवाब **पहले** काग़ज़ पर, **फिर** चलाकर:\n\n1. `len(dls.train_ds)`\n2. `len(dls.valid_ds)`\n3. `len(dls.train)` (इशारा: तस्वीरें नहीं, 64-64 के गुच्छे)\n4. `len(dls.valid)`\n5. `xb.shape` (चार numbers; dataset की तस्वीर 32x32 grayscale है, फिर भी...)\n6. `yb[:5]`\n7. `to_letter(dls.vocab[int(yb[0])])`\n\nOutput में numbers के आसपास `torch.Size`, `TensorCategory` या `device='cuda:0'` भी दिखेगा। Tensor PyTorch का array है, वैसा ही जैसा NumPy में था; `cuda:0` का मतलब है कि वह GPU की memory में रखा है। पढ़ने की चीज़ अंदर के numbers हैं।\n\nअब तीसरे, पाँचवें और छठे जवाब का कारण खुद लिखिए, फिर नीचे पढ़िए।\n\n**तीसरा:** 18,400 / 64 = 287.5, पर छपा 287। Training में fastai आख़िरी अधूरा batch छोड़ देता है। तस्वीरों का क्रम हर epoch में बदलता है, इसलिए हर बार अलग तस्वीरें छूटती हैं। Validation में एक भी नहीं छूटती, इसलिए 71.9 से 72।\n\n**पाँचवाँ:** `(64, 3, 64, 64)`: 64 तस्वीरें, 3 रंग, 64 rows, 64 columns। Rows और columns 32 की जगह 64 इसलिए हैं कि `make_dls` में `size=64` है। Dataset grayscale है, पर pretrained model रंगीन तस्वीरों पर सीखा था, इसलिए fastai उसी एक परत को तीन बार रख देता है। `(xb[0][0] == xb[0][1]).all()` चलाकर देखिए।\n\n**छठा:** Labels अक्षर नहीं, numbers हैं: `dls.vocab` में उनकी जगह।\n\nआख़िर में `len(make_dls(400, bs=256).train)` का अंदाज़ा लगाकर जाँचिए। Model हर batch के बाद एक बार बदलता है। तो `bs=256` से एक epoch में वह ज़्यादा बार बदलेगा या कम?\n\n`dls` में दो DataLoaders हैं: `dls.train` और `dls.valid`। अपना जवाब लिखने के बाद **Concepts** tab में [[DataLoader]] और [[Batch]] पढ़िए और `bs` वाला जवाब वहीं मिलाइए।\n\nहो गया जब: सातों अंदाज़े और असली output साथ लिखे हों, और `bs` वाले सवाल का जवाब एक वाक्य में हो।",
+     "tip": "Training के बीच `CUDA out of memory` आए तो एक batch GPU की memory में नहीं समा रहा: `bs` आधा कीजिए, session restart कीजिए और फिर चलाइए। इस module की छोटी तस्वीरों पर यह शायद ही आए।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "Loss और accuracy: दो नाप, दो काम",
+     "minutes": 45,
+     "detail": "Table में `valid_loss` और `accuracy` दोनों थे। एक ही चीज़ के दो नाम हैं क्या? पहले **गणित** tab का task m1 काग़ज़ पर कीजिए (10-15 मिनट)। उससे एक तस्वीर का loss निकालना आ जाएगा: सही अक्षर को model ने जो probability दी, उसका `-log`।\n\nअब वही हिसाब अपने model की पूरी validation पर। शुरुआती cells के बाद:\n\n```python\nlearn = train(make_dls(400), 3)\n\nprobs, targets = [t.numpy() for t in learn.get_preds()]\nprint(probs.shape, targets.shape)\n\np_right = probs[np.arange(len(targets)), targets]\nprint('loss    ', -np.log(p_right).mean())\nprint('accuracy', (probs.argmax(axis=1) == targets).mean())\n```\n\n`get_preds()` validation की हर तस्वीर की 46 probabilities और सही जवाब देता है, और `t.numpy()` हर tensor को आपके जाने-पहचाने NumPy array में बदलता है। `probs[np.arange(...), targets]` का मतलब: row 0 से उसके सही अक्षर वाला number, row 1 से उसके सही अक्षर वाला, और इसी तरह आगे। चलाने से पहले बताइए: ये दोनों numbers ऊपर की table में कहाँ मिलने चाहिए?\n\nअब वे तस्वीरें जहाँ model ग़लत भी था और पक्का भी:\n\n```python\npred = probs.argmax(axis=1)\nsure = probs.max(axis=1) > 0.9\nwrong = pred != targets\nprint('कुल ग़लत:', wrong.sum(), '| ग़लत और 90% से ज़्यादा पक्का:', (wrong & sure).sum())\nprint('सही, पर 50% से कम भरोसा:', (~wrong & (p_right < 0.5)).sum())\n```\n\nआख़िरी सवाल सोचकर लिखिए: अगर अगले epoch में model किसी तस्वीर पर सही अक्षर की probability 0.30 से 0.45 कर दे, पर ऊपर कोई दूसरा अक्षर 0.50 पर रहे, तो accuracy बदलेगी? Loss बदलेगा?\n\nजवाब लिखने के **बाद** Concepts tab में [[Loss]] और [[Metric]] पढ़िए; यही उदाहरण वहाँ खुलता है।\n\nहो गया जब: आपका निकाला loss और accuracy table की आख़िरी line से मिलें (आख़िरी दशमलव का फ़र्क़ चलेगा), और ऊपर के सवाल का जवाब कारण समेत लिखा हो।",
+     "tip": "`~wrong` का मतलब है 'जो ग़लत नहीं'। Numbers table से न मिलें तो शायद आपने `train` के बाद नई `make_dls` बना ली है और दूसरा model देख रहे हैं: दोनों cells क्रम से फिर चलाइए।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "fast.ai Lesson 2: model से data की सफ़ाई",
+     "minutes": 30,
+     "res": "fastai-lesson2",
+     "part": "बीच का हिस्सा: DataBlock और image के resize/augmentation से लेकर confusion matrix, top losses और ImageClassifierCleaner तक; Hugging Face Spaces शुरू होते ही रुकिए",
+     "detail": "अब यही काम Jeremy Howard को भालू की तस्वीरों (grizzly, black, teddy) पर करते देखिए। Video लगभग डेढ़ घंटे का है; पूरा नहीं देखना। YouTube पर उसका transcript खोलिए, उसमें `confusion` खोजिए, और वहाँ से लगभग 6 मिनट पीछे से शुरू कीजिए, जहाँ वे तस्वीरों को छोटा करने और बदलने के तरीके दिखाते हैं। (Description में chapters दिखें तो resize या crop वाला chapter चुनिए, जो data augmentation से ठीक पहले है।) जहाँ Hugging Face Spaces पर app बनाना शुरू हो, वहाँ रुक जाइए।\n\nVideo अंग्रेज़ी में है: captions चालू रखिए और हर 8-10 मिनट पर रोककर एक line अपने शब्दों में लिखिए।\n\nदेखते हुए ये तीन जवाब ढूँढिए:\n\n1. वे data की सफ़ाई model train करने के **बाद** क्यों करते हैं, पहले क्यों नहीं?\n2. किसी तस्वीर का loss ज़्यादा होने के दो अलग कारण क्या हो सकते हैं?\n3. वे हर epoch में एक ही तस्वीर को थोड़ा बदलकर क्यों दिखाते हैं?\n\nSpaces वाला हिस्सा इसलिए छोड़ रहे हैं कि वह पुराना पड़ चुका है: free Hugging Face account पर साधारण (CPU वाला) Gradio Space अब नहीं बनता (दिसंबर 2026 तक)। Free account को सिर्फ़ 2 ZeroGPU Spaces मिल सकते हैं, यानी ऐसे pages जिन्हें ज़रूरत के समय थोड़ी देर का GPU मिलता है, और उनकी अपनी शर्तें हैं। आप share link से काम चला ही चुके हैं।\n\nहो गया जब: तीनों जवाब डायरी में हों। अगले steps में तीनों को अपने model पर आज़माएँगे।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "Confusion matrix: कौन किससे उलझता है",
+     "minutes": 50,
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Training Your Model, and Using It to Clean Your Data' में confusion matrix वाला paragraph",
+     "detail": "Accuracy बताती है कि कितनी ग़लतियाँ हुईं, यह नहीं कि **कौन-सी**। शुरुआती cells के बाद:\n\n```python\nlearn = train(make_dls(400), 3)\ninterp = ClassificationInterpretation.from_learner(learn)\ncm = interp.confusion_matrix()\nprint(cm.shape, cm.sum())\nprint(cm.sum(axis=1)[:5])\n```\n\n`cm` numbers की 46 x 46 तालिका है। Row = **असली** अक्षर, column = model का **जवाब**, और खाने में गिनती। Cell चलाने से पहले बताइए: (1) `cm.sum()` कितना होगा, (2) हर row का जोड़ कितना, (3) अगर model एक भी ग़लती न करे तो तालिका कैसी दिखेगी?\n\nअब पूरी तस्वीर और सबसे उलझी जोड़ियाँ:\n\n```python\ninterp.plot_confusion_matrix(figsize=(10, 10), plot_txt=False)\n\nfor actual, predicted, count in interp.most_confused(min_val=3):\n    print(to_letter(actual), '→', to_letter(predicted), ':', count)\n```\n\n`min_val=3` मतलब सिर्फ़ वे जोड़ियाँ जो कम से कम 3 बार उलझीं; सूची ख़ाली आए तो 2 कीजिए। अब तीन काम।\n\n**पहला:** सबसे उलझी जोड़ी चुनिए और **दोनों दिशाएँ** देखिए। उल्टी दिशा की गिनती 3 से कम हो तो वह ऊपर की सूची में नहीं आती, इसलिए उसे सीधे तालिका से पढ़िए। `'क'` और `'ख'` की जगह अपनी जोड़ी के अक्षर ऊपर की सूची से copy कीजिए:\n\n```python\nchars = [to_letter(n) for n in learn.dls.vocab]\na, b = chars.index('क'), chars.index('ख')\nprint(cm[a, b], cm[b, a])\n```\n\n`chars.index('क')` बताता है कि क इस सूची में किस जगह है। पहला number: असली क को model ने कितनी बार ख कहा। दूसरा: असली ख को कितनी बार क। दोनों बराबर न हों तो इसका क्या मतलब है?\n\n**दूसरा:** हर अक्षर की अलग accuracy निकालिए और सबसे कमज़ोर पाँच छापिए:\n\n```python\nper_class = cm.diagonal() / cm.sum(axis=1)\nfor i in per_class.argsort()[:5]:\n    print(to_letter(learn.dls.vocab[i]), per_class[i])\n```\n\n**तीसरा:** p1m4 के step s14 की अपनी सूची निकालिए। Baseline के पाँच सबसे कमज़ोर अक्षरों में से कितने अब भी कमज़ोर हैं? जो सुधर गए, वे खिसकने या मोटाई की वजह से चूकते थे, या सचमुच दूसरे अक्षर जैसे दिखते थे?\n\nतीनों काम के बाद **Concepts** tab में [[Confusion matrix]] पढ़िए और दिशा वाला अपना जवाब वहाँ मिलाइए।\n\nहो गया जब: सबसे उलझी तीन जोड़ियाँ लिखी हों, हर एक के आगे कारण का एक वाक्य हो, और baseline की सूची से तुलना हो।",
+     "tip": "Plot में अक्षर अंग्रेज़ी नामों में दिखेंगे, क्योंकि matplotlib के आम font में Devanagari नहीं है; इसीलिए सूची `print` से छापी है। `motosaw` जैसा नाम दिखे तो s3 वाली सूची में उसका अक्षर देख लीजिए।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "Learning rate: बहुत छोटा, ठीक, बहुत बड़ा",
+     "minutes": 45,
+     "res": "fastbook",
+     "part": "Chapter 5 (05_pet_breeds.ipynb): 'The Learning Rate Finder'",
+     "detail": "हर batch के बाद model के अंदर के numbers (weights) थोड़े बदलते हैं। **कितने** बदलें, यह learning rate तय करता है। अब तक `train` में `lr=2e-3` चुपचाप लगा था। `2e-3` छोटी लिखावट है: 2 x 0.001, यानी 0.002।\n\nतेज़ी के लिए कम data लेंगे: हर अक्षर की 50 तस्वीरें। Validation वही 4,600 रहेगी, ताकि नाप न बदले। **चलाने से पहले** लिखिए कि तीनों में train_loss कैसे चलेगा: धीरे घटेगा, ठीक से घटेगा, या उछलेगा?\n\n```python\nsmall = make_dls(50)\nfor lr in [2e-5, 2e-3, 0.5]:\n    print('learning rate =', lr)\n    train(small, 3, lr)\n```\n\nतीनों की दोनों tables की तुलना कीजिए: आख़िरी accuracy, और loss की चाल। एक पैमाना पास रखिए: 46 अक्षरों पर भरोसा बराबर बाँटने वाले model का loss लगभग 3.83 होता है। नया model शुरू में इससे थोड़ा ऊपर भी रहता है, क्योंकि उसका आख़िरी हिस्सा random है और बिना जाने पक्का बोल देता है। अब देखिए: कौन-सी दौड़ 3.83 से बहुत नीचे गई, कौन-सी लगभग वहीं खड़ी रही, और किसका loss अपनी शुरुआत से भी ऊपर उछला?\n\nहर बार तुक्का लगाना ज़रूरी नहीं; fastai छोटे से बड़े learning rate आज़माकर loss का graph बना देता है:\n\n```python\nlearn = vision_learner(small, resnet18, metrics=accuracy)\nprint(learn.lr_find())\n```\n\nGraph में नीचे learning rate है (हर बड़ा निशान 10 गुना) और बाईं तरफ़ loss। बाएँ हिस्से में रेखा लगभग सपाट रहती है, फिर नीचे जाती है, फिर तेज़ी से ऊपर भागती है। काम का इलाक़ा वह ढलान है जहाँ loss घट रहा है, उछाल से काफ़ी पहले। `valley` नाम का number एक सुझाव है, हुक्म नहीं। अपने तीनों learning rates की जगह इसी graph पर ढूँढिए।\n\nअब डायरी में यह वाक्य पूरा कीजिए: 'बहुत बड़ा learning rate पहचानने की निशानी है ___; बहुत छोटे की ___।' फिर **Concepts** tab में [[Learning rate]] पढ़कर उसे जाँचिए।\n\nहो गया जब: डायरी में तीनों learning rates की आख़िरी accuracy हो, और ऊपर वाला वाक्य पूरा और जाँचा हुआ हो।",
+     "tip": "Loss की जगह `nan` दिखे तो घबराइए मत: numbers इतने बड़े हो गए कि हिसाब ही टूट गया। यह भी बहुत बड़े learning rate की निशानी है। Learning rate के पीछे का पूरा हिसाब आप p2m4 में हाथ से करेंगे।"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "जान-बूझकर रटवाइए: overfitting आँखों के सामने",
+     "minutes": 35,
+     "detail": "p1m1 में कहा था कि ज़्यादा training से model रटने लगता है। अब यह करवाकर देखिए। Model को हर अक्षर की सिर्फ़ 10 तस्वीरें दीजिए और 20 epochs तक वही घुमाइए:\n\n```python\ntiny = make_dls(10)\nlearn = train(tiny, 20)\nlearn.recorder.plot_loss()\n```\n\nपहले अंदाज़ा: 20 epochs के बाद train_loss और valid_loss, दोनों में से कौन कहाँ होगा?\n\nTable को ऊपर से नीचे पढ़िए और तीन चीज़ें ढूँढिए:\n\n1. `train_loss` कहाँ तक गिरा?\n2. `valid_loss` किस epoch के आसपास घटना बंद हुआ? उसके बाद ठहरा या बढ़ा?\n3. `accuracy` उसके बाद भी बढ़ी, या रुकी?\n\nदोनों loss के बीच का फ़ासला रटने की निशानी है: जिन 460 तस्वीरों को model ने बार-बार देखा उन पर वह कहीं बेहतर है, नई तस्वीरों पर उतना नहीं। अब s2 वाली table (400-400 तस्वीरें) के आख़िरी train_loss और valid_loss से इस फ़ासले की तुलना कीजिए।\n\nएक उल्टी बात से चौंकिए मत: शुरू के epochs में train_loss अक्सर valid_loss से **ज़्यादा** होता है। Training के समय fastai model के आख़िरी हिस्से के कुछ numbers random तरीके से बंद रखता है (इसे dropout कहते हैं, p3m5 में आएगा), यानी अभ्यास हाथ बाँधकर होता है और परीक्षा खुले हाथ। साथ ही train_loss बीते batches का चलता औसत है, जिसमें पुरानी ग़लतियाँ भी मिली रहती हैं। यह ख़राबी नहीं है।\n\nहो गया जब: डायरी में train_loss और valid_loss की मोटी रेखाएँ हाथ से बनी हों, और उस जगह पर निशान हो जहाँ से आप training रोक देते।",
+     "tip": "आपके model में valid_loss बढ़ने की जगह ठहर भी सकता है; pretrained model पहले से बहुत कुछ जानता है, इसलिए रटना कम नुक़सान करता है। देखने की चीज़ बढ़ता हुआ फ़ासला है।"
+    },
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "Lab: रटने वाली रेखा",
+     "minutes": 25,
+     "lab": "lab-overfit",
+     "detail": "वही बात अब ऐसी जगह, जहाँ model का सीखा हुआ आँख से दिखता है। नीचे की lab में कुछ बिखरे हुए points हैं और उनसे होकर एक रेखा गुज़रती है। Degree बढ़ाने पर रेखा को ज़्यादा मोड़ लेने की छूट मिलती है। कुछ points training के हैं, कुछ validation के, और दोनों की ग़लती अलग-अलग दिखती है।\n\nहर बार पहले अंदाज़ा लिखिए:\n\n1. Degree 1 पर training की ग़लती ज़्यादा होगी या कम? और validation की?\n2. Degree धीरे-धीरे बढ़ाइए। Training की ग़लती कभी बढ़ती है? Validation की ग़लती किस degree पर सबसे कम है?\n3. सबसे ऊँची degree पर रेखा का आकार देखिए: वह points के **बीच** में क्या कर रही है?\n\nअब जोड़िए: lab में degree बढ़ाना model की रटने की ताक़त बढ़ाना है, और s10 में हमने training की तस्वीरें घटाई थीं और epochs बढ़ाए थे। रास्ते अलग हैं, नतीजा एक जैसा: training की ग़लती घटती जाती है, पर validation की ग़लती एक जगह के बाद घटना बंद कर देती है या फिर से बढ़ने लगती है।\n\nआख़िर में **Concepts** tab में [[Overfitting]] पढ़िए। वहाँ लिखे इलाजों में से कौन-सा आप s10 वाले model पर सबसे पहले लगाते?\n\nहो गया जब: सबसे अच्छी degree लिखी हो और यह भी कि आपने उसे training की ग़लती देखकर चुना या validation की, और क्यों।"
+    },
+    {
+     "id": "s12",
+     "type": "predict",
+     "title": "Augmentation: यह बदली हुई तस्वीर अब भी वही अक्षर है?",
+     "minutes": 45,
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Data Augmentation'",
+     "detail": "रटने का एक इलाज है model को एक ही तस्वीर हर बार थोड़ी बदलकर दिखाना। इसे [[Data augmentation]] कहते हैं। fastai का तैयार नुस्ख़ा `aug_transforms()` है:\n\n```python\ndls = make_dls(400, tfms=aug_transforms())\ndls.show_batch(max_n=8, unique=True, figsize=(12, 6))\n```\n\n`unique=True` से एक ही तस्वीर के 8 बदले हुए रूप दिखते हैं। Cell को 2-3 बार चलाइए। हर रूप के लिए पूछिए: अगर कोई बच्चा copy में यह लिखे, तो आप इसे वही अक्षर मानेंगे?\n\nकुछ रूपों में एक गड़बड़ है: बदलाव के बाद वह अक्षर रहा ही नहीं। **नीचे पढ़ने से पहले** लिखिए कि तस्वीर के साथ क्या किया गया है।\n\nअब वह बदलाव हटाकर अपना नुस्ख़ा बनाइए। इस cell को शुरुआती cells में जोड़ लीजिए:\n\n```python\ndef mild():\n    return aug_transforms(do_flip=False, max_rotate=10, max_zoom=1.1,\n                          max_warp=0.1, max_lighting=0, pad_mode=PadMode.Zeros)\n```\n\n`do_flip=False` दाएँ-बाएँ पलटना बंद करता है। `max_rotate=10` ज़्यादा से ज़्यादा 10 डिग्री झुकाता है, `max_zoom` हल्का पास लाता है, `max_warp` ऐसे तिरछा करता है जैसे photo कोण से ली हो, `max_lighting=0` रोशनी को जैसी है वैसी रखता है (इस dataset की पृष्ठभूमि हमेशा काली है), और `PadMode.Zeros` ख़ाली हुए किनारों को काला भरता है। `make_dls(400, tfms=mild())` से फिर 8 रूप देखिए।\n\nयहीं रुककर एक सवाल काग़ज़ पर हल कीजिए: Devanagari के कौन-से दो अंक एक-दूसरे का आईना लगते हैं? उनमें से एक की पलटी तस्वीर को पुराने label के साथ दिखाने पर model क्या सीखेगा?\n\nआख़िर में नापिए। पहले अंदाज़ा लिखिए, फिर:\n\n```python\nfor label, t in [('कुछ नहीं', None), ('flip वाला', aug_transforms()), ('mild', mild())]:\n    print(label)\n    train(make_dls(50, tfms=t), 5)\n```\n\nValidation की तस्वीरों पर augmentation नहीं लगता; वे तीनों बार वैसी ही रहती हैं, इसलिए तुलना ठीक है। नापने के बाद Concepts tab में Data augmentation पढ़कर अपनी अंकों वाली जोड़ी मिलाइए।\n\nहो गया जब: गड़बड़ का नाम, अंकों की जोड़ी, तीनों की आख़िरी accuracy, और एक वाक्य लिखा हो: 'augmentation वही बदलाव ठीक है जिसके बाद ___।'",
+     "tip": "तीनों नतीजे पास-पास हों तो यह भी एक नतीजा है: ग़लत augmentation हर बार accuracy नहीं गिराता, पर model की मेहनत ऐसी तस्वीरों पर जाती है जो असल में कभी नहीं आएँगी। Validation की 4,600 तस्वीरों में 0.2% का फ़र्क़ सिर्फ़ 9 तस्वीरें हैं।"
+    },
+    {
+     "id": "s13",
+     "type": "do",
+     "title": "Pretrained बनाम शून्य से: transfer learning का फ़ायदा नापिए",
+     "minutes": 35,
+     "res": "fastbook",
+     "part": "Chapter 5 (05_pet_breeds.ipynb): 'Unfreezing and Transfer Learning'",
+     "detail": "ResNet18 ने ImageNet की रंगीन तस्वीरों पर सीखा था: कुत्ते, गाड़ियाँ, फल। हाथ से लिखा 'क' उसने शायद कभी नहीं देखा। तो क्या उसकी पुरानी सीख अक्षरों में काम आती है? अंदाज़ा लिखिए, फिर नापिए। हर अक्षर की सिर्फ़ 20 तस्वीरें, दोनों को कुल 5 epochs:\n\n```python\nfew = make_dls(20)\n\nprint('pretrained')\ntrain(few, 4)\n\nprint('शून्य से')\nscratch = vision_learner(few, resnet18, pretrained=False, metrics=accuracy)\nscratch.fit_one_cycle(5, 2e-3)\n```\n\n`pretrained=False` से वही ढाँचा मिलता है, पर अंदर के numbers random होते हैं। इसीलिए वहाँ `fine_tune` का कोई मतलब नहीं: बचाने लायक़ पुरानी सीख है ही नहीं। `fit_one_cycle` पूरे model को शुरू से साथ train करता है। (`train(few, 4)` में 1 epoch आख़िरी हिस्से का और 4 पूरे model के, यानी कुल 5।)\n\nअब एक और दौड़, जिसमें शून्य वाले को ज़्यादा data मिले:\n\n```python\nmore = make_dls(400)\nscratch = vision_learner(more, resnet18, pretrained=False, metrics=accuracy)\nscratch.fit_one_cycle(5, 2e-3)\n```\n\nतीनों accuracy लिखिए और दो सवालों के जवाब दीजिए: कम data पर फ़ासला कितना था, और 20 गुना data मिलने पर शून्य वाला model कहाँ पहुँचा?\n\nजवाब लिखने के बाद **Concepts** tab में [[Transfer learning]] पढ़िए: ImageNet में अक्षर नहीं हैं, फिर भी मदद क्यों मिली?\n\nहो गया जब: तीनों numbers हों और एक वाक्य हो कि किसी client के पास हर चीज़ की सिर्फ़ 30 photos हों तो आप किस रास्ते से शुरू करेंगे।",
+     "tip": "यह ढाँचा अंदर से कैसा है और 'पूरा model' किन परतों से बनता है, यह p1m6 और p3m7 का काम है। अभी सिर्फ़ शुरुआत का फ़र्क़ देखिए: सीखे हुए numbers या random numbers।"
+    },
+    {
+     "id": "s14",
+     "type": "read",
+     "title": "fastbook chapter 2: model बनने के बाद क्या-क्या बिगड़ता है",
+     "minutes": 25,
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Training Your Model, and Using It to Clean Your Data' और आख़िर में 'How to Avoid Disaster'",
+     "detail": "Repo में `02_production.ipynb` खोलिए और दो हिस्से पढ़िए: 'Training Your Model, and Using It to Clean Your Data' (यह अब पहचाना हुआ लगेगा) और आख़िर की तरफ़ 'How to Avoid Disaster'। बीच में notebook widgets और Voila से app बनाने वाला हिस्सा छोड़ दीजिए: आप वही काम Gradio से कर रहे हैं।\n\nकिताब अंग्रेज़ी में है। हर paragraph के बाद रुककर एक line Hinglish में लिखिए; पूरा अनुवाद मत कीजिए।\n\nपढ़ते हुए इन दो सवालों का जवाब अपने demo के बारे में दीजिए:\n\n1. लेखक कहते हैं कि असली इस्तेमाल का data training वाले data से अलग हो सकता है। आपके s4 वाले photo में यही हुआ था। किताब में ऐसी समस्या को किस नाम से पुकारा गया है?\n2. वे किसी model को एकदम पूरे काम पर लगाने की जगह किन क़दमों में उतारने को कहते हैं? इसे किसी client के लिए, जैसे courier के form पढ़ने वाले model पर, दो वाक्यों में लिखिए।\n\nहो गया जब: दोनों जवाब आपके शब्दों में हों और आपके demo या client की एक ठोस मिसाल के साथ।",
+     "tip": "GitHub पर notebook न खुले तो page reload कीजिए या उसी file को थोड़ी देर बाद खोलिए; बड़ी notebooks कभी-कभी देर से दिखती हैं।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s15",
+     "type": "practice",
+     "title": "भरिए: पूरे data पर DataBlock, बिना ऊपर देखे",
+     "minutes": 45,
+     "res": "fastai-lesson2",
+     "part": "DataBlock वाला हिस्सा (किसी एक जगह पर अटकने के बाद)",
+     "detail": "अब तक `make_dls` सब कुछ कर रहा था। इस बार वही काम खुद लिखिए, और हर अक्षर की 400 की जगह 1,360 तस्वीरों से सिखाइए; बाक़ी 340 परखने के लिए। यह बँटवारा वही है जो p1m4 के s15 के दूसरे काम में था। s1 और `mild` वाली cells चलाइए, फिर s2 को देखे बिना `____` वाली जगहें भरिए:\n\n```python\ntrain_files, valid_files = [], []\nfor folder in folders:\n    files = sorted(folder.glob('*.png'))\n    train_files += files[____]              # पहली 1360\n    valid_files += files[____]              # उसके बाद की 340\nn = len(train_files)\nprint(n, len(valid_files))\n\ndls = DataBlock(\n    blocks=(____, ____),                    # input क्या है, output क्या है?\n    splitter=IndexSplitter(range(____, ____)),  # validation कहाँ से शुरू, कहाँ ख़त्म?\n    get_y=____,                             # label कहाँ लिखा है?\n    item_tfms=Resize(64),\n    batch_tfms=____                         # s12 वाला अपना नुस्ख़ा\n).dataloaders(train_files + valid_files, bs=64, path='/kaggle/working')\n\nlearn = vision_learner(dls, resnet18, metrics=____)\nlearn.____(3, 2e-3)\n```\n\n`learn.____` चलाने से पहले तीन चीज़ें काग़ज़ पर: `n` कितना होगा, एक epoch में कितने batches होंगे (`len(dls.train)` से मिलाइए; गणित tab का m2 यही है), और accuracy s2 वाली से कितनी अलग आएगी।\n\nपहली table के `time` column से हिसाब लगाइए कि पूरा काम कितनी देर लेगा। उतनी देर में Revision कर लीजिए।\n\nहो गया जब: दूसरी table छप जाए और डायरी में हो: p1m4 के s15 में ज़्यादा data से baseline कितना सुधरा था, और यहाँ neural network कितना सुधरा।",
+     "tip": "Training शुरू करने से पहले `dls.show_batch(max_n=9)` ज़रूर देखिए: ग़लत label वाली training बिना error के चलती है। `n` आपके काग़ज़ वाले हिसाब से न मिले तो अपनी copy में `len(files)` देखिए; standard copy में हर अक्षर की 1,700 training तस्वीरें होती हैं।"
+    },
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "प्रयोगों की table: एक बार में एक बदलाव",
+     "minutes": 45,
+     "detail": "Model सुधारने का काम अक्सर बेतरतीब हो जाता है: चार चीज़ें साथ बदलीं, accuracy बढ़ी, और पता नहीं किससे। तरीका यह है: एक तय शुरुआत, हर बार **एक** बदलाव, हर नतीजा दर्ज। समय बचाने के लिए 400-400 तस्वीरों पर लौटते हैं। शुरुआती cells के बाद:\n\n```python\nruns = {}\n\ndef run(name, dls, epochs=3, lr=2e-3, arch=resnet18):\n    learn = train(dls, epochs, lr, arch)\n    runs[name] = round(float(learn.validate()[1]), 4)\n    print(runs)\n\nrun('शुरुआत', make_dls(400, tfms=mild()))\nrun('वही, दोबारा', make_dls(400, tfms=____))\nrun('ज़्यादा epochs', make_dls(400, tfms=mild()), epochs=____)\nrun('बड़ी तस्वीर', make_dls(400, size=____, tfms=mild()))\nrun('बड़ा model', make_dls(400, tfms=mild()), arch=____)\n```\n\nBlanks आपके चुनाव हैं: epochs शुरुआत वाले से दोगुने; size 64 से बड़ी, पर 128 से ज़्यादा नहीं; और `resnet18` के घराने का वह बड़ा model जो आपने p1m1 में चलाया था। Blanks भरकर **एक-एक line अलग cell में** चलाइए, और हर एक से पहले अंदाज़ा लिखिए।\n\nदूसरी दौड़ बेकार लग सकती है, पर सबसे ज़रूरी वही है। Training में तस्वीरों का क्रम, augmentation और नए आख़िरी हिस्से के शुरुआती numbers random होते हैं, इसलिए वही नुस्ख़ा दो बार अलग नतीजा देता है। 'शुरुआत' और 'वही, दोबारा' का फ़र्क़ आपका **शोर** है। एक दोहराव से इसका मोटा नाप ही मिलता है, फिर भी नियम काम का है: जो बदलाव इससे छोटा फ़र्क़ लाए, उसे सुधार मत कहिए।\n\n`learn.validate()` दो numbers देता है: `[valid_loss, accuracy]`; `[1]` दूसरा है।\n\nहो गया जब: `runs` में पाँच नतीजे हों, शोर का नाप लिखा हो, और आपने एक आख़िरी नुस्ख़ा (epochs, size, model) चुनकर उसका कारण एक वाक्य में लिखा हो। सुधार शोर से छोटे हों तो सबसे सस्ता नुस्ख़ा चुनना सही फ़ैसला है।",
+     "tip": "समय कम पड़े तो आख़िरी दो में से एक छोड़ दीजिए, पर 'वही, दोबारा' मत छोड़िए। Session बीच में बंद हुआ तो `runs` मिट जाता है: हर नतीजा तुरंत डायरी में लिखिए।"
+    },
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "सबसे बड़ी 20 ग़लतियाँ पढ़िए और छाँटिए",
+     "minutes": 45,
+     "res": "fastai-lesson2",
+     "part": "जहाँ top losses देखकर data की सफ़ाई की बात होती है",
+     "detail": "Confusion matrix ने जोड़ियाँ बताईं; अब तस्वीरें देखिए। शुरुआती cells के बाद अपने चुने नुस्ख़े से model बनाइए (400-400 तस्वीरें काफ़ी हैं) और उसकी सबसे ज़्यादा loss वाली तस्वीरें निकालिए:\n\n```python\nlearn = train(make_dls(400, tfms=mild()), 3)\ninterp = ClassificationInterpretation.from_learner(learn)\nlosses, idx = interp.top_losses(20)\nfiles = learn.dls.valid_ds.items\nshow_images([PILImage.create(files[int(i)]) for i in idx], nrows=4)\n```\n\n`top_losses(20)` सबसे ज़्यादा loss वाली 20 तस्वीरों के loss और उनके क्रमांक देता है। यहाँ जान-बूझकर कोई label नहीं है। **पहले खुद** पढ़िए: बाएँ से दाएँ, ऊपर से नीचे, बीसों का अपना जवाब डायरी में लिखिए। **उसके बाद ही** अगली cell चलाइए:\n\n```python\ninterp.plot_top_losses(20, figsize=(30, 20))\n\nfor loss, i in zip(losses, idx):\n    f = files[int(i)]\n    print(to_letter(f.parent.name), round(float(loss), 2), f)\n```\n\nवही 20 तस्वीरें उसी क्रम में आएँगी। हर एक के ऊपर चार चीज़ें हैं: model का जवाब / असली label / loss / model की अपने जवाब पर probability। नीचे की सूची में असली label अक्षर में है (`f.parent.name` उस folder का नाम है जिसमें file रखी है), फिर loss और file का पता।\n\nअब अपना जवाब, असली label और model का जवाब मिलाकर हर तस्वीर को इन तीन में से एक खाने में डालिए:\n\n- **Data की गड़बड़:** label ही ग़लत है, या तस्वीर ख़ाली/कटी हुई है।\n- **सचमुच मुश्किल:** आप भी पक्का नहीं बता सकते, या दो अक्षर लिखावट में एक जैसे हैं।\n- **Model की चूक:** आपको साफ़ दिखता है, model को नहीं।\n\nतीनों की गिनती निकालिए और हर खाने का इलाज एक-एक line में लिखिए। इशारा: पहले खाने का इलाज model में नहीं है; तीसरे का शायद ज़्यादा या अलग तरह की तस्वीरों में है।\n\nदो चेतावनियाँ। पहली: validation की मुश्किल तस्वीरें **मिटाकर** accuracy बढ़ाना सुधार नहीं, अपने आप को धोखा है। सिर्फ़ वही हटाइए जिसका label पक्के तौर पर ग़लत हो, और कितनी हटाईं यह लिखिए। दूसरी: `/kaggle/input` की files मिटाई नहीं जा सकतीं; हटानी हों तो उन्हें `train_files` या `valid_files` वाली सूची से निकालिए।\n\nहो गया जब: 20 तस्वीरें तीन खानों में बँटी हों, गिनती लिखी हो, और एक वाक्य हो कि आप अगला एक घंटा किस पर लगाएँगे: data, augmentation या बड़ा model।"
+    },
+    {
+     "id": "s18",
+     "type": "practice",
+     "title": "आख़िरी model: ज़्यादा data, test सिर्फ़ एक बार, और file",
+     "minutes": 45,
+     "res": "kaggle-notebooks",
+     "part": "Save Version (पूरी notebook शुरू से चलाकर सहेजना) और Output",
+     "detail": "प्रयोगों वाली notebook में सब उलझा पड़ा है। आख़िरी model के लिए नई, साफ़ notebook बनाइए: `p1m5-final` (GPU, Internet और dataset फिर से)। अपनी पुरानी notebook से s1, `make_dls`/`train` और `mild` वाली cells लाइए; वे आपकी ही लिखी हैं। फिर भरिए:\n\n```python\nQUICK = True      # पहले True: सब कुछ छोटे data पर जाँचिए\n\n# पहला blank: s15 वाली गिनती; validation की तस्वीरें इसमें न आएँ\ndls = make_dls(20 if QUICK else ____, valid=(1360, 1700), tfms=mild())\nlearn = train(dls, 1 if QUICK else ____)\n\nif QUICK:\n    files = dls.valid_ds.items            # जाँच के समय test मत छुइए\nelse:\n    files = get_image_files(base / 'Test')\ncheck_dl = learn.dls.test_dl(files, with_labels=True)\nloss, acc = learn.validate(dl=____)\nprint(len(files), 'loss', loss, 'accuracy', acc)\n\nlearn.export('/kaggle/working/____.pkl')\n```\n\n`test_dl` नई files से वैसा ही loader बनाता है जैसा validation का था: वही नाप, बिना augmentation। `'Test'` की जगह वही नाम रखिए जो आपकी copy में है। Size, model या epochs में अपने s16 वाले चुनाव रखिए (`make_dls(..., size=...)`, `train(..., arch=...)`)।\n\n`QUICK = True` पर सब बिना error चल जाए, तब `QUICK = False` कीजिए, **पर cell मत चलाइए**। अब **Save Version** दबाइए और वह विकल्प चुनिए जो पूरी notebook को शुरू से चलाता है (दिसंबर 2026 तक **Save & Run All**); उसकी advanced settings में देख लीजिए कि यह दौड़ भी GPU पर हो। Kaggle इसे अलग machine पर चलाएगा: आप tab बंद कर सकते हैं। इस बीच **Concepts** tab में [[Model export]] पढ़िए।\n\nख़त्म होने पर notebook का वह version खोलिए: log में test की accuracy और **Output** में आपकी `.pkl` file मिलेगी। यही file और यही number साथ के हैं; खुद चलाकर दोबारा train करते तो दूसरा model बनता।\n\nअब मिलान, इसी क्रम में: p1m4 के s16 वाला test number, आपका नया test number, और UCI के page पर dataset बनाने वालों की सबसे अच्छी test accuracy: 98.47%। आगे निकलें या पीछे रहें, नतीजा लिखिए और वहीं रुकिए। Test देखकर वापस जाना और नुस्ख़ा बदलना मना है, p1m4 वाली वजह से ही।\n\nहो गया जब: सहेजे हुए version में `.pkl` file दिखे, और डायरी में तीन test numbers साथ-साथ हों।",
+     "tip": "पहले blank में ऐसा number रखिए कि training की तस्वीरें `valid=(1360, 1700)` वाली तस्वीरों को न छुएँ। छू गईं तो कोई error नहीं आएगा, बस valid_loss और accuracy झूठे अच्छे दिखेंगे। Version बीच में fail हो तो उसका log खोलकर सबसे नीचे की error पढ़िए। File का size resnet18 में लगभग 47 MB होना चाहिए; कुछ KB हो तो export अधूरा है। Output न मिले तो `QUICK = False` से notebook में ही चलाइए और Output panel से `.pkl` download कर लीजिए।"
+    },
+    {
+     "id": "s19",
+     "type": "practice",
+     "title": "भरिए: दुनिया की तस्वीर को dataset जैसा बनाना",
+     "minutes": 45,
+     "res": "numpy-beginners",
+     "part": "'Indexing and slicing' और 'How to create an array from existing data' (अटकने पर)",
+     "detail": "s4 में photo पर model क्यों चूका? अपने लिखे तीन फ़र्क़ देखिए। Model ने सिर्फ़ ऐसी तस्वीरें देखी हैं: **काली** पृष्ठभूमि पर **चमकीला** अक्षर, 32x32 में लगभग पूरा भरा हुआ, चारों तरफ़ 2 pixels ख़ाली। Demo में screen पर उँगली से लिखवाएँगे, और इस function से उस लिखाई को dataset के साँचे में ढालेंगे।\n\nनई notebook `p1m5-demo` बनाइए। इसमें **Accelerator None** रखिए, क्योंकि एक तस्वीर पर जवाब देने के लिए CPU काफ़ी है और GPU का कोटा बचता है; Internet On। **Add Input** में notebooks (या 'Your Work') वाले हिस्से से `p1m5-final` का output जोड़िए। पहली cell में s1 की import वाली दो lines, दूसरी में `letters`, `digits` और `to_letter`। तीसरी:\n\n```python\ndef to_dataset_style(ink):\n    # ink: 2D array; लिखाई चमकीली (255), बाक़ी 0\n    rows = np.where(ink.max(axis=____) > 50)[0]     # किन rows में स्याही है?\n    cols = np.where(ink.max(axis=____) > 50)[0]     # किन columns में?\n    crop = ink[rows[0]:rows[-1] + 1, ____]          # सिर्फ़ अक्षर वाला टुकड़ा\n\n    h, w = crop.shape\n    side = max(h, w)\n    square = np.zeros((side, side), dtype=np.uint8)\n    top, left = (side - h) // 2, (side - w) // 2\n    square[top:top + h, ____] = crop                # अक्षर बीच में\n\n    small = np.array(Image.fromarray(square).resize((____, ____)))\n    return np.pad(small, ____)                      # चारों तरफ़ ख़ाली किनारा\n```\n\n`np.pad(x, 1)` array के चारों तरफ़ शून्य का एक-एक खाना जोड़ता है; आपको कितने चाहिए, यह ऊपर के साँचे से निकालिए। Blanks से पहले यह छोटी तालिका काग़ज़ पर कीजिए: `[[0, 0, 0, 0], [0, 9, 0, 0], [0, 9, 9, 0]]`। स्याही किन rows और किन columns में है? `max(axis=0)` और `max(axis=1)` के जवाब लिखिए: इनमें से rows की ख़बर कौन देता है? (p1m4 का नियम: जो axis लिखते हैं, वही दिशा सिमटती है।) फिर function को एक नक़ली 'T' पर जाँचिए:\n\n```python\nink = np.zeros((300, 300), dtype=np.uint8)\nink[40:60, 100:220] = 255\nink[60:250, 150:170] = 255\n\nout = to_dataset_style(ink)\nprint(out.shape, out[:2].max(), out[2:4].max())\nplt.imshow(out, cmap='gray')\n```\n\nहो गया जब: `(32, 32)` और उसके बाद `0` छपे, तीसरा number 0 से बड़ा हो, और 'T' तस्वीर के बीच में, ऊपर से नीचे तक फैला दिखे।",
+     "tip": "`rows` और `cols` की axis आपस में बदल जाएँ तो error नहीं आता: 'T' की ऊपर वाली पट्टी ग़ायब हो जाती है, बीच में सिर्फ़ एक छोटी खड़ी रेखा दिखती है, और तीसरा number भी 0 छपता है। जाँचने के लिए function के **अंदर**, `cols` वाली line के ठीक नीचे, `print(rows[0], rows[-1], cols[0], cols[-1])` लगाइए: 40 249 100 219 आना चाहिए। Kaggle की नई notebook में आपकी `.pkl` न दिखे तो देखिए कि p1m5-final का version पूरा हो चुका है या नहीं; या `.pkl` को download करके नया dataset बनाकर जोड़ दीजिए।"
+    },
+    {
+     "id": "s20",
+     "type": "build",
+     "title": "आख़िरी demo: लिखिए, और model से पढ़वाइए",
+     "minutes": 45,
+     "res": "gradio",
+     "part": "Interface और Sketchpad component के docs",
+     "detail": "`p1m5-demo` में, `to_dataset_style` के बाद:\n\n```python\nimport gradio as gr\n\nmodel_file = next(Path('/kaggle/input').rglob('*.pkl'))\nlearn = load_learner(model_file)\n\ndef guess(sketch):\n    if not sketch or not sketch['layers']:\n        return None, None\n    ink = sketch['layers'][0][:, :, 3]\n    if ink.max() == 0:\n        return None, None\n    small = to_dataset_style(ink)\n    name, index, probs = learn.predict(PILImage.create(small))\n    seen = Image.fromarray(small).resize((192, 192))\n    return seen, {to_letter(n): float(p) for n, p in zip(learn.dls.vocab, probs)}\n\ndemo = gr.Interface(\n    fn=guess,\n    inputs=gr.Sketchpad(type='numpy', label='यहाँ एक अक्षर या अंक लिखिए'),\n    outputs=[gr.Image(label='Model को यह दिखा'),\n             gr.Label(num_top_classes=3, label='जवाब')],\n    title='मेरा Devanagari classifier')\ndemo.launch(share=True)\n```\n\n`sketch['layers'][0]` आपकी लिखाई की परत है, shape `(rows, columns, 4)`। चौथा number हर pixel पर बताता है कि वहाँ स्याही कितनी है: जहाँ लिखा वहाँ 255, बाक़ी 0। यही तो हमें चाहिए था: काले पर चमकीला अक्षर, स्याही का रंग कुछ भी हो।\n\nPage पर पहले brush का निशान चुनिए, फिर लिखकर Submit दबाइए। 'Model को यह दिखा' वाली तस्वीर सबसे काम की चीज़ है: जवाब ग़लत हो तो पहले वहीं देखिए। रेखा dataset वाली से बहुत पतली दिखे तो brush मोटा कीजिए।\n\nअब असली परख। 46 में से 20 अक्षर random चुनिए और हर एक को एक बार लिखकर दर्ज कीजिए: सही या ग़लत। फिर link किसी ऐसे इंसान को भेजिए जिसकी लिखावट अलग है, और उनसे 10 अक्षर लिखवाइए। इन 30 की accuracy को अपने test number से मिलाइए।\n\nहो गया जब: कोई दूसरा इंसान अपने phone से लिखकर जवाब पा चुका हो, और डायरी में हो: test पर ___%, असली लोगों पर 30 में से ___, और फ़र्क़ का एक कारण।",
+     "tip": "Kaggle notebook खुली रखिए: कुछ देर हलचल न हो तो session बंद हो जाता है और link उसी समय मर जाता है। Error `layers` पर आए तो Gradio का version अलग होगा: `guess` के अंदर पहली line `print(type(sketch), sketch.keys())` लगाकर देखिए कि क्या मिल रहा है। Demo हमेशा चालू चाहिए तो वह अलग काम है: free Hugging Face account पर साधारण Gradio Space अब नहीं बनता। सिर्फ़ 2 ZeroGPU वाले बन सकते हैं, और उनके लिए code में बदलाव, verified email और 30 दिन से पुराना account चाहिए (दिसंबर 2026 तक)। अभी उसकी जगह 20 seconds की screen recording बना लीजिए: portfolio में वही काम आएगी।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "खाली notebook से 10 अंकों का classifier",
+     "minutes": 50,
+     "aiFree": true,
+     "res": "kaggle-notebooks",
+     "part": "नई notebook: GPU, Internet और Input",
+     "detail": "**बिल्कुल खाली** Kaggle notebook खोलिए, GPU और Internet चालू कीजिए, वही dataset जोड़िए और 45 मिनट का timer लगाइए। p1m4 के rebuild में आपने ० से ९ तक के अंक औसत और दूरी से पहचाने थे। वही काम अब neural network से।\n\nआख़िर में notebook में ये छह चीज़ें हों:\n\n1. सिर्फ़ अंकों वाले 10 folders चुने हुए (नाम `digit` से शुरू होते हों, यह `name.startswith(...)` से जाँच सकते हैं)।\n2. `DataBlock`, जिसमें हर अंक की 200 तस्वीरें training में और अगली 100 validation में।\n3. ऐसा augmentation जो अंकों का मतलब न बदले।\n4. `fine_tune` से train हुआ model, और उसकी table में छपी validation की accuracy।\n5. सबसे उलझी जोड़ी (या यह लिखा हो कि कोई ग़लती नहीं हुई)।\n6. Model `.pkl` file में, और उसी file से दोबारा खोलकर एक तस्वीर पर prediction।\n\nनियम: AI नहीं, पुरानी notebooks नहीं। fastai के official docs और `doc(...)` देख सकते हैं। 45 मिनट पर रुक जाइए और बाक़ी 5 मिनट में लिखिए: क्या याद था, क्या देखना पड़ा, कहाँ अटके। Accuracy को p1m4 वाले 10-अंकों के baseline से भी मिलाइए।\n\nहो गया जब: छहों चीज़ें notebook में हों, या आपने साफ़ लिखा हो कि कौन-सी line याद नहीं आई।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s22",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए; code और numbers वाले सवाल काग़ज़ पर, चलाकर नहीं (calculator चलेगा)। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s23",
+     "type": "explain",
+     "title": "Client को समझाइए: यह model कितना भरोसेमंद है",
+     "minutes": 20,
+     "detail": "मान लीजिए एक courier कंपनी आपका demo देखकर कहती है: 'बढ़िया, इसे कल से हाथ से लिखे PIN code पढ़ने पर लगा देते हैं।' डायरी में, बिना कुछ देखे, 8-10 वाक्यों का जवाब लिखिए। Client coding नहीं जानता, इसलिए हर तकनीकी शब्द का मतलब साथ में दीजिए।\n\nये छह बातें आनी चाहिए:\n\n1. Model ने किस चीज़ से सीखा (transfer learning, 46 अक्षर, अलग-अलग कटी हुई तस्वीरें)।\n2. Test पर कितना सही निकला, और baseline से कितना आगे।\n3. वह किन अक्षरों में उलझता है (confusion matrix से एक जोड़ी)।\n4. वह रटने नहीं लगा, यह आपको कैसे पता (overfitting)।\n5. असली लोगों की लिखावट पर आपके 30 अक्षरों का नतीजा test से अलग क्यों रहा।\n6. काम पर लगाने से पहले आप क्या माँगेंगे: उनके अपने forms की तस्वीरें, और शुरू में इंसान की जाँच।\n\nएक हिसाब भी जोड़िए: अगर एक अंक 98% बार सही पढ़ा जाए और ग़लतियाँ एक-दूसरे से अलग हों, तो 6 अंकों का पूरा PIN code कितनी बार सही होगा? (calculator: 0.98 को 6 बार गुणा कीजिए।)\n\nफिर Concepts tab से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए। PIN code वाला number [[Metric]] में मिलेगा।\n\nहो गया जब: छहों बातें सही अर्थ में हों, और PIN code का हिसाब इस वाक्य में हो: 'हर 100 PIN codes में से लगभग ___ ग़लत पढ़े जाएँगे।'"
+    },
+    {
+     "id": "s24",
+     "type": "review",
+     "title": "GitHub, cards और error log",
+     "minutes": 20,
+     "res": "github",
+     "part": "Repo में file चढ़ाना (Add file) और README लिखना",
+     "detail": "यह आपका पहला ऐसा project है जो किसी को दिखाया जा सकता है। `p1m5-final` और `p1m5-demo` notebooks को p1m4 की तरह अपनी `ai-sadhana` repo में चढ़ाइए, और README में पाँच lines जोड़िए: क्या बनाया, data कहाँ से (नाम और licence: CC BY 4.0, लेखक Shailesh Acharya और Prashnna Gyawali), test accuracy, baseline की accuracy, और model कहाँ चूकता है। आख़िरी बात मत छिपाइए; उसी से भरोसा बनता है। Demo का एक screenshot भी चढ़ाइए, क्योंकि link कुछ दिन में मर जाएगा।\n\nफिर इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक अपनी सबसे उलझी जोड़ी पर ('मेरा model ___ को ___ क्यों समझता है?'), एक उस प्रयोग पर जिसमें आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला। Error log में सबसे बड़ी अटकन लिखिए: क्या हुआ, क्यों, कैसे ठीक किया।\n\nहो गया जब: repo का README browser में खुले और उसमें पाँचों बातें हों, और Revision में इस module के cards दिखें।",
+     "tip": "`.pkl` file को GitHub पर चढ़ाने की ज़रूरत नहीं; browser से 25 MB से बड़ी file वहाँ चढ़ती भी नहीं। Model Kaggle के output में सुरक्षित है।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "DataLoader",
+   "hi": "data परोसने वाला",
+   "oneLine": "वह हिस्सा जो तस्वीरों को files से उठाकर, तैयार करके, छोटे-छोटे गुच्छों में model तक पहुँचाता है।",
+   "explain": "`make_dls(400)` ने जो `dls` लौटाया, उसमें दो DataLoaders हैं: `dls.train` और `dls.valid`। (नाम `dls` इसी का बहुवचन है: DataLoaders।) पूरा dataset एक साथ GPU को देना न ज़रूरी है, न बड़ी तस्वीरों में संभव। इसलिए DataLoader हर बार अगली 64 files खोलता है, उन्हें 64x64 का करता है, numbers में बदलता है, एक गुच्छा बनाता है और GPU को देता है।\n\nTraining और validation वाले loader का बर्ताव अलग है:\n\n- `dls.train` हर epoch में तस्वीरों का क्रम बदलता है, augmentation लगाता है, और आख़िरी अधूरा गुच्छा छोड़ देता है।\n- `dls.valid` क्रम नहीं बदलता, augmentation नहीं लगाता, और एक भी तस्वीर नहीं छोड़ता, क्योंकि परीक्षा हर बार वही रहनी चाहिए।\n\n`len(dls.train)` तस्वीरों की नहीं, गुच्छों की गिनती है; तस्वीरों की गिनती `len(dls.train_ds)` है। Training से पहले `dls.show_batch()` देखना इसी loader से एक गुच्छा माँगकर देखना है: जो आपको दिखता है, वही model को मिलता है।",
+   "analogy": "शादी की दावत में रसोई और मेहमानों के बीच परोसने वाला: वह पूरा भंडार मेज़ पर नहीं पलटता, एक बार में एक tray भरकर लाता है। रसोई = files, tray = batch, परोसने वाला = DataLoader।",
+   "misconception": "ग़लतफ़हमी: DataLoader model को सिखाता है। नहीं; वह सिर्फ़ data पहुँचाता है, सीखना `fine_tune` में होता है। पर वह ग़लत label के साथ तस्वीर पहुँचाए तो model चुपचाप ग़लत सीखता है, इसलिए `show_batch` छोड़ना महँगा पड़ता है।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'From Data to DataLoaders'"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Batch",
+   "hi": "एक बार का गुच्छा",
+   "oneLine": "तस्वीरों का वह छोटा समूह जिसे model एक साथ देखता है और जिसके बाद एक बार अपने numbers बदलता है।",
+   "explain": "`xb.shape` में आपने `(64, 3, 64, 64)` देखा: पहला 64 batch size है, यानी एक बार में 64 तस्वीरें। Model इन 64 पर जवाब देता है, उनका औसत loss निकलता है, और उसी औसत के हिसाब से उसके अंदर के numbers **एक बार** बदलते हैं। फिर अगला batch।\n\nएक-एक तस्वीर पर क्यों नहीं बदलते? एक तस्वीर का इशारा बहुत भटकाने वाला होता है: एक टेढ़ा 'क' model को ग़लत तरफ़ खींच सकता है। और GPU एक साथ बहुत सारा एक जैसा हिसाब करने में ही तेज़ है। पूरे data पर एक साथ क्यों नहीं? 18,400 तस्वीरें देखकर सिर्फ़ एक बदलाव मिलता, और बड़ी तस्वीरों में वह GPU की memory में समाता भी नहीं।\n\nयाद रखिए: **epoch** = पूरा data एक बार, **batch** = एक गुच्छा। 18,400 तस्वीरों और `bs=64` से एक epoch में 287 बदलाव होते हैं; `bs=256` से सिर्फ़ 71। इसलिए batch size बदलने पर अक्सर learning rate या epochs भी फिर से देखने पड़ते हैं।",
+   "analogy": "दुकानदार हर ग्राहक के बाद दाम नहीं बदलता (एक ग्राहक की राय भटका सकती है) और पूरे साल का इंतज़ार भी नहीं करता। वह 60-70 ग्राहकों की राय का औसत लेकर दाम थोड़ा सुधारता है, फिर अगले 60-70। हर समूह एक batch है, और दाम का हर सुधार एक बदलाव।",
+   "misconception": "ग़लतफ़हमी: batch size बड़ा करने से model ज़्यादा data से सीखता है। Data उतना ही है; सिर्फ़ उसके टुकड़े बड़े हो जाते हैं और एक epoch में बदलावों की गिनती घट जाती है।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 4 (04_mnist_basics.ipynb): 'SGD and Mini-Batches'"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Learning rate",
+   "hi": "सीखने के क़दम का नाप",
+   "oneLine": "हर batch के बाद model के numbers कितना बदलें, यह तय करने वाला number।",
+   "explain": "s9 में आपने एक ही model को तीन learning rates पर चलाया। हर batch के बाद हिसाब यह बताता है कि किस number को किस **तरफ़** बदलने से loss घटेगा; learning rate तय करता है कि उस तरफ़ **कितना** चलें।\n\n- **बहुत छोटा** (`2e-5`): दिशा सही, क़दम चींटी के। Loss घटता है पर इतना धीरे कि तय epochs में काम अधूरा रह जाता है।\n- **बहुत बड़ा** (`0.5`): model अच्छे numbers के ऊपर से छलाँग लगाकर निकल जाता है। Loss उछलता है, अपनी शुरुआत से भी ऊपर जा सकता है, और कभी `nan` हो जाता है।\n- **ठीक** (`2e-3` जैसा): loss जल्दी और टिककर घटता है।\n\n`lr_find()` छोटे से बड़े learning rate एक ही दौड़ में आज़माकर graph बनाता है, ताकि आप ढलान वाला इलाक़ा देखकर चुनें। fastai का `fine_tune` और एक काम करता है: दौड़ के अंदर learning rate को पहले बढ़ाता है और फिर घटाता है, इसलिए आपका दिया number उसकी सबसे ऊँची सीमा तय करता है। दिशा कहाँ से आती है, यह [[Gradient descent]] है, जिसे p2m4 में हाथ से करेंगे।",
+   "analogy": "गीज़र वाले नल में पानी का ताप ठीक करना: knob ज़रा-ज़रा घुमाएँ तो नहाना शुरू होने में देर, एकदम पूरा घुमाएँ तो कभी खौलता, कभी बर्फ़। Knob किस तरफ़ घुमाना है यह हाथ बताता है; एक बार में कितना, यह learning rate है।",
+   "misconception": "ग़लतफ़हमी: बड़ा learning rate = तेज़ सीखना, इसलिए जितना बड़ा उतना अच्छा। एक सीमा के बाद model सीखना ही बंद कर देता है, और ज़्यादा epochs से भी वह ठीक नहीं होता।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 5 (05_pet_breeds.ipynb): 'The Learning Rate Finder'"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Loss",
+   "hi": "ग़लती का बारीक नाप",
+   "oneLine": "Model के जवाब कितने बुरे हैं, इसका वह number जिसे training घटाती है; भरोसा भी इसमें गिना जाता है।",
+   "explain": "Loss पहली नज़र में accuracy का दोहराव लगता है, पर s6 में आपने फ़र्क़ नापा। Accuracy हर तस्वीर पर सिर्फ़ हाँ या ना पूछती है। Loss पूछता है: **सही** अक्षर को model ने कितनी probability दी? 0.9 दी तो loss 0.11, 0.5 दी तो 0.69, 0.01 दी तो 4.61। यानी पक्के भरोसे के साथ ग़लत होना सबसे महँगा है। पूरे batch का loss इन्हीं का औसत है।\n\nTraining को loss ही क्यों चाहिए? मान लीजिए किसी तस्वीर पर सही अक्षर की probability 0.30 से 0.45 हुई, पर दूसरा अक्षर 0.50 पर अब भी आगे है। Model सुधरा है, पर accuracy हिली तक नहीं। Weights को ज़रा-सा बदलने पर accuracy ज़्यादातर वैसी ही रहती है, इसलिए वह बता ही नहीं सकती कि किस तरफ़ चलना है। Loss हर छोटे सुधार पर हिलता है।\n\nइस loss का पूरा नाम cross-entropy है। fastai ने इसे खुद चुना, क्योंकि आपने output को `CategoryBlock` बताया था।",
+   "analogy": "Cricket में team का नतीजा सिर्फ़ जीत या हार है (accuracy), पर coach को बल्लेबाज़ सुधारने के लिए यह देखना होता है कि गेंद बल्ले के बीच से कितनी दूर लगी (loss)। 5 रन से हारना और 150 से हारना, दोनों हार हैं; अभ्यास की योजना दोनों की अलग होगी।",
+   "misconception": "ग़लतफ़हमी: loss 0.4 का मतलब 40% ग़लतियाँ। Loss प्रतिशत नहीं है; वह 1 से ऊपर भी जाता है। उसे अकेले नहीं, तुलना में पढ़िए: पिछले epoch से, train_loss और valid_loss के बीच, या तुक्के वाले 3.83 से (46 classes में)।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 5 (05_pet_breeds.ipynb): 'Cross-Entropy Loss' (हिसाब गहरा है; अभी सिर्फ़ log वाला हिस्सा)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Metric",
+   "hi": "इंसान के लिए नाप",
+   "oneLine": "वह number जो इंसान के फ़ैसले के काम का है, जैसे accuracy या error rate; training इसे नहीं घटाती-बढ़ाती, सिर्फ़ दिखाती है।",
+   "explain": "`metrics=accuracy` लिखने से table में एक column जुड़ा, और बस। उस line को हटा दें तो model ठीक वैसा ही train होगा; सिर्फ़ आपको accuracy नहीं दिखेगी। Loss हटा दें तो training हो ही नहीं सकती।\n\nMetric चुनना आपका काम है, model का नहीं, और वह इस पर टिकता है कि नतीजे से क्या फ़ैसला होगा। अक्षर पहचानने में 46 classes में लगभग बराबर तस्वीरें हैं, इसलिए accuracy ठीक है। पर client पूछे कि \"6 अंकों का PIN code कितनी बार पूरा सही पढ़ा जाएगा?\", तो सही metric पूरे PIN code की accuracy है, एक अंक की नहीं: 98% वाला अंक-model पूरे PIN code में लगभग 89% रह जाता है।\n\nदोनों को साथ पढ़िए। valid_loss बढ़े पर accuracy वही रहे, तो अक्सर इसका मतलब है कि model अपनी ग़लतियों पर और पक्का होता जा रहा है। अगर सिर्फ़ ऊपर वाला जवाब चाहिए तो यह चल सकता है; पर probability देखकर फ़ैसले होने हैं तो यह चेतावनी है। Metrics का पूरा संसार p2m3 में खुलेगा।",
+   "analogy": "Ad campaign में platform clicks पर अपने-आप सुधार करता रहता है (loss), पर client आपसे पूछता है कि बिक्री कितनी हुई (metric)। दोनों जुड़े हैं, पर एक नहीं हैं, और report में client वाला number जाता है।",
+   "misconception": "ग़लतफ़हमी: `metrics` में accuracy लिखने से model accuracy बढ़ाना सीखता है। Model को सिर्फ़ loss दिखता है। Accuracy आम तौर पर साथ-साथ सुधरती है, पर गारंटी नहीं है।"
+  },
+  {
+   "id": "c6",
+   "term": "Overfitting",
+   "hi": "रट लेना",
+   "oneLine": "Model का training की तस्वीरों को इतना पकड़ लेना कि नई तस्वीरों पर वह उतना अच्छा न रहे।",
+   "explain": "s10 में 460 तस्वीरों पर 20 epochs में train_loss गिरता चला गया, पर valid_loss एक जगह रुक गया। Model सीखता रहा, पर जो बाद में सीखा वह 'क' की पहचान नहीं थी, **उन 10 तस्वीरों** की पहचान थी: किसकी रेखा कहाँ मोटी है, कौन-सा कोना टूटा है।\n\nपकड़ने का एक ही भरोसेमंद तरीका है: training और validation को साथ देखना।\n\n- दोनों loss घट रहे हैं: सीख रहा है, चलने दीजिए।\n- train_loss घट रहा है, valid_loss रुका या बढ़ रहा है: रटना शुरू हो गया।\n- दोनों ऊँचे हैं और घट नहीं रहे: अभी सीखा ही नहीं (इसे underfitting कहते हैं)।\n\nइलाज, असर के आम क्रम में: ज़्यादा असली data; data augmentation; कम epochs; छोटा model। s2 में 400-400 तस्वीरों पर फ़ासला s10 से कम रहने की वजह पहला इलाज है। `lab-overfit` में degree बढ़ाना इसी का चित्र है: रेखा हर training point को छूने लगती है और बीच की जगह में भटक जाती है।",
+   "analogy": "एक विद्यार्थी guide के 10 सवालों के जवाब, page number समेत, रट लेता है। वही 10 आएँ तो पूरे अंक; सवाल का number बदल दो तो अटक जाता है। Guide = training set, board का नया paper = validation, और दोनों के अंकों का फ़ासला = overfitting।",
+   "misconception": "ग़लतफ़हमी: train_loss का valid_loss से कम होना ही overfitting है। थोड़ा फ़ासला अच्छे models में भी रहता है। Overfitting तब मानिए जब valid_loss (या validation की accuracy) सुधरना बंद कर दे या बिगड़ने लगे जबकि train_loss गिरता रहे।",
+   "lab": "lab-overfit",
+   "deep": [
+    {
+     "res": "campusx-dl",
+     "part": "Overfitting घटाने वाले videos (early stopping, dropout): Hinglish में विचार; code Keras का है, उसे सिर्फ़ देखिए"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Confusion matrix",
+   "hi": "उलझन की तालिका",
+   "oneLine": "ऐसी तालिका जो बताती है कि कौन-सी असली class को model ने कितनी बार कौन-सा नाम दिया।",
+   "explain": "`interp.confusion_matrix()` ने 46 x 46 की तालिका दी। पढ़ने का नियम एक ही है: **row = सच, column = model का जवाब।** तिरछी रेखा (ऊपर-बाएँ से नीचे-दाएँ) पर वे तस्वीरें हैं जहाँ दोनों मिले। बाक़ी हर खाना एक ख़ास तरह की ग़लती है।\n\nइससे तीन चीज़ें निकलती हैं जो अकेली accuracy नहीं देती:\n\n1. **किस row में ग़लतियाँ ज़्यादा हैं:** कौन-सा अक्षर model को मुश्किल लगता है।\n2. **किस खाने में जमाव है:** कौन-सी जोड़ी उलझती है। शक्ल मिलती हो तो ज़्यादा उदाहरण मदद कर सकते हैं।\n3. **दिशा:** मान लीजिए 'क को फ' 12 बार हुआ और 'फ को क' सिर्फ़ 1 बार; तब model शक होने पर फ की तरफ़ झुकता है। मतलब समस्या जोड़ी में ही नहीं, झुकाव में भी है।\n\nजोड़ और हिस्से भी इसी से निकलते हैं: तिरछी रेखा का जोड़ / सारे खानों का जोड़ = accuracy। p2m3 में 2 x 2 की इसी तालिका से precision और recall बनेंगे और हर खाने की क़ीमत ₹ में लगेगी।",
+   "analogy": "Courier का हिसाब: rows में parcel का असली शहर, columns में वह शहर जहाँ वह पहुँचा। 'कुल 5% ग़लत पहुँचे' से कुछ ठीक नहीं होता; 'रामपुर के 12 parcels रायपुर गए' से पता चल जाता है कि किस मेज़ पर नाम ग़लत पढ़ा जा रहा है।",
+   "misconception": "ग़लतफ़हमी: 'क को ख समझना' और 'ख को क समझना' एक ही खाने में गिने जाते हैं। वे दो अलग खाने हैं और उनकी गिनती अक्सर अलग होती है। Row और column उलट देने से पूरा निष्कर्ष उलट जाता है, इसलिए पढ़ने से पहले हमेशा देखिए कि सच किस तरफ़ है; कुछ किताबें उल्टा रखती हैं।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Training Your Model, and Using It to Clean Your Data'"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Data augmentation",
+   "hi": "तस्वीर को थोड़ा बदलकर दिखाना",
+   "oneLine": "Training की तस्वीरों में ऐसे random बदलाव करना जिनसे उनका label न बदले, ताकि model रटे नहीं।",
+   "explain": "s12 में एक ही तस्वीर के 8 रूप दिखे: ज़रा घूमी, ज़रा पास, ज़रा तिरछी। हर epoch में model को नया रूप मिलता है, इसलिए वह 'इस pixel पर रेखा है' नहीं रट पाता; उसे अक्षर की शक्ल पकड़नी पड़ती है। नई files नहीं बनतीं: बदलाव उसी समय batch पर होता है, और सिर्फ़ training में।\n\nपूरा नियम एक वाक्य का है: **बदलाव के बाद भी सही label वही रहना चाहिए, और वैसी तस्वीर असल में आ सकनी चाहिए।**\n\n`aug_transforms()` में default रूप से दाएँ-बाएँ पलटना (flip) चालू है, क्योंकि कुत्ते या फूल की पलटी photo भी कुत्ता या फूल ही है। अक्षर के साथ ऐसा नहीं है। पलटा हुआ 'क' कोई नहीं लिखता, और अंकों में तो पलटा हुआ ३ लगभग ६ जैसा दिखता है: आप model को ६ की शक्ल दिखाकर कह रहे होते हैं 'यह ३ है'। इसलिए `do_flip=False`। इसी तरह 10 डिग्री का झुकाव ठीक है, 180 डिग्री का नहीं।",
+   "analogy": "बच्चे को 'म' सिखाते समय आप उसे अलग-अलग लोगों की लिखावट में, छोटा-बड़ा, थोड़ा टेढ़ा 'म' दिखाते हैं। आईने में पलटा 'म' दिखाकर 'यह म है' नहीं कहते, क्योंकि वह उसे कभी copy में नहीं मिलेगा।",
+   "misconception": "ग़लतफ़हमी: augmentation हमेशा फ़ायदा देता है, इसलिए सारे विकल्प चालू रखो। ग़लत बदलाव ग़लत label जैसा काम करता है; और data पहले से बहुत हो तो सही augmentation का फ़ायदा भी छोटा रह सकता है। चुनाव काम देखकर, फ़ैसला validation देखकर।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Data Augmentation'"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "Transfer learning",
+   "hi": "एक काम की सीख दूसरे में",
+   "oneLine": "बड़े data पर सीखी हुई बातों को नए, छोटे data वाले काम में इस्तेमाल करना।",
+   "explain": "s13 में दो दौड़ें थीं: एक model ImageNet की सीख लेकर आया, दूसरा random numbers से चला। हर अक्षर की 20 तस्वीरों पर दोनों का फ़ासला ही transfer learning का फ़ायदा है।\n\nचौंकाने वाली बात यह है कि ImageNet में कुत्ते और गाड़ियाँ हैं, 'क' नहीं। फिर भी मदद मिलती है, क्योंकि model की शुरुआती परतें (layers: एक के बाद एक लगे हिसाब) जो सीखती हैं वह किसी एक चीज़ की नहीं होती: किनारे, मोड़, रेखाओं का मिलना। 'क' भी मोड़ और रेखाओं से ही बना है।\n\np1m1 वाले [[Fine-tuning]] से रिश्ता: transfer learning **विचार** है (पुरानी सीख नए काम में), fine-tuning उसे करने का सबसे आम **तरीका** (पुराने numbers को नए data पर हल्का बदलना)।\n\nफ़ायदा कब घटता है? जब आपके पास बहुत सारा अपना data हो (s13 की तीसरी दौड़ में शून्य वाला model भी काफ़ी ऊपर आ जाता है), या जब नया काम पुराने से बहुत अलग हो। p3m6 में इसी dataset पर आप शून्य से अपना network बनाएँगे और इस model से मिलाएँगे।",
+   "analogy": "जिसे तबला आता है, वह ढोलक जल्दी सीखता है: ताल, हाथ का दबाव और गिनती साथ आती है; सिर्फ़ नए बोल और हाथ की नई जगह सीखनी है। तबला = ImageNet, ताल की समझ = शुरुआती परतें, ढोलक = 46 अक्षर।",
+   "misconception": "ग़लतफ़हमी: pretrained model तभी काम आएगा जब उसने मेरी जैसी चीज़ें पहले देखी हों। पूरी समानता ज़रूरी नहीं; किनारे और आकार लगभग हर तस्वीर में साझे हैं। कितना काम आया, यह दावे से नहीं, आपकी तरह दोनों दौड़ें चलाकर पता चलता है।",
+   "deep": [
+    {
+     "res": "campusx-dl",
+     "part": "CNN वाले हिस्से में transfer learning का video: Hinglish में विचार; code Keras का है"
+    },
+    {
+     "res": "fastbook",
+     "part": "Chapter 5 (05_pet_breeds.ipynb): 'Unfreezing and Transfer Learning'"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "term": "Model export",
+   "hi": "model को file में सहेजना",
+   "oneLine": "Train हुए model को एक file में बदलना, ताकि दूसरी machine उसे बिना training के इस्तेमाल कर सके।",
+   "explain": "`learn.export('...pkl')` ने तीन चीज़ें एक file में बाँधीं: model का ढाँचा और सीखे हुए numbers (weights), classes की सूची (`vocab`), और नई तस्वीर को तैयार करने का नुस्ख़ा (जैसे `Resize(64)`)। यह नुस्ख़ा सिर्फ़ नाप ठीक करता है: रंग उलटे हों या अक्षर कोने में छोटा-सा हो, तो तस्वीर को training जैसा बनाना आपका काम है (s19)। Training की तस्वीरें इसमें नहीं हैं। ResNet18 वाली file लगभग 47 MB की बनती है, चाहे आपने 460 तस्वीरों से सिखाया हो या 62,560 से: numbers की गिनती वही रहती है, सिर्फ़ उनका मान बदलता है।\n\nदूसरी notebook में `load_learner` ने यही file खोली और CPU पर जवाब देने लगी। सीखना (training) और जवाब देना ([[Inference]]) यहाँ सचमुच अलग हो गए: पहला GPU पर, एक बार; दूसरा कहीं भी, बार-बार।\n\nदो सावधानियाँ:\n\n- **Version:** जिस fastai version में बनाई, उसी के आसपास में खोलिए; बहुत अलग version में file न खुलना आम बात है। इसीलिए s1 में version लिखवाए थे।\n- **सुरक्षा:** `.pkl` खोलने पर उसके अंदर का code चल सकता है। अनजान file मत खोलिए, चाहे वह 'free model' के नाम पर मिले।",
+   "analogy": "हलवाई ने महीनों में नुस्ख़ा पक्का किया और उसे एक पक्के मसाले के packet में बंद कर दिया। Packet से कोई भी वही स्वाद बना सकता है, पर उसमें से यह नहीं निकाल सकता कि सीखते समय कितने लड्डू बिगड़े थे। Packet = export file, बिगड़े लड्डू = training की तस्वीरें।",
+   "misconception": "ग़लतफ़हमी: export की हुई file इस्तेमाल के साथ-साथ सीखती रहती है। नहीं; demo में लोग हज़ार अक्षर लिख दें तो भी उसके numbers नहीं बदलते। सुधार चाहिए तो नई तस्वीरें label के साथ जमा कीजिए, दोबारा train कीजिए, और नई file बनाइए।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'Using the Model for Inference'"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Loss हाथ से: सही जवाब की probability का -log",
+   "need": "s6 में आपको valid_loss खुद निकालना है। इस हिसाब से यह भी दिखता है कि एक जैसी accuracy वाले दो models के loss में बड़ा फ़र्क़ क्यों हो सकता है।",
+   "explain": "एक तस्वीर का loss निकालने के लिए बस एक number चाहिए: model ने **सही** class को कितनी probability दी। उसे $p$ कहिए।\n\n$$\\text{loss} = -\\ln(p)$$\n\n$\\ln$ (natural log) calculator का `ln` बटन है और NumPy में `np.log`। अभी इसे एक ऐसी मशीन मानिए जो 0 से 1 के बीच का number लेकर minus वाला number देती है; आगे का minus उसे plus बना देता है। (Log असल में क्या है, यह p2m5 में खुलेगा।) कुछ मान:\n\n- $p = 1$: loss $0$ (पूरा भरोसा, और सही)\n- $p = 0.9$: $0.11$\n- $p = 0.5$: $0.69$\n- $p = 0.1$: $2.30$\n- $p = 0.01$: $4.61$\n\nदेखिए कि $p$ जब 0 की तरफ़ जाता है, loss धीरे-धीरे नहीं, तेज़ी से बढ़ता है। कई तस्वीरों का loss उनका औसत है। और 46 अक्षरों पर भरोसा बराबर बाँटने वाले model का loss $-\\ln(1/46) \\approx 3.83$ है।",
+   "res": "fastbook",
+   "part": "Chapter 5 (05_pet_breeds.ipynb): 'Cross-Entropy Loss' में log वाला हिस्सा (बाद में, चाहें तो)",
+   "handTask": "चार तस्वीरें, दो models। हर number वह probability है जो model ने **सही** अक्षर को दी। दोनों models पहली तीन तस्वीरों पर सही हैं और चौथी पर ग़लत (वहाँ किसी दूसरे अक्षर को ज़्यादा मिली)।\n\n- Model A: 0.9, 0.8, 0.7, 0.4\n- Model B: 0.6, 0.5, 0.6, 0.01\n\n(क) दोनों की accuracy क्या है? (ख) दोनों का औसत loss calculator से निकालिए। (ग) B का ज़्यादातर loss कहाँ से आया? (घ) अगर ये probabilities client को दिखाई जानी हैं, तो आप किसे चुनेंगे?",
+   "answer": "(क) दोनों की $3/4 = 0.75$, यानी 75%।\n\n(ख) **A:** $-\\ln$ के मान $0.105$, $0.223$, $0.357$, $0.916$। जोड़ $1.601$, औसत $1.601/4 \\approx 0.40$।\n\n**B:** $0.511$, $0.693$, $0.511$, $4.605$। जोड़ $6.320$, औसत $6.320/4 \\approx 1.58$।\n\n(ग) चौथी तस्वीर से: $4.605 / 6.320 \\approx 73\\%$। वहाँ model ने सही अक्षर को लगभग नामुमकिन बताया था। Loss पक्के भरोसे वाली एक ग़लती को बहुत महँगा गिनता है।\n\n(घ) A। Accuracy बराबर है, पर A का भरोसा सच के ज़्यादा क़रीब है: सही जवाबों पर ऊँचा, और जहाँ वह चूका वहाँ भी सही अक्षर को 0.4 मिला, यानी ऊपर के 2 सुझावों में वह ज़रूर होता।"
+  },
+  {
+   "id": "m2",
+   "topic": "एक epoch में कितने batches, और कुल कितने बदलाव",
+   "need": "s5 और s15 में `len(dls.train)` का अंदाज़ा लगाना है। Training का समय और batch size का असर इसी भाग से समझ आता है।",
+   "explain": "Training में fastai आख़िरी अधूरा batch छोड़ देता है, इसलिए भाग के जवाब को **नीचे** के पूरे number पर लाइए। Validation में हर तस्वीर गिनी जाती है, इसलिए **ऊपर** के पूरे number पर।\n\n$$\\text{training batches} = \\lfloor N / bs \\rfloor \\qquad \\text{validation batches} = \\lceil N / bs \\rceil$$\n\n$N$ तस्वीरों की गिनती है और $bs$ batch size। नीचे खुला कोष्ठक $\\lfloor\\ \\rfloor$ यानी नीचे वाला पूरा number, ऊपर खुला $\\lceil\\ \\rceil$ यानी ऊपर वाला।\n\nModel हर training batch के बाद एक बार बदलता है। `fine_tune(3)` में 1 + 3 = 4 epochs होते हैं, इसलिए 18,400 तस्वीरों पर कुल $4 \\times 287 = 1{,}148$ बदलाव।",
+   "handTask": "पूरे data वाला मामला (s15): हर अक्षर की 1,360 तस्वीरें training में, 340 validation में, 46 अक्षर, `bs=64`।\n\n(क) Training और validation में कुल कितनी तस्वीरें? (ख) एक epoch में कितने training batches, और हर epoch में कितनी तस्वीरें छूटती हैं? (ग) Validation के कितने batches? (घ) `fine_tune(4)` में model कुल कितनी बार बदलेगा?",
+   "answer": "(क) Training: $1360 \\times 46 = 62{,}560$। Validation: $340 \\times 46 = 15{,}640$।\n\n(ख) $62560 / 64 = 977.5$, इसलिए 977 batches। $977 \\times 64 = 62{,}528$, यानी 32 तस्वीरें छूटती हैं। हर epoch में क्रम बदलता है, इसलिए हर बार कोई और 32।\n\n(ग) $15640 / 64 = 244.375$, इसलिए 245 batches। आख़िरी batch में $15640 - 244 \\times 64 = 24$ तस्वीरें होंगी।\n\n(घ) $1 + 4 = 5$ epochs, इसलिए $5 \\times 977 = 4{,}885$ बदलाव।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "दो models की validation accuracy बराबर है: 96%। Model A का valid_loss 0.14 है, Model B का 0.62। सबसे सही निष्कर्ष क्या है?",
+   "options": [
+    "A की accuracy में गिनती की ग़लती है; loss अलग है तो accuracy भी अलग होनी चाहिए",
+    "B 62% तस्वीरों पर ग़लत है, इसलिए असल में A बहुत आगे है",
+    "B की ग़लतियाँ ज़्यादा भरोसे वाली हैं, या उसके सही जवाबों में भरोसा कम है; probability पर टिके काम में A बेहतर है",
+    "दोनों बराबर हैं, क्योंकि metric वही है और loss सिर्फ़ training के काम का है"
+   ],
+   "answer": 2,
+   "why": "Accuracy सिर्फ़ सही-ग़लत गिनती है; loss यह भी देखता है कि सही class को कितनी probability मिली। इसलिए बराबर accuracy पर भी loss बहुत अलग हो सकता है। Loss प्रतिशत नहीं है, इसलिए 0.62 का मतलब 62% ग़लतियाँ नहीं। और 'शक हो तो इंसान को भेजो' जैसे काम probability पर ही टिकते हैं, इसलिए loss का फ़र्क़ बेमतलब नहीं है।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c2",
+   "q": "आपके पास training की 5,000 तस्वीरें हैं और `bs=32`। fastai training में आख़िरी अधूरा batch छोड़ देता है। एक epoch में model कितनी बार बदलेगा?",
+   "answer": 156,
+   "tolerance": 0,
+   "unit": "बार",
+   "why": "$5000 / 32 = 156.25$। पूरे batches 156 हैं और बची 8 तस्वीरें इस epoch में छूट जाती हैं। हर batch के बाद एक बदलाव, इसलिए 156। 5,000 लिखा हो तो आपने हर तस्वीर के बाद बदलाव मान लिया; 1 लिखा हो तो epoch और batch मिल गए।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c7",
+   "q": "तीन classes की confusion matrix है: row = सच, column = model का जवाब। दोनों lines में क्या छपेगा?",
+   "code": "import numpy as np\ncm = np.array([[48, 2, 0],\n               [6, 39, 5],\n               [1, 1, 48]])\nprint(cm.sum(axis=1))\nprint(cm.diagonal().sum() / cm.sum())",
+   "answer": "[50 50 50]\n0.9",
+   "why": "`axis=1` columns की दिशा समेटता है, इसलिए हर row का जोड़ मिलता है: हर class की 50 असली तस्वीरें। Accuracy तिरछी रेखा का जोड़ भाग कुल: $(48 + 39 + 48)/150 = 135/150 = 0.9$। कुल 90% के पीछे बीच वाली class सिर्फ़ $39/50 = 78\\%$ पर है, जो अकेली accuracy नहीं बताती।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "एक दोस्त की training table: epoch 2 पर train_loss 0.60, valid_loss 0.42; epoch 6 पर 0.21 और 0.31; epoch 12 पर 0.04 और 0.45। क्या हो रहा है और पहले क्या करना चाहिए?",
+   "options": [
+    "Epoch 6 के आसपास के बाद model रटने लगा; वहाँ के आसपास रुकिए, और ज़्यादा data या augmentation आज़माइए",
+    "Epoch 2 पर train_loss ज़्यादा था, यानी तब से ही code में गड़बड़ है; data फिर से बाँटिए",
+    "सब ठीक है: train_loss 0.04 तक आ गया, इसलिए epoch 12 वाला model सबसे अच्छा है",
+    "Learning rate बहुत छोटा है; इसे 100 गुना कीजिए"
+   ],
+   "answer": 0,
+   "why": "train_loss गिरता रहा पर valid_loss 0.31 से बढ़कर 0.45 हो गया: नई तस्वीरों पर model बिगड़ रहा है। train_loss का 0.04 होना रटने का सबूत है, जीत का नहीं। शुरू में train_loss का ज़्यादा होना आम है (dropout और चलता औसत)। Learning rate बहुत छोटा होता तो train_loss इतना गिरता ही नहीं।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "आप सड़क के निशान पहचानने वाला model बना रहे हैं। Classes में 'बाएँ मुड़ें' और 'दाएँ मुड़ें' के तीर भी हैं। कौन-सा augmentation इस काम में सीधे ग़लत सिखाएगा?",
+   "options": [
+    "रोशनी थोड़ी घटाना-बढ़ाना, जैसे सुबह और शाम की photo",
+    "5 डिग्री तक घुमाना, जैसे थोड़ा झुका हुआ खंभा",
+    "थोड़ा पास लाना, जैसे गाड़ी निशान के क़रीब हो",
+    "तस्वीर को दाएँ-बाएँ पलटना, label वही रखकर"
+   ],
+   "answer": 3,
+   "why": "पलटने पर 'बाएँ मुड़ें' का तीर 'दाएँ मुड़ें' बन जाता है, पर label पुराना रहता है: model को उल्टा जवाब सिखाया जा रहा है। बाक़ी तीन बदलाव असली सड़क पर होते हैं और निशान का मतलब नहीं बदलते। यही कसौटी अक्षरों पर भी थी: बदलाव के बाद label सही रहे, और वैसी तस्वीर असल में आ सके।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c3",
+   "q": "5 classes वाले classifier की training शुरू करते ही train_loss पहले 1.6 था, फिर 7.9, फिर 31, फिर `nan`। Data और labels जाँच चुके हैं, सही हैं। पहला क़दम क्या हो?",
+   "options": [
+    "Epochs दोगुने कीजिए ताकि model को सँभलने का समय मिले",
+    "Learning rate को 10 गुना छोटा करके नए model से दोबारा चलाइए",
+    "`metrics=accuracy` हटा दीजिए, क्योंकि metric से loss बिगड़ रहा है",
+    "Validation set बड़ा कीजिए"
+   ],
+   "answer": 1,
+   "why": "Loss का घटने की जगह उछलते जाना बहुत बड़े learning rate की पहचान है: हर क़दम अच्छे numbers के पार निकल जाता है। ज़्यादा epochs से यह और बिगड़ेगा, और `nan` के बाद उसी model से आगे बढ़ना बेकार है, इसलिए नया model। Metric सिर्फ़ दिखाने के लिए है और validation का data training को छूता नहीं; दोनों से train_loss नहीं बदलता।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "एक client के पास 6 तरह के मसालों के packet की कुल 240 photos हैं और उसे photo से मसाला पहचानने वाला model चाहिए। ImageNet में ये packets नहीं हैं। शुरुआत का सबसे समझदार रास्ता कौन-सा है?",
+   "options": [
+    "Random numbers से शुरू करके model train करना, क्योंकि pretrained model ने ये packets कभी नहीं देखे",
+    "पहले हज़ारों photos जमा करना; 240 से कोई भी model नहीं बन सकता",
+    "Pretrained model को सीधे इस्तेमाल करना, बिना training, क्योंकि वह चीज़ें पहचानना जानता है",
+    "Pretrained model को इन photos के एक हिस्से पर fine-tune करना और बाक़ी अलग रखे हिस्से पर परखना"
+   ],
+   "answer": 3,
+   "why": "किनारे, अक्षरों की बनावट, रंग और आकार की पुरानी सीख नए packets पर भी काम आती है, इसलिए कम data में transfer learning सबसे अच्छी शुरुआत है; नतीजा अलग रखे data पर नापकर ही आगे का फ़ैसला होगा। Random शुरुआत में 240 photos बहुत कम हैं। बिना training के pretrained model अपनी 1,000 पुरानी classes में से ही जवाब देगा, इन 6 में से नहीं।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c10",
+   "q": "आपका model test पर 98% सही है। Demo में लोग सफ़ेद काग़ज़ पर काली स्याही की photo डालते हैं और जवाब ज़्यादातर ग़लत आते हैं, अक्सर 90% से ऊपर की probability के साथ। सबसे संभावित कारण और इलाज?",
+   "options": [
+    "Export में model के numbers बिगड़ गए; दोबारा export कीजिए",
+    "Model overfit है; epochs घटाकर दोबारा train कीजिए",
+    "आने वाली तस्वीर training जैसी नहीं: रंग उलटे, अक्षर छोटा और किनारे पर; उसे dataset के साँचे में ढालिए, या वैसी photos training में जोड़िए",
+    "90% probability बताती है कि model सही है और लोग ग़लत अक्षर लिख रहे हैं"
+   ],
+   "answer": 2,
+   "why": "98% उन तस्वीरों का नाप है जो training जैसी ही थीं: काली पृष्ठभूमि, चमकीला, भरा हुआ अक्षर। Photo हर बात में उलटी है। Overfitting होता तो test पर भी नतीजा गिरता। ऊँची probability सही होने का सबूत नहीं है: model 46 में से एक चुनने को मजबूर है और अनजानी तस्वीर पर भी पक्का बोल सकता है।"
+  },
+  {
+   "id": "q9",
+   "type": "predict",
+   "concept": "c4",
+   "q": "3 तस्वीरें, 3 classes। हर row एक तस्वीर की probabilities है। तीनों lines में क्या छपेगा? (`-ln` के मान: 0.7 → 0.357, 0.3 → 1.204, 0.5 → 0.693)",
+   "code": "import numpy as np\nprobs = np.array([[0.7, 0.2, 0.1],\n                  [0.1, 0.3, 0.6],\n                  [0.25, 0.5, 0.25]])\ntargets = np.array([0, 1, 1])\nprint(probs.argmax(axis=1) == targets)\np = probs[np.arange(3), targets]\nprint(p)\nprint((-np.log(p)).mean().round(2))",
+   "answer": "[ True False  True]\n[0.7 0.3 0.5]\n0.75",
+   "why": "हर row का सबसे बड़ा number जगह 0, 2 और 1 पर है; सही जवाब 0, 1, 1 हैं, इसलिए बीच वाली ग़लत है। `p` हर row से उसके **सही** जवाब वाली probability उठाता है, सबसे बड़ी वाली नहीं; इसलिए दूसरी जगह 0.3 है, 0.6 नहीं। Loss: $(0.357 + 1.204 + 0.693)/3 \\approx 0.75$।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c4",
+   "q": "किसी साथी को समझाइए: training loss को क्यों घटाती है, accuracy को सीधे क्यों नहीं बढ़ाती? और फिर report में accuracy क्यों लिखते हैं? एक छोटा ठोस उदाहरण दीजिए।",
+   "rubric": [
+    "Loss सही class को मिली probability से बनता है, इसलिए छोटे सुधार पर भी हिलता है",
+    "Accuracy सिर्फ़ सही/ग़लत गिनती है; छोटे बदलाव पर अक्सर वही रहती है, इसलिए दिशा नहीं बताती",
+    "ऐसा उदाहरण जिसमें probability सुधरी पर जवाब नहीं बदला",
+    "Metric इंसान या client के फ़ैसले के लिए है; loss का number अपने-आप में पढ़ा नहीं जाता"
+   ],
+   "model": "मान लीजिए 'क' की तस्वीर पर model ने क को 0.30 और फ को 0.65 दिया। एक batch के बाद क 0.42 और फ 0.53 हो गया। Model बेहतर हुआ, पर जवाब अब भी फ है, इसलिए accuracy नहीं बदली। Loss $-\\ln(0.30) = 1.20$ से घटकर $-\\ln(0.42) = 0.87$ हो गया, यानी उसने बता दिया कि यह दिशा सही है। Training को हर छोटे क़दम पर यही इशारा चाहिए, इसलिए वह loss घटाती है। पर client को 0.87 से कुछ समझ नहीं आता; उसे यह जानना है कि 100 में से कितने अक्षर सही पढ़े जाएँगे, इसलिए report में accuracy जाती है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "एक vendor कहता है: 'हमारा model 99.5% सही है।' पूछने पर पता चलता है कि यह accuracy training की तस्वीरों पर नापी गई है। Client को लिखिए कि इस number से क्या पता नहीं चलता, क्यों, और आप vendor से क्या माँगेंगे।",
+   "rubric": [
+    "Training की तस्वीरों पर ऊँची accuracy रटने (overfitting) से भी आ सकती है",
+    "असली काम नई तस्वीरों पर है, इसलिए नाप अलग रखे data (validation या test) पर चाहिए",
+    "वह data client के असली इस्तेमाल जैसा होना चाहिए",
+    "Baseline से तुलना, या confusion matrix, या वह test जो चुनाव में बार-बार इस्तेमाल न हुआ हो: इनमें से कम से कम एक माँगा हो"
+   ],
+   "model": "99.5% उन्हीं तस्वीरों पर है जिनसे model ने सीखा। यह ऐसा है जैसे विद्यार्थी को वही 10 सवाल देकर परखना जो उसने guide से रटे हैं: अंक पूरे आएँगे, समझ का पता नहीं चलेगा। आपके काम में तस्वीरें नई होंगी, इसलिए vendor से तीन चीज़ें माँगनी चाहिए। पहली, ऐसी तस्वीरों पर accuracy जो training में नहीं थीं और जो आपके असली forms जैसी हों; हो सके तो 200-300 तस्वीरें हम खुद दें। दूसरी, confusion matrix, ताकि दिखे कि ग़लतियाँ कहाँ जमा हैं। तीसरी, किसी सीधे-सादे तरीके से तुलना, ताकि पता चले कि इस model ने कितना अतिरिक्त दिया।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c8",
+   "q": "आप ऐसा model बना रहे हैं जो photo देखकर बताए कि थाली में रोटी है या पूरी। इसके लिए दो augmentation चुनिए जो आप चालू रखेंगे और एक जो नहीं, और हर एक का कारण दीजिए। फिर बताइए कि flip यहाँ ठीक क्यों है जबकि अक्षरों पर ग़लत था।",
+   "rubric": [
+    "चुने हुए बदलाव असली photos में आते हैं (रोशनी, कोण, दूरी, घुमाव) और label नहीं बदलते",
+    "एक ऐसा बदलाव छोड़ा जो पहचान मिटा दे या असल में न आए (जैसे इतना ज़ूम कि सिर्फ़ रंग बचे, या रंग बिल्कुल बदल देना)",
+    "Flip के बाद भी रोटी रोटी ही है, इसलिए label सही रहता है",
+    "पलटा अक्षर कोई नहीं लिखता, और ३ पलटकर ६ जैसा हो सकता है, इसलिए label ग़लत हो जाता है",
+    "कसौटी साफ़ लिखी हो: label वही रहे और तस्वीर असल में संभव हो"
+   ],
+   "model": "मेरे चुनाव में घुमाव और रोशनी के बदलाव चालू रहेंगे: लोग थाली की photo किसी भी कोण और किसी भी रोशनी में खींचते हैं, और उससे रोटी पूरी नहीं बन जाती। रंग को बहुत ज़्यादा बदलना बंद रहेगा, क्योंकि पूरी का सुनहरा रंग पहचान का बड़ा सुराग़ है और हरी रोटी असल में आती नहीं। Flip यहाँ ठीक है: थाली को दूसरी तरफ़ से देखो तो भी रोटी रोटी ही है। अक्षर की दिशा उसके मतलब का हिस्सा है: पलटा 'क' कोई नहीं लिखता, और पलटा ३ लगभग ६ बन जाता है जबकि label ३ ही रहता है। कसौटी एक ही है: बदलाव के बाद label सच रहे, और वैसी तस्वीर असल में आ सके।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Epoch और batch में क्या फ़र्क़ है?",
+   "back": "Epoch = training का पूरा data एक बार। Batch = एक गुच्छा (जैसे 64 तस्वीरें), जिसके बाद model एक बार बदलता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k2",
+   "front": "6,400 training तस्वीरें, `bs=64`: एक epoch में कितने बदलाव?",
+   "back": "100, क्योंकि 6400 / 64 = 100 batches।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "Training वाला DataLoader कौन-से तीन काम करता है जो validation वाला नहीं करता?",
+   "back": "हर epoch में क्रम बदलता है, augmentation लगाता है, और आख़िरी अधूरा batch छोड़ देता है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k4",
+   "front": "Loss और metric: कौन किसके लिए है?",
+   "back": "Loss training के लिए, जिसे model घटाता है। Metric इंसान के फ़ैसले के लिए।",
+   "concept": "c5"
+  },
+  {
+   "id": "k5",
+   "front": "Training accuracy की जगह loss को क्यों घटाती है?",
+   "back": "छोटे सुधार पर accuracy अक्सर हिलती ही नहीं; loss हर बार हिलता है, इसलिए दिशा बताता है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "सही class को probability 0.5 मिली या 0.01: किसका loss बहुत बड़ा है, और कितना?",
+   "back": "0.01 का: लगभग 4.6। 0.5 का लगभग 0.7। पक्की ग़लती सबसे महँगी।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "Training के दौरान train_loss उछलकर बढ़ता जाए या `nan` हो जाए: पहला शक किस पर?",
+   "back": "Learning rate बहुत बड़ा है; 10 गुना छोटा करके नए model से चलाइए।",
+   "concept": "c3"
+  },
+  {
+   "id": "k8",
+   "front": "Table में overfitting की निशानी क्या है?",
+   "back": "train_loss गिरता रहे, पर valid_loss रुक जाए या बढ़ने लगे।",
+   "concept": "c6"
+  },
+  {
+   "id": "k9",
+   "front": "fastai की confusion matrix में row क्या है और column क्या?",
+   "back": "Row = असली class, column = model का जवाब। तिरछी रेखा = सही जवाब।",
+   "concept": "c7"
+  },
+  {
+   "id": "k10",
+   "front": "अक्षरों और अंकों पर `do_flip=False` क्यों?",
+   "back": "पलटने से अक्षर वही नहीं रहता (पलटा ३ ६ जैसा), पर label पुराना रहता है।",
+   "concept": "c8"
+  },
+  {
+   "id": "k11",
+   "front": "कोई augmentation किसी काम के लिए ठीक है या नहीं, किस कसौटी से?",
+   "back": "बदलाव के बाद भी label सही रहे, और वैसी तस्वीर असल में आ सकती हो।",
+   "concept": "c8"
+  },
+  {
+   "id": "k12",
+   "front": "ImageNet में 'क' नहीं है, फिर भी pretrained model अक्षरों पर मदद क्यों करता है?",
+   "back": "किनारे, मोड़ और आकार पहचानने की उसकी सीख हर तरह की तस्वीर में काम आती है।",
+   "concept": "c9"
+  },
+  {
+   "id": "k13",
+   "front": "`learn.export()` की file में क्या होता है और क्या नहीं?",
+   "back": "होता है: model के numbers, classes की सूची, तस्वीर तैयार करने का नुस्ख़ा। नहीं: training की तस्वीरें।",
+   "concept": "c10"
+  },
+  {
+   "id": "k14",
+   "front": "Test पर 98%, पर demo में ग़लत जवाब। सबसे पहले क्या देखेंगे?",
+   "back": "वह तस्वीर जो model तक सचमुच पहुँची: क्या वह training वाली तस्वीरों जैसी है?",
+   "concept": "c10"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook से शुरू करके ० से ९ तक के हाथ से लिखे अंकों को पहचानने वाला neural network बनाइए: तस्वीरें सही labels के साथ जोड़िए, ऐसा augmentation चुनिए जो अंक का मतलब न बदले, train कीजिए, सबसे उलझी जोड़ी निकालिए, और model को file में सहेजकर उसी file से एक नई तस्वीर का जवाब लीजिए।",
+  "criteria": [
+   "AI और पुरानी notebooks के बिना (fastai के official docs और `doc(...)` देख सकते हैं)",
+   "45 मिनट के अंदर",
+   "Training और validation की तस्वीरें अलग हों, और validation की accuracy छपी हो",
+   "Augmentation में flip बंद हो, और कारण एक वाक्य में लिखा हो",
+   "Model file से वापस खुला हो और उसने एक तस्वीर पर जवाब दिया हो",
+   "अंत में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "Train कीजिए, परखिए, समझाइए",
+  "tasks": [
+   "खाली notebook वाला rebuild (step s21) नियमों के साथ पूरा कीजिए।",
+   "काग़ज़ पर: 3 तस्वीरों में सही class को 0.8, 0.5 और 0.1 probability मिली। औसत loss calculator से निकालिए।",
+   "इस table को देखकर दो-तीन वाक्यों में लिखिए कि गड़बड़ क्या है, आप training किस epoch के आसपास रोकते, और इलाज क्या है: epoch 1 पर train_loss 1.90, valid_loss 1.20; epoch 5 पर 0.45 और 0.52; epoch 15 पर 0.03 और 0.71।",
+   "बिना देखे लिखिए: अक्षरों पर कौन-से दो augmentation ठीक हैं और कौन-सा नहीं, कारण समेत।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "Rebuild चलता है (या साफ़ लिखा है कि कौन-सी एक line देखनी पड़ी); औसत loss पहले काग़ज़ और calculator से निकला, फिर s6 की loss वाली line में यही तीन numbers रखकर NumPy से मिलाया गया; table के जवाब में गड़बड़ का नाम, दोनों loss की चाल से उसका सबूत, रुकने का एक epoch और एक इलाज हैं, और उसे Concepts tab से मिलाया गया है; augmentation के हर कारण में लिखा है कि बदलाव के बाद label का क्या होता है; और quiz में 12 में से कम से कम 10 सही।"
+ },
+ "tutorPrompts": [
+  "fastai में यह error आया है। हल सीधे मत बताइए। पहले मुझसे पूछिए कि error की आख़िरी line क्या कह रही है और मुझे क्या लगता है, फिर एक-एक hint दीजिए: [error यहाँ चिपकाइए]",
+  "मेरी training की table यह है: [table]। गड़बड़ क्या है, यह खुद मत बताइए। मुझसे ऐसे सवाल पूछिए जिनसे मैं खुद तय कर सकूँ कि model सीख रहा है, रट रहा है या learning rate ग़लत है।",
+  "मेरे model की सबसे उलझी जोड़ियाँ ये हैं: [सूची]। कारण मत बताइए; एक-एक जोड़ी पर मुझसे पूछिए कि दोनों अक्षरों में कौन-सी रेखा फ़र्क़ करती है और वह 32x32 में कितनी बचती है।",
+  "मुझे 5 अलग काम दीजिए (जैसे X-ray, number plate, फूल)। हर एक पर मैं बताऊँगा/बताऊँगी कि कौन-सा augmentation ठीक है और कौन-सा नहीं। मेरे कारण में कमी हो तो जवाब की जगह इशारा दीजिए।",
+  "मैं loss और accuracy का फ़र्क़ अपने शब्दों में लिख रहा/रही हूँ। बताइए क्या ग़लत है या क्या छूटा, पर पूरा सही जवाब खुद मत लिखिए: [अपनी व्याख्या]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "Internet के किसी उदाहरण की तरह `path` में dataset का folder (`/kaggle/input/...`) दे देना: fastai वहाँ लिखने की कोशिश करता है और `Permission denied` या `Read-only file system` वाला error आता है।",
+   "fix": "`.dataloaders(...)` में `path='/kaggle/working'` रखिए, और export में भी पूरा पता `/kaggle/working/...` लिखिए।"
+  },
+  {
+   "trap": "एक साथ चार चीज़ें बदलना और समझ न पाना कि सुधार किससे आया।",
+   "fix": "एक बार में एक बदलाव, और पहले 'वही, दोबारा' चलाकर शोर नापिए। शोर से छोटे फ़र्क़ को सुधार मत मानिए।"
+  },
+  {
+   "trap": "वही `learn` लेकर `fine_tune` बार-बार चलाना और समझना कि नया प्रयोग शुरू हुआ।",
+   "fix": "`learn` वहीं से आगे सीखता है जहाँ रुका था। हर प्रयोग के लिए `train(...)` से नया model बनाइए।"
+  },
+  {
+   "trap": "Test की accuracy देखकर वापस जाना और नुस्ख़ा बदलना।",
+   "fix": "सारे चुनाव validation पर; test एक बार, आख़िर में। दोबारा सुधार करना ही हो तो नतीजा ईमानदारी से 'validation पर' कहकर लिखिए।"
+  },
+  {
+   "trap": "Demo के ग़लत जवाब को model की कमज़ोरी मानकर तुरंत दोबारा train करने लगना।",
+   "fix": "पहले वह तस्वीर देखिए जो model तक पहुँची ('Model को यह दिखा')। रंग, आकार या जगह training से अलग हो तो पहले वही ठीक कीजिए।"
+  },
+  {
+   "trap": "GPU session खुला छोड़ देना; हफ़्ते का कोटा ख़ाली बैठे ख़त्म हो जाता है।",
+   "fix": "बैठक ख़त्म होते ही session बंद कीजिए। पढ़ने, table भरने और demo वाले काम CPU पर या notebook बंद करके कीजिए।"
+  }
+ ],
+ "refresh": "इस module में जल्दी बदलने वाली चीज़ें: Kaggle के बटनों के नाम, GPU का कोटा और उस पर लगे fastai तथा Gradio के versions; Gradio share link की अवधि (दिसंबर 2026 तक लगभग 1 हफ़्ता); और Hugging Face पर free account के लिए साधारण (CPU) Gradio Spaces का बंद होना। Code fastai 2.9.2 और Gradio 6.34 पर जाँचा गया है। कुछ न चले तो पहले s1 वाले versions देखिए, फिर fast.ai forums में error की आख़िरी line खोजिए। Loss, overfitting, confusion matrix और augmentation की कसौटी नहीं बदलती।"
+}
