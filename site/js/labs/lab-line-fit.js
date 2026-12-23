@@ -8,15 +8,22 @@ export const FROM = [1, 10];
 /** Too small, good and too large, for these very points: above 0.054 every step lands further away. */
 export const RATES = [0.0003, 0.03, 0.06];
 export const RUN = 100;      // steps of one long run
-export const LIMIT = 10000;  // a loss above this has run away; no line of the sliders reaches it
+export const LIMIT = 10000;  // a loss above this has run away; no line that the sliders can show reaches it
 export const SLIDERS = [[-2, 8], [0, 20]]; // slope, intercept
 const NEAR = 0.05;           // this close to the smallest loss, another tenth on a slider makes no difference
+const NAME_H = 12;           // the height of a name in the picture of the losses, in pixels
 const [X_TOP, Y_TOP] = [8, 35];
 const FIRST = 10, FIRST_MS = 140, LATER_MS = 22; // a run shows its first steps one by one and then hurries
 
 const mean = (pts, f) => pts.reduce((sum, p) => sum + f(p), 0) / pts.length;
 /** Two decimals, or Indian digit groups for what has run away; with a real minus sign, and never "−0.00". */
 const num = (v, nd = 2) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-IN') : v.toFixed(nd)).replace(/^-(?=0\.?0*$)/, '').replace('-', '−');
+/** Two different numbers with as many decimals as it takes to tell them apart, two at least. */
+function apart(a, b) {
+  let nd = 2;
+  while (nd < 9 && num(a, nd) === num(b, nd)) nd++;
+  return [num(a, nd), num(b, nd)];
+}
 
 export const model = {
   /** Mean squared error of the line y = m·x + c. */
@@ -28,12 +35,14 @@ export const model = {
     const [dm, dc] = model.grad(pts, m, c);
     return [m - lr * dm, c - lr * dc];
   },
-  /** The line with the smallest mse of all. */
+  /** The line with the smallest mse of all, and `limit`: at a higher learning rate the steps grow, from wherever they start. */
   best(pts) {
     const mx = mean(pts, (p) => p[0]), my = mean(pts, (p) => p[1]);
     const m = mean(pts, ([x, y]) => (x - mx) * (y - my)) / mean(pts, ([x]) => (x - mx) ** 2);
     const c = my - m * mx;
-    return { m, c, loss: model.mse(pts, m, c) };
+    // Of the two directions in which the mse is a plain parabola, the steeper one, and how fast the gradient grows along it.
+    const xx = 2 * mean(pts, ([x]) => x * x), steep = (xx + 2) / 2 + Math.hypot((xx - 2) / 2, 2 * mx);
+    return { m, c, loss: model.mse(pts, m, c), limit: 2 / steep };
   },
 
   /** What one gradient (of 'm' or 'c') means for the line. */
@@ -49,6 +58,7 @@ export const model = {
    */
   tell({ m, c, losses, rate }, best) {
     const n = losses.length - 1, now = losses[n], prev = losses[n - 1], gap = now - best.loss;
+    const settles = rate < best.limit; // else the run will go away again, however good the line is just now
     const place = gap < NEAR ? 'रेखा सबसे अच्छी जगह के पास है' : now < 2 * best.loss ? 'रेखा points के क़रीब है' : 'रेखा points से दूर है';
     const least = `इन points पर किसी सीधी रेखा का loss ${num(best.loss)} से कम नहीं हो सकता`;
     if (!n) {
@@ -58,13 +68,17 @@ export const model = {
     if (now > LIMIT) {
       return { kind: 'broken', title: 'Loss बेक़ाबू हो गया', text: `${n} कदम में loss ${num(losses[0])} से ${num(now)} पर पहुँच गया, इसलिए training यहीं रोक दी। Learning rate ${rate} पर हर कदम इतना लंबा है कि m और c सही जगह को लाँघकर दूसरी तरफ़ और दूर जा गिरते हैं। रेखा अब points से बहुत दूर, लगभग पूरी चित्र के बाहर है। छोटा learning rate चुनिए, या रेखा को शुरुआत पर लौटाइए।` };
     }
-    if (num(now) === num(best.loss)) return { kind: 'floor', title: 'Loss सबसे नीचे पहुँच गया', text: `${n} कदम बाद loss ${num(now)} है। ${least}। वह 0 नहीं हुआ, क्योंकि points खुद एक सीध में नहीं हैं।` };
-    if (now > prev) return { kind: 'worse', title: 'इस कदम पर loss बढ़ गया', text: `पिछले कदम पर loss ${num(prev)} था, अब ${num(now)} है। कदम इतना लंबा था कि m और c सही जगह को लाँघकर दूसरी तरफ़ और दूर जा गिरे।` };
+    if (!settles && now > prev) {
+      const [was, is] = apart(prev, now);
+      return { kind: 'worse', title: 'इस कदम पर loss बढ़ गया', text: `पिछले कदम पर loss ${was} था, अब ${is} है। कदम इतना लंबा था कि m और c सही जगह को लाँघकर दूसरी तरफ़ और दूर जा गिरे।` };
+    }
+    if (settles && num(now) === num(best.loss)) return { kind: 'floor', title: 'Loss सबसे नीचे पहुँच गया', text: `${n} कदम बाद loss ${num(now)} है। ${least}। वह 0 नहीं हुआ, क्योंकि points खुद एक सीध में नहीं हैं।` };
     const part = (prev - now) / (prev - best.loss); // of the way that was left, what the last step covered
-    const slow = part >= 0.03 ? '' : rate === RATES[0]
+    const slow = !settles || part >= 0.03 ? '' : rate === RATES[0]
       ? ` Learning rate बहुत छोटा है: पिछले कदम ने बचे हुए रास्ते का सिर्फ़ ${part < 0.01 ? '1% से भी कम' : `लगभग ${Math.round(part * 100)}%`} तय किया।`
-      : ` अब कदम छोटे हो गए हैं। m ${num(m)} है और c ${num(c)}; सबसे कम loss m = ${num(best.m)} और c = ${num(best.c)} पर है।`;
-    return { kind: 'falls', title: place, text: `${n} कदम में loss ${num(losses[0])} से घटकर ${num(now)} हुआ। ${least}।${slow}` };
+      : ` ${n > 1 ? 'अब कदम छोटे हो गए हैं' : 'यह कदम छोटा था'}। m ${num(m)} है और c ${num(c)}; सबसे कम loss m = ${num(best.m)} और c = ${num(best.c)} पर है।`;
+    const [first, is] = apart(losses[0], now);
+    return { kind: 'falls', title: place, text: `${n} कदम में loss ${first} से घटकर ${is} हुआ। ${least}।${slow}` };
   },
 };
 
@@ -72,6 +86,46 @@ export const model = {
 function roundUp(v) {
   const ten = 10 ** Math.floor(Math.log10(v));
   return ten * [1, 2, 5, 10].find((k) => k * ten >= v);
+}
+
+/**
+ * Where the name of each curve goes in the picture. `curves` are { line: [[x, y], …], w: width of the name }, `box` the
+ * picture and `floor` one more line to keep clear of. The end of the own curve comes first, then places further back; a
+ * name covers no line and stands clearly nearer to its own curve than to any other. Where curves run so close together
+ * that no such place is left, it takes the best there is. Returns { x, y } of the top left corner, one per curve.
+ */
+export function namePlaces(curves, box, floor) {
+  const H = NAME_H, OFF = 5;
+  // Points close enough together that no name slips between two of them.
+  const dense = (line) => line.flatMap(([x, y], i) => {
+    const [px, py] = line[i - 1] || [x, y], n = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 3));
+    return Array.from({ length: n }, (_, k) => [px + ((x - px) * (k + 1)) / n, py + ((y - py) * (k + 1)) / n]);
+  });
+  const lines = curves.map((c) => dense(c.line));
+  const away = (r, pts) => Math.min(...pts.map(([x, y]) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - H))));
+  const taken = [];
+  curves.forEach(({ w }, i) => {
+    const own = lines[i], [ex, ey] = own.at(-1);
+    const spots = [[ex + 10, Math.max(box.y1 + 2, Math.min(ey - H / 2, floor - H - 5))]];
+    for (const part of [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0.12]) {
+      const at = own[Math.round(part * (own.length - 1))][0], x = Math.max(box.x0 + 8, Math.min(box.x1 - w, at - w / 2));
+      const under = own.filter((p) => p[0] >= x - 2 && p[0] <= x + w + 2).map((p) => p[1]);
+      if (under.length) spots.push([x, Math.min(...under) - OFF - H], [x, Math.max(...under) + OFF]);
+    }
+    let best = null;
+    for (const [x, y] of spots) {
+      const r = { x, y, w };
+      if (x < box.x0 || x + w > box.x1 + 1 || y < box.y1 || y + H > box.y0) continue;
+      if (taken.some((t) => x < t.x + t.w + 6 && t.x < x + w + 6 && y < t.y + H + 2 && t.y < y + H + 2)) continue;
+      const mine = away(r, own), others = Math.min(...lines.map((l, k) => (k === i ? Infinity : away(r, l))));
+      const good = mine >= 4 && others >= 2 * mine && y + H < floor - 2;
+      const score = good ? Infinity : Math.min(mine, others - mine);
+      if (!best || score > best.score) best = { ...r, score };
+      if (good) break;
+    }
+    taken.push(best || { x: Math.min(ex + 10, box.x1 - w), y: box.y1, w });
+  });
+  return taken.map(({ x, y }) => ({ x, y }));
 }
 
 export function mount(root, ctx) {
@@ -83,6 +137,7 @@ export function mount(root, ctx) {
   let left = 0, waited = 0;    // steps still to go in a long run, and the time since the last one
 
   const steps = () => losses.length - 1;
+  const others = () => [...runs].filter(([, l]) => l !== losses);
   const broken = () => losses.at(-1) > LIMIT;
   function restart() {
     loop.stop();
@@ -103,7 +158,9 @@ export function mount(root, ctx) {
   });
 
   // ---- controls ----
-  const byHand = (now) => { from = now; runs = new Map(); restart(); paint(true); };
+  /** A new start. What has run away beyond a slider comes back to its end, so the start is always a line that the sliders show. */
+  const byHand = (now) => { from = now.map((v, i) => Math.max(SLIDERS[i][0], Math.min(SLIDERS[i][1], v))); runs = new Map(); restart(); paint(true); };
+  const atFirst = () => !steps() && from.every((v, i) => v === FROM[i]);
   const slope = ctx.slider({ id: 'llf-m', label: 'Slope m, हर ₹1,000 पर कितनी और leads:', min: SLIDERS[0][0], max: SLIDERS[0][1], step: 0.1, value: FROM[0], oninput: (v) => byHand([v, c]) });
   const height = ctx.slider({ id: 'llf-c', label: 'Intercept c, ₹0 ख़र्च पर कितनी leads:', min: SLIDERS[1][0], max: SLIDERS[1][1], step: 0.1, value: FROM[1], oninput: (v) => byHand([m, v]) });
   /** The sliders move in tenths and end somewhere; what stands next to them is the number itself. */
@@ -121,7 +178,8 @@ export function mount(root, ctx) {
     if (ctx.reduced) { while (left && !broken()) step(); } else loop.start();
     paint(ctx.reduced);
   }, { id: 'llf-run' });
-  const back = ctx.button('शुरुआत पर लौटाइए', () => { restart(); paint(true); }, { id: 'llf-back' });
+  // After steps: to where they began. Without steps: to the line of the first visit.
+  const back = ctx.button('', () => { if (steps()) { restart(); paint(true); } else if (!atFirst()) byHand(FROM); }, { id: 'llf-back' });
 
   const title = h('h3');
   const text = ctx.caption('');
@@ -133,7 +191,7 @@ export function mount(root, ctx) {
 
   // ---- the two pictures ----
   const chart = ctx.canvas({ aspect: 0.72, minH: 230, maxH: 360, draw: drawLine });
-  const curve = ctx.canvas({ aspect: 0.5, minH: 180, maxH: 230, draw: drawLoss });
+  const curve = ctx.canvas({ aspect: 0.5, minH: 200, maxH: 230, draw: drawLoss });
   for (const v of [chart, curve]) v.canvas.style.touchAction = 'auto'; // nothing to drag: a finger scrolls the page
 
   /** Grid lines with their numbers; `x` and `y` are { top, ticks, name }. Returns where a value on each axis goes. */
@@ -158,11 +216,11 @@ export function mount(root, ctx) {
     return { col, box, X, Y };
   }
   /** Text that stays readable on top of a line. */
-  function write(g, col, words, x, y, align) {
+  function write(g, col, words, x, y, align, colour = col.ink) {
     g.font = `700 13px ${col.body}`;
     g.textAlign = align; g.lineJoin = 'round';
     g.strokeStyle = col.surface; g.lineWidth = 5; g.strokeText(words, x, y);
-    g.fillStyle = col.ink; g.fillText(words, x, y);
+    g.fillStyle = colour; g.fillText(words, x, y);
   }
 
   function drawLine(g, w, hh) {
@@ -183,7 +241,7 @@ export function mount(root, ctx) {
   }
 
   function drawLoss(g, w, hh) {
-    const all = [...runs].filter(([, l]) => l !== losses);
+    const all = others();
     // Room above the start, so that a loss that grows can be seen growing, and a width that fits the longest run.
     const top = roundUp(losses[0] * 2), last = roundUp(Math.max(FIRST, steps(), ...all.map(([, l]) => l.length - 1)));
     const { col, box, X, Y } = axes(g, w, hh, { top: last, ticks: [0, last / 2, last], name: 'कदम' }, { top, ticks: [0, top / 2, top], name: 'Loss' });
@@ -200,15 +258,15 @@ export function mount(root, ctx) {
     const now = losses.at(-1);
     if (now <= top) { g.beginPath(); g.arc(X(steps()), Y(now), 5, 0, 7); g.fillStyle = col.neel; g.fill(); g.strokeStyle = col.surface; g.lineWidth = 1.5; g.stroke(); }
     if (!steps() && !all.length) { write(g, col, 'कदम लीजिए, रेखा यहाँ बनेगी', (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, 'center'); return; }
-    // Every run carries its learning rate, at its end or where it leaves the top; two that end close together share out the room.
-    let above = Infinity;
-    for (const [r, l] of [...all, ...(steps() ? [[rate.value, losses]] : [])].sort((a, b) => a[1].at(-1) - b[1].at(-1))) {
-      const out = l.findIndex((v) => v > top);
-      if (out > 0) { write(g, col, `${r} ↑`, Math.max(box.x0 + 8, X(out) + 8), box.y1 + 14, 'left'); continue; }
-      const n = l.length - 1, y = Math.min(above - 16, Y(l[n]) - 9);
-      above = y;
-      write(g, col, String(r), Math.max(box.x0 + 10, Math.min(box.x1, X(n) + 8)), y, X(n) > (box.x0 + box.x1) / 2 ? 'right' : 'left');
-    }
+    // Every run carries its learning rate, in the colour of its line; the present one only when it stands still.
+    const named = [...all, ...(steps() && !loop.running ? [[rate.value, losses]] : [])].map(([r, l]) => {
+      const out = l.findIndex((v) => v > top), words = out > 0 ? `${r} ↑` : String(r);
+      const line = l.slice(0, out > 0 ? out : undefined).map((v, n) => [X(n), Y(v)]);
+      if (out > 0) { const a = l[out - 1]; line.push([X(out - 1 + (top - a) / (l[out] - a)), box.y1]); } // where it leaves the picture
+      g.font = `700 13px ${col.body}`;
+      return { words, line, w: g.measureText(words).width, colour: l === losses ? col.neel : col.ink2 };
+    });
+    namePlaces(named, box, Y(best.loss)).forEach(({ x, y }, i) => write(g, col, named[i].words, x, y + NAME_H - 1, 'left', named[i].colour));
   }
 
   // ---- what the page says ----
@@ -225,14 +283,15 @@ export function mount(root, ctx) {
     loss.set(num(losses.at(-1)));
     count.set(String(steps()));
     many.textContent = loop.running ? 'रोकिए' : `${RUN} कदम`;
-    for (const b of [one, many]) b.setAttribute('aria-disabled', String(broken()));
+    back.textContent = steps() ? 'शुरुआत पर लौटाइए' : 'पहली रेखा पर लौटाइए';
+    for (const [b, off] of [[one, broken()], [many, broken()], [back, atFirst()]]) b.setAttribute('aria-disabled', String(off));
 
     const g = model.grad(MONTHS, m, c), to = model.gdStep(MONTHS, m, c, rate.value);
     next.textContent = broken() ? 'यहाँ से अगला कदम और भी दूर ले जाता, इसलिए training रोक दी गई है।'
       : [['m', m, g[0], to[0]], ['c', c, g[1], to[1]]].map(([name, v, dv, then]) => `${name} का gradient: ${num(dv)}\n${model.push(name, dv)}\nनया ${name} = ${num(v, 3)} − ${rate.value} × ${dv < 0 ? `(${num(dv)})` : num(dv)} =\u00a0${num(then, 3)}`).join('\n\n');
 
     chart.canvas.setAttribute('aria-label', `12 महीनों के points, ad पर ख़र्च के सामने leads, और रेखा ${equation.textContent}। Loss ${num(losses.at(-1))}।`);
-    curve.canvas.setAttribute('aria-label', `Loss का graph: शुरू में ${num(losses[0])}, ${steps()} कदम बाद ${num(losses.at(-1))}। सबसे कम ${num(best.loss)} हो सकता है।`);
+    curve.canvas.setAttribute('aria-label', `Loss का graph: शुरू में ${num(losses[0])}, learning rate ${rate.value} पर ${steps()} कदम बाद ${num(losses.at(-1))}। ${others().map(([r, l]) => `पिछली दौड़, learning rate ${r}: ${l.length - 1} कदम बाद ${num(l.at(-1))}। `).join('')}सबसे कम ${num(best.loss)} हो सकता है।`);
     chart.redraw();
     curve.redraw();
   }
@@ -254,10 +313,10 @@ export function mount(root, ctx) {
         ctx.caption('Gradient यानी loss की ढलान: m या c को ज़रा बढ़ाने पर loss किस तरफ़ और कितनी तेज़ी से बदलेगा। हर कदम उससे उल्टी तरफ़ जाता है, और learning rate तय करता है कि कितना। यहाँ से अगला कदम (numbers गोल करके लिखे हैं):'),
         next),
       h('div', { class: 'lab-chart' }, h('b', { text: 'हर learning rate पर loss का रास्ता' }), curve.el,
-        ctx.caption(`मोटी रेखा अभी वाली दौड़ है, पतली रेखाएँ उसी शुरुआत से चली पिछली दौड़ें। बिंदियों वाली रेखा सबसे कम loss है, ${num(best.loss)}। Learning rate बदलने पर रेखा शुरुआत पर लौटती है, ताकि मुक़ाबला बराबर का रहे।`))),
+        ctx.caption(`मोटी रेखा अभी वाली दौड़ है, पतली रेखाएँ पिछली दौड़ें। हर दौड़ वहीं से शुरू होती है जहाँ sliders से रेखा आख़िरी बार रखी गई थी। Slider हिलाते ही शुरुआत नई हो जाती है और पिछली दौड़ें मिट जाती हैं। बिंदियों वाली रेखा सबसे कम loss है, ${num(best.loss)}। Learning rate बदलने पर रेखा शुरुआत पर लौटती है, ताकि मुक़ाबला बराबर का रहे।`))),
     ctx.caption('ध्यान दीजिए: m जल्दी सीखता है, कुछ ही कदमों में वह उस समय के c के हिसाब से ठीक बैठ जाता है। c बहुत धीरे खिसकता है। वजह: m हर महीने के ख़र्च से गुणा होता है, इसलिए उसे ज़रा हिलाने से loss बहुत बदलता है, c को उतना ही हिलाने से कम। Learning rate दोनों का एक ही है और उसे m के हिसाब से छोटा रखना पड़ता है।'),
     ctx.tryThis([
-      'पहले सिर्फ़ sliders से loss जितना गिरा सकें गिराइए और उसे लिख लीजिए। फिर m को 1 और c को 10 पर लौटाकर “100 कदम” दबाइए, दो-तीन बार। किसका loss कम रहा?',
+      'पहले सिर्फ़ sliders से loss जितना गिरा सकें गिराइए और उसे लिख लीजिए। फिर “पहली रेखा पर लौटाइए” दबाइए और वहाँ से “100 कदम”, दो-तीन बार। किसका loss कम रहा?',
       'एक ही शुरुआत से तीनों learning rates पर “100 कदम” चलाइए और loss की रेखाएँ मिलाइए। 0.06 तो 0.03 का सिर्फ़ दोगुना है। उस पर पहले पाँच कदम एक-एक करके लीजिए: रेखा हर बार किस तरफ़ जाती है?',
       'पहले अंदाज़ा लगाकर लिखिए: अगर शुरुआत ही लगभग सही हो, तो learning rate 0.06 पर रेखा वहीं टिकी रहेगी या फिर भी भाग जाएगी? अब sliders से loss को 3.5 से नीचे लाइए, 0.06 चुनिए और “100 कदम” दबाकर देखिए।',
     ]));

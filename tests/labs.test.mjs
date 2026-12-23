@@ -25,6 +25,14 @@ const zeros = (n) => Array.from({ length: n }, () => new Array(n).fill(0));
 const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 /** One check per lab: `m` is its `model`, `f` its part of the fixture, `file` the whole lab file. */
+/** The number that a page writes as `words` is `value`, rounded to the decimals that it shows. */
+const wrote = (words, value, msg) => {
+  const v = Number(words.replace(/[,₹%]/g, '').replace('−', '-')), nd = (words.split('.')[1] || '').length;
+  assert.ok(words !== '' && Math.abs(v - value) <= 0.5 * 10 ** -nd + 1e-9, `${words} should be ${value}: ${msg}`);
+};
+/** The groups of `re` in `text`; the test fails if it does not match. */
+const read = (text, re, msg) => { const g = text.match(re); assert.ok(g, `${re} not found: ${msg}`); return g.slice(1); };
+
 const CHECKS = {
   'lab-first-model'(m, f, file) {
     const chars = m.vocab(f.names);
@@ -155,17 +163,23 @@ const CHECKS = {
     const best = m.best(MONTHS);
     near(m.grad(MONTHS, best.m, best.c), [0, 0], 1e-9, 'gradients at the best line');
     for (const [dm, dc] of [[0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) assert.ok(m.mse(MONTHS, best.m + dm, best.c + dc) > best.loss);
+    // Its limit parts the learning rates that arrive from those that run away.
+    for (const [rate, away] of [[0.99 * best.limit, false], [1.01 * best.limit, true]]) {
+      let line = FROM;
+      for (let i = 0; i < 2000; i++) line = m.gdStep(MONTHS, ...line, rate);
+      assert.equal(m.mse(MONTHS, ...line) > LIMIT, away, `rate ${rate}`);
+    }
 
-    /** One run from a start: the losses, and what the page says after every step. */
-    const run = ([m0, c0], rate, steps) => {
-      let line = [m0, c0];
-      const losses = [m.mse(MONTHS, ...line)], said = [m.tell({ m: m0, c: c0, losses, rate }, best)];
+    /** One run from a start: the lines, the losses, and what the page says after every step. */
+    const run = (from, rate, steps) => {
+      const lines = [from], losses = [m.mse(MONTHS, ...from)], said = [m.tell({ m: from[0], c: from[1], losses, rate }, best)];
       for (let i = 0; i < steps && losses.at(-1) <= LIMIT; i++) {
-        line = m.gdStep(MONTHS, ...line, rate);
+        const line = m.gdStep(MONTHS, ...lines.at(-1), rate);
+        lines.push(line);
         losses.push(m.mse(MONTHS, ...line));
         said.push(m.tell({ m: line[0], c: line[1], losses, rate }, best));
       }
-      return { line, losses, said };
+      return { line: lines.at(-1), lines, losses, said };
     };
     const [small, good, large] = RATES;
 
@@ -181,39 +195,104 @@ const CHECKS = {
     assert.ok(Math.abs(early[0] - best.m) < 0.5 * Math.abs(FROM[0] - best.m), 'after 10 steps m has done more than half of its way');
     assert.ok(Math.abs(early[1] - best.c) > 0.9 * Math.abs(FROM[1] - best.c), 'and c nearly nothing');
 
-    // What the page says, from starts all over the sliders: every sentence agrees with the numbers.
+    // What the page says, from starts all over the sliders: every sentence, number and direction is read back and compared.
+    const N = '(−?[\\d,.]*\\d)', least = `इन points पर किसी सीधी रेखा का loss ${N} से कम नहीं हो सकता`;
+    const check = (from, rate, steps) => {
+      const { lines, losses, said } = run(from, rate, steps), name = `from ${from}, rate ${rate}`;
+      const move = (n) => Math.hypot(lines[n][0] - lines[n - 1][0], lines[n][1] - lines[n - 1][1]);
+      said.forEach(({ kind, title, text }, n) => {
+        const now = losses[n], prev = losses[n - 1], gap = now - best.loss, msg = `${name}, step ${n} (${prev} → ${now}): ${kind}: ${title} ${text}`;
+        const part = (prev - now) / (prev - best.loss); // of the way that was left
+        assert.doesNotMatch(title + text, /NaN|undefined|Infinity|null|-\d/, msg);
+        assert.equal(kind, !n ? 'hand' : now > LIMIT ? 'broken' : rate === large && now > prev ? 'worse'
+          : rate !== large && now.toFixed(2) === best.loss.toFixed(2) ? 'floor' : 'falls', msg);
+        if (kind === 'hand' || kind === 'falls') {
+          assert.equal(title, gap < 0.05 ? 'रेखा सबसे अच्छी जगह के पास है' : now < 2 * best.loss ? 'रेखा points के क़रीब है' : 'रेखा points से दूर है', msg);
+        }
+        if (kind === 'hand') {
+          const [loss, miss, again, rest] = read(text, new RegExp(`^Loss ${N} है, यानी रेखा आम तौर पर लगभग ${N} leads से चूकती है \\(${N} का वर्गमूल\\)। (.*)$`), msg);
+          wrote(loss, now, msg); wrote(miss, Math.sqrt(now), msg); wrote(again, now, msg);
+          if (gap < 0.05) wrote(read(rest, new RegExp(`^${least}, क्योंकि points खुद एक सीध में नहीं हैं।$`), msg)[0], best.loss, msg);
+          else assert.match(rest, /^Sliders से रेखा को points के पास लाइए, या “एक कदम” दबाइए।$/, msg);
+        } else if (kind === 'broken') {
+          const [count, first, last, at] = read(text, new RegExp(`^(\\d+) कदम में loss ${N} से ${N} पर पहुँच गया, .* Learning rate ${N} पर हर कदम इतना लंबा है`), msg);
+          assert.deepEqual([Number(count), Number(at)], [n, rate], msg);
+          wrote(first, losses[0], msg); wrote(last, now, msg);
+        } else if (kind === 'worse') {
+          assert.match(title, /loss बढ़ गया/, msg);
+          const [was, is] = read(text, new RegExp(`^पिछले कदम पर loss ${N} था, अब ${N} है। कदम इतना लंबा था`), msg);
+          wrote(was, prev, msg); wrote(is, now, msg);
+          assert.notEqual(was, is, `a rise can be seen in the numbers: ${msg}`);
+        } else if (kind === 'floor') {
+          const [count, loss, low] = read(text, new RegExp(`^(\\d+) कदम बाद loss ${N} है। ${least}। वह 0 नहीं हुआ`), msg);
+          assert.equal(Number(count), n, msg);
+          wrote(loss, now, msg); wrote(low, best.loss, msg);
+        } else {
+          const [count, first, last, low, rest] = read(text, new RegExp(`^(\\d+) कदम में loss ${N} से घटकर ${N} हुआ। ${least}।(.*)$`), msg);
+          assert.equal(Number(count), n, msg);
+          wrote(first, losses[0], msg); wrote(last, now, msg); wrote(low, best.loss, msg);
+          assert.ok(now < prev && now < losses[0] && first !== last, `it falls, and the numbers show it: ${msg}`);
+          // At a rate that will run away again, no word more. Else a word on small steps, where the last one was small.
+          if (rate === large || part >= 0.03) assert.equal(rest, '', msg);
+          else if (rate === small) {
+            const [share] = read(rest, /^ Learning rate बहुत छोटा है: पिछले कदम ने बचे हुए रास्ते का सिर्फ़ (1% से भी कम|लगभग \d+%) तय किया।$/, msg);
+            if (share === '1% से भी कम') assert.ok(part < 0.01, msg); else wrote(share.replace('लगभग ', ''), 100 * part, msg);
+          } else {
+            const [how, ...at] = read(rest, new RegExp(`^ (अब कदम छोटे हो गए हैं|यह कदम छोटा था)। m ${N} है और c ${N}; सबसे कम loss m = ${N} और c = ${N} पर है।$`), msg);
+            assert.equal(how === 'अब कदम छोटे हो गए हैं', n > 1, msg);
+            if (n > 1) assert.ok(move(n) < move(n - 1), `the last step is shorter than the one before: ${msg}`);
+            [...lines[n], best.m, best.c].forEach((v, i) => wrote(at[i], v, msg));
+          }
+        }
+      });
+      return losses;
+    };
     const [[mLo, mHi], [cLo, cHi]] = SLIDERS;
-    const starts = [FROM, [3.1, 6.3], [3.1, 6.2], [3.2, 6]];
+    const starts = [FROM, [3.1, 6.3], [3.1, 6.2], [3.2, 6], [3.2, 5.9], [2.7, 8], [2, 10.8]];
+    // A line that a long good run has left just above the smallest loss: there the large rate brings the loss down first.
+    check(run(FROM, good, 5 * RUN).lines.find((line) => m.mse(MONTHS, ...line).toFixed(2) === '2.81'), large, 3 * RUN);
     for (let i = 0; i <= 5; i++) for (let k = 0; k <= 5; k++) starts.push([mLo + ((mHi - mLo) * i) / 5, cLo + ((cHi - cLo) * k) / 5]);
     for (const from of starts) for (const rate of RATES) {
-      const { losses, said } = run(from, rate, 2 * RUN);
-      const name = `from ${from}, rate ${rate}`;
+      const losses = check(from, rate, 2 * RUN), name = `from ${from}, rate ${rate}`;
       assert.ok(losses[0] < LIMIT, `${name}: no line of the sliders counts as run away`);
       assert.ok(rate !== large || losses.at(-1) > LIMIT, `${name}: this rate runs away from everywhere, also from the best line`);
       assert.ok(rate === large || losses.at(-1) < losses[0] + 1e-9, `${name}: the others never`);
-      said.forEach(({ kind, title, text }, n) => {
-        const now = losses[n], prev = losses[n - 1], at2 = `${name}, step ${n} (${prev} → ${now}): ${kind}: ${title} ${text}`;
-        assert.doesNotMatch(title + text, /NaN|undefined|Infinity|null|-\d/, at2);
-        assert.equal(kind === 'hand', n === 0, at2);
-        assert.equal(kind === 'broken', now > LIMIT, at2);
-        assert.equal(/बढ़/.test(title), kind === 'worse', at2);
-        if (kind === 'worse') assert.ok(now > prev, at2);
-        if (/घटकर/.test(text)) assert.ok(now < losses[0] && now <= prev, at2);
-        if (/पास है/.test(title)) assert.ok(now - best.loss < 0.05, at2);
-        if (/क़रीब/.test(title)) assert.ok(now < 2 * best.loss, at2);
-        if (/दूर है/.test(title)) assert.ok(now >= 2 * best.loss, at2);
-        if (kind === 'floor') assert.equal(now.toFixed(2), best.loss.toFixed(2), at2);
-        if (/Learning rate बहुत छोटा/.test(text)) assert.equal(rate, small, at2);
-      });
     }
     // The last item of “try this”: from every line of the sliders with a loss below 3.5, the large rate runs away in one long run.
     let close = 0;
     for (let a = 10 * mLo; a <= 10 * mHi; a++) for (let b = 10 * cLo; b <= 10 * cHi; b++) {
       if (m.mse(MONTHS, a / 10, b / 10) >= 3.5) continue;
       close++;
-      assert.ok(run([a / 10, b / 10], large, RUN).losses.at(-1) > LIMIT, `from ${a / 10}, ${b / 10}`);
+      assert.ok(check([a / 10, b / 10], large, RUN).at(-1) > LIMIT, `from ${a / 10}, ${b / 10}`);
     }
     assert.ok(close > 50, `such a line is found without much searching: ${close}`);
+
+    // The names in the picture of the losses, for the comparison that “try this” asks for: each stands free, at its own curve.
+    for (const [width, height] of [[202, 132], [272, 132], [407, 162]]) for (const order of [[large, good, small], [small, good, large], [large, small, good]]) {
+      const box = { x0: 38, x1: 38 + width, y1: 24, y0: 24 + height }, Y = (v) => box.y0 - (v / 100) * height;
+      const curves = order.map((rate) => {
+        const all = run(FROM, rate, RUN).losses, out = all.findIndex((v) => v > 100), line = (out > 0 ? all.slice(0, out) : all).map((v, n) => [box.x0 + (n / RUN) * width, Y(v)]);
+        if (out > 0) line.push([box.x0 + (out / RUN) * width, box.y1]);
+        return { line, w: rate === good ? 29 : 45 };
+      });
+      const places = file.namePlaces(curves, box, Y(best.loss));
+      const away = ({ x, y }, w, line) => {
+        let d = Infinity;
+        for (let i = 1; i < line.length; i++) for (let k = 0; k <= 40; k++) {
+          const px = line[i - 1][0] + ((line[i][0] - line[i - 1][0]) * k) / 40, py = line[i - 1][1] + ((line[i][1] - line[i - 1][1]) * k) / 40;
+          d = Math.min(d, Math.hypot(Math.max(x - px, 0, px - x - w), Math.max(y - py, 0, py - y - 12)));
+        }
+        return d;
+      };
+      places.forEach((p, i) => {
+        const msg = `${width} px, order ${order}, name ${order[i]} at ${p.x}, ${p.y}`;
+        const d = curves.map((c) => away(p, curves[i].w, c.line));
+        assert.ok(d[i] >= 3 && d[i] < 13, `${msg}: next to its own curve, ${d[i]}`);
+        d.forEach((v, k) => { if (k !== i) assert.ok(v > 1.8 * d[i], `${msg}: clearly further from ${order[k]}, ${d}`); });
+        assert.ok(p.x >= box.x0 && p.x + curves[i].w <= box.x1 + 1 && p.y >= box.y1 && p.y + 12 <= box.y0, `${msg}: inside`);
+        places.forEach((q, k) => { if (k < i) assert.ok(p.x > q.x + curves[k].w || q.x > p.x + curves[i].w || Math.abs(p.y - q.y) >= 12, `${msg}: not on another name`); });
+      });
+    }
     // Which way a gradient pushes the line.
     assert.match(m.push('m', -3), /^Minus .*m बढ़ेगा/);
     assert.match(m.push('m', 3), /^Plus .*m घटेगा/);
@@ -264,15 +343,45 @@ const CHECKS = {
         const { title, text, accuracy } = m.tell(SCORES, LABELS, t, gain, cost);
         const msg = `threshold ${t}, cost ${cost}, gain ${gain}: ${JSON.stringify(cm)}, ${now}, best ${JSON.stringify(top)}\n${title}\n${text}\n${accuracy}`;
         assert.doesNotMatch(title + text + accuracy, /NaN|undefined|Infinity|null|-\d|(^|[^\d,])0 (calls|leads|customer|बार)/, msg);
-        assert.equal(/^नफ़ा/.test(title), now > 0, msg);
-        assert.equal(/^नुक़सान/.test(title), now < 0, msg);
-        assert.equal(/सारे 60 leads को call/.test(text), calls === 60, msg);
-        assert.equal(/किसी को call नहीं/.test(text), calls === 0, msg);
-        assert.equal(/इससे ज़्यादा नफ़ा किसी और threshold पर नहीं/.test(text), now === top.profit && now > 0, msg);
-        assert.equal(/threshold [\d.]+ (से|पर)/.test(text), now < top.profit && top.profit > 0, msg);
-        assert.equal(/नफ़ा नहीं बनता/.test(text), top.profit === 0, msg);
-        // Accuracy is called misleading only where it is.
-        assert.equal(/फिर भी नफ़ा/.test(accuracy), calls > 0 && cm.tp + cm.tn <= 51 && now > 0, msg);
+        const [money, count] = read(title, /^(.+?): (.+)$/, msg);
+        /** What a sum of money is called, and that the amount is right. */
+        const sum = (words) => (now ? wrote(read(words, now > 0 ? /^नफ़ा (₹[\d,]+)$/ : /^नुक़सान (₹[\d,]+)$/, msg)[0], Math.abs(now), msg) : assert.match(words, /^(न नफ़ा, न नुक़सान|नफ़ा ₹0)$/, msg));
+        sum(money);
+        if (!calls) {
+          assert.equal(count, 'एक भी call नहीं', msg);
+          const [highest, missed] = read(text, /^Threshold सबसे ऊँचे score \(([\d.]+)\) से ऊपर है, इसलिए किसी को call नहीं किया। .* सारे (\d+) customer छूट गए। /, msg);
+          assert.deepEqual([Number(highest), Number(missed)], [Math.max(...SCORES), 9], msg);
+        } else {
+          assert.deepEqual(read(count, /^(\d+) calls?, (\d+) customer$/, msg).map(Number), [calls, cm.tp], msg);
+          const [who, won, wasted, missed] = read(text, /^(.+?) को call किया: (\d+) customer (?:बने|बना), (एक भी call बेकार नहीं|\d+ calls? बेकार) (?:गईं|गई)। (कोई customer नहीं छूटा|\d+ customer छूट (?:गए|गया))। /, msg);
+          assert.deepEqual([Number(who.match(/(\d+) leads?$/)[1]), Number(won), parseInt(wasted) || 0, parseInt(missed) || 0], [calls, cm.tp, cm.fp, cm.fn], msg);
+          assert.equal(/^Threshold इतना नीचे है कि सारे/.test(who), calls === 60, msg);
+        }
+        // The way to the best threshold: how many calls and customers, and in which direction. Worked out here, not by the lab.
+        const most = Math.max(...profits), there = at(TS[profits.lastIndexOf(most)]);
+        if (!most) assert.match(text, /इन दामों पर किसी भी threshold पर नफ़ा नहीं बनता। सबसे अच्छा नतीजा ₹0 है, यानी call न करना।$/, msg);
+        else if (now === most) assert.match(text, /इन दामों पर इससे ज़्यादा नफ़ा किसी और threshold पर नहीं।$/, msg);
+        else {
+          const [profit, from, to, k, kWay, j] = read(text, /सबसे ज़्यादा नफ़ा (₹[\d,]+) है, threshold ([\d.]+)(?: से ([\d.]+))? पर: वहाँ (\d+) calls? (ज़्यादा|कम) (?:हैं|है) और customer (उतने ही|\d+ (?:ज़्यादा|कम))।$/, msg);
+          wrote(profit, most, msg);
+          const same = TS.filter((v) => { const o = at(v); return o.tp === there.tp && o.fp === there.fp; });
+          assert.deepEqual([Number(from), Number(to || from)], [same[0], same.at(-1)], msg);
+          const way = (words) => (words === 'उतने ही' ? 0 : parseInt(words) * (/ज़्यादा/.test(words) ? 1 : -1));
+          assert.deepEqual([way(`${k} ${kWay}`), way(j)], [there.tp + there.fp - calls, there.tp - cm.tp], msg);
+        }
+        // Accuracy next to calling nobody; it is called misleading only where it is.
+        const right = cm.tp + cm.tn;
+        const [nobody, all, no, rest] = read(accuracy, /^किसी को call न करें, तब भी accuracy (\d+%) रहती है, क्योंकि (\d+) में से (\d+) leads वैसे भी customer नहीं बने। (.*)$/, msg);
+        wrote(nobody, 85, msg);
+        assert.deepEqual([all, no], ['60', '51'], msg);
+        if (!calls) assert.match(rest, /^अभी यही हो रहा है: .* customer एक भी नहीं मिला।$/, msg);
+        else {
+          const [share, next, but, worth] = read(rest, /^अभी accuracy (\d+%) है, यानी (उससे कम|उससे ज़्यादा|उतनी ही), (फिर भी|और) (.+) है।$/, msg);
+          wrote(share, (100 * right) / 60, msg);
+          assert.equal(next, right < 51 ? 'उससे कम' : right > 51 ? 'उससे ज़्यादा' : 'उतनी ही', msg);
+          assert.equal(but === 'फिर भी', right <= 51 && now > 0, msg);
+          sum(worth);
+        }
       });
     }
 
