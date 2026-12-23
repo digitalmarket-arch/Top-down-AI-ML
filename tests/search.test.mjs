@@ -58,7 +58,7 @@ test('Hindi typed without its small dots is found', () => {
 test('a hit leads to the place that shows it', () => {
   const href = (q, key) => find(q, small).find((g) => g.key === key).hits[0].href;
   assert.equal(href('दूसरा', 'steps'), '#m-p1m1-steps');
-  assert.equal(href('for loop', 'glossary'), '#m-p1m1-concepts');
+  assert.equal(href('for loop', 'glossary'), '#m-p1m1-concepts-c1', 'the concept itself, not the top of its tab');
   assert.equal(href('python', 'resources'), '#resources');
   assert.equal(href('दौड़', 'labs'), '#lab-loop');
   assert.equal(find('सबसे', small)[0].hits[0].href, '#m-p0m1');

@@ -289,9 +289,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .q .qt { font-size: 19px; font-weight: 550; line-height: 1.6; margin: 2px 0 12px; }
 .q, .score { scroll-margin-top: 80px; }
 .q:focus, .why:focus, .score:focus { outline: none; }
+@media (max-width: 900px) { .q :is(button, input, textarea, a, pre), .qend .btn { scroll-margin: 72px 0 96px; } } /* a focused control stays clear of the bars of the narrow layout */
 .q > .codewrap { max-width: 760px; }
 .q code, .q pre, .q .mono, .ans-row input, .ans-row textarea { font-variant-ligatures: none; } /* >= must look like the two keys the learner types */
-.quiz-intro > .note { margin-bottom: 26px; }
+.quiz-intro .note { margin-top: 22px; }
 .quiz-intro > h2 { font-weight: 750; font-size: 24px; line-height: 1.35; margin-bottom: 6px; }
 .opts { display: grid; gap: 8px; max-width: 760px; }
 .opt { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; padding: 10px 14px; border: 2px solid var(--line); border-radius: 4px; background: var(--surface); text-align: left; line-height: 1.6; }
@@ -309,7 +310,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .why p { margin-bottom: 0.6em; }
 .why > :last-child { margin-bottom: 0; }
 .why .verdict { font-weight: 700; margin-bottom: 2px; }
-.why h3 { font-weight: 700; font-size: 16px; line-height: 1.5; color: var(--ink-2); margin: 18px 0 2px; }
+.why h3, .missed h3 { font-weight: 700; font-size: 16px; line-height: 1.5; color: var(--ink-2); margin: 18px 0 2px; }
 .why[data-ok="1"] .verdict { color: var(--mor); }
 .why[data-ok="0"] .verdict { color: var(--kumkum); }
 .ans-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; max-width: 560px; }
@@ -335,6 +336,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .score ~ .note { max-width: 70ch; margin-top: 14px; }
 .score ~ .muted { margin: 12px 0 0; }
 .score ~ .row { margin-top: 18px; }
+.score ~ .row [role="status"]:empty { margin-left: -12px; } /* a line that says nothing yet takes no gap of the row */
+#qz-next { margin: 14px 0 0; }
 .missed:first-of-type { border-top: 0; padding-top: 0; }
 .missed .mine { margin-bottom: 4px; }
 .missed .md, .missed .lead { margin-top: 10px; }
@@ -473,6 +476,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .tutor { max-width: 780px; }
 .prompts { margin: 0 0 18px; padding: 0; list-style: none; }
 .prompts li { border-top: 1px solid var(--line); padding: 12px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; font-size: 16.5px; line-height: 1.65; }
+#tu-question .txt { max-height: 226px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; }
 .msg { padding: 12px 16px; max-width: 92%; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; scroll-margin: 76px 0 90px; }
 .msg.me { align-self: flex-end; background: var(--neel-soft); border-right: 4px solid var(--neel); white-space: pre-wrap; max-height: min(226px, 30vh); overflow-y: auto; }

@@ -21,7 +21,7 @@ function entries({ index, resources }) {
       { title, sub: where(m), href: `#m-${m.id}-steps`, text: [], ui: { ['open:' + m.id]: sid } }))),
     glossary: index.glossary.map((g) => {
       const m = index.modules[g.m];
-      return m.ready ? { title: g.t, sub: `${g.h}। ${where(m)}`, href: `#m-${g.m}-concepts`, text: [g.h] }
+      return m.ready ? { title: g.t, sub: `${g.h}। ${where(m)}`, href: `#m-${g.m}-concepts-${g.c}`, text: [g.h] }
         : { title: g.t, sub: `${where(m)}, अभी लिखा नहीं गया`, href: `#m-${g.m}`, text: [g.h] };
     }),
     // To the resources page and not straight to the other site: the entry there says how to use it and what to watch out for.
@@ -75,10 +75,10 @@ export function search(el) {
     const found = find(box.value, course);
     const total = found.reduce((n, g) => n + g.total, 0);
     const waiting = state === 'loading' ? 'Resources की सूची अभी load हो रही है।' : '';
-    count.textContent = [total === 1 ? 'कुल 1 नतीजा' : total ? `कुल ${total} नतीजे` : '', waiting].filter(Boolean).join('। ');
+    count.textContent = !total && !waiting ? 'कुछ नहीं मिला।' : [total === 1 ? 'कुल 1 नतीजा' : total ? `कुल ${total} नतीजे` : '', waiting].filter(Boolean).join('। ');
     if (state === 'failed') out.append(h('div', { class: 'note bad' }, h('p', { text: 'Resources की सूची load नहीं हुई, इसलिए नतीजों में resources नहीं हैं। Internet जाँचकर दोबारा कोशिश कीजिए।' }),
       h('button', { class: 'btn small', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: () => { box.focus(); load(); } })));
-    if (!total && !waiting) out.append(h('p', { class: 'empty' }, h('b', { text: 'कुछ नहीं मिला।' }), ' शब्द का एक हिस्सा लिखकर देखिए। तकनीकी शब्द English में लिखे हैं, जैसे gradient।'));
+    if (!total && !waiting) out.append(h('p', { class: 'empty', text: 'शब्द का एक हिस्सा लिखकर देखिए। तकनीकी शब्द English में लिखे हैं, जैसे gradient।' }));
     out.append(...found.map(group));
   };
   const drawSoon = debounce(draw, 150);
@@ -94,5 +94,8 @@ export function search(el) {
     count, out));
   if (course.resources) state = 'ready';
   if (state === 'ready') draw(); else load();
+  // Whoever opens this page wants to type. The words from last time are selected, so that new ones replace them.
+  box.focus({ preventScroll: true });
+  box.select();
   return () => {}; // nothing to stop: a late drawing only touches nodes that are no longer in the page
 }

@@ -60,12 +60,12 @@ const focused = (page) => page.evaluate(() => document.activeElement.id || docum
 const status = (page) => page.locator('.tutor [role="status"]').textContent();
 
 /** One rejected call on a fresh page. `check` runs once the question has been asked. */
-const rejected = (name, claude, check) => ({
+const rejected = (name, claude, check, question = Q) => ({
   name: `tutor-${name}`,
   claude,
   async run(page, t) {
     await t.go(TAB);
-    await ask(page);
+    await ask(page, question);
     await check(page, t);
     await page.waitForTimeout(300);
     t.eq(await calls(page), 1, 'the page does not ask again by itself');
@@ -185,14 +185,36 @@ rejected('usage-limit', fails({ code: 'rate_limited', reason: 'usage_limit' }), 
   t.ok(await page.locator('#tu-send').isEnabled(), 'sending stays possible');
   t.eq(await page.inputValue('#tu-input'), Q, 'the question is back');
 }),
-rejected('not-granted', fails({ code: 'not_granted' }), async (page, t) => {
-  await page.locator('#tu-paste').waitFor();
-  t.eq(await count(page, '.chat, #tu-input, #tu-send'), 0, 'the chat is gone');
-  t.eq(await count(page, '.prompts li'), m.tutorPrompts.length, 'the prompts stay');
-  await t.go('#m-p1m1-steps');
-  await t.go(TAB);
-  await page.locator('#tu-paste').waitFor();
-  t.eq(await count(page, '#tu-input'), 0, 'and it stays away in this visit');
+// The five codes after which the chat goes. One of them comes with some text, which must not take the question along.
+...['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].map((code) => rejected(code.replace('_', '-'),
+  fails(code === 'capability_removed' ? { code, text: 'नम' } : { code }), async (page, t) => {
+    const asked = `${Q}\nNameError: name 'dls' is not defined`;
+    const kept = () => page.locator('#tu-question .txt').textContent();
+    await page.locator('#tu-paste').waitFor();
+    t.eq(await count(page, '.chat, #tu-input, #tu-send'), 0, 'the chat is gone');
+    t.eq(await count(page, '.prompts li'), m.tutorPrompts.length, 'the prompts stay');
+    t.eq(await kept(), asked, 'the question stands under the line');
+    t.eq(await focused(page), 'tu-paste', 'and the keyboard is not lost');
+    await page.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.__copied = s; }; });
+    await page.locator('#tu-question').getByRole('button', { name: 'Copy' }).click();
+    t.eq(await page.evaluate(() => window.__copied), asked, 'and can be copied as it was typed');
+    if (code === 'not_granted') {
+      for (const [width, theme] of [[390, 'light'], [1280, 'dark']]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((name) => document.documentElement.setAttribute('data-theme', name), theme);
+        await t.shot(`tutor-gone-${width}`);
+      }
+    }
+    await t.go('#m-p1m1-steps');
+    await t.go(TAB);
+    await page.locator('#tu-paste').waitFor();
+    t.eq([await count(page, '#tu-input'), await kept()], [0, asked], 'the chat stays away in this visit, and the question stays');
+  }, `${Q}\nNameError: name 'dls' is not defined`)),
+rejected('session-expired', fails({ code: 'session_expired' }), async (page, t) => {
+  await says(page, 'Claude में दोबारा sign in कीजिए।');
+  t.ok(await page.locator('#tu-send').isEnabled(), 'sending stays possible');
+  t.eq(await page.inputValue('#tu-input'), Q, 'the question is back');
+  t.eq(await count(page, '.msg'), 0, 'the pending pair is gone');
 }),
 rejected('refused', fails({ code: 'refused' }, `opts.onText({ text: 'नम', delta: 'नम' });`), async (page, t) => {
   await says(page, 'गुरु इस सवाल का जवाब नहीं दे पाए; सवाल बदलकर पूछिए।');
@@ -220,6 +242,27 @@ rejected('too-large', host(`await wait(50); throw { code: 'prompt_too_large' };`
   t.eq(await count(page, '.msg'), 6, 'and shown');
   t.eq(await page.inputValue('#tu-input'), Q, 'the question is back');
 }),
+// Too large with nothing to blame but the question: nothing is removed, and nothing is said to be.
+rejected('question-too-large', fails({ code: 'prompt_too_large' }), async (page, t) => {
+  await says(page, 'सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर पूछिए।');
+  t.ok(!(await status(page)).includes('हटा'), 'nothing is said to be removed');
+  t.eq(await page.inputValue('#tu-input'), TRACEBACK, 'the question is back, to be shortened');
+}, TRACEBACK),
+{
+  // One short exchange went before. First a question longer than it, then one much shorter than what went before.
+  name: 'tutor-too-large-short-talk',
+  claude: host(`await wait(50); throw { code: 'prompt_too_large' };`, `hot: { data: { session: { tutor: { mid: 'p1m1', turns: [{ role: 'user', content: 'पहला सवाल' }, { role: 'assistant', content: 'पहला जवाब' }] } } }, snapshot() {} },`),
+  async run(page, t) {
+    await t.go(TAB);
+    await ask(page, TRACEBACK);
+    await says(page, /^सवाल बहुत लंबा है/);
+    t.eq((await turns(page)).length, 2, 'the conversation was not the reason, so it stays');
+    await ask(page, 'क्यों?');
+    await says(page, /^बातचीत लंबी हो गई थी/);
+    t.eq([(await turns(page)).length, await count(page, '.msg')], [0, 0], 'what is said to be removed is removed, so that the next try can work');
+    t.eq(await page.inputValue('#tu-input'), 'क्यों?', 'the question is back');
+  },
+},
 rejected('cut-off', fails({ code: 'boom', text: 'नम' }), async (page, t) => {
   await says(page, 'गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।');
   t.eq(await page.locator('.msg.ai').textContent(), 'नम', 'the partial reply stays');
@@ -319,8 +362,22 @@ rejected('cut-off', fails({ code: 'boom', text: 'नम' }), async (page, t) => 
     await page.locator('.msg.ai').waitFor();
     t.eq(await page.locator('.msg-acts .chip').allTextContents(), ['अधूरा'], 'the mark stays');
     t.eq(await status(page), '', 'the line was for one time');
-    t.eq((await turns(page)).map((x) => Object.keys(x).join()), ['role,content', 'role,content'], 'a turn keeps its two fields');
+    t.eq((await turns(page)).map((x) => [x.role, !!x.cut]), [['user', false], ['assistant', true]], 'the turn itself carries the mark');
     t.eq(await calls(page), 2, 'one call per click');
+  },
+}, {
+  // A new version of the site reloads the open page in the middle of a conversation: the host hands the session back.
+  name: 'tutor-new-version',
+  claude: host(`return { text: 'पूरा', truncated: false };`, `hot: { data: { session: { tutor: { mid: 'p1m1', turns: [
+    { role: 'user', content: 'क' }, { role: 'assistant', content: 'आधा', cut: true }, { role: 'user', content: 'ख' }, { role: 'assistant', content: 'पूरा' }] } } }, snapshot(fn) { window.__snap = fn; } },`),
+  async run(page, t) {
+    await t.go(TAB);
+    await page.locator('.msg.ai').first().waitFor();
+    t.eq(await page.locator('.msg-acts').evaluateAll((l) => l.map((x) => (x.querySelector('.chip') || {}).textContent || '')), ['अधूरा', ''], 'the reply that broke off is still marked, the other is not');
+    await ask(page);
+    await page.locator('.msg-acts').nth(2).waitFor();
+    t.eq(await page.evaluate(() => window.__calls[0].input.slice(1).map((x) => Object.keys(x).join())), Array(5).fill('role,content'), 'the mark is not sent to the tutor');
+    t.eq(await page.evaluate(() => window.__snap().session.tutor.turns.map((x) => !!x.cut)), [false, true, false, false, false, false], 'and is in the next snapshot');
   },
 }, {
   // A pasted error is the main use of the tab: on a phone the reply has to be on the screen too.

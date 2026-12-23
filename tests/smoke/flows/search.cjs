@@ -13,6 +13,7 @@ module.exports = [{
     t.eq(await page.getByLabel('क्या खोजना है').getAttribute('id'), 'sr-q', 'the box has a label');
     t.ok((await page.locator('#sr-out').innerText()).includes('शब्दकोश'), 'an empty box says what can be searched');
     t.eq(await page.locator('.hits').count(), 0, 'and lists nothing');
+    t.eq(await page.evaluate(() => document.activeElement.id), 'sr-q', 'the page opens with the focus in its box');
     await t.shot('search-empty');
 
     await page.fill('#sr-q', 'token');
@@ -33,6 +34,16 @@ module.exports = [{
     await page.goBack();
     await page.locator('.hits').first().waitFor();
     t.eq(await page.inputValue('#sr-q'), 'token', 'the query is there after Back');
+    t.eq(await page.evaluate(() => { const a = document.activeElement; return [a.id, a.value.slice(a.selectionStart, a.selectionEnd), scrollY]; }), ['sr-q', 'token', 0], 'selected, so that the next word replaces it, and the page is at its top');
+
+    // A word of the glossary opens its own concept, not the top of the tab.
+    await page.fill('#sr-q', 'epoch');
+    const term = page.locator('#sr-out section').filter({ has: page.locator('h2', { hasText: 'शब्दकोश' }) }).locator('a[href*="-concepts"]').first();
+    const concept = await term.getAttribute('href');
+    t.ok(/-concepts-c\d+$/.test(concept), `a glossary hit names its concept: ${concept}`);
+    await term.click();
+    await page.waitForFunction((id) => { const c = document.getElementById(`c-${id}`); return c && c.contains(document.activeElement) && Math.abs(c.getBoundingClientRect().top) < 90; }, concept.split('-').pop());
+    await t.go('#search');
 
     // More than 20 in a group: 20 are shown and the rest is counted.
     await page.fill('#sr-q', 'model');
@@ -57,7 +68,8 @@ module.exports = [{
     await t.go('#search');
     await page.fill('#sr-q', 'zzqqxx');
     await page.locator('#sr-out .empty').waitFor();
-    t.ok((await page.locator('#sr-out').innerText()).includes('कुछ नहीं मिला'), 'nothing found is said');
+    t.eq(await page.locator('#sr-n[role="status"]').innerText(), 'कुछ नहीं मिला।', 'nothing found is said in the line that is read out');
+    t.ok(!(await page.locator('#sr-out').innerText()).includes('कुछ नहीं मिला'), 'and only there');
     t.eq(await page.locator('.hits').count(), 0, 'and nothing is listed');
     await t.shot('search-none');
 

@@ -61,7 +61,8 @@ module.exports = [{
 
     // What cannot be read as an answer is asked for again, not marked wrong.
     const num = page.locator(at(firstNumeric));
-    for (const [text, about] of [['', 'nothing'], ['अस्सी', 'a word'], ['80 से 20', 'two numbers'], ['1.5 लाख', 'a number in lakh']]) {
+    for (const [text, about] of [['', 'nothing'], ['अस्सी', 'a word'], ['80 से 20', 'two numbers'], ['1.5 लाख', 'a number in lakh'],
+      ...['1.5 lakh', '2 lakhs', '3 lac', '3 LACS', '2 crore', '2 Crores', '2 cr', '5 hazar', '5 hazaar', '5 thousand', '1 million', '80k', '80K'].map((x) => [x, x])]) {
       await num.locator('input').fill(text);
       await num.getByRole('button', { name: 'जाँचिए' }).click();
       t.ok(await num.locator('.hint').innerText(), `${about}: says what to type`);
@@ -121,9 +122,14 @@ module.exports = [{
     t.eq(journal.map((e) => [e.kind, e.mod]), [['error', 'p1m1']], 'one error entry');
     t.ok(journal[0].text.includes('का क्या मतलब है') && journal[0].cause.includes(firstMcq.options[firstMcq.answer]), 'it names the question and the right answer');
     t.eq(await page.locator('#qz-log').count(), 0, 'it cannot be written twice');
+    const said = page.locator('.score ~ .row [role="status"]');
+    t.eq([await said.innerText(), await page.locator('.toast').count()], ['Error log में लिख दिया।', 0], 'the row says so, and no toast covers it');
+    t.eq(await page.evaluate(() => document.activeElement.getAttribute('href')), '#journal', 'focus is on the link that took its place');
+    t.eq(await page.locator('#qz-next').count(), 0, 'with a mistake left there is no line on what comes next');
     await t.shot('quiz-result');
 
     // The link of a missed question ends at its concept.
+    t.eq(await page.locator('.missed a[data-concept]').first().getAttribute('href'), `#m-p1m1-concepts-${firstMcq.concept}`, 'the link is the address of the concept');
     await page.locator('.missed a[data-concept]').first().click();
     await page.waitForFunction((id) => { const c = document.querySelector(`.concept[id="c-${id}"]`); return c && Math.abs(c.getBoundingClientRect().top) < 120; }, firstMcq.concept);
     t.ok(true, 'the concept of the first missed question is at the top of the screen');
@@ -222,7 +228,7 @@ module.exports = [{
   // No module file has a question with code yet that this flow could rely on, so one is put into the answer of the server.
   name: 'quiz-code',
   async run(page, t) {
-    const predict = { id: 'q90', type: 'predict', q: 'यह code क्या छापेगा?', code: 'nums = [3, 5]\nfor n in nums:\n    print(n * 2)', answer: '6\n10', why: '`print` हर चक्कर में एक line छापता है: $3 \\times 2 = 6$, फिर $5 \\times 2 = 10$।' };
+    const predict = { id: 'q90', type: 'predict', q: 'यह code क्या छापेगा?', code: 'nums = [3, 5]\nfor n in nums:\n    print(n * 2)', answer: '6\n10', why: '`print` हर चक्कर में एक line छापता है: $3 \\times 2 = 6$, फिर $5 \\times 2 = 10$, यानी $100\\%$।' };
     const twin = { ...predict, id: 'q91', answer: '[6, 10]', code: 'print([n * 2 for n in [3, 5]])' };
     await page.route('**/data/modules/p1m1.json', (r) => r.fulfill({ json: { ...m, quiz: [predict, twin, ...m.quiz.slice(0, 1)] } }));
     await t.go('#m-p1m1-quiz');
@@ -244,7 +250,7 @@ module.exports = [{
     await page.click('#qz-log');
     const [entry] = Object.values((await t.store('journal-' + daysAgo(0).slice(0, 7))).entries);
     t.ok(entry.text.includes(twin.code) && entry.text.includes('[6,10]'), 'the error log has the code and the answer given');
-    t.ok(entry.cause.includes('[6, 10]') && entry.cause.includes('3 × 2 = 6') && !/[$`]/.test(entry.cause), 'and the reason as plain text');
+    t.ok(entry.cause.includes('[6, 10]') && entry.cause.includes('3 × 2 = 6') && entry.cause.includes('यानी 100%') && !/[$`\\]/.test(entry.cause), 'and the reason as plain text');
 
     // One missed question has a concept, the other has none: the short list says that it is not everything.
     await page.click('#qz-again');
@@ -274,6 +280,108 @@ module.exports = [{
     await page.click('#qz-finish');
     t.eq((await page.locator('.score b').innerText()).trim(), `${total}/${total}`, 'the score counts the questions of this version');
     t.eq(await page.locator('.missed, #qz-log').count(), 0, 'nothing missed, nothing to log');
+    t.eq(await page.locator('#qz-next').innerText(), 'Quiz वाले कदम पर tick लग गया है। अब बाक़ी कदम देखिए।', 'the way on is named');
+    t.eq(await page.locator('#qz-next a').getAttribute('href'), '#m-p1m1-steps', 'and linked');
+    await t.shot('quiz-all-right');
+    // The same with nothing left to do in the module.
+    const all = m.stages.flatMap((s) => s.steps).map((s) => s.id);
+    await page.evaluate((ids) => import('./js/course.js').then((c) => ids.forEach((id) => c.setStep('p1m1', id, true))), all);
+    await t.go('#m-p1m1-about');
+    await t.go('#m-p1m1-quiz');
+    t.eq(await page.locator('#qz-next').innerText(), 'Quiz वाले कदम पर tick लग गया है। इस module के सारे कदम पूरे हो गए; अब आज का काम देखिए।', 'no step is left');
+    t.eq(await page.locator('#qz-next a').getAttribute('href'), '#today', 'and the link leads on');
     t.eq(await page.evaluate(() => window.__snap().session.quiz), undefined, 'the next snapshot has no attempt');
+  },
+}, {
+  // Two explanations: the count of ticks, the reminder beside the end button, and a missed one on the result page.
+  name: 'quiz-explain',
+  viewport: { width: 390, height: 844 },
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const [a, b] = m.quiz.filter((q) => q.type === 'explain');
+    const [na, nb] = [a, b].map((q) => m.quiz.indexOf(q) + 1);
+    const verdict = (q) => page.locator(`${at(q)} .verdict`).innerText();
+    const left = page.locator('#qz-unticked');
+    await t.go('#m-p1m1-quiz');
+    await page.click('#qz-start');
+    t.ok(await left.isHidden(), 'nothing to remind of before an explanation is opened');
+    for (const q of m.quiz) if (q !== a && q !== b) await answer(page, q);
+    await answer(page, a, false);
+    t.eq(await verdict(a), 'अभी कोई tick नहीं लगा। आधी से ज़्यादा बातें आ जाएँ, तो जवाब सही गिना जाता है।', 'no tick yet');
+    t.eq(await left.innerText(), `सवाल ${na} में tick लगाना बाक़ी है। बिना tick के वह ग़लत गिना जाएगा।`, 'one question without a tick');
+    await answer(page, b, false);
+    t.eq(await left.innerText(), `सवाल ${na} और ${nb} में tick लगाना बाक़ी है। बिना tick के वे ग़लत गिने जाएँगे।`, 'two questions without a tick');
+    await t.shot('quiz-unticked');
+    await t.go('#m-p1m1-steps');
+    await t.go('#m-p1m1-quiz');
+    t.eq(await left.isVisible(), true, 'the line is there again after a tab change');
+    await page.locator(`${at(a)} .check`).first().check();
+    t.eq(await verdict(a), `${a.rubric.length} में से 1 बात आई। आधी से ज़्यादा बातें आ जाएँ, तो जवाब सही गिना जाता है।`, 'one point');
+    t.eq(await left.innerText(), `सवाल ${nb} में tick लगाना बाक़ी है। बिना tick के वह ग़लत गिना जाएगा।`, 'only the other one is left');
+    await page.locator(`${at(a)} .check`).nth(1).check();
+    t.ok((await verdict(a)).startsWith(`${a.rubric.length} में से 2 बातें आईं। `), 'two points');
+    for (const c of await page.locator(`${at(b)} .check`).all()) await c.check();
+    t.ok(await left.isHidden(), 'the line goes when every explanation has a tick');
+    for (const c of await page.locator(`${at(b)} .check`).all()) await c.uncheck();
+    t.ok(await left.isVisible() && await page.locator('#qz-finish').isEnabled(), 'the button works all the same');
+    await page.click('#qz-finish');
+
+    const missed = page.locator('.missed').last();
+    const text = await missed.innerText();
+    t.ok(text.includes('आपका जवाब: मेरे शब्दों में जवाब।'), 'the missed explanation shows what the learner wrote');
+    t.eq(await missed.locator('h3').innerText(), 'एक अच्छा जवाब ऐसा हो सकता है', 'and a good answer under the heading used before');
+    const piece = b.model.split(/[`$*\n[\]]/).sort((x, y) => y.length - x.length)[0].trim();
+    t.ok(text.includes(piece), 'with its text');
+    t.eq(await missed.locator('ul').first().locator('li').count(), b.rubric.length, 'and every point that was left out');
+    await t.shot('quiz-missed-explain');
+  },
+}, {
+  // The account's copy arrives while the intro is open, in the middle of a press on the start button.
+  name: 'quiz-intro-sync',
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#m-p1m1-quiz');
+    const saved = attempts({ ago: 8, wrong: [firstMcq.id] })['aisadhana:v1:doc:prog-p1m1'];
+    await page.evaluate(() => { window.__start = document.getElementById('qz-start'); window.__start.focus(); });
+    await page.hover('#qz-start');
+    await page.mouse.down();
+    await page.evaluate((doc) => import('./js/store.js').then((s) => s.adopt('prog-p1m1', doc)), saved);
+    t.eq([await page.locator('.attempts li').count(), await page.locator('.quiz-intro .note').count()], [1, 1], 'the earlier attempt and the repeat show');
+    t.eq(await page.locator('#qz-start').innerText(), 'Quiz फिर से शुरू कीजिए', 'and the button says so');
+    t.eq(await page.evaluate(() => [window.__start === document.getElementById('qz-start'), document.activeElement === window.__start]), [true, true], 'it is the same button, and keeps the focus');
+    await page.mouse.up();
+    await page.locator('.q').first().waitFor();
+    t.eq((await session(page)).quiz.n, 1, 'the press that was under way starts the attempt, as the second one');
+  },
+}, {
+  // On a narrow screen used with a keyboard, no control of a question takes the focus behind one of the two bars.
+  name: 'quiz-keyboard-narrow',
+  viewport: { width: 390, height: 640 },
+  async run(page, t) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await t.go('#m-p1m1-quiz');
+    await page.click('#qz-start');
+    const hidden = async (key) => {
+      const bad = [];
+      const seen = new Set();
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press(key);
+        const at = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el.closest('.q, .qend')) return null;
+          const bar = (s) => document.querySelector(s).getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          return { q: (el.closest('.q') || { dataset: {} }).dataset.q || 'end', what: el.textContent.slice(0, 20) || el.tagName, top: Math.round(r.top - bar('.topbar').bottom), bottom: Math.round(bar('.tabs-bottom').top - r.bottom) };
+        });
+        if (!at) break;
+        seen.add(at.q);
+        if (at.top < 0 || at.bottom < 0) bad.push(at);
+      }
+      return [seen.size, bad];
+    };
+    t.eq(await hidden('Tab'), [total, []], 'every question, going down');
+    await page.locator(`${at(m.quiz[total - 1])} button`).last().focus();
+    const [, up] = await hidden('Shift+Tab');
+    t.eq(up, [], 'and going up');
   },
 }];

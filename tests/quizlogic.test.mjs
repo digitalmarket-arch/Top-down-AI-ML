@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNumber, gradeNumeric, normOutput, gradePredict, gradeExplain, optionOrder } from '../site/js/quizlogic.js';
+import { parseNumber, scaleWord, gradeNumeric, normOutput, gradePredict, gradeExplain, optionOrder, plain } from '../site/js/quizlogic.js';
 
 test('parseNumber', () => {
   const cases = [['80', 80], ['८०', 80], ['1,50,000', 150000], ['१,५०,०००', 150000], [' 0.2 ', 0.2], ['20%', 20],
@@ -17,6 +17,16 @@ test('parseNumber: other ways a learner types a number', () => {
 test('parseNumber gives null where the number is in doubt', () => {
   // 0,5 is neither 5 nor 0.5 for certain; the view asks again instead of marking it wrong
   for (const text of ['0,5', '80, 20', '1,50,00', '80 20', '80-90', '1/4', '-', '.', null, undefined]) assert.equal(parseNumber(text), null, String(text));
+});
+test('scaleWord: a number of thousands, lakhs or crores is noticed, in either script', () => {
+  const cases = {
+    thousand: ['80k', '80K', '८०k', '1.5k images', '5 hazar', '5 hazaar', '5 Thousand', '5 हज़ार', '5 हजार', '5 ह\u095bार'],
+    lakh: ['1.5 lakh', '1.5lakh', '2 lakhs', '3 lac', '3 LACS', '1.5 लाख'],
+    crore: ['2 crore', '2 Crores', '2cr', '2 cr.', '2 करोड़'],
+    million: ['1 million', '1.5 MILLION'],
+    '': ['80', '80 kg', '80kg', '80 kernels', '80 credits', '80 cricket', '80 black', '80 तस्वीरें', 'k 80', '', null, undefined],
+  };
+  for (const [want, texts] of Object.entries(cases)) for (const text of texts) assert.equal(scaleWord(text), want, String(text));
 });
 test('gradeNumeric uses the tolerance', () => {
   assert.equal(gradeNumeric({ answer: 0.67, tolerance: 0.01 }, '0.666'), true);
@@ -46,4 +56,19 @@ test('optionOrder', () => {
 test('optionOrder: every length ends, and one attempt differs from the next', () => {
   assert.deepEqual([optionOrder(0, 2), optionOrder(1, 2), optionOrder(2, 2)], [[], [0], [1, 0]]);
   for (let a = 0; a < 6; a++) assert.notEqual(optionOrder(4, a).join(), optionOrder(4, a + 1).join());
+});
+test('plain: maths and markup become text that reads well in the diary', () => {
+  const cases = [
+    ['$\\frac{90}{450} = 20\\%$। बस।', '90/450 = 20%। बस।'],
+    ['$a\\_b$, $\\$5$, $\\{1, 2\\}$', 'a_b, $5, {1, 2}'],
+    ['$3 \\times 2 \\approx 6 \\cdot 1$', '3 × 2 ≈ 6 · 1'],
+    ['$\\sigma = 2$', 'sigma = 2'],
+    ['$$\\text{loss} = \\frac{\\text{जोड़}}{n}$$', 'loss = जोड़/n'],
+    ['**[[Loss|loss]]** और [यह video](res:abc) `x`', 'loss और यह video x'],
+    ['बाहर भी 20\\% और \\$5', 'बाहर भी 20% और $5'],
+    // code is not maths: what the learner typed in Python stays as it is
+    ['`print("a\\nb")` और `x**2 + y**2`', 'print("a\\nb") और x**2 + y**2'],
+    ['```python\nd = {"a": 1}\nprint(d)\n```\nक्या?', 'd = {"a": 1}\nprint(d)\nक्या?'],
+  ];
+  for (const [text, want] of cases) assert.equal(plain(text), want, text);
 });

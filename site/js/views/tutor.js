@@ -29,8 +29,9 @@ const FAILED = 'गुरु का जवाब नहीं आ पाया�
 const LINES = {
   session_expired: 'Claude में दोबारा sign in कीजिए।',
   refused: 'गुरु इस सवाल का जवाब नहीं दे पाए; सवाल बदलकर पूछिए।',
-  prompt_too_large: 'बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।',
 };
+const LONG_TALK = 'बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।';
+const LONG_QUESTION = 'सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर पूछिए।';
 const LEAVING = 'दूसरे tab या page पर जाने से जवाब रुक जाएगा।';
 const LEFT_REPLY = 'आप दूसरे tab या page पर गए थे, इसलिए जवाब बीच में रुक गया।';
 const LEFT_QUESTION = 'आप दूसरे tab या page पर गए थे, इसलिए जवाब रुक गया। आपका सवाल नीचे box में है; चाहें तो फिर पूछिए।';
@@ -40,7 +41,6 @@ const NO_COPY = 'Copy नहीं हो सका; हाथ से select क
 const GONE = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
 let gone = false;
 let pausedUntil = 0;
-const cut = new WeakSet(); // the replies in session.tutor.turns that broke off, so that a redraw marks them again
 const leftNotes = new Map(); // module id -> the line to show there once, after leaving stopped an answer
 
 /** What the tab shows: only the checkpoint notice, the chat with the prompts, or the prompts alone. */
@@ -87,6 +87,8 @@ export function buildMessages(m, history, question) {
   return [{ role: 'user', content: preface(m) }, ...recent, { role: 'user', content: question }];
 }
 
+/** The draft of the learner's question, kept so that a tab change, a reload or a refused chat does not lose it. */
+const draftKey = (m) => 'draft:tutor:' + m.id;
 const clip = (text, max) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
 
 function toDiary(m, question, reply) {
@@ -97,7 +99,6 @@ function toDiary(m, question, reply) {
 
 /** The chat, for a host that gave `sample`. `onGone` runs when it turns out that the tutor may not be used. */
 function chatBox(m, sample, onGone) {
-  const draftKey = 'draft:tutor:' + m.id;
   const turns = () => (session.tutor && session.tutor.mid === m.id ? session.tutor.turns : []);
   let live = null; // the call that is running: { q, text, ctl, me, ai }
   let timer = 0;
@@ -109,13 +110,13 @@ function chatBox(m, sample, onGone) {
 
   const chat = h('div', { class: 'chat', role: 'log', 'aria-label': 'गुरु से बातचीत' });
   const status = h('div', { role: 'status' });
-  const input = h('textarea', { id: 'tu-input', rows: '4', 'aria-describedby': 'tu-usage', placeholder: 'क्या करने की कोशिश की, क्या हुआ, और आपको क्या लगता है?', value: uiGet(draftKey, ''), oninput: () => saveDraft() });
+  const input = h('textarea', { id: 'tu-input', rows: '4', 'aria-describedby': 'tu-usage', placeholder: 'क्या करने की कोशिश की, क्या हुआ, और आपको क्या लगता है?', value: uiGet(draftKey(m), ''), oninput: () => saveDraft() });
   const sendBtn = h('button', { class: 'btn primary', id: 'tu-send', type: 'button', text: 'गुरु से पूछिए', onclick: onePress(() => send()), onkeydown: noRepeat });
   const stopBtn = h('button', { class: 'btn', id: 'tu-stop', type: 'button', text: 'जवाब रोकिए', onclick: onePress(() => live && live.ctl.abort()), onkeydown: noRepeat });
   const waiting = h('div', { class: 'row' }, stopBtn, h('span', { class: 'small muted', text: LEAVING }));
 
   // A question on its way still counts as unsent text: if the page is reloaded now, it is back in the box.
-  const saveDraft = () => uiSet(draftKey, [live && live.q, input.value].filter(Boolean).join('\n\n'));
+  const saveDraft = () => uiSet(draftKey(m), [live && live.q, input.value].filter(Boolean).join('\n\n'));
   const say = (text, cls = 'note bad') => { clear(status); if (text) status.append(h('div', { class: cls, text })); };
   const setButtons = () => {
     sendBtn.disabled = !!live || Date.now() < pausedUntil;
@@ -139,7 +140,7 @@ function chatBox(m, sample, onGone) {
     clear(chat);
     let q = '';
     for (const t of turns()) {
-      if (t.role === 'user') { q = t.content; chat.append(mine(q)); } else { const el = bubble('assistant'); fill(el, t.content); chat.append(el, actions(q, t.content, cut.has(t))); }
+      if (t.role === 'user') { q = t.content; chat.append(mine(q)); } else { const el = bubble('assistant'); fill(el, t.content); chat.append(el, actions(q, t.content, t.cut)); }
     }
   };
 
@@ -150,9 +151,8 @@ function chatBox(m, sample, onGone) {
     live = null;
     if (reply.trim()) {
       if (!session.tutor || session.tutor.mid !== m.id) session.tutor = { mid: m.id, turns: [] };
-      const turn = { role: 'assistant', content: reply };
-      if (unfinished) cut.add(turn);
-      session.tutor.turns.push({ role: 'user', content: q }, turn);
+      // `cut` marks a reply that broke off, also after a tab change or a new version of the site.
+      session.tutor.turns.push({ role: 'user', content: q }, { role: 'assistant', content: reply, ...(unfinished ? { cut: true } : {}) });
       ai.classList.remove('muted');
       ai.removeAttribute('aria-busy');
       fill(ai, reply);
@@ -175,11 +175,20 @@ function chatBox(m, sample, onGone) {
     timer = setTimeout(() => { pausedUntil = 0; say(''); setButtons(); }, pausedUntil - Date.now());
   };
 
-  const fail = (e) => {
+  /** The call was too long: shorten the longer of its two parts, or asking again would only fail again. */
+  const tooLarge = (q) => {
+    const sent = buildMessages(m, turns(), q).slice(1, -1).reduce((n, t) => n + t.content.length, 0);
+    if (sent <= q.length) { say(LONG_QUESTION); return; }
+    session.tutor.turns = turns().length > TURNS_AFTER_TOO_LARGE ? turns().slice(-TURNS_AFTER_TOO_LARGE) : [];
+    drawTurns();
+    say(LONG_TALK);
+  };
+
+  const fail = (e, q) => {
     if (e.code === 'cancelled') return;
     if (GONE.has(e.code)) { gone = true; onGone(); return; }
     if (e.code === 'rate_limited' && e.reason !== 'usage_limit') { pausedUntil = Date.now() + PAUSE_MS; pause(); setButtons(); return; }
-    if (e.code === 'prompt_too_large' && turns().length) { session.tutor.turns = turns().slice(-TURNS_AFTER_TOO_LARGE); drawTurns(); }
+    if (e.code === 'prompt_too_large') { tooLarge(q); return; }
     say(e.code === 'rate_limited' ? USAGE_LIMIT : (Object.hasOwn(LINES, e.code) && LINES[e.code]) || FAILED);
   };
 
@@ -217,9 +226,11 @@ function chatBox(m, sample, onGone) {
       });
     } catch (e) { error = e || {}; }
     if (live !== call) return; // the learner has left the tab; stop() has settled this call
-    const reply = error ? (error.code !== 'refused' && error.text) || '' : (res && res.text) || '';
+    // A refused reply is withdrawn. When the chat goes, a piece of a reply would go with it, and take the question along.
+    const withdrawn = error && (error.code === 'refused' || GONE.has(error.code));
+    const reply = withdrawn ? '' : (error || res || {}).text || '';
     settle(reply, !!error && error.code !== 'cancelled');
-    if (error || !reply.trim()) fail(error || {});
+    if (error || !reply.trim()) fail(error || {}, q);
     else if (res.truncated) say(CUT_SHORT, 'note');
   }
 
@@ -252,6 +263,12 @@ function chatBox(m, sample, onGone) {
 const promptRow = (text) => h('li', null, inline(text, h('span')),
   h('button', { class: 'btn small', type: 'button', text: 'Copy', onclick: async () => toast((await copyText(text)) ? 'Prompt copy हो गया' : NO_COPY) }));
 
+/** Without a chat there is no box for a question that was already typed; it is needed for the other assistant. */
+const keptQuestion = (q) => h('div', { class: 'note info', id: 'tu-question' },
+  h('p', { text: 'आपका सवाल मिटा नहीं है। इसे भी copy करके वहीं पूछ सकते हैं:' }),
+  h('p', { class: 'txt', text: q }),
+  h('button', { class: 'btn small', type: 'button', text: 'Copy', onclick: async () => toast((await copyText(q)) ? 'सवाल copy हो गया' : NO_COPY) }));
+
 export function renderTutor(body, m) {
   if (tutorMode(m, false) === 'closed') {
     body.append(h('div', { class: 'tutor' }, h('div', { class: 'note', text: CLOSED })));
@@ -271,7 +288,8 @@ export function renderTutor(body, m) {
   const noChat = () => {
     const hadFocus = slot.contains(document.activeElement);
     const line = h('p', { id: 'tu-paste', tabindex: '-1', text: 'यहाँ गुरु से सीधी बात अभी नहीं हो सकती। नीचे के prompts copy करके अपने AI assistant (जो AI chat app आप चलाते हैं) में चिपकाइए।' });
-    clear(slot).append(line);
+    const question = uiGet(draftKey(m), '').trim();
+    clear(slot).append(line, ...(question ? [keptQuestion(question)] : []));
     if (hadFocus) line.focus();
   };
   cap('sample').then((sample) => {
