@@ -1,0 +1,732 @@
+{
+ "id": "p2m1",
+ "phase": "p2",
+ "title": "pandas: data को पढ़ना, छानना, समझना",
+ "tagline": "दस सवाल जो client पूछेगा, और जवाब जो गिनती के साथ आते हैं।",
+ "hours": 12,
+ "kind": "project",
+ "prereq": [
+  "p1m6"
+ ],
+ "outcomes": [
+  "ख़ाली notebook में CSV खोलकर, छानकर और समूह बनाकर client के सवाल का जवाब दे सकेंगे, हर प्रतिशत के साथ गिनती रखकर।",
+  "Data की छिपी कमी (`unknown`, -1, ख़ाली खाने) पकड़ सकेंगे और बता सकेंगे कि उससे कौन-सा number बिगड़ता है।",
+  "Histogram, mean और median देखकर बता सकेंगे कि 'औसत ग्राहक' वाली बात कब झूठी है।",
+  "'साथ चलना' और 'कारण होना' का फ़र्क़ client को उसी के काम के उदाहरण से समझा सकेंगे।",
+  "एक पन्ने की report लिख सकेंगे जिसमें तीन नतीजे, तीन सावधानियाँ और एक परखने लायक़ सुझाव हो।"
+ ],
+ "why": "Phase 1 में data तस्वीरें थीं। आपकी agency के clients का data ज़्यादातर tables में होगा: leads, orders, calls। p1m3 में आपने पाँच-छह leads की CSV dictionary और loop से सँभाली थी; हज़ारों rows पर वही काम pandas एक-एक line में करता है। यहाँ आप असली campaign के data से जवाब निकालेंगे और देखेंगे कि सही code से निकला number भी कैसे ग़लत बात कहला सकता है। यही data आगे p2m2 के पहले tabular model में जाएगा, और जिसने data नहीं पढ़ा, वह model की ग़लती भी नहीं पकड़ पाता।",
+ "project": {
+  "name": "Bank Marketing: client के दस सवाल",
+  "brief": "एक बैंक ने हज़ारों लोगों को FD के लिए phone किया। पूरे data में 45,211 लोग हैं; आपके पास उनमें से random चुने गए 4,521 हैं, और इनमें से 521 ने 'हाँ' कहा। आप client के दस सवालों के जवाब निकालेंगे: किस महीने, किस उम्र, किस channel से सबसे ज़्यादा 'हाँ' मिली, और अगली बार पहले किसे call करें। रास्ते में तीन जगह data आपको धोखा देने की कोशिश करेगा, और हर धोखे का नाम है: छोटा समूह, छिपी कमी, और पीछे छिपी तीसरी चीज़।",
+  "deliverable": "एक Kaggle notebook जो ऊपर से नीचे तक बिना error चलती है, और उसी में client के लिए एक पन्ना: तीन नतीजे (हर एक गिनती के साथ), एक chart, एक सुझाव, तीन सावधानियाँ। Notebook GitHub पर।",
+  "dataset": "UCI Bank Marketing की `bank.csv`: 4,521 rows, 17 columns, `;` से अलग, licence CC BY 4.0। Dataset बनाने वालों ने बड़ी file में से लगभग दसवाँ हिस्सा random चुनकर यह छोटी file खुद दी है। इस module का हर number इसी का है, ताकि आप अपना हर number मिला सकें। 45,211 rows वाली `bank-full.csv` सिर्फ़ s19 में।",
+  "compute": "Kaggle notebook, बिना GPU के। हर cell कुछ ही seconds में चल जाती है।",
+  "stretch": "अपनी agency या किसी जान-पहचान वाले की दुकान की असली CSV लीजिए (पहले मालिक की इजाज़त, और नाम, phone, email वाले columns हटाकर)। उसी पर s3 जैसे पाँच सवाल लिखिए और एक पन्ना बनाइए। ऐसी file सिर्फ़ private dataset में रखिए।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "setup",
+     "title": "असली campaign का data लाइए और पहला number निकालिए",
+     "minutes": 30,
+     "res": "bank-marketing",
+     "part": "Page का Download button; नीचे columns का परिचय (page अंग्रेज़ी में है)",
+     "detail": "एक बैंक ने हज़ारों लोगों को phone करके पूछा: 'हमारे यहाँ FD (term deposit) कराएँगे?' कुछ ने 'हाँ' कहा, ज़्यादातर ने 'नहीं'। अब बैंक आपकी agency से पूछ रहा है: इस data से क्या पता चलता है? यह data असली है: Portugal का एक बैंक, 2008 से 2010। पूरे data में 45,211 लोग हैं; आप उनमें से random (lottery की तरह) चुने गए 4,521 लोगों की file से शुरू करेंगे।\n\n**1. File लाइए।** नीचे के resource से UCI का page खोलिए और **Download** दबाइए। (UCI एक university है जो पढ़ाई और research के लिए datasets रखती है।) एक zip उतरेगा; उसे खोलिए (Windows में right click → Extract All, Mac में double click)। अंदर दो zip और मिलेंगे: `bank.zip` और `bank-additional.zip`। सिर्फ़ `bank.zip` खोलिए। उसमें तीन files हैं: `bank.csv`, `bank-full.csv` और `bank-names.txt`।\n\n**2. Kaggle पर रखिए।** नई notebook बनाइए, नाम `p2m1-bank-eda`। GPU नहीं चाहिए, **Accelerator** `None` रहने दीजिए। दाईं तरफ़ के **Input** हिस्से में **Upload** से एक नया dataset बनाइए, नाम `bank-marketing-uci`, और तीनों files उसमें डालिए। Dataset को private रहने दीजिए। यह एक ही बार करना है: आगे के कई modules (p2m2, p2m3, p2m5, p2m6) में यही dataset नई notebook में **Add Input** से जुड़ जाएगा।\n\n**3. Data cell.** पहली cell में यह type कीजिए और चलाइए। आगे के modules भी इसी cell से शुरू होंगे:\n\n```python\nfrom pathlib import Path\nimport pandas as pd\n\npath = next(Path('/kaggle/input').rglob('bank.csv'))\ndf = pd.read_csv(path, sep=';')\n\nprint(path)\nprint(df.shape)\nif df.shape != (4521, 17):\n    print('रुकिए: यह वह file नहीं है जिस पर यह course चलता है')\n```\n\n`pandas` tables के साथ काम करने की library है, और `pd` उसका छोटा नाम है। `read_csv` file को एक table बना देता है। p1m3 में आपने देखा था कि CSV में खाने comma से अलग होते हैं; यहाँ वे `;` से अलग हैं, इसलिए `sep=';'` बताना पड़ा। `path` वाली line p1m4 वाली ही है: file का पता खुद ढूँढ लेती है।\n\n**4. पहला जवाब.** नई cell:\n\n```python\nprint(pd.__version__)\nprint(df['y'].value_counts())\ndf.head()\n```\n\n`y` वह column है जिसमें जवाब लिखा है, और `value_counts()` गिनता है कि हर जवाब कितनी बार आया। p1m3 में यही गिनती आपने dictionary और loop से की थी। नीचे छपी `Name: count, dtype: int64` line जवाब का हिस्सा नहीं है: वह बस बताती है कि ये गिनतियाँ (`count`) हैं और पूरे numbers (`int64`) हैं। ऐसी line आगे कई outputs के नीचे आएगी। `head()` पहली 5 rows दिखाता है; हर row एक इंसान है।\n\nहो गया जब: `(4521, 17)` छपे, `yes` के आगे 521 और `no` के आगे 4000 दिखे, और pandas का version डायरी में लिखा हो।",
+     "tip": "Shape अलग आए तो file दूसरी है। Kaggle पर इसी नाम की एक मशहूर copy में 11,162 rows हैं और लगभग आधे जवाब 'हाँ' हैं, और `bank-additional` वाली files में columns ही दूसरे हैं: दोनों पर हमारा कोई number नहीं मिलेगा। `(4521, 1)` आए तो `sep=';'` छूट गया है। `StopIteration` आए तो dataset notebook से जुड़ा नहीं है। File को Excel में खोलकर save मत कीजिए, वह उसे बदल सकता है। Colab में काम कर रहे हैं तो `bank.csv` बाईं तरफ़ के Files panel में upload कीजिए और `path = 'bank.csv'` लिखिए; वहाँ हर नए session में दोबारा upload करना पड़ता है।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "पूरी पड़ताल एक बार: महीना, उम्र और channel",
+     "minutes": 40,
+     "res": "pandas-docs",
+     "part": "'How do I create plots in pandas?' (सिर्फ़ देखने के लिए, अटकने पर; अंग्रेज़ी में)",
+     "detail": "Client के तीन सवाल: किस महीने, किस उम्र और किस channel से सबसे ज़्यादा 'हाँ' मिली? पहले तीनों के जवाब निकालिए; हर line बाद के steps में खुलेगी। Code खुद type कीजिए।\n\n```python\nimport matplotlib.pyplot as plt\n\ndf['yes'] = (df['y'] == 'yes').astype(int)\nprint(df['yes'].sum(), df['yes'].mean())\n```\n\n`plt` वही library है जिससे p1m4 में तस्वीर दिखाई थी; यहाँ वह charts दिखाएगी। `df['yes'] = ...` वाली line के बाद हर row में एक नया column है: 'हाँ' पर 1, 'नहीं' पर 0। 0 और 1 का औसत वही है जो 'हाँ' का हिस्सा है: 521 / 4521 = 0.115, यानी 11.5%। **यह number याद रखिए।** आगे हर नतीजा इसी से तौला जाएगा।\n\nअब इस notebook का सबसे काम का औज़ार:\n\n```python\ndef rate_by(data, col):\n    table = data.groupby(col, observed=True)['yes'].agg(['count', 'mean'])\n    table['pct'] = (table['mean'] * 100).round(1)\n    return table[['count', 'pct']]\n```\n\nयह function लोगों को `col` के हिसाब से समूहों में बाँटता है और हर समूह के लिए दो number देता है: `count` यानी कितने लोग, और `pct` यानी उनमें से कितने प्रतिशत ने 'हाँ' कहा। `agg([...])` एक ही बार में कई हिसाब करता है, यहाँ गिनती (`count`) और औसत (`mean`)। `observed=True` का मतलब है: जिस समूह में कोई है ही नहीं, वह table में नहीं आएगा।\n\n**चलाने से पहले** डायरी में लिखिए: कौन-सा महीना सबसे ऊपर होगा?\n\n```python\nby_month = rate_by(df, 'month').sort_values('pct', ascending=False)\nby_month['pct'].plot.bar()\nplt.show()\nby_month\n```\n\n`sort_values('pct', ascending=False)` table को `pct` के क्रम में लगाता है; `ascending=False` यानी सबसे बड़ा ऊपर।\n\nसबसे ऊँचा खंभा `oct` का है: 46.2%। अब table का `count` देखिए। अक्टूबर में सिर्फ़ 80 लोग थे, दिसंबर में 20। मई में 1,398 थे और 'हाँ' सिर्फ़ 6.7%। दिसंबर में एक इंसान का जवाब बदलने से प्रतिशत 5 अंक हिल जाता है; मई में 0.07 अंक। इसलिए पूरे module का नियम: **`pct` कभी अकेला नहीं, हमेशा `count` के साथ।**\n\nअब उम्र और channel, हर एक से पहले अंदाज़ा:\n\n```python\ndf['age_band'] = pd.cut(df['age'], [0, 29, 39, 49, 59, 100],\n                        labels=['under 30', '30-39', '40-49', '50-59', '60+'])\nby_age = rate_by(df, 'age_band')\nby_age['pct'].plot.bar()\nplt.show()\nby_age\n```\n\n```python\nrate_by(df, 'contact')\n```\n\n`pd.cut` number को आपकी दी हुई सीमाओं पर काटकर समूह बनाता है: 0 से ऊपर 29 तक, 29 से ऊपर 39 तक, और इसी तरह आगे। `contact` में `cellular` यानी mobile, `telephone` यानी landline, और `unknown` यानी बैंक ने लिखा ही नहीं।\n\nडायरी में तीन वाक्य लिखिए, हर एक में प्रतिशत **और** गिनती।\n\nहो गया जब: दोनों charts और तीनों tables दिखें, `60+` के आगे 174 और 31.6 हो, और तीनों वाक्यों में गिनती लिखी हो।",
+     "tip": "`NameError` आए तो ऊपर की कोई cell नहीं चली है। Chart के labels अंग्रेज़ी में रखिए: matplotlib के आम font में Devanagari अक्षर नहीं हैं, उनकी जगह ख़ाली डिब्बे छपते हैं। Mobile और landline में 14.4 और 14.6 देखकर landline को 'जीता हुआ' मत कहिए: 301 लोगों में एक की 'हाँ' भी 0.3 अंक है, इसलिए यहाँ सही जवाब है 'कोई ठोस फ़र्क़ नहीं दिखता'।"
+    },
+    {
+     "id": "s3",
+     "type": "predict",
+     "title": "Client के दस सवाल, और आपके छह अंदाज़े",
+     "minutes": 20,
+     "res": "bank-marketing",
+     "part": "`bank-names.txt` का वह हिस्सा जहाँ हर column का मतलब लिखा है (अंग्रेज़ी में)",
+     "detail": "Agency में काम data से नहीं, client के सवाल से शुरू होता है। यह रही पूरी सूची; पहले चार के जवाब आपके पास हैं।\n\n1. कुल कितने लोगों ने 'हाँ' कहा?\n2. किस महीने में 'हाँ' का प्रतिशत सबसे ऊँचा रहा?\n3. किस उम्र के लोग ज़्यादा 'हाँ' कहते हैं?\n4. Mobile या landline?\n5. किस पेशे के लोग?\n6. जिनके खाते में ज़्यादा पैसा है, क्या वे ज़्यादा 'हाँ' कहते हैं?\n7. जिन्होंने पिछली campaign में 'हाँ' कहा था, वे इस बार?\n8. जिन पर घर का या personal loan है, वे?\n9. एक ही इंसान को बार-बार call करने वालों में नतीजा कैसा है?\n10. अगली बार सबसे पहले किस तरह के लोगों को call करें?\n\nजवाब ढूँढने से पहले columns का मतलब जानना पड़ता है। अपने laptop पर `bank-names.txt` को Notepad या TextEdit में खोलिए और columns वाली सूची पढ़िए। जो नाम धोखा देते हैं, उनका मतलब:\n\n- `default`: क्या इस इंसान का कोई कर्ज़ न चुकाने का मामला है।\n- `balance`: खाते में साल भर का औसत पैसा, euro में। Minus भी हो सकता है।\n- `housing` और `loan`: घर का loan, और personal loan।\n- `day`, `month`, `duration`: इस campaign की आख़िरी call का दिन, महीना, और वह कितने seconds चली।\n- `campaign`: इस campaign में इस इंसान को कुल कितनी बार contact किया गया।\n- `pdays`: पिछली किसी campaign के contact को कितने दिन हुए थे; -1 यानी पहले कभी contact नहीं हुआ।\n- `previous`: इस campaign से पहले कितनी बार contact हुआ।\n- `poutcome`: पिछली campaign का नतीजा।\n\nअब सवाल 5 से 10 के लिए डायरी में एक-एक वाक्य का अंदाज़ा लिखिए, कारण के साथ। आख़िर में दो columns चुनिए जो **call करने से पहले** पता नहीं हो सकते। इनसे अगली सूची नहीं बन सकती।\n\nहो गया जब: छह अंदाज़े कारण के साथ लिखे हों, और वे दो columns भी जिनकी value call पूरी होने पर ही मिलती है।",
+     "tip": "दूसरे सवाल पर शक हो तो हर column के लिए पूछिए: 'कल सुबह phone उठाने से पहले मुझे यह number पता होगा?' `y` ऐसा एक column है ही; दूसरा ढूँढिए। `campaign` आधा-आधा है: अब तक की गिनती पता होती है, आख़िरी गिनती नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "predict",
+     "title": "Table के अंदर: rows, columns और index पर दस अंदाज़े",
+     "minutes": 40,
+     "res": "pandas-docs",
+     "part": "'What kind of data does pandas handle?' (अटकने पर; अंग्रेज़ी में)",
+     "detail": "`p2m1-bank-eda` खोलिए। हर नई बैठक की शुरुआत **Run All** से कीजिए, क्योंकि session बंद होते ही `df` और `rate_by` मिट जाते हैं।\n\n4,521 rows पर अंदाज़ा जाँचना मुश्किल है, इसलिए 6 rows का टुकड़ा लीजिए और उसे काग़ज़ पर उतार लीजिए:\n\n```python\nsmall = df[['age', 'job', 'balance', 'y']].head(6)\nsmall\n```\n\nबाईं तरफ़ बिना नाम के जो 0 से 5 छपे हैं, वह **index** है: हर row की नाम-पट्टी। अब हर line का जवाब **पहले** काग़ज़ पर, **फिर** चलाकर:\n\n1. `small.shape`\n2. `small['age']`\n3. `small['age'] >= 35`\n4. `(small['age'] >= 35).sum()`\n5. `small[['age', 'job']].shape`\n6. `small.loc[2, 'job']`\n7. `small['balance'].max()`\n\nअब तीन ऐसी lines जिन पर लोग अटकते हैं:\n\n```python\nolder = small[small['age'] >= 35]\nprint(older)\n```\n\n8. `older` की बाईं तरफ़ कौन-से numbers छपेंगे: 0, 1, 2, या कुछ और?\n9. `older.iloc[0]` क्या देगा?\n10. `older.loc[0]` क्या देगा?\n\nचलाकर देखने के बाद नियम: `iloc` **जगह** से खोजता है (सबसे ऊपर वाली row 0 है), `loc` **नाम-पट्टी** से। छानने के बाद rows अपनी पुरानी नाम-पट्टी साथ रखती हैं। `KeyError: 0` का मतलब है कि इस नाम-पट्टी की कोई row बची नहीं। देखने के बाद `older.loc[0]` वाली line के आगे `#` लगा दीजिए (p1m4 की तरह), वरना अगली बैठक में Run All यहीं रुक जाएगा और इसके नीचे की कोई cell नहीं चलेगी।\n\nआख़िर में `df.dtypes` चलाइए। हर column की किस्म दिखेगी: `int64` यानी पूरे numbers। `age_band` के आगे `category` है: यह वह column है जो s2 में `pd.cut` ने बनाया था, और यह किस्म s13 में खुलेगी। सबसे नीचे की `dtype: object` line किसी column की नहीं, इस सूची की अपनी किस्म है; उसे छोड़ दीजिए।\n\n`csv.DictReader` से p1m3 में सब कुछ text आता था और `int(...)` खुद लगाना पड़ता था; `read_csv` numbers को खुद पहचान लेता है।\n\n**पुराने videos से एक फ़र्क़ यहीं दिखेगा।** Text वाले columns के आगे pandas 3 (जनवरी 2026 से) में `str` छपता है, और pandas 2 में, यानी लगभग हर पुराने video और किताब में, `object`। दोनों का मतलब यहाँ एक ही है: इस column में text है।\n\nअब **Concepts** tab में [[DataFrame]] और [[Series]] पढ़िए।\n\nहो गया जब: दसों अंदाज़े और असली output साथ लिखे हों, और `loc` तथा `iloc` का फ़र्क़ एक वाक्य में।",
+     "tip": "`small['age']` और `small[['age']]` में फ़र्क़ देखिए: एक bracket से एक column (Series) मिलता है, दो से एक column वाली table (DataFrame)। अंदर वाला bracket असल में columns के नामों की list है। `KeyError: 'Age'` का मतलब है कि इस नाम का column नहीं है; छोटा-बड़ा अक्षर भी मायने रखता है।"
+    },
+    {
+     "id": "s5",
+     "type": "watch",
+     "title": "CampusX: DataFrame से rows और columns चुनना (Hinglish)",
+     "minutes": 30,
+     "res": "campusx-dsmp-free",
+     "part": "'Session 17' (pandas DataFrame): columns चुनना, `iloc` और `loc`, और DataFrame को filter करना",
+     "detail": "Playlist में pandas के DataFrame वाला session खोलिए (सूची में यह Session 17 के नाम से है)। यह लगभग दो घंटे की live class है; पूरी नहीं देखनी। सिर्फ़ ये दो topic ढूँढकर कुल लगभग 15 मिनट देखिए (बाक़ी 15 मिनट जगह ढूँढने, code चलाने और लिखने के हैं): `iloc` और `loc` से rows चुनना, और शर्त लगाकर rows छानना (filtering)। Description में समय की सूची हो तो उससे जाइए, नहीं तो video आगे बढ़ाकर screen पर `loc` लिखा हुआ ढूँढिए।\n\nदेखते हुए ये जवाब ढूँढिए:\n\n1. `df.loc[1:3]` और `df.iloc[1:3]` में कितनी-कितनी rows आती हैं? दोनों बराबर क्यों नहीं? (जवाब अपनी `small` पर चलाकर पक्का कीजिए।)\n2. दो शर्तें एक साथ लगाने के लिए बीच में कौन-सा निशान आता है, और हर शर्त किस चीज़ के अंदर लिखी जाती है?\n\nहर 5 मिनट पर रोकिए और उनकी एक line अपने `df` पर लिखकर चलाइए।\n\nयह recording 2022 की है, यानी pandas 3 से पहले की। जहाँ उनकी screen पर `object` दिखे, आपके यहाँ `str` हो सकता है। चुनने और छानने का syntax वही है; बदलने वाला syntax अगले step में देखेंगे।\n\nहो गया जब: दोनों जवाब डायरी में हों और कम से कम 3 lines आपने अपने data पर चलाई हों।",
+     "tip": "Session का number न मिले तो playlist में GroupBy वाले session से दो-तीन पहले देखिए। यही topic अंग्रेज़ी में छोटे हिस्सों में चाहिए तो [Corey Schafer की pandas series](res:corey-schafer-pandas) में filtering वाला हिस्सा है; वह और भी पुरानी है, इसलिए वही सावधानी वहाँ भी।"
+    },
+    {
+     "id": "s6",
+     "type": "practice",
+     "title": "छानना: आठ सूचियाँ, और पुराने syntax का जाल",
+     "minutes": 45,
+     "res": "pandas-docs",
+     "part": "'How do I select a subset of a DataFrame?' (अटकने पर; अंग्रेज़ी में)",
+     "detail": "**Run All**, फिर नई cell। छानने का ढाँचा हर बार यही है: शर्त से `True`/`False` का एक column बनता है (mask), और `df[mask]` सिर्फ़ `True` वाली rows रखता है। p1m4 में `b[b > 6]` यही था।\n\nनिशान चार हैं: `&` (और), `|` (या), `~` (उल्टा), और हर शर्त अपने `( )` में। Text की कई values के लिए `.isin([...])`, और बीच के numbers के लिए `.between(30, 39)`, जिसमें दोनों छोर शामिल हैं।\n\nहर सूची की line खुद लिखिए और `len(df[mask])` छापिए। Brackets में सही गिनती है:\n\n1. 60 या उससे ज़्यादा उम्र (174)\n2. पेशा `retired` (230)\n3. दोनों एक साथ (107)\n4. दोनों में से कम से कम एक (297)\n5. 60 या उससे ज़्यादा, पर `retired` नहीं (67)\n6. खाता minus में (366)\n7. महीना mar, sep, oct या dec (201)\n8. उम्र 30 से 39 (1808)\n\nतीसरी, चौथी और पहली दो गिनतियों का रिश्ता काग़ज़ पर जाँचिए: 174 + 230 - 107 = 297। घटाया क्यों?\n\nफिर `df[mask]['yes'].mean()` से 7वीं सूची का 'हाँ' वाला हिस्सा निकालिए, और `df.sort_values('balance', ascending=False).head(3)` से सबसे ज़्यादा पैसे वाले तीन लोग देखिए।\n\n**दो errors जान-बूझकर कीजिए**, तीसरी सूची वाली line पर (उम्र की शर्त पहले, पेशे की बाद में), और हर बार आख़िरी line पढ़िए: (क) `&` की जगह `and` लिखिए; (ख) वापस `&` लिखिए और दोनों शर्तों के `( )` हटा दीजिए। पहले में `The truth value of a Series is ambiguous` आएगा: `and` एक ही हाँ/नहीं चाहता है, और आपके पास 4,521 हैं। दूसरे में `TypeError` आता है, जिसमें ज़्यादातर `rand_` लिखा होता है (pandas के अंदर `&` का एक नाम; किसी-किसी installation में सीधे `&` दिखता है): बिना `( )` के Python `&` को `>=` से पहले पढ़ता है और `60 & df['job']` निकालने लगता है। देखने के बाद दोनों lines हटा दीजिए।\n\n**अब पुराने videos वाला जाल।** मान लीजिए `unknown` पेशे को दूसरा नाम देना है। चलाने से पहले अंदाज़ा: क्या छपेगा, 38 या 0?\n\n```python\ntest = df.copy()\nmask = test['job'] == 'unknown'\ntest['job'][mask] = 'not told'\nprint((test['job'] == 'not told').sum())\n```\n\npandas 3 में **0** छपता है: एक लंबी चेतावनी आती है जिसमें `ChainedAssignmentError` लिखा है, program चलता रहता है, और table में कुछ नहीं बदलता। pandas 2 में चेतावनी के साथ 38 छपता है। यही code किसी पुराने video में ठीक चलता दिखेगा। सही तरीका दोनों में एक ही है, और एक ही bracket में है:\n\n```python\ntest.loc[mask, 'job'] = 'not told'\nprint((test['job'] == 'not told').sum())\n```\n\nआदत बनाइए: कुछ बदलना हो तो हमेशा `df.loc[कौन-सी rows, कौन-सा column] = नई value`, और बदलने के बाद गिनकर जाँच।\n\nआख़िर में **Concepts** में [[Filtering]] पढ़िए।\n\nहो गया जब: आठों गिनतियाँ मिलें, `.loc` वाली cell 38 छापे, और डायरी में लिखा हो कि आपके version में पहली cell ने क्या छापा।",
+     "tip": "गिनती न मिले तो शर्त का निशान देखिए: `>` और `>=` में 60 साल वाले छूट जाते हैं। Text की तुलना में छोटा-बड़ा अक्षर और ख़ाली जगह भी गिनी जाती है: `'Retired'` से 0 rows मिलेंगी, error नहीं। पुराने videos में `df['job'].replace(..., inplace=True)` भी दिखेगा; pandas 3 में वह भी table को नहीं बदलता।"
+    },
+    {
+     "id": "s7",
+     "type": "practice",
+     "title": "Kaggle pandas: चुनने और छानने का अभ्यास",
+     "minutes": 35,
+     "res": "kaggle-pandas",
+     "part": "Indexing, selecting और assigning वाला lesson: पाठ और exercise",
+     "detail": "अब वही औज़ार दूसरे data पर, जहाँ जवाब तुरंत जाँचे जाते हैं। Course में चुनने और बदलने वाला lesson खोलिए (indexing, selecting, assigning)। Data wine के reviews का है: देश, दाम, अंक।\n\nपाठ अंग्रेज़ी में है: 10 मिनट में पढ़िए। हर code के नीचे का output ढककर अंदाज़ा लगाइए। पढ़ते समय एक सवाल: पाठ `loc` और `iloc` के बीच चुनने के बारे में कौन-सी चेतावनी देता है? (इशारा: `0:10` लिखने पर दोनों कितनी rows देते हैं।)\n\nफिर exercise, 25 मिनट। तरीका वही: ऊपर की setup cell चलाइए, सवाल 10 मिनट खुद, फिर hint, solution सबसे आख़िर में। वहाँ table का नाम `reviews` है, `df` नहीं।\n\nहो गया जब: कम से कम 5 सवाल बिना solution देखे सही हों, और चेतावनी वाला जवाब एक वाक्य में लिखा हो।",
+     "tip": "पाठ में `reviews.country` भी दिखेगा, जो `reviews['country']` ही है। आप bracket वाला तरीका रखिए: वह तब भी चलता है जब column के नाम में ख़ाली जगह हो या वह किसी बने-बनाए function का नाम हो (जैसे `count`)। छूटे सवालों के number error log में लिख लीजिए।"
+    },
+    {
+     "id": "s8",
+     "type": "do",
+     "title": "GroupBy काग़ज़ पर, फिर `rate_by` का पर्दा हटाइए",
+     "minutes": 40,
+     "res": "mckinney-book",
+     "part": "'Data Aggregation and Group Operations' chapter का 'How to Think About Group Operations' (बाद में, मन हो तो; अंग्रेज़ी में)",
+     "detail": "**काग़ज़ (10 मिनट).** यह छोटी table उतारिए: 8 leads, कहाँ से आए, और client बने (1) या नहीं (0)।\n\n```python\nleads = pd.DataFrame({\n    'source': ['Insta', 'Google', 'Insta', 'Referral',\n               'Insta', 'Google', 'Referral', 'Insta'],\n    'yes': [1, 0, 0, 1, 0, 1, 1, 0]})\n```\n\nतीन काम, इसी क्रम में: (1) rows को source के हिसाब से तीन ढेरों में **बाँटिए**; (2) हर ढेर में गिनती और औसत **निकालिए**; (3) नतीजों को एक छोटी table में **जोड़िए**। यही तीन क़दम split, apply, combine कहलाते हैं, और GroupBy बस यही है।\n\nअब चलाकर मिलाइए:\n\n```python\nleads.groupby('source')['yes'].agg(['count', 'mean'])\n```\n\nReferral 100% पर है। क्या client से कहेंगे कि सारा पैसा referral में लगाइए? गिनती देखकर एक वाक्य लिखिए।\n\n**अब `rate_by` खोलिए (15 मिनट).** Function को cells में तोड़कर एक-एक हिस्सा चलाइए, हर एक से पहले बताइए कि क्या दिखेगा:\n\n1. `df.groupby('job')` (सिर्फ़ ढेर बने हैं, अभी कोई हिसाब नहीं; इसलिए table नहीं दिखती)\n2. `df.groupby('job')['yes']`\n3. `df.groupby('job')['yes'].mean()`\n4. `df.groupby('job')['yes'].agg(['count', 'mean'])` (`agg` यानी aggregate: हर ढेर की सारी values को समेटकर एक number बनाना। List में जितने हिसाबों के नाम, table में उतने columns)\n\nफिर तीन छोटे सवाल: `df.groupby('job')['balance'].median()` क्या बताता है? `df['job'].value_counts()` और `df.groupby('job')['yes'].count()` में एक जैसा क्या है? `['yes']` की जगह `['y']` लिखकर `.mean()` माँगें तो क्या होगा? (आख़िरी चलाकर error की आख़िरी line पढ़िए, फिर हटा दीजिए।)\n\n**सवाल 5 (10 मिनट).** `rate_by(df, 'job').sort_values('pct', ascending=False)` चलाइए और s3 के अंदाज़े से मिलाइए। Client के लिए एक वाक्य लिखिए: ऊपर के दो पेशे, प्रतिशत, गिनती, और 11.5% से तुलना।\n\nअब **Concepts** में [[GroupBy]] पढ़िए।\n\nहो गया जब: काग़ज़ की table output से मिले, और सवाल 5 का वाक्य लिखा हो जिसमें प्रतिशत, गिनती और कुल औसत तीनों हों।",
+     "tip": "Output में समूह वर्णमाला के क्रम में आते हैं, इसलिए Google सबसे ऊपर है। `groupby` के बाद समूह का नाम index (नाम-पट्टी) बन जाता है: इसलिए `rate_by(df, 'job').loc['student']` चलता है।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "Kaggle pandas: grouping और sorting",
+     "minutes": 30,
+     "res": "kaggle-pandas",
+     "part": "Grouping और sorting वाला lesson: पाठ और exercise",
+     "detail": "उसी course में grouping और sorting वाला lesson खोलिए। पाठ 8-10 मिनट में पढ़िए (अंग्रेज़ी में)। s8 के तीन क़दम ढूँढिए: हर उदाहरण पर पहचानिए कि बाँटा किससे गया, और निकाला क्या गया।\n\nपाठ में दो columns से एक साथ `groupby` भी है। तब हर row की नाम-पट्टी में दो नाम होते हैं (**MultiIndex**, यानी दो मंज़िल वाला index)। इसे अभी सिर्फ़ पहचान लीजिए; s15 में आप इसी से एक पहेली सुलझाएँगे।\n\nफिर exercise, 20 मिनट। हर सवाल से पहले काग़ज़ पर एक line: 'किससे बाँटना है, किस column पर, कौन-सा हिसाब।' यह line सही हो तो code लगभग वही है।\n\nहो गया जब: कम से कम 3 सवाल बिना solution देखे सही हों, और उन तीनों की काग़ज़ वाली line लिखी हो।",
+     "tip": "पाठ के दो उदाहरणों में `apply(lambda df: ...)` दिखेगा। `lambda` एक line का बिना नाम वाला function है: यहाँ वह हर ढेर को बारी-बारी लेकर उसमें से एक चीज़ निकालता है। उनमें से एक में `idxmax()` भी है, यानी सबसे बड़ी value वाली row का index। दोनों को अभी सिर्फ़ पहचानिए; exercise इनके बिना हो जाती है। पाठ में `agg([len, min, max])` दिखे तो आप `agg(['count', 'min', 'max'])` भी लिख सकते हैं। फ़र्क़ सिर्फ़ इतना है कि `len` सारी rows गिनता है और `'count'` ख़ाली values को छोड़ देता है। ख़ाली values s12 में आएँगी।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "CampusX: एक column को अकेले पढ़ना",
+     "minutes": 25,
+     "res": "campusx-ml",
+     "part": "Day 20: 'EDA using Univariate Analysis' (categorical column के लिए गिनती वाला chart; numerical के लिए histogram और boxplot)",
+     "detail": "Playlist में **'EDA using Univariate Analysis'** (Day 20) खोलिए। Univariate यानी एक बार में सिर्फ़ एक column। वे Titanic जहाज़ के यात्रियों का data लेते हैं। पहले categorical columns (जिनमें श्रेणी होती है) आते हैं, फिर numerical।\n\nदेखते हुए ये जवाब ढूँढिए:\n\n1. Categorical column के लिए कौन-सा chart, और numerical के लिए कौन-सा? फ़र्क़ क्यों?\n2. Histogram में एक खंभे की ऊँचाई क्या बताती है?\n3. Boxplot में डिब्बे के बीच की रेखा क्या है, और डिब्बे से दूर अकेले बिंदु क्या?\n\n**Code type मत कीजिए, सिर्फ़ charts पढ़ना सीखिए।** Video 2021 का है और उसमें `seaborn` नाम की library के पुराने तरीके हैं। जैसे `sns.distplot(...)`: दिसंबर 2026 तक यह चलता है, पर चेतावनी देता है कि इसे हटाया जाएगा; नया नाम `sns.histplot(...)` है। हम अगले step में यही charts सीधे pandas से बनाएँगे।\n\nहो गया जब: तीनों जवाब लिखे हों, और डायरी में हाथ से बना एक boxplot हो जिस पर बीच की रेखा और डिब्बे के दोनों किनारों के नाम लिखे हों।",
+     "tip": "Video 18 मिनट से ज़्यादा मत देखिए; बाक़ी समय जवाब और चित्र का है। जहाँ वे सिर्फ़ code type कर रहे हों, वहाँ आगे बढ़ाइए, पर histogram और boxplot वाला हिस्सा मत छोड़िए: सवाल 2 और 3 उसी से हैं। डिब्बे के किनारों के नाम याद न रहें तो लिखिए '25% लोग इससे नीचे' और '75% लोग इससे नीचे'; अगले step में यही गिनेंगे।"
+    },
+    {
+     "id": "s11",
+     "type": "do",
+     "title": "Distribution: 'औसत balance 1,423' किसे धोखा देता है?",
+     "minutes": 45,
+     "detail": "**पहले काग़ज़ (10 मिनट).** **गणित** tab का m1 कीजिए: mean, median और percentile, 9 budgets पर। फिर **Run All**।\n\n**1. उम्र।**\n\n```python\ndf['age'].plot.hist(bins=20)\nplt.show()\nprint(df['age'].describe())\n```\n\n`bins=20` यानी उम्र के पूरे दायरे को 20 बराबर टुकड़ों में काटकर हर टुकड़े के लोग गिने गए। `describe()` में `50%` ही median है; `std` को अभी 'औसत से आम तौर पर कितनी दूरी' समझकर छोड़ दीजिए।\n\n**2. Balance।** चलाने से पहले histogram का आकार काग़ज़ पर बनाइए: बीच में पहाड़, या कुछ और?\n\n```python\ndf['balance'].plot.hist(bins=50)\nplt.show()\nprint(df['balance'].mean(), df['balance'].median(), df['balance'].max())\n```\n\nलगभग सब कुछ बाईं तरफ़ कुछ खंभों में सिमटा है और दाईं तरफ़ ख़ाली जगह है। वह ख़ाली नहीं है: एक इंसान के खाते में 71,188 है, और chart को वहाँ तक फैलना पड़ा। अब 5,000 से कम वाले देखिए (93% लोग):\n\n```python\ndf[df['balance'] < 5000]['balance'].plot.hist(bins=50)\nplt.show()\n```\n\n**3. औसत किसका है?** Mean 1,423 है, median 444। अंदाज़ा लगाइए और लिखिए: कितने प्रतिशत लोगों के पास औसत से ज़्यादा पैसा है? फिर चलाइए:\n\n```python\nprint((df['balance'] > df['balance'].mean()).mean())\n```\n\n0.257 यानी लगभग 4 में से 1। Client से 'आपका औसत ग्राहक 1,423 रखता है' कहेंगे तो वह सोचेगा कि ज़्यादातर के पास इतना है, जबकि 4 में से 3 के पास इससे कम है।\n\n**4. Percentile।** `print(df['balance'].quantile([0.25, 0.5, 0.75, 0.9]))`। 0.9 के आगे 3,913 का मतलब: 90% लोगों के पास 3,913 या उससे कम है।\n\n**5. Boxplot।** `df['age'].plot.box()` चलाइए। डिब्बे के किनारे और बीच की रेखा `describe()` की किन तीन lines से मिलते हैं?\n\n**6. बराबर गिनती वाले समूह।** s2 का `pd.cut` आपकी दी हुई सीमाओं पर काटता है। `pd.qcut(df['age'], 4)` सीमाएँ खुद चुनता है ताकि चारों समूहों में लगभग बराबर लोग हों। `pd.qcut(df['age'], 4).value_counts()` चलाकर देखिए।\n\n**अब खुद:** `duration` का histogram, mean और median। कौन बड़ा है, और इससे histogram की पूँछ के बारे में क्या पता चलता है? फिर **Concepts** में [[Distribution]] पढ़िए।\n\nहो गया जब: तीनों columns (`age`, `balance`, `duration`) के mean और median एक table में हों, और हर एक के आगे लिखा हो कि client को कौन-सा number बताएँगे और क्यों।",
+     "tip": "`qcut` के चारों समूह बिल्कुल बराबर नहीं आएँगे: एक ही उम्र के सारे लोग एक ही समूह में रखने पड़ते हैं। Output में `(33.0, 39.0]` का मतलब है 33 से ऊपर, 39 तक (39 शामिल)।"
+    },
+    {
+     "id": "s12",
+     "type": "do",
+     "title": "जो पता नहीं: 'unknown', ख़ाली खाना, और छिपा हुआ -1",
+     "minutes": 35,
+     "res": "kaggle-pandas",
+     "part": "Data types और missing values वाला lesson (बाद में, अभ्यास के लिए; अंग्रेज़ी में)",
+     "detail": "**Run All**, फिर दो cells, दोनों से पहले अंदाज़ा:\n\n```python\nprint(df.isna().sum())\n```\n\n```python\nprint((df == 'unknown').sum())\n```\n\n`isna()` ख़ाली खाने ढूँढता है, जिन्हें pandas `NaN` दिखाता है। वह कहता है कि एक भी ख़ाली नहीं। दूसरी cell कुछ और कहती है: `poutcome` में 3,705, `contact` में 1,324, `education` में 187, `job` में 38। Data में कमी है, पर वह एक शब्द के भेस में है। **पहला सबक: `isna()` का 0 देखकर खुश मत होइए; `value_counts()` से देखिए कि 'पता नहीं' किस रूप में लिखा है।** Client की files में वही चीज़ `-`, `NA`, `0` या `1900-01-01` भी हो सकती है।\n\n**दूसरा भेस।** `pdays` का औसत निकालिए, फिर -1 हटाकर:\n\n```python\nprint(df['pdays'].mean())\nprint(df[df['pdays'] != -1]['pdays'].mean())\n```\n\n39.8 दिन और 224.9 दिन। पहले वाले में 3,705 बार -1 जुड़ा है, जो दिन है ही नहीं; वह 'पहले कभी contact नहीं हुआ' का निशान है। अब जोड़िए: `poutcome` में भी ठीक 3,705 `unknown` हैं। क्या ये वही लोग हैं? शर्त खुद लिखकर गिनिए। अगर हाँ, तो यहाँ `unknown` का मतलब 'जानकारी खो गई' नहीं, 'लागू ही नहीं' है।\n\n**तीसरा जाल: चुपचाप ग़ायब rows।** File को दोबारा पढ़िए, इस बार `unknown` को ख़ाली मानकर:\n\n```python\nraw = pd.read_csv(path, sep=';', na_values='unknown')\nprint(raw.groupby('contact')['y'].count())\nprint(raw.dropna().shape)\n```\n\nGroupBy की गिनतियाँ जोड़िए: 2896 + 301 = 3197। बाक़ी 1,324 लोग कहाँ गए? `groupby` ख़ाली वाला समूह अपने-आप छोड़ देता है और कुछ नहीं बताता। (`groupby('contact', dropna=False)` से वे लौट आते हैं।) और `dropna()`, जो हर उस row को हटाता है जिसमें एक भी ख़ाली खाना हो, 4,521 में से सिर्फ़ 764 rows छोड़ता है।\n\nइसीलिए हम `df` में `unknown` को अलग समूह रहने देते हैं। ख़ाली जगह भरने के तरीके p2m6 में आएँगे।\n\nडायरी में चारों columns की table बनाइए: कितने `unknown`, मतलब क्या हो सकता है ('लिखा नहीं' या 'लागू नहीं'), और हम क्या करेंगे (अलग समूह रखें, rows हटाएँ, client से पूछें)। फिर **Concepts** में [[Missing values]] पढ़िए।\n\nहो गया जब: चारों columns की table भरी हो, और आपकी अपनी शर्त ने बताया हो कि `pdays` के -1 और `poutcome` के `unknown` एक ही rows हैं या नहीं।",
+     "tip": "हर `groupby` के बाद `count` का जोड़ कुल rows से मिलाइए: `rate_by(df, 'contact')['count'].sum()` में 4521 आना चाहिए। यह एक line की आदत कई ग़लत reports बचाती है।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "Categorical: महीनों को सही क्रम में लाइए",
+     "minutes": 35,
+     "res": "campusx-ml",
+     "part": "Day 20 का categorical वाला हिस्सा (भूल गए हों तो)",
+     "detail": "**Run All**, फिर `rate_by(df, 'month')['pct'].plot.bar()` चलाइए, इस बार बिना `sort_values` के। खंभे `apr, aug, dec, feb...` के क्रम में हैं। pandas के लिए `month` सिर्फ़ text है, इसलिए क्रम वर्णमाला का है। ऐसे chart में साल का उतार-चढ़ाव पढ़ना लगभग नामुमकिन है।\n\nColumn को बताइए कि उसकी श्रेणियाँ कौन-सी हैं और किस क्रम में:\n\n```python\norder = ['jan', 'feb', 'mar', 'apr', 'may', 'jun',\n         'jul', 'aug', 'sep', 'oct', 'nov', 'dec']\ndf['month'] = pd.Categorical(df['month'], categories=order)\n\nprint(df['month'].dtype)\nprint(df['month'].isna().sum())\n```\n\nआख़िरी line ज़रूरी जाँच है और 0 आनी चाहिए: `order` में कोई महीना छूट जाए या spelling ग़लत हो, तो pandas उस महीने की सारी rows को ख़ाली (`NaN`) कर देता है।\n\nअब दो charts, एक के नीचे एक:\n\n```python\nby_month = rate_by(df, 'month')\nby_month['pct'].plot.bar(title='yes, percent')\nplt.show()\nby_month['count'].plot.bar(title='number of people')\nplt.show()\n```\n\nदोनों को साथ पढ़िए और एक वाक्य लिखिए: जिन महीनों में प्रतिशत ऊँचा है, उनमें लोगों की गिनती कैसी है?\n\n**अब खुद:** `education` का chart ऐसे क्रम में बनाइए जो पढ़ने वाले को समझ आए। पहले `df['education'].unique()` से देखिए कि कौन-सी श्रेणियाँ हैं; `unknown` को भी अपनी सूची में जगह दीजिए, नहीं तो 187 लोग ग़ायब हो जाएँगे।\n\nफिर हर column के आगे लिखिए: number, बिना क्रम की श्रेणी, या क्रम वाली श्रेणी? `job`, `education`, `marital`, `age_band`, `day`, `balance`। `day` पर रुकिए: वह 1 से 31 का number है, पर क्या उसका औसत कुछ बताता है?\n\nआख़िर में **Concepts** में [[Categorical data]] पढ़िए।\n\nहो गया जब: महीने जनवरी से दिसंबर के क्रम में दिखें, `education` वाली table के `count` का जोड़ 4521 हो, और छहों columns की किस्म लिखी हो।",
+     "tip": "यह cell दोबारा चलाने से कुछ नहीं बिगड़ता। पर `order` में ग़लती करके चला दी हो, तो `df['month']` में ख़ाली खाने भर चुके हैं: सुधारने के बाद **Run All** कीजिए, ताकि `df` file से नया बने। pandas 3 में ऐसी ग़लती पर एक चेतावनी भी आ सकती है (`Pandas4Warning`): आगे के किसी version में यही चीज़ सीधा error बनेगी।"
+    },
+    {
+     "id": "s14",
+     "type": "do",
+     "title": "Correlation: एक number जो आधी बात बताता है",
+     "minutes": 45,
+     "res": "seeing-theory",
+     "part": "Regression वाले chapter का Correlation हिस्सा (सिर्फ़ points वाले चित्र, सूत्र नहीं; page अंग्रेज़ी में है)",
+     "detail": "**पहले काग़ज़ (10 मिनट).** **गणित** tab का m3 कीजिए: 5 points के दो सेट, और बिना सूत्र के अंदाज़ा कि दोनों columns साथ चलते हैं या नहीं। फिर **Run All**।\n\n`corr()` हर दो number columns के बीच -1 से 1 तक का एक number देता है: 1 के पास यानी साथ-साथ बढ़ते हैं, -1 के पास यानी एक बढ़ता है तो दूसरा घटता है, 0 के पास यानी सीधी रेखा जैसा रिश्ता नहीं दिखता।\n\nयह आँख से देखना हो तो नीचे वाले page का Correlation हिस्सा 3-4 मिनट देखिए: फूलों की नापों वाली table में अलग-अलग खाने चुनिए, और हर जोड़ी के points का आकार उसके number से मिलाइए। वहाँ लिखा सूत्र और उसकी व्याख्या अभी छोड़ दीजिए।\n\n```python\ncols = ['age', 'balance', 'duration', 'campaign', 'pdays', 'previous', 'yes']\ndf[cols].corr().round(2)\n```\n\nचलाने से पहले तीन जोड़ियों का अंदाज़ा: `age` और `yes`, `duration` और `yes`, `pdays` और `previous`। अब तीनों को खोलिए।\n\n**1. `age` और `yes`: 0.05, यानी लगभग कुछ नहीं।** तो क्या उम्र बेकार है? s2 की `age_band` वाली table देखिए: 30 से कम 15.4%, बीच में 10% के आसपास, 60+ पर 31.6%। रिश्ता है, पर **U जैसा** है, और correlation सिर्फ़ सीधी रेखा देखता है। सबक: 0 देखकर column मत फेंकिए, chart बनाइए।\n\n**2. `pdays` और `previous`: 0.58, table की सबसे ऊँची जोड़ी।** अब -1 वाले हटाइए:\n\n```python\nmet = df[df['pdays'] != -1]\nprint(met[['pdays', 'previous']].corr().round(2))\n```\n\n-0.04। पूरा 'रिश्ता' उस निशान से बना था: जिनसे कभी contact नहीं हुआ, उनके `pdays` में -1 है और `previous` में 0। सबक: correlation से पहले [[Missing values]]।\n\n**3. `duration` और `yes`: 0.40।** लंबी calls में 'हाँ' ज़्यादा है। तो क्या client को calls लंबी खींचने की सलाह दें? `df.groupby('y')['duration'].median()` देखिए: 'नहीं' पर 167 seconds, 'हाँ' पर 442। जिसकी दिलचस्पी है, वह ज़्यादा बात करता है, और 'हाँ' के बाद की बातचीत भी call को लंबा कर सकती है। यानी लंबाई शायद दिलचस्पी का **नतीजा** है, 'हाँ' का कारण नहीं। और call से पहले यह number किसी को पता नहीं होता, इसलिए इससे सूची नहीं बन सकती। यह धोखा p2m2 में फिर मिलेगा।\n\n**Agency वाला रूप।** किसी मिठाई की दुकान के data में जिस हफ़्ते ads का खर्च ज़्यादा, उस हफ़्ते बिक्री ज़्यादा; correlation 0.8। क्या ads ने बिक्री बढ़ाई? शायद। पर दिवाली के हफ़्ते दुकानदार ads भी बढ़ाता है और लोग मिठाई भी ज़्यादा ख़रीदते हैं, ads हों या न हों। जाँचने का एक तरीका लिखिए: आप क्या बदलेंगे और क्या वैसा ही रखेंगे?\n\nअब **Concepts** में [[Correlation]] पढ़िए।\n\nहो गया जब: तीनों जोड़ियों के आगे एक-एक वाक्य हो कि number क्या छिपाता है, और दिवाली वाली जाँच दो वाक्यों में लिखी हो।",
+     "tip": "`df.corr()` सीधे चलाने पर `could not convert string to float` आता है, क्योंकि text वाले columns का correlation नहीं निकलता। पुराने videos में यह बिना error चलता दिखेगा; अब columns खुद चुनिए, जैसे ऊपर `cols` में, या `df.corr(numeric_only=True)` लिखिए। रिश्ता आँख से देखना हो तो `df.plot.scatter(x='age', y='balance')`।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "जून की पहेली: एक औसत के पीछे दो कहानियाँ",
+     "minutes": 35,
+     "detail": "**पहले काग़ज़ (10 मिनट).** **गणित** tab का m2 कीजिए: अलग-अलग नाप के समूहों का मिला हुआ प्रतिशत, और 'प्रतिशत' तथा 'प्रतिशत अंक' का फ़र्क़। फिर **Run All**।\n\nजून का 'हाँ' 10.4% है, कुल औसत 11.5% से थोड़ा नीचे। Report में आप लिख देते: 'जून साधारण महीना है।' अब जून को channel से तोड़िए। चलाने से पहले अंदाज़ा: तीनों channels में प्रतिशत आसपास होगा?\n\n```python\njune = df[df['month'] == 'jun']\nrate_by(june, 'contact')\n```\n\nMobile पर 73 लोग और 42.5%। `unknown` में 450 लोग और 4.7%। जून एक महीना नहीं, दो अलग कहानियाँ है, और 10.4% उन दोनों में से किसी की नहीं है। काग़ज़ पर दिखाइए कि 42.5, 37.5 और 4.7 मिलकर 10.4 कैसे बनते हैं (31 + 3 + 21 'हाँ', 531 लोग)।\n\nअब बराबरी की तुलना। सारे महीनों को सिर्फ़ mobile वालों पर देखिए:\n\n```python\nmobile = df[df['contact'] == 'cellular']\nrate_by(mobile, 'month').sort_values('pct', ascending=False)\n```\n\ns2 वाली सूची से मिलाइए: जून किस जगह से किस जगह पहुँचा? मई कहाँ है? मई का 6.7% अब कितना हुआ?\n\nदोनों columns एक साथ भी देखे जा सकते हैं, नामों की list देकर:\n\n```python\nrate_by(df, ['month', 'contact'])\n```\n\nयह दो मंज़िल वाला index है जो Kaggle के पाठ में दिखा था: बाहर महीना, अंदर channel।\n\nडायरी में तीन जवाब लिखिए:\n\n1. मई का सिर्फ़ mobile वाला प्रतिशत भी mobile के कुल 14.4% से कम है। तो channel ने मई की पूरी कमी समझाई, कुछ हिस्सा, या बिल्कुल नहीं?\n2. जून में mobile पर 73 लोग ही क्यों? शायद बैंक ने चुनकर call किए, शायद वह किसी और साल का जून था (इस file में साल लिखा ही नहीं है)। Data इसका जवाब नहीं देता। Client से पूछने के लिए एक सवाल लिखिए।\n3. 'मार्च में call करो, 42.9% हाँ मिलेगी': इस सलाह में क्या ग़लत है?\n\nहो गया जब: काग़ज़ पर 55 / 531 से 10.4% निकला हो, और तीनों जवाब लिखे हों, जिनमें कम से कम एक में साफ़ लिखा हो: 'यह data से पता नहीं चलता।'",
+     "tip": "दो मंज़िल वाली table से एक महीना निकालने के लिए `.loc['jun']` लिखिए। समूह जितने बारीक होंगे, गिनती उतनी छोटी होगी: `dec` और `telephone` में सिर्फ़ 2 लोग हैं, उनके 50% का कोई मतलब नहीं। इस table में 50 से कम लोगों वाली rows पर निशान लगाकर उन्हें नतीजों से बाहर रखिए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: `rate_by`, और सवाल 6, 7, 8",
+     "minutes": 45,
+     "detail": "s2 और s8 **देखे बिना** भरिए। नई cell में, ताकि पुराना `rate_by` न मिटे, नाम थोड़ा अलग रखिए:\n\n```python\ndef my_rate_by(data, col):\n    table = data.____(col, observed=True)[____].agg([____, ____])\n    table['pct'] = (table[____] * ____).round(1)\n    return table[[____, 'pct']]\n```\n\nजाँच: `my_rate_by(df, 'contact')` और `rate_by(df, 'contact')` एक जैसी table दें। अब से यही इस्तेमाल कीजिए।\n\n**सवाल 6: ज़्यादा पैसा, ज़्यादा 'हाँ'?** `balance` को चार ऐसे समूहों में बाँटिए जिनमें लगभग बराबर लोग हों:\n\n```python\ndf['balance_band'] = pd.____(df[____], ____)\nq6 = my_rate_by(df, ____)\nq6['pct'].plot.bar()\nplt.show()\nq6\n```\n\n**सवाल 7: पिछली campaign का असर।**\n\n```python\nq7 = my_rate_by(df, ____).sort_values(____, ascending=____)\nq7\n```\n\n**सवाल 8: दोनों loans एक साथ।** Table में चार rows आनी चाहिए: दोनों नहीं, सिर्फ़ personal, सिर्फ़ घर का, दोनों।\n\n```python\nq8 = my_rate_by(df, [____, ____])\nq8\n```\n\nहर सवाल के नीचे एक markdown cell (**+ Markdown**) में client के लिए दो वाक्य लिखिए: पहला नतीजा (प्रतिशत, गिनती, 11.5% से तुलना), दूसरा सावधानी (यह क्या साबित **नहीं** करता)।\n\ns3 के अंदाज़ों से मिलाइए: कहाँ सबसे ज़्यादा चूके?\n\nहो गया जब: तीनों tables में `count` का जोड़ `print(q6['count'].sum())` जैसी line से 4521 निकले, और हर सवाल के नीचे दो वाक्य हों।",
+     "tip": "10-15 मिनट खुद जूझिए, फिर `गुरु से पूछो` से hint लीजिए। `KeyError` आए तो column का नाम `df.columns` से मिलाइए। Balance वाले समूह `(69.0, 444.0]` जैसे दिखेंगे; report में इन्हें शब्दों में लिखिए। Balance euro में है, इसलिए report में ₹ का निशान मत लगाइए।"
+    },
+    {
+     "id": "s17",
+     "type": "practice",
+     "title": "भरिए: बार-बार call, और अगली सूची का नियम",
+     "minutes": 40,
+     "detail": "**Run All**, फिर **सवाल 9**। `campaign` 1 से 50 तक जाता है, और बड़े numbers वाले लोग गिने-चुने हैं। पहले `df['campaign'].value_counts().sort_index()` देखिए, फिर पाँच समूह बनाइए:\n\n```python\ndf['tries'] = pd.cut(df['campaign'], [____, ____, ____, ____, ____, ____],\n                     labels=['1', '2', '3', '4', '5+'])\nprint(df['tries'].isna().sum())\nq9 = my_rate_by(df, ____)\nq9\n```\n\n`isna()` वाली line 0 दे तो कोई इंसान सीमाओं से बाहर नहीं छूटा।\n\nअब सोचिए। `5+` में प्रतिशत सबसे कम है। क्या पाँचवीं call लोगों को चिढ़ा देती है? या जो पहली-दूसरी call पर मान गए, उन्हें पाँचवीं call लगी ही नहीं, और `5+` में वही बचे जो पहले से मुश्किल थे? दोनों कहानियाँ इस table से मेल खाती हैं। लिखिए कि फ़ैसला करने के लिए कौन-सा प्रयोग चाहिए।\n\n**सवाल 10: अगली बार सबसे पहले किसे?** एक नियम बनाइए, जैसे 'घर का loan नहीं और उम्र 60 या ज़्यादा'। शर्तें:\n\n- सिर्फ़ वे columns जो call से पहले पता हों (s3 की आपकी सूची);\n- नियम में कम से कम 100 लोग आएँ।\n\n```python\nsegment = (____) & (____)\npicked = df[____]\nprint(len(picked), picked['yes'].sum(), round(picked['yes'].mean() * 100, 1))\n```\n\nकम से कम 4 नियम आज़माइए (`|` वाला एक भी) और डायरी में table बनाइए: नियम, लोग, 'हाँ', प्रतिशत, 11.5% से कितने गुना।\n\n**रुककर यह पढ़िए।** आपने नियम भी इसी data से चुना और उसे परखा भी इसी पर। जितने ज़्यादा नियम आज़माएँगे, उतना ही मुमकिन है कि सबसे ऊपर वाला कुछ हद तक इत्तेफ़ाक़ से ऊपर हो। नए लोगों पर उसका प्रतिशत थोड़ा गिरे तो हैरानी नहीं होगी। p1m1 में इसी वजह से validation set अलग रखा था; tables पर वही काम p2m2 में करेंगे।\n\nहो गया जब: `tries` की जाँच 0 दे, `q9` की दोनों कहानियाँ और प्रयोग लिखे हों, और कम से कम 4 नियमों की table भरी हो जिसमें चुना हुआ नियम 100 या ज़्यादा लोगों वाला हो।",
+     "tip": "`pd.cut` की हर सीमा में बायाँ किनारा शामिल नहीं होता, दायाँ होता है (s2 में `[0, 29, ...]` याद कीजिए)। पाँच समूहों के लिए छह सीमाएँ चाहिए। `labels` की गिनती समूहों से न मिले तो `ValueError` आता है।"
+    },
+    {
+     "id": "s18",
+     "type": "build",
+     "title": "Client के लिए एक पन्ना: तीन नतीजे, तीन सावधानियाँ",
+     "minutes": 40,
+     "res": "bank-marketing",
+     "part": "Dataset का नाम, लेखक और licence (CC BY 4.0), पन्ने के नीचे लिखने के लिए",
+     "detail": "दस tables client नहीं पढ़ेगा। उसे तीन नतीजे चाहिए जिन पर वह सोमवार को कुछ करे। पहले **Concepts** में [[EDA]] पढ़िए (5 मिनट), फिर notebook में सबसे नीचे एक markdown cell में 250-300 शब्दों का पन्ना लिखिए। पढ़ने वाला बैंक का marketing head है जो pandas नहीं जानता।\n\nढाँचा:\n\n1. **एक line में सबसे बड़ी बात।**\n2. **Data क्या है:** कितने लोग (45,211 में से random चुने हुए), कब का, कहाँ का, कुल कितने प्रतिशत 'हाँ'।\n3. **तीन नतीजे।** हर एक के लिए यह वाक्य पूरा कीजिए: '___ वाले ___ लोगों में से ___% ने हाँ कहा, जबकि कुल में 11.5% ने।'\n4. **एक सुझाव,** जिसे छोटे स्तर पर परखा जा सके: किसे, कितने लोग, किससे तुलना।\n5. **तीन सावधानियाँ:** छोटे समूह, 'साथ चलना कारण नहीं है', और यह data 2008-2010 के Portugal का है।\n6. **Client से एक सवाल** जिसका जवाब data में नहीं है (s15 वाला भी चलेगा)।\n\nनीचे स्रोत: Moro, Rita और Cortez, Bank Marketing, UCI Machine Learning Repository, CC BY 4.0। (CC BY यानी इस्तेमाल कीजिए, पर बनाने वालों का नाम दीजिए।)\n\nसाथ में **एक** chart रखिए, दस नहीं: पन्ने वाली markdown cell के ठीक नीचे एक code cell बनाइए, जिसमें सिर्फ़ उसी chart की lines हों। चुनने का सवाल: कौन-सा chart देखकर client अपना कोई फ़ैसला बदलेगा?\n\nलिखने के बाद एक-एक number पर उँगली रखकर उसे ऊपर की table से मिलाइए। फिर हर 'क्योंकि' और 'की वजह से' पर गोला लगाइए और पूछिए: क्या इस data ने यह **कारण** साबित किया, या सिर्फ़ साथ दिखाया?\n\nहो गया जब: पन्ने में छहों हिस्से हों, उसके नीचे एक chart दिखे, हर प्रतिशत के साथ गिनती हो, और हर गोले वाला वाक्य या तो बदला गया हो या उसका सबूत लिखा हो।",
+     "tip": "कोई नतीजा उल्टा या फीका निकला हो (जैसे mobile और landline में फ़र्क़ नहीं), तो वह भी नतीजा है: client को पता चला कि इस पर पैसा खर्च करने की ज़रूरत नहीं। यही पन्ना sprint s2 में आपकी lead-scoring report की शुरुआत बनेगा।"
+    },
+    {
+     "id": "s19",
+     "type": "do",
+     "title": "दस गुना data पर वही notebook, फिर GitHub",
+     "minutes": 30,
+     "res": "github",
+     "part": "Repo में file चढ़ाना (Add file → Upload files)",
+     "detail": "s1 से याद कीजिए: `bank.csv`, बड़ी file `bank-full.csv` में से random चुना गया लगभग दसवाँ हिस्सा है। अब वह बड़ी file देखने का समय है।\n\n**चलाने से पहले** लिखिए: 45,211 लोगों पर इनमें से क्या लगभग वैसा ही रहेगा और क्या हिल सकता है? (क) कुल 'हाँ' का प्रतिशत, (ख) मई का प्रतिशत, (ग) सितंबर और दिसंबर का प्रतिशत, (घ) आपके चुने नियम का प्रतिशत। इशारा: हर एक के पीछे छोटी file में कितने लोग थे?\n\nअब data cell में सिर्फ़ `'bank.csv'` को `'bank-full.csv'` कीजिए और **Run All** कीजिए। 'रुकिए' वाला संदेश छपेगा; इस बार वह ठीक है, क्योंकि file आपने जान-बूझकर बदली है। Shape में `(45211, 17)` और `value_counts()` में 5,289 `yes` दिखने चाहिए। `tries` वाली जाँच में आपकी आख़िरी सीमा 50 थी तो इस बार 0 नहीं आएगा: बड़ी file में कुछ लोगों को 50 से भी ज़्यादा बार call गई और वे सीमा से बाहर छूट गए। ऐसी ही चूक पकड़ने के लिए वह जाँच लिखी थी।\n\nअब सारे numbers लिखिए और अंदाज़ों से मिलाइए। छोटा समूह हर बार नहीं हिलता; वह इत्तेफ़ाक़ से बड़ी file वाले प्रतिशत के पास भी निकल सकता है। दिक़्क़त यह है कि सिर्फ़ छोटी file देखकर आप बता नहीं सकते कि कौन-सा हिलेगा।\n\n**अब `'bank.csv'` वापस लिखिए** और Run All कीजिए, नहीं तो आपके पन्ने के numbers notebook से नहीं मिलेंगे।\n\nफिर सहेजिए:\n\n1. जान-बूझकर error देने वाली कोई line बिना `#` के बची हो तो उसे हटाइए।\n2. **Save Version** में **Save & Run All** चुनिए। Notebook छोटी है, इसलिए कुछ ही मिनट लगेंगे।\n3. **File** menu से notebook download कीजिए और GitHub की अपनी `ai-sadhana` repo में चढ़ाइए, message जैसे `Add bank marketing EDA`।\n\nहो गया जब: सारे अंदाज़े और असली numbers लिखे हों, एक वाक्य हो कि कौन-सा number सबसे ज़्यादा हिला और उसके पीछे छोटी file में कितने लोग थे, और notebook `bank.csv` के numbers के साथ GitHub पर दिखे।",
+     "tip": "Version के आगे error दिखे तो उसे खोलकर देखिए कि कौन-सी cell रुकी। अक्सर वह cell होती है जो सिर्फ़ इसलिए चल रही थी कि आपने cells अलग क्रम में चलाई थीं। Dataset की files GitHub पर चढ़ाने की ज़रूरत नहीं।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s20",
+     "type": "build",
+     "title": "ख़ाली notebook से छोटी EDA",
+     "minutes": 50,
+     "aiFree": true,
+     "res": "pandas-docs",
+     "part": "Getting started tutorials और उनसे जुड़े function के पन्ने (सिर्फ़ syntax देखने के लिए; अंग्रेज़ी में)",
+     "detail": "**बिल्कुल ख़ाली** Kaggle notebook, वही `bank-marketing-uci` dataset, और 45 मिनट का timer। Client के नए सवाल: **'पढ़ाई और शादी का कोई रिश्ता है FD लेने से?'**\n\ns1 की data cell copy कर सकते हैं। बाक़ी सब खुद लिखिए:\n\n1. `isna()` से ख़ाली खाने, और हर column में `unknown` की गिनती।\n2. 0/1 वाला `yes` column, और कुल प्रतिशत।\n3. आपका अपना `rate_by`: गिनती और प्रतिशत साथ।\n4. `education` की table और chart, समझ में आने वाले क्रम में। `count` का जोड़ जाँचिए।\n5. `marital` की table।\n6. 'हाँ' और 'नहीं' कहने वालों का `balance`: दोनों का mean और median। (`groupby` यहाँ भी चलेगा, सिर्फ़ column बदलेंगे।)\n7. दो शर्तों वाली एक filter: लोग, 'हाँ', प्रतिशत।\n8. Client के लिए तीन वाक्य, जिनमें से एक सावधानी हो।\n\nनियम: AI नहीं, पुरानी notebook नहीं, यह page नहीं (इस सूची के सिवा)। pandas और matplotlib के official docs और notebook में `help(...)` चलेगा। Search में ऊपर AI का लिखा जवाब आए तो उसे छोड़कर official page खोलिए।\n\n45 मिनट पर रुक जाइए। बाक़ी 5 मिनट में लिखिए: क्या याद से आया, क्या docs से, कहाँ अटके।\n\nहो गया जब: timer बज चुका हो और आठों चीज़ों के आगे 'है' या 'नहीं है' लिखा हो।",
+     "tip": "किसी एक जगह 8 मिनट से ज़्यादा लगें तो `# अटका: ...` लिखकर अगला काम कीजिए। हर `groupby` में पहले बोलिए: किससे बाँटना है, किस column पर, कौन-सा हिसाब।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s21",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Code वाले सवालों का output काग़ज़ पर निकालिए; numbers के लिए calculator चलेगा। हर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s22",
+     "type": "explain",
+     "title": "समझाइए: 'अक्टूबर में 46%' पर client को जवाब",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "Client उत्साह में phone करता है: 'आपकी table में अक्टूबर 46% है। अगले साल का पूरा budget अक्टूबर में डाल देते हैं। और औसत ग्राहक के खाते में 1,423 euro हैं, तो offer भी उसी हिसाब से बनाते हैं।'\n\nडायरी में, बिना कुछ देखे, 8-10 वाक्यों में उसे जवाब दीजिए। पाँच बातें आनी चाहिए:\n\n1. वह 46% कितने लोगों का है, और यह क्यों मायने रखता है।\n2. महीने के पीछे कौन-सी दूसरी चीज़ छिपी हो सकती है (जून वाली पहेली)।\n3. साथ दिखना और कारण होना अलग क्यों हैं।\n4. 'औसत ग्राहक' वाली बात में क्या गड़बड़ है, और उसकी जगह कौन-सा number बताएँगे।\n5. एक छोटा प्रयोग जिससे सच पता चले।\n\nफिर वही जवाब ज़ोर से बोलिए और phone पर record कीजिए, दो मिनट में। सुनते हुए हर वह शब्द लिखिए जो client नहीं समझेगा, और उसे सादे शब्दों में बदलिए।\n\nआख़िर में Concepts से मिलाइए और जो छूटा उसे अलग रंग में जोड़िए।\n\nहो गया जब: पाँचों बातें सही अर्थ में आ चुकी हों और recording में कोई jargon बिना मतलब समझाए न बचा हो।"
+    },
+    {
+     "id": "s23",
+     "type": "review",
+     "title": "Cards और error log",
+     "minutes": 10,
+     "detail": "इस module के cards Revision में जोड़िए। दो अपने बनाइए: एक उस सवाल पर जहाँ s3 का आपका अंदाज़ा सबसे ज़्यादा ग़लत निकला, और एक उस pandas line पर जो rebuild में याद नहीं आई (आगे काम, पीछे line)।\n\nError log में लिखिए कि इस module में आप सबसे ज़्यादा कहाँ अटके: क्या हुआ, क्यों हुआ, कैसे ठीक किया।\n\nहो गया जब: Revision में इस module के cards दिखने लगें और error log में नई line हो।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "DataFrame",
+   "hi": "तालिका",
+   "oneLine": "Rows और नाम वाले columns की table, जिसमें हर column की अपनी किस्म होती है।",
+   "explain": "`pd.read_csv(path, sep=';')` ने जो लौटाया, वह DataFrame था: 4,521 rows, 17 columns। यहाँ हर row एक इंसान है और हर column उसके बारे में एक बात।\n\np1m4 के NumPy array से फ़र्क़ दो हैं। पहला: array में सारे numbers एक ही किस्म के होते हैं; DataFrame में `age` number है और `job` text, दोनों साथ रहते हैं। दूसरा: यहाँ जगह के number के साथ **नाम** भी हैं, columns के नाम और rows का index। इसलिए `df['balance']` लिखते हैं, 'छठा column' नहीं।\n\nRow चुनने के दो रास्ते हैं। `df.iloc[0]` **जगह** से चुनता है: सबसे ऊपर वाली row। `df.loc[2]` **नाम-पट्टी** (index) से: वह row जिसकी नाम-पट्टी 2 है। पूरी table में दोनों एक जैसे लगते हैं। छानने या क्रम बदलने के बाद वे अलग हो जाते हैं, क्योंकि rows अपनी नाम-पट्टी साथ ले जाती हैं।\n\nकुछ बदलना हो तो एक ही bracket में rows और column दोनों बताइए: `df.loc[mask, 'job'] = 'not told'`।",
+   "analogy": "किराना दुकान की उधार वाली बही: हर line एक ग्राहक (row), ऊपर खाने के नाम (columns), और हर ग्राहक का खाता नंबर (index)। 'सबसे ऊपर वाली line' `iloc` है, 'खाता नंबर 2' `loc` है; बही को रकम के क्रम में दोबारा लिखें तो ऊपर वाली line बदलती है, खाता नंबर नहीं।",
+   "misconception": "ग़लतफ़हमी: index बस row की गिनती है, इसलिए छानने के बाद 0, 1, 2 से फिर शुरू होगा। असल में वह हर row की नाम-पट्टी है और उसके साथ चलती है; इसीलिए छानने के बाद `loc[0]` पर `KeyError` आ सकता है।",
+   "deep": [
+    {
+     "res": "pandas-docs",
+     "part": "'What kind of data does pandas handle?' और 'How do I select a subset of a DataFrame?' (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Series",
+   "hi": "एक column",
+   "oneLine": "DataFrame का एक column: values की सूची, और हर value के साथ उसकी नाम-पट्टी।",
+   "explain": "`df['age']` लिखते ही जो मिला, वह Series है: 4,521 उम्रें, हर एक के साथ उसकी row का index। DataFrame ऐसी ही कई Series का समूह है जिनका index एक है।\n\nSeries पर हिसाब पूरे column पर एक साथ होता है, p1m4 के vectorized arrays की तरह: `df['age'] >= 60` से 4,521 `True`/`False` एक ही बार में बने, और `.mean()`, `.median()`, `.value_counts()` पूरे column का एक जवाब देते हैं।\n\n`df['yes'] = (df['y'] == 'yes').astype(int)` में यही हुआ: एक Series से शर्त बनी, `True`/`False` की नई Series आई, `astype(int)` ने उसे 1/0 किया, और वह नया column बन गई।\n\n`rate_by(...)` की table का `['pct']` भी Series है, बस उसकी नाम-पट्टियाँ 0, 1, 2 नहीं, समूहों के नाम हैं: `oct`, `dec`, `mar`। इसी वजह से `.plot.bar()` को पता था कि किस खंभे के नीचे क्या लिखना है।",
+   "analogy": "Cricket के scorecard का सिर्फ़ 'रन' वाला column: numbers की सूची, पर हर number के आगे खिलाड़ी का नाम चिपका है। क्रम बदल दें तो भी रन अपने खिलाड़ी के साथ रहते हैं।",
+   "misconception": "ग़लतफ़हमी: `df['age']` और `df[['age']]` एक ही चीज़ हैं। पहला Series है, जिसकी shape `(4521,)` है; दूसरा एक column वाला DataFrame, जिसकी shape `(4521, 1)` है। p2m2 में model को input DataFrame के रूप में देंगे, इसलिए यह फ़र्क़ वहाँ काम आएगा।",
+   "deep": [
+    {
+     "res": "mckinney-book",
+     "part": "'Getting Started with pandas' chapter का Series वाला हिस्सा (अंग्रेज़ी; किताब pandas 3 से पहले की है)"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Filtering",
+   "hi": "छानना",
+   "oneLine": "शर्त लगाकर सिर्फ़ वही rows रखना जो काम की हैं।",
+   "explain": "छानना दो क़दम का काम है। पहले शर्त हर row से एक सवाल पूछती है और `True` या `False` देती है: `mask = df['age'] >= 60`। फिर `df[mask]` सिर्फ़ `True` वाली rows रखता है। मूल `df` वैसा ही रहता है।\n\nmask पर दो छोटे औज़ार बहुत काम के हैं: `mask.sum()` बताता है कि कितनी rows बचेंगी (`True` 1 गिना जाता है), और `df[mask]['yes'].mean()` उन लोगों में 'हाँ' का हिस्सा।\n\nशर्तें जोड़ने के निशान: `&` (दोनों सच), `|` (कम से कम एक सच), `~` (उल्टा)। हर शर्त अपने `( )` में, क्योंकि Python `&` को `>=` और `==` से पहले पढ़ता है।\n\ns6 में आपने देखा: 60+ वाले 174, `retired` 230, दोनों साथ 107, दोनों में से कम से कम एक 297। `&` सूची को छोटा करता है या वैसा ही रखता है; `|` बड़ा करता है या वैसा ही। गिनती इससे उल्टी आए तो निशान ग़लत लगा है।",
+   "analogy": "Railway platform पर TTE की जाँच: 'AC का ticket है **और** आज की तारीख का है?' हर मुसाफ़िर से वही सवाल, जवाब हाँ या नहीं, और सिर्फ़ 'हाँ' वाले डिब्बे में। बाक़ी मुसाफ़िर ग़ायब नहीं हुए, बस इस डिब्बे में नहीं हैं।",
+   "misconception": "ग़लतफ़हमी: `and` और `&` एक ही काम करते हैं। `and` एक अकेला हाँ/नहीं माँगता है; 4,521 जवाबों पर वह `The truth value of a Series is ambiguous` कहकर रुक जाता है। Column पर हमेशा `&`, `|`, `~`।",
+   "deep": [
+    {
+     "res": "kaggle-pandas",
+     "part": "Indexing, selecting और assigning वाला lesson (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "GroupBy",
+   "hi": "समूह बनाकर हिसाब",
+   "oneLine": "Rows को समूहों में बाँटना, हर समूह पर वही हिसाब करना, और नतीजे एक table में जोड़ना।",
+   "explain": "`rate_by` के अंदर यह line थी: `data.groupby(col)['yes'].agg(['count', 'mean'])`। इसे तीन क़दमों में पढ़िए। **Split:** `job` के हिसाब से 12 ढेर। **Apply:** हर ढेर में `yes` की गिनती और औसत। **Combine:** 12 rows की एक table। s8 में आपने यही 8 leads पर हाथ से किया था।\n\n'किस महीने', 'किस पेशे', 'किस channel' वाला हर सवाल GroupBy है। Code लिखने से पहले तीन जवाब तय कीजिए: किससे बाँटना है, किस column पर हिसाब है, कौन-सा हिसाब।\n\nदो सावधानियाँ। पहली: **`count` हमेशा साथ।** Leads वाली table में referral 100% पर था, पर कुल 2 लोग थे। दूसरी: समूह के औसतों का सीधा औसत कुल औसत नहीं होता, क्योंकि समूह बराबर नहीं हैं। जून में 42.5%, 37.5% और 4.7% का सीधा औसत 28.2% है, जबकि असली 10.4%, क्योंकि 531 में से 450 लोग तीसरे समूह में हैं।\n\nGroupBy यह बताता है कि समूह **अलग हैं**; क्यों अलग हैं, यह नहीं बताता।",
+   "analogy": "चुनाव की गिनती: पहले votes को booth के हिसाब से अलग कीजिए (split), हर booth में गिनिए (apply), फिर सारे booths की एक सूची बनाइए (combine)। 20 votes वाले booth का 90% और 2,000 votes वाले booth का 52% एक वज़न के नहीं हैं।",
+   "misconception": "ग़लतफ़हमी: सबसे ऊँचे प्रतिशत वाला समूह सबसे अच्छा समूह है। दिसंबर का 45% सिर्फ़ 20 लोगों पर टिका है; एक का जवाब बदले तो 5 अंक हिल जाता है। पहले `count` देखिए, फिर `pct`।",
+   "deep": [
+    {
+     "res": "mckinney-book",
+     "part": "'Data Aggregation and Group Operations' chapter का 'How to Think About Group Operations' (अंग्रेज़ी)"
+    },
+    {
+     "res": "kaggle-pandas",
+     "part": "Grouping और sorting वाला lesson (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Missing values",
+   "hi": "जो जानकारी नहीं है",
+   "oneLine": "वे खाने जिनमें असली value नहीं है, चाहे वे ख़ाली हों या किसी शब्द या number के भेस में।",
+   "explain": "pandas असली ख़ाली खाने को `NaN` ('number नहीं') दिखाता है और `isna()` उसे ढूँढता है। पर आपके data में `isna()` ने 0 कहा, जबकि `poutcome` में 3,705 बार `unknown` लिखा था। और `pdays` में कमी एक number के भेस में थी: -1। उसे दिन मान लें तो औसत 39.8 दिन बनता है; हटाएँ तो 224.9।\n\n'पता नहीं' के दो मतलब हो सकते हैं। **लिखा नहीं गया:** `job` के 38 लोगों का कोई पेशा होगा, बस दर्ज नहीं है। **लागू नहीं:** `poutcome` के सारे 3,705 `unknown` वही लोग हैं जिनसे पहले कभी contact हुआ ही नहीं; उनका 'पिछला नतीजा' हो ही नहीं सकता।\n\nक्या करें, यह मतलब पर टिका है। Rows हटाना सबसे आसान दिखता है, पर `dropna()` यहाँ 4,521 में से 764 rows छोड़ता, और वे ख़ास तरह के लोग होते: सिर्फ़ वही जिनसे किसी पिछली campaign में भी बात हुई थी। इसलिए हमने `unknown` को अपना अलग समूह रहने दिया। और याद रखिए: `groupby` असली `NaN` वाली rows को बिना बताए छोड़ देता है।",
+   "analogy": "स्कूल के रजिस्टर में परीक्षा के अंक की जगह ख़ाली है। बच्चा अनुपस्थित था, या teacher लिखना भूल गई, या उसने यह विषय लिया ही नहीं? तीनों में 0 लिख देना ग़लत है, और तीनों का इलाज अलग है।",
+   "misconception": "ग़लतफ़हमी: `isna().sum()` 0 है, यानी data पूरा है। वह सिर्फ़ असली ख़ाली खाने गिनता है। `unknown`, `-`, `-1`, `0` या `9999` के भेस वाली कमी `value_counts()` और `describe()` में खुद ढूँढनी पड़ती है।",
+   "deep": [
+    {
+     "res": "kaggle-pandas",
+     "part": "Data types और missing values वाला lesson (अंग्रेज़ी)"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Categorical data",
+   "hi": "श्रेणी वाला data",
+   "oneLine": "ऐसा column जिसकी values नाप नहीं, कुछ तय श्रेणियों के नाम हैं।",
+   "explain": "`job` में 12 नाम हैं, `contact` में 3। इन पर औसत का कोई मतलब नहीं; इन्हें **गिना** जाता है और इनसे समूह बनते हैं। इनका chart bar है, histogram नहीं।\n\nश्रेणियाँ दो तरह की होती हैं। **बिना क्रम की:** `job`, `marital`, `contact`। **क्रम वाली:** `education` (primary, secondary, tertiary) और आपका `age_band`। क्रम data में नहीं लिखा होता; आपको बताना पड़ता है। इसीलिए महीने पहले `apr, aug, dec` छपे, और `pd.Categorical(df['month'], categories=order)` के बाद `jan, feb, mar`।\n\nNumber दिखने वाली हर चीज़ नाप नहीं होती। `day` 1 से 31 है, पर 'औसत दिन 15.9' से कोई फ़ैसला नहीं होता। PIN code, client ID और phone number भी numbers के भेस में नाम हैं।\n\nउल्टा रास्ता भी है: `pd.cut` और `pd.qcut` ने number (`age`, `balance`) से श्रेणी बनाई। पढ़ना आसान हुआ, पर बारीकी गई: 60 और 87 साल अब एक ही खाने में हैं। Models श्रेणियों को numbers में कैसे लेते हैं, यह p2m6 में आएगा।",
+   "analogy": "चाय की दुकान पर 'अदरक, इलायची, सादी' बिना क्रम की श्रेणियाँ हैं; 'छोटा, medium, बड़ा कप' क्रम वाली। Menu में इन्हें 1, 2, 3 number दे दें तो भी अदरक और इलायची का 'औसत' नहीं निकलता।",
+   "misconception": "ग़लतफ़हमी: column में numbers हैं तो उसका औसत निकाला जा सकता है। पहले पूछिए: क्या 4, 2 का दोगुना है? उम्र में हाँ; दुकान नंबर 4 और दुकान नंबर 2 में नहीं।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Day 20 'EDA using Univariate Analysis' का categorical वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Distribution",
+   "hi": "फैलाव",
+   "oneLine": "किसी column की values कहाँ-कहाँ और कितनी-कितनी हैं, इसका पूरा चित्र।",
+   "explain": "औसत एक number है; distribution पूरी तस्वीर। `df['balance'].plot.hist(bins=50)` ने balance के पूरे दायरे को 50 बराबर टुकड़ों में काटकर हर टुकड़े के लोग गिने, और दिखा कि ज़्यादातर लोग बाईं तरफ़ हैं और एक पतली पूँछ 71,188 तक जाती है।\n\nइस पूँछ का असर mean पर पड़ता है: वह 1,423 है, जबकि **median**, यानी क्रम में लगाने पर बीच वाला, 444 है। सिर्फ़ 26% लोग mean से ऊपर हैं। दोनों सही हिसाब हैं, पर सवाल अलग हैं। 'आम ग्राहक के पास कितना है?' का जवाब median देता है। 'कुल जमा कितना है?' के लिए mean चाहिए, क्योंकि mean × लोग = कुल।\n\n**Percentile** इसी सोच का विस्तार है: 90वाँ percentile 3,913 है, यानी 90% लोगों के पास 3,913 या उससे कम। Median 50वाँ percentile है, और boxplot का डिब्बा 25वें से 75वें तक जाता है।\n\nनया data मिले तो हर number column पर तीन चीज़ें देखिए: histogram, mean के साथ median, और सबसे छोटी-बड़ी value।",
+   "analogy": "Chai की टपरी पर 9 लोग बैठे हैं, सबकी कमाई ₹20,000 से ₹40,000 महीना। तभी एक बड़ा उद्योगपति आकर बैठ जाता है। टपरी की 'औसत कमाई' लाखों में पहुँच जाती है, जबकि उन 9 में से किसी की जेब में एक रुपया नहीं बढ़ा। बीच वाले आदमी की कमाई लगभग वहीं रहती है: वही median है।",
+   "misconception": "ग़लतफ़हमी: औसत 'आम' इंसान बताता है। जब एक तरफ़ लंबी पूँछ हो (कमाई, bill, balance, followers), औसत पूँछ की तरफ़ खिंच जाता है। Median साथ में बताइए; दोनों में बड़ा फ़र्क़ हो तो chart भी।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Day 20 'EDA using Univariate Analysis' का numerical वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Correlation",
+   "hi": "साथ-साथ चलना",
+   "oneLine": "दो number columns कितनी सीधी रेखा जैसे ढंग से साथ बदलते हैं: -1 से 1 तक का एक number।",
+   "explain": "`corr()` हर इंसान के लिए देखता है: क्या वह दोनों columns में अपने-अपने औसत से एक ही तरफ़ है? ज़्यादातर लोग एक ही तरफ़ हों तो number 1 की ओर जाता है, उल्टी तरफ़ हों तो -1 की ओर, और आधे-आधे हों तो 0 के पास रहता है।\n\nइस module ने इसके तीन धोखे दिखाए:\n\n- **0 का मतलब 'रिश्ता नहीं' नहीं है।** `age` और `yes` का correlation 0.05 है, पर 60+ में 'हाँ' 31.6% है और बीच की उम्र में 10%। रिश्ता U जैसा है; correlation सिर्फ़ सीधी रेखा नापता है।\n- **भेस वाली कमी नक़ली रिश्ता बनाती है।** `pdays` और `previous` में 0.58 था; -1 वाले हटाते ही -0.04।\n- **साथ चलना कारण नहीं है।** `duration` और `yes` में 0.40 है, पर लंबी call 'हाँ' का कारण हो, यह ज़रूरी नहीं; दिलचस्पी दोनों के पीछे हो सकती है।\n\nदो चीज़ें साथ चलें तो चार संभावनाएँ सोचिए: A से B, B से A, कोई तीसरी चीज़ दोनों के पीछे, या इत्तेफ़ाक़। इनमें से चुनने का सबसे भरोसेमंद रास्ता प्रयोग है: लोगों को random तरीके से दो हिस्सों में बाँटिए और सिर्फ़ एक चीज़ बदलिए।",
+   "analogy": "गर्मी में ice cream और बिजली का bill साथ बढ़ते हैं। Ice cream बंद करने से bill नहीं घटेगा; दोनों के पीछे गर्मी है। Client के ads और दिवाली की बिक्री में भी यही सवाल पूछिए।",
+   "misconception": "ग़लतफ़हमी: ऊँचा correlation = कारण, और 0 = कोई रिश्ता नहीं। दोनों ग़लत हैं। Number से पहले chart, और chart के बाद यह सवाल: इन दोनों के पीछे तीसरी चीज़ क्या हो सकती है?",
+   "deep": [
+    {
+     "res": "seeing-theory",
+     "part": "Regression वाले chapter का Correlation हिस्सा (अंग्रेज़ी; चित्र देखिए, सूत्र अभी छोड़ दीजिए)"
+    }
+   ]
+  },
+  {
+   "id": "c9",
+   "term": "EDA",
+   "hi": "data की पड़ताल",
+   "oneLine": "Exploratory Data Analysis: model बनाने या राय देने से पहले data को सवालों से टटोलना।",
+   "explain": "EDA का पूरा नाम Exploratory Data Analysis है। यह कोई एक command नहीं, सवाल पूछने का क्रम है, और आपने इसे पूरा चला लिया:\n\n1. **एक row क्या है?** यहाँ एक इंसान और उसकी आख़िरी call।\n2. **कितना data, और क्या कम है?** `shape`, `value_counts()`, `unknown`, भेस वाला -1।\n3. **हर column अकेले कैसा है?** Histogram, median, श्रेणियों की गिनती।\n4. **जवाब वाले column से रिश्ता?** `rate_by`, गिनती के साथ।\n5. **क्या कोई तीसरी चीज़ बीच में है?** जून में छिपा हुआ `contact`।\n6. **क्या पता नहीं चलता?** Client से पूछने वाले सवाल।\n\nEDA से दो चीज़ें निकलती हैं: client के लिए ईमानदार बातें, और अगले model के लिए फ़ैसले। जैसे `duration` को p2m2 के model से बाहर रखना होगा, क्योंकि call से पहले वह पता नहीं होता।\n\nइसकी सीमा भी याद रखिए। बहुत सारे समूह देखेंगे तो कोई न कोई सिर्फ़ इत्तेफ़ाक़ से ऊँचा निकलेगा। EDA सुराग़ देता है; उन्हें नए data पर या प्रयोग से पक्का करना पड़ता है।",
+   "analogy": "Doctor दवा लिखने से पहले नब्ज़, बुख़ार और पुरानी reports देखता है और सवाल पूछता है। यही EDA है। इससे शक की दिशा मिलती है; पक्का जाँच की report से होता है।",
+   "misconception": "ग़लतफ़हमी: EDA का मतलब है ढेर सारे charts बनाना। Chart जवाब है; अगर उसका सवाल एक वाक्य में नहीं लिख सकते, तो वह chart किसी के काम का नहीं।",
+   "deep": [
+    {
+     "res": "campusx-ml",
+     "part": "Day 19 से Day 21: data को समझना, एक column और फिर दो columns की पड़ताल (syntax पुराना है; सोच वही)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Mean, median और percentile",
+   "need": "s11 में balance का mean 1,423 और median 444 निकलता है। इतना फ़र्क़ कहाँ से आता है, यह हाथ से करके दिखेगा।",
+   "explain": "**Mean** (औसत) = सबका जोड़ / गिनती:\n\n$$\\bar{x} = \\frac{x_1 + x_2 + \\dots + x_n}{n}$$\n\n$\\bar{x}$ को 'x bar' पढ़ते हैं; यह बस औसत का निशान है।\n\n**Median** = क्रम से लगाने पर बीच वाला। गिनती सम (even) हो तो बीच के दो का औसत।\n\n**Percentile:** 25वाँ percentile वह value है जिससे नीचे या बराबर लगभग 25% चीज़ें हैं। pandas इसे ऐसे ढूँढता है: सबको क्रम से लगाता है, सबसे छोटे को जगह 0 देता है, और जगह $0.25 \\times (n - 1)$ पर देखता है। जगह दो values के बीच पड़े तो बीच का हिसाब लगाता है; नीचे के task में पूरी जगहें आती हैं।\n\nउदाहरण: 3, 9, 6, 2, 5। क्रम: 2, 3, 5, 6, 9। Mean = 25 / 5 = 5। Median = 5। 25वाँ percentile: जगह $0.25 \\times 4 = 1$, यानी 3।",
+   "res": "khan-hindi-maths",
+   "part": "Class 9 या 10 का सांख्यिकी वाला हिस्सा: माध्य और माध्यक (हिंदी में)",
+   "handTask": "आपकी agency के 9 leads का महीने का budget (हज़ार ₹ में) है:\n\n20, 480, 15, 30, 12, 25, 18, 35, 22\n\n1. Mean निकालिए।\n2. Median निकालिए।\n3. 25वाँ और 75वाँ percentile निकालिए।\n4. 480 वाला lead हट गया। अब mean और median?\n5. दोस्त पूछता है: 'तुम्हारे पास आम तौर पर कितने budget वाले leads आते हैं?' कौन-सा number बताएँगे और क्यों?",
+   "answer": "क्रम से: 12, 15, 18, 20, 22, 25, 30, 35, 480।\n\n1. जोड़ 657, इसलिए mean = 657 / 9 = **73**।\n2. 9 values में बीच वाली पाँचवीं है: median = **22**।\n3. 25वाँ: जगह $0.25 \\times 8 = 2$ (गिनती 0 से) यानी **18**। 75वाँ: जगह $0.75 \\times 8 = 6$ यानी **30**।\n4. 480 हटाने पर जोड़ 177 और गिनती 8: mean = 177 / 8 = **22.125**। Median बीच के दो, 20 और 22, का औसत = **21**।\n5. Median: 'आम तौर पर लगभग ₹22,000'। Mean 73 कहता है ₹73,000, जबकि 9 में से 8 leads उससे बहुत नीचे हैं। एक lead के हटने से mean 73 से 22 पर आ गिरा; median सिर्फ़ 22 से 21 हुआ।\n\nआम चूक: median निकालने से पहले क्रम में न लगाना। दी हुई सूची में बीच वाला (पाँचवाँ) 12 है, जो सबसे छोटा है।"
+  },
+  {
+   "id": "m2",
+   "topic": "प्रतिशत: अलग नाप के समूह, और 'अंक' बनाम 'प्रतिशत'",
+   "need": "जून का 10.4% तीन बहुत अलग channels से मिलकर बना है। हर report में ऐसे प्रतिशत जोड़ने पड़ते हैं, और यहीं सबसे ज़्यादा ग़लती होती है।",
+   "explain": "**मिला हुआ प्रतिशत** निकालने के लिए प्रतिशतों का औसत मत लीजिए। पहले हर समूह के लोग गिनिए, फिर:\n\n$$\\text{कुल दर} = \\frac{\\text{सारे 'हाँ' का जोड़}}{\\text{सारे लोगों का जोड़}}$$\n\nबड़ा समूह नतीजे को अपनी तरफ़ ज़्यादा खींचता है।\n\n**अंक और प्रतिशत:** दर 8% से 10% हुई, तो वह 2 **प्रतिशत अंक** (percentage points) बढ़ी। पर पुरानी दर के मुक़ाबले बढ़त $\\frac{10 - 8}{8} = 25$ **प्रतिशत** है। दोनों सही हैं; report में साफ़ लिखिए कि कौन-सा है।\n\n**एक इंसान का वज़न:** $n$ लोगों के समूह में एक जवाब बदलने से दर $\\frac{100}{n}$ अंक हिलती है। $n = 20$ पर 5 अंक; $n = 1398$ पर 0.07 अंक।",
+   "handTask": "Client के दो ads: ad A से 40 leads आए जिनमें 10 customers बने; ad B से 1,200 leads आए जिनमें 90 customers बने।\n\n1. दोनों की दर अलग-अलग?\n2. दोनों मिलाकर कुल दर? और दोनों दरों का सीधा औसत? फ़र्क़ क्यों है?\n3. दोनों में एक-एक customer कम होता, तो हर दर कितने अंक गिरती?\n4. अगले महीने ad B की दर 7.5% से 9% हुई। कितने अंक और कितने प्रतिशत की बढ़त?",
+   "answer": "1. A: 10 / 40 = **25%**। B: 90 / 1200 = **7.5%**।\n2. कुल: (10 + 90) / (40 + 1200) = 100 / 1240 = **8.1%** (8.06)। सीधा औसत (25 + 7.5) / 2 = 16.25% है। कुल दर B के बहुत पास है, क्योंकि 1,240 में से 1,200 leads B के हैं। सीधा औसत मान लेता है कि दोनों ads बराबर बड़े थे।\n3. A: 100 / 40 = **2.5 अंक** (25% से 22.5%)। B: 100 / 1200 = **0.08 अंक**। इसलिए A की दर पर भरोसा कम है, चाहे वह ऊँची दिखे।\n4. 9 - 7.5 = **1.5 अंक**; 1.5 / 7.5 = 0.2, यानी **20 प्रतिशत** की बढ़त।"
+  },
+  {
+   "id": "m3",
+   "topic": "Correlation का विचार, बिना सूत्र के",
+   "need": "s14 की table के numbers पढ़ने के लिए जानना होगा कि वे किस चीज़ को नापते हैं, और किसे देख ही नहीं पाते।",
+   "explain": "दो columns लीजिए और दोनों का औसत निकालिए। अब हर point से पूछिए: क्या यह दोनों columns में अपने औसत के **एक ही तरफ़** है (दोनों में ऊपर, या दोनों में नीचे), या **उल्टी तरफ़** (एक में ऊपर, दूसरे में नीचे)?\n\n- लगभग सब एक ही तरफ़: correlation 1 की ओर।\n- लगभग सब उल्टी तरफ़: -1 की ओर।\n- दोनों तरह के points एक-दूसरे को काट दें: 0 के पास।\n\nअसली सूत्र हर point को वज़न भी देता है: औसत से जितना दूर, उतना ज़्यादा असर। इसीलिए एक बहुत दूर का point पूरे number को खींच सकता है। हमें यहाँ हाथ से सूत्र नहीं लगाना है; `corr()` लगाता है।",
+   "res": "seeing-theory",
+   "part": "Regression वाले chapter का Correlation हिस्सा: points के बादल और उनका number (अंग्रेज़ी; वहाँ का सूत्र अभी छोड़ दीजिए)",
+   "handTask": "पाँच हफ़्तों का ads खर्च (हज़ार ₹): 1, 2, 3, 4, 5।\n\nसेट A, leads: 3, 5, 4, 8, 10\nसेट B, leads: 10, 4, 2, 4, 10\n\nहर सेट के लिए:\n\n1. दोनों columns के औसत निकालिए।\n2. हर हफ़्ते के आगे लिखिए: 'एक तरफ़', 'उल्टी तरफ़', या 'ठीक औसत पर'।\n3. बताइए correlation 1 के पास है, -1 के पास, या 0 के पास।\n4. पाँचों points काग़ज़ पर बनाइए। किस सेट में 'correlation नहीं, इसलिए रिश्ता नहीं' कहना ग़लत होगा?",
+   "answer": "खर्च का औसत 15 / 5 = **3**। A के leads का औसत 30 / 5 = **6**; B का भी 30 / 5 = **6**।\n\n**सेट A:** हफ़्ता 1 (1, 3) दोनों नीचे: एक तरफ़। हफ़्ता 2 (2, 5): एक तरफ़। हफ़्ता 3 में खर्च ठीक औसत पर। हफ़्ता 4 (4, 8) दोनों ऊपर: एक तरफ़। हफ़्ता 5 (5, 10): एक तरफ़। चार एक तरफ़, उल्टी तरफ़ कोई नहीं, इसलिए 1 के पास। Computer से असली number: **0.92**।\n\n**सेट B:** हफ़्ता 1 (1, 10) उल्टी तरफ़; हफ़्ता 2 (2, 4) एक तरफ़; हफ़्ता 3 ठीक औसत पर; हफ़्ता 4 (4, 4) उल्टी तरफ़; हफ़्ता 5 (5, 10) एक तरफ़। दो और दो कट गए, और असली number ठीक **0** है।\n\nसेट B में रिश्ता साफ़ है, U जैसा: बहुत कम और बहुत ज़्यादा खर्च पर leads ज़्यादा, बीच में कम। Correlation सीधी रेखा ढूँढता है, इसलिए उसे कुछ नहीं दिखा। आपके data में `age` और `yes` के साथ यही हुआ।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "एक coaching client की report: 'रविवार को आए leads में 60% ने admission लिया, बाक़ी दिनों में 9%।' रविवार को 5 leads आए थे, बाक़ी दिनों में कुल 1,200। Client सारा ads budget रविवार को डालना चाहता है। सबसे सही सलाह?",
+   "options": [
+    "रविवार 6 गुना से भी बेहतर है, budget वहीं डाल देना चाहिए",
+    "दोनों का औसत 34.5% है, इसलिए दोनों को बराबर budget मिलना चाहिए",
+    "5 leads पर 60% का मतलब 3 लोग हैं; कुछ हफ़्ते रविवार के और leads जमा करके देखिए, फिर तय कीजिए",
+    "5 leads का data किसी काम का नहीं, रविवार को सूची से हटा देना चाहिए"
+   ],
+   "answer": 2,
+   "why": "5 में से एक इंसान का जवाब बदलने से दर 20 अंक हिल जाती है, इसलिए 60% अभी सुराग़ है, सबूत नहीं। सही क़दम है सस्ते में और data जमा करना। सीधा budget डाल देना छोटे समूह पर भरोसा करना है; 34.5% वाला औसत इसलिए ग़लत है कि समूह 5 और 1,200 के हैं; और हटा देने से शायद सच्चा मौक़ा भी छूट जाए।"
+  },
+  {
+   "id": "q2",
+   "type": "predict",
+   "concept": "c3",
+   "q": "चलाए बिना बताइए: यह code क्या छापेगा?",
+   "code": "import numpy as np\nage = np.array([25, 62, 41, 70, 33, 66])\nyes = np.array([0, 1, 0, 0, 1, 1])\nmask = (age >= 60) & (yes == 1)\nprint(mask.sum(), yes[age >= 60].sum())\nprint(len(age[~(age >= 60)]))",
+   "answer": "2 2\n3",
+   "why": "60 या ज़्यादा उम्र वाले तीन हैं: 62, 70 और 66, और उनके `yes` हैं 1, 0, 1। दोनों शर्तें पूरी करने वाले 2 हैं; उन्हीं तीन के `yes` का जोड़ भी 2 है, क्योंकि 0/1 का जोड़ 1 की गिनती है। `~` शर्त को उल्टा करता है, इसलिए आख़िरी line 60 से कम उम्र वाले गिनती है: 3।"
+  },
+  {
+   "id": "q3",
+   "type": "numeric",
+   "concept": "c7",
+   "q": "पाँच clients के महीने के bill (हज़ार ₹ में) 10, 12, 15, 18, 20 हैं; mean और median दोनों 15 हैं। अब छठा client आया जिसका bill 225 है। नया **median** कितना है (हज़ार ₹ में)?",
+   "answer": 16.5,
+   "tolerance": 0,
+   "unit": "हज़ार ₹",
+   "why": "क्रम: 10, 12, 15, 18, 20, 225। गिनती 6 है, इसलिए बीच के दो, 15 और 18, का औसत: 16.5। Mean 300 / 6 = 50 हो गया, जबकि छह में से पाँच clients 20 या उससे कम देते हैं। एक बहुत बड़ी value mean को दूर खींचती है, median को थोड़ा-सा ही।"
+  },
+  {
+   "id": "q4",
+   "type": "predict",
+   "concept": "c4",
+   "q": "यह code GroupBy का काम सादे Python से करता है। क्या छपेगा?",
+   "code": "rows = [('app', 1), ('call', 0), ('app', 0), ('call', 0), ('app', 1), ('shop', 1)]\ncount, total = {}, {}\nfor channel, yes in rows:\n    count[channel] = count.get(channel, 0) + 1\n    total[channel] = total.get(channel, 0) + yes\nfor channel in count:\n    print(channel, count[channel], total[channel])",
+   "answer": "app 3 2\ncall 2 0\nshop 1 1",
+   "why": "Loop हर row को उसके channel के ढेर में डालता है: `count` गिनती रखता है और `total` 'हाँ' की। Dictionary उसी क्रम में छपती है जिसमें keys पहली बार आईं। दर total / count है: app में 2/3, call में 0, shop में 1/1। shop का 100% सिर्फ़ एक इंसान पर टिका है।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "एक online दुकान की file में `days_since_last_order` नाम का column है: आख़िरी order को कितने दिन हुए। 1,000 लोगों का औसत 12 दिन निकला। फिर पता चला कि 600 लोगों ने कभी order किया ही नहीं और उनके आगे -1 लिखा है। सही बात कौन-सी है?",
+   "options": [
+    "जिन्होंने order किया है, उनका असली औसत 12 से बड़ा है, क्योंकि -1 उसे नीचे खींच रहे थे",
+    "जिन्होंने order किया है, उनका औसत 12 से छोटा है, क्योंकि 600 लोग हट जाएँगे",
+    "औसत 12 ही रहेगा, क्योंकि -1 बहुत छोटा number है",
+    "-1 की जगह 0 रख देने से औसत ठीक हो जाएगा"
+   ],
+   "answer": 0,
+   "why": "कुल जोड़ 12 × 1000 = 12,000 है जिसमें 600 बार -1 शामिल है। उन्हें हटाने पर 12,600 / 400 = 31.5 दिन। -1 छोटा है, पर 600 बार गिना गया है। 0 रखना भी ग़लत है: उसका मतलब होगा 'आज order किया', जबकि असल में order हुआ ही नहीं।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "Client की table में शहरों के code हैं: 1 = Pune, 2 = Mumbai, 3 = Delhi। Column का औसत 2.1 आया और किसी ने report में लिखा: 'हमारा औसत ग्राहक Mumbai का है।' इसमें क्या ग़लत है?",
+   "options": [
+    "औसत की जगह median लेना चाहिए था, तब बात सही होती",
+    "2.1 को 2 में round नहीं करना चाहिए था",
+    "Codes 0 से शुरू होने चाहिए थे, तब औसत ठीक निकलता",
+    "Codes सिर्फ़ नाम हैं, उनका कोई क्रम या दूरी नहीं; यहाँ हर शहर की गिनती देखनी चाहिए"
+   ],
+   "answer": 3,
+   "why": "यह बिना क्रम की श्रेणी है जो numbers के भेस में है। Pune को 3 और Delhi को 1 दे दें तो औसत बदल जाएगा, जबकि ग्राहक वही रहेंगे; इसलिए उस औसत का कोई मतलब नहीं। Median, rounding या गिनती की शुरुआत बदलने से यह समस्या नहीं जाती। `value_counts()` सही औज़ार है।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "खाना delivery करने वाले client के data में 'दिन का घंटा' और 'उस घंटे के orders' का correlation 0.02 है। इससे क्या कहा जा सकता है?",
+   "options": [
+    "समय का orders पर कोई असर नहीं है; ads पूरे दिन बराबर चलाइए",
+    "दोनों में सीधी रेखा जैसा रिश्ता नहीं दिखता; कोई और आकार हो सकता है, chart बनाकर देखिए",
+    "हिसाब में ग़लती है, क्योंकि जुड़ी हुई चीज़ों का correlation 0 के इतने पास नहीं आ सकता",
+    "हर बढ़ते घंटे के साथ orders 2% बढ़ते हैं"
+   ],
+   "answer": 1,
+   "why": "Correlation सिर्फ़ सीधी रेखा नापता है। दोपहर और रात को orders का पहाड़ हो और बीच में घाटी, तो भी number 0 के पास आ सकता है, जैसे उम्र और 'हाँ' में हुआ। इसलिए 'कोई असर नहीं' कहना जल्दबाज़ी है। 0.02 हिसाब की ग़लती का सबूत भी नहीं है: correlation -1 से 1 तक कुछ भी हो सकता है, और जुड़ी हुई चीज़ों में भी 0 के पास आ सकता है। यह number बढ़त का प्रतिशत भी नहीं बताता।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "एक software कंपनी ने देखा कि जिन customers ने support को 5 से ज़्यादा बार call किया, उनमें से ज़्यादा लोग service छोड़ गए। मालिक कहता है: 'Support calls पर रोक लगा दो, लोग रुक जाएँगे।' आप क्या कहेंगे?",
+   "options": [
+    "ठीक है, क्योंकि calls और छोड़ना साथ-साथ बढ़ रहे हैं",
+    "ठीक है, पर पहले correlation का number 0.5 से ऊपर होना चाहिए",
+    "शायद software की परेशानी calls भी करवाती है और लोगों को भगाती भी है; calls रोकने से परेशानी नहीं जाएगी",
+    "Data ग़लत है, क्योंकि support लेने वाले customers ज़्यादा खुश होने चाहिए"
+   ],
+   "answer": 2,
+   "why": "दोनों के पीछे तीसरी चीज़ हो सकती है: ख़राब अनुभव। तब calls रोकने से नुक़सान बढ़ भी सकता है। साथ बढ़ना कारण साबित नहीं करता, और correlation कितना भी ऊँचा हो, यह बात नहीं बदलती। Data से हैरानी होना उसके ग़लत होने का सबूत नहीं है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "`df` में 100 clients हैं, index 0 से 99। पहले client का budget ₹20,000 है। आपने `big = df[df['budget'] > 50000]` चलाया और 30 rows बचीं। अब `big.iloc[0]` चलता है, पर `big.loc[0]` पर `KeyError: 0` आता है। क्यों?",
+   "options": [
+    "पहला client छँट गया, इसलिए नाम-पट्टी 0 वाली row `big` में नहीं है; `iloc` जगह देखता है, नाम-पट्टी नहीं",
+    "छानने के बाद index 1 से शुरू होता है",
+    "`loc` सिर्फ़ text वाले index पर चलता है, numbers पर नहीं",
+    "छानने से `df` भी बदल गया और उसकी पहली row मिट गई"
+   ],
+   "answer": 0,
+   "why": "Rows छनने के बाद भी अपनी पुरानी नाम-पट्टी रखती हैं। नाम-पट्टी 0 वाले client का budget 50,000 से कम था, इसलिए वह `big` में नहीं है। `iloc[0]` जो भी row सबसे ऊपर हो, उसे देता है। Index दोबारा 0 या 1 से शुरू नहीं होता, `loc` number वाली नाम-पट्टियों पर भी चलता है, और छानने से मूल `df` नहीं बदलता।"
+  },
+  {
+   "id": "q10",
+   "type": "numeric",
+   "concept": "c4",
+   "q": "दो ads: पहले से 50 leads आए और 20% customers बने; दूसरे से 950 leads आए और 4% customers बने। दोनों मिलाकर कुल दर कितने प्रतिशत है?",
+   "answer": 4.8,
+   "tolerance": 0.05,
+   "unit": "%",
+   "why": "पहले से 50 × 0.20 = 10 customers, दूसरे से 950 × 0.04 = 38। कुल 48 / 1000 = 4.8%। दोनों दरों का सीधा औसत 12% ग़लत है, क्योंकि 1,000 में से 950 leads दूसरे ad के हैं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c9",
+   "q": "एक नया client अपनी customers की CSV भेजता है और कहता है, 'देखो इसमें से क्या निकलता है।' File खोलने के बाद आप पहले कौन-सी चार चीज़ें जाँचेंगे, किस क्रम में, और हर एक से क्या पता चलेगा?",
+   "rubric": [
+    "सबसे पहले यह तय करना कि एक row क्या है (ग्राहक, order या call) और कितनी rows व columns हैं",
+    "कमी ढूँढना, और सिर्फ़ `isna()` पर न रुकना: `unknown`, -1, 0 जैसे भेस भी देखना",
+    "हर ज़रूरी column का फैलाव: number के लिए histogram और median, श्रेणी के लिए गिनती",
+    "काम वाले सवाल से जोड़ना: समूहों में दर, हमेशा गिनती के साथ",
+    "कम से कम एक बात जो data नहीं बता सकता, या client से पूछने का एक सवाल"
+   ],
+   "model": "पहले मैं पूछूँगा/पूछूँगी कि एक row क्या है: एक ग्राहक या एक order? इसी से तय होता है कि गिनती का मतलब क्या है। `df.shape` और `head()` से नाप और शक्ल दिखेगी। दूसरा, कमी: `isna().sum()`, और साथ में `value_counts()` और `describe()`, क्योंकि 'पता नहीं' अक्सर `unknown`, 0 या -1 बनकर छिपा होता है और औसत बिगाड़ देता है। तीसरा, हर ज़रूरी column अकेले: रकम का histogram, mean के साथ median; शहर या plan की गिनती। चौथा, client का असली सवाल, जैसे कौन दोबारा ख़रीदता है: `groupby` से हर समूह की दर, गिनती के साथ, ताकि 5 लोगों वाला समूह धोखा न दे। आख़िर में मैं लिखूँगा/लिखूँगी कि data क्या नहीं बताता, और उसे सवाल बनाकर client को भेजूँगा/भेजूँगी।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c4",
+   "q": "एक clinic की दो शाखाएँ हैं। कुल मिलाकर शाखा A में 70% मरीज़ ठीक हुए और शाखा B में 80%। मालिक A को बंद करना चाहता है। पर A में ज़्यादातर मरीज़ गंभीर हालत में आते हैं, B में ज़्यादातर मामूली बीमारी वाले। समझाइए कि कुल दर यहाँ कैसे धोखा दे सकती है और आप कौन-सी table बनाएँगे।",
+   "rubric": [
+    "कुल दर अलग-अलग तरह के मरीज़ों का मिला हुआ औसत है और मिलावट (गंभीर कितने, मामूली कितने) दोनों शाखाओं में अलग है",
+    "मुमकिन है कि गंभीर और मामूली, दोनों में अलग-अलग देखने पर A बराबर या बेहतर निकले",
+    "सही table: शाखा **और** हालत, दोनों से समूह; हर खाने में गिनती और ठीक होने की दर",
+    "जून वाली पहेली से जोड़ना: वहाँ महीने के पीछे channel छिपा था",
+    "यह भी कि table के बाद भी दूसरी छिपी वजहें हो सकती हैं (उम्र, देर से पहुँचना); फ़ैसले से पहले पूछना"
+   ],
+   "model": "कुल 70% और 80% की तुलना बराबरी की नहीं है। A में ज़्यादातर गंभीर मरीज़ हैं, जो कहीं भी कम ठीक होते हैं, इसलिए उसकी कुल दर नीचे खिंच जाती है, चाहे इलाज अच्छा हो। हो सकता है कि सिर्फ़ गंभीर मरीज़ों में A, B से बेहतर हो, और सिर्फ़ मामूली मरीज़ों में भी। मैं शाखा और हालत दोनों से `groupby` करके चार rows की table बनाऊँगा/बनाऊँगी, हर एक में कितने मरीज़ और कितने प्रतिशत ठीक। Bank वाले data में जून के साथ यही हुआ था: 10.4% के पीछे mobile का 42.5% और unknown का 4.7% छिपे थे। इसके बाद भी मैं पूछूँगा/पूछूँगी कि दोनों जगह मरीज़ों की उम्र या पहुँचने का समय अलग तो नहीं, क्योंकि table सिर्फ़ वही दिखाती है जो उसमें लिखा है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "`df.loc[5]` और `df.iloc[5]` में क्या फ़र्क़ है?",
+   "back": "`loc` वह row देता है जिसकी नाम-पट्टी (index) 5 है; `iloc` ऊपर से छठी row, चाहे उसकी नाम-पट्टी कुछ भी हो।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "`df['age']` और `df[['age']]` में क्या मिलता है?",
+   "back": "पहले से Series (एक column), दूसरे से एक column वाला DataFrame।",
+   "concept": "c2"
+  },
+  {
+   "id": "k3",
+   "front": "दो शर्तें साथ लगाकर rows छाननी हैं। ढाँचा?",
+   "back": "`df[(शर्त 1) & (शर्त 2)]`: `and` नहीं `&`, और हर शर्त अपने `( )` में।",
+   "concept": "c3"
+  },
+  {
+   "id": "k4",
+   "front": "0 और 1 वाले column का औसत क्या बताता है?",
+   "back": "1 का हिस्सा। 4,521 में 521 'हाँ' हों तो औसत 0.115, यानी 11.5%।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "GroupBy के तीन क़दम कौन-से हैं?",
+   "back": "बाँटना (split), हर समूह पर हिसाब करना (apply), एक table में जोड़ना (combine)।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "हर प्रतिशत के साथ गिनती क्यों लिखनी चाहिए?",
+   "back": "छोटे समूह में एक इंसान ही दर को बहुत हिला देता है: 20 लोगों में 5 अंक, 1,000 में 0.1 अंक।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "`isna().sum()` हर column पर 0 दे रहा है। फिर भी कमी कहाँ छिपी हो सकती है?",
+   "back": "शब्द या number के भेस में: `unknown`, `-`, -1, 0। `value_counts()` और `describe()` से ढूँढिए।",
+   "concept": "c5"
+  },
+  {
+   "id": "k8",
+   "front": "`groupby` असली ख़ाली (`NaN`) वाली rows का क्या करता है?",
+   "back": "चुपचाप छोड़ देता है। रखनी हों तो `dropna=False`; और हर बार `count` का जोड़ कुल rows से मिलाइए।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "महीनों का bar chart `apr, aug, dec...` क्रम में क्यों छपता है, और इलाज क्या है?",
+   "back": "Text का क्रम वर्णमाला का होता है। `pd.Categorical(..., categories=order)` से सही क्रम बताइए।",
+   "concept": "c6"
+  },
+  {
+   "id": "k10",
+   "front": "Mean, median से बहुत बड़ा है। Distribution के बारे में क्या पता चला?",
+   "back": "दाईं तरफ़ लंबी पूँछ है: थोड़े-से बहुत बड़े numbers mean को ऊपर खींच रहे हैं।",
+   "concept": "c7"
+  },
+  {
+   "id": "k11",
+   "front": "Client पूछे 'हमारा आम ग्राहक कितना खर्च करता है?', और कुछ ग्राहक बहुत बड़े हैं। Mean या median?",
+   "back": "Median: आधे ग्राहक उससे कम या बराबर, आधे उससे ज़्यादा या बराबर खर्च करते हैं; बड़े ग्राहक उसे नहीं खींचते।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "Correlation 0 के पास है। 'कोई रिश्ता नहीं' कहना क्यों ग़लत हो सकता है?",
+   "back": "Correlation सिर्फ़ सीधी रेखा देखता है; U जैसा रिश्ता उसे नहीं दिखता। Chart बनाइए।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "Ads का खर्च और बिक्री साथ बढ़े। 'Ads ने बिक्री बढ़ाई' कहने से पहले क्या पूछेंगे?",
+   "back": "क्या कोई तीसरी चीज़ (जैसे दिवाली) दोनों को बढ़ा रही थी? पक्का प्रयोग से होगा।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "EDA में सबसे पहला सवाल कौन-सा है?",
+   "back": "एक row क्या है? इसी से हर गिनती और हर औसत का मतलब तय होता है।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "ख़ाली notebook में `bank.csv` से 'पढ़ाई, शादी और FD' वाले सवाल का जवाब निकालिए: छिपी कमी की गिनती, अपना `rate_by`, `education` का सही क्रम वाला chart, `marital` की table, balance का mean और median, एक दो-शर्त वाली filter, और client के लिए तीन वाक्य।",
+  "criteria": [
+   "AI, पुरानी notebook और इस page के बिना; सिर्फ़ s1 की data cell copy, और official docs",
+   "45 मिनट के अंदर",
+   "हर table में `count` और `pct` साथ हों, और `education` में `count` का जोड़ 4521",
+   "Balance का mean और median दोनों निकले हों, और एक वाक्य कि client को कौन-सा बताएँगे",
+   "तीन वाक्यों में से एक साफ़ सावधानी हो"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "दस सवाल, और एक सच्चा पन्ना",
+  "tasks": [
+   "Step s20 वाला rebuild नियमों के साथ पूरा कीजिए।",
+   "Module quiz बिना notes, notebook और AI के दीजिए।",
+   "अपने s18 वाले पन्ने का एक नतीजा चुनिए और बिना AI के लिखिए: इसे ग़लत साबित करने के लिए मैं कौन-सी तीन चीज़ें जाँचूँगा/जाँचूँगी?"
+  ],
+  "pass": "Rebuild की आठ में से कम से कम 6 चीज़ें पूरी हों और `rate_by` बिना देखे लिखा गया हो; quiz के 12 में से कम से कम 9 सवाल सही हों (explain वाले तब सही गिनिए जब rubric के कम से कम 3 बिंदु आपके जवाब में हों); और तीनों जाँचें अलग-अलग तरह की हों, हर एक ऐसी जिसका नतीजा आपकी बात को सच में ग़लत ठहरा सके। मिलाने के लिए Concepts में हर शब्द की ग़लतफ़हमी वाला हिस्सा देखिए।"
+ },
+ "tutorPrompts": [
+  "मैं pandas सीख रहा/रही हूँ। मेरे पास एक सवाल है और मुझे groupby लिखना है। Code मत लिखिए। मुझसे एक-एक करके पूछिए: किससे बाँटना है, किस column पर हिसाब है, कौन-सा हिसाब है। फिर मेरा लिखा code जाँचिए: [सवाल यहाँ लिखिए]",
+  "मेरे client वाले पन्ने का यह नतीजा पढ़िए और एक शक्की client बनकर मुझसे तीन कठिन सवाल पूछिए: गिनती पर, कारण पर, और छिपी हुई तीसरी चीज़ पर। जवाब मैं दूँगा/दूँगी, आप सिर्फ़ बताइए कि कौन-सा जवाब कमज़ोर है: [नतीजा यहाँ चिपकाइए]",
+  "यह pandas error आया है। हल मत बताइए। पहले पूछिए कि आख़िरी line में मुझे क्या समझ आया, फिर एक-एक hint दीजिए। मेरा pandas version यह है: [version और error यहाँ चिपकाइए]",
+  "मुझे 'साथ चलना कारण नहीं है' के पाँच छोटे उदाहरण एक-एक करके दीजिए, agency और दुकानों के काम से। हर एक पर मुझसे पूछिए कि दोनों के पीछे तीसरी चीज़ क्या हो सकती है, और मेरे जवाब के बाद ही अपना बताइए।"
+ ],
+ "pitfalls": [
+  {
+   "trap": "ग़लत copy उठा लेना: Kaggle की मशहूर file में 11,162 rows हैं और लगभग आधे 'हाँ', या `bank-additional` जिसमें columns दूसरे हैं।",
+   "fix": "UCI के page से `bank.zip` लीजिए, उसमें से `bank.csv`। Data cell में `(4521, 17)` छपे तभी आगे बढ़िए।"
+  },
+  {
+   "trap": "सबसे ऊँचा प्रतिशत देखकर खुश हो जाना (दिसंबर 45%, पर 20 लोग)।",
+   "fix": "`count` के बिना `pct` मत पढ़िए और मत दिखाइए। 50 से कम लोगों वाले समूह को सुराग़ कहिए, नतीजा नहीं।"
+  },
+  {
+   "trap": "पुराने video का syntax: `df['job'][mask] = ...` या `inplace=True`। pandas 3 में चेतावनी आती है और table चुपचाप वैसी ही रहती है।",
+   "fix": "`df.loc[mask, 'job'] = ...` लिखिए और बदलने के बाद गिनकर जाँचिए। शक हो तो official pandas docs का उदाहरण देखिए, video का नहीं।"
+  },
+  {
+   "trap": "`unknown` वाली rows तुरंत हटा देना, 'data साफ़ करने' के नाम पर।",
+   "fix": "पहले पूछिए कि उसका मतलब 'लिखा नहीं' है या 'लागू नहीं'। गिनिए कि हटाने पर कितने लोग बचेंगे और वे बाक़ियों से अलग तो नहीं।"
+  },
+  {
+   "trap": "`duration` को काम की खोज समझ लेना: लंबी calls पर 'हाँ' ज़्यादा है।",
+   "fix": "हर column से पूछिए: call से पहले यह पता होगा? नहीं, तो उससे सूची नहीं बन सकती और p2m2 के model में भी वह नहीं जाएगा।"
+  },
+  {
+   "trap": "Client की असली file को public Kaggle dataset या GitHub पर चढ़ा देना।",
+   "fix": "Dataset private रखिए, नाम, phone और email वाले columns पहले हटाइए, और इजाज़त लिखकर लीजिए (sprint s1 वाला नियम)।"
+  }
+ ],
+ "refresh": "pandas 3.0 जनवरी 2026 में आया, और दिसंबर 2026 तक 3.1 भी आ चुका है। Kaggle और Colab अपना version अपने समय पर बदलते हैं, इसलिए notebook की शुरुआत में `pd.__version__` छापिए। इस module का code pandas 2.2 और pandas 3, दोनों पर चलाकर जाँचा गया है और numbers एक जैसे आए। कोई पुराना syntax न चले तो pandas के official docs में उसी function का पन्ना देखिए। UCI और Kaggle के button के नाम बदल सकते हैं; लक्ष्य वही रहता है: `bank.csv` उतारना और notebook से जोड़ना।"
+}

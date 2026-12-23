@@ -1,0 +1,728 @@
+{
+ "id": "p2m4",
+ "phase": "p2",
+ "title": "Linear regression scratch से: gradient descent हाथ से",
+ "tagline": "एक रेखा, दो numbers, और वह नियम जिससे हर बड़ा model सीखता है।",
+ "hours": 14,
+ "kind": "project",
+ "prereq": [
+  "p2m3"
+ ],
+ "outcomes": [
+  "सिर्फ़ NumPy से linear regression लिख सकेंगे: loss, gradient और training का loop, जिसका जवाब scikit-learn से दो स्थान तक मिले।",
+  "MSE का gradient कोरे काग़ज़ पर chain rule से निकाल सकेंगे और gradient descent के क़दम हाथ से ले सकेंगे।",
+  "Gradient का कोई भी सूत्र 'थोड़ा हिलाओ, देखो कितना बदला' से जाँचकर उसकी चुपचाप वाली ग़लती पकड़ सकेंगे।",
+  "Loss का रास्ता देखकर बता सकेंगे कि learning rate छोटी है, ठीक है या बहुत बड़ी, और x को ढालकर training बचा सकेंगे।",
+  "Client को रेखा का मतलब उसकी भाषा में बता सकेंगे: क्या कहती है, किस दायरे तक, और क्या साबित नहीं करती।"
+ ],
+ "why": "p2m2 में आपने `fit` लिखा और model तैयार हो गया। अंदर क्या हुआ, यह अब तक बंद डिब्बा था, और p1m6 में उसकी सिर्फ़ एक झलक मिली थी। यहाँ डिब्बा सबसे छोटे model पर खुलता है, जिसमें सीखने वाले सिर्फ़ दो numbers हैं, इसलिए हर हिसाब हाथ से हो सकता है। यही चार चीज़ें, यानी अंदाज़ा, loss, gradient और क़दम, p2m5 के logistic regression, Phase 3 के neural network और आपके अपने GPT में वैसी की वैसी लौटेंगी।",
+ "project": {
+  "name": "अपना LinearRegression, शून्य से",
+  "brief": "पहले lab में हाथ से रेखा बिठाएँगे, फिर scikit-learn से तीन lines में। उसके बाद वही काम NumPy में खुद लिखेंगे: loss, gradient, gradient descent का loop। बीच में course का पहला गणित-milestone: तीन क़दम काग़ज़ पर। आख़िर में वही code असली data पर चलाएँगे, जो नतीजा आए उसका कारण ढूँढेंगे, और scikit-learn से फिर मिलान करेंगे।",
+  "deliverable": "Kaggle notebook `p2m4-rekha`, जिसमें आपके लिखे `mse`, `grad`, `fit_line` और `fit_many` scikit-learn से मिलान के साथ हों; M1 के काग़ज़; और client के लिए 5-6 वाक्य की व्याख्या।",
+  "dataset": "छह महीनों का बनाया हुआ ad खर्च और leads (वही जो p1m6 में था), और असली data के लिए scikit-learn के साथ आने वाला diabetes data: 442 मरीज़। कुछ download नहीं करना है।",
+  "compute": "सब कुछ CPU पर; GPU और Internet की ज़रूरत नहीं। Colab में भी यही code चलता है।",
+  "stretch": "[Bank Marketing](res:bank-marketing) data में `age` से `balance` का अंदाज़ा अपने `fit_line` से लगाइए (पहले `age` का औसत घटाइए)। RMSE को baseline से मिलाइए और एक वाक्य में लिखिए कि यह रेखा client को दिखाने लायक़ है या नहीं, और क्यों।"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "रेखा पहले हाथ से बिठाइए, फिर machine से",
+     "minutes": 25,
+     "lab": "lab-line-fit",
+     "detail": "p1m6 में आपने दो knobs घुमाकर client के ad खर्च और leads की रेखा बिठाई थी। नीचे की lab में वही कहानी है: हर निशान client का एक महीना है, नीचे वाली रेखा (axis) पर ad का खर्च हज़ार ₹ में, और ऊपर की तरफ़ leads। Model अब भी यही है: `leads = m × खर्च + c`।\n\n**हाथ से (10 मिनट).** Slope और intercept को एक-एक करके खिसकाइए और loss गिराइए। हर कोशिश डायरी में लिखिए: m, c, loss। कम से कम 5 कोशिशें, और हर बार अगला बदलाव पिछले नतीजे से चुनिए।\n\n**Machine से (10 मिनट).** अब रेखा को जान-बूझकर points से दूर ले जाइए, और gradient descent के क़दम **एक-एक करके** चलाइए। Learning rate अभी जैसी है, वैसी रहने दीजिए। पाँच क़दमों में दो बातें देखिए:\n\n1. हर क़दम पर loss कितना गिरा: बराबर-बराबर, या पहले ज़्यादा और फिर कम?\n2. पहले ही क़दम में कौन ज़्यादा हिला, m या c?\n\nफिर बहुत सारे क़दम एक साथ चलाइए और आख़िरी loss को अपने हाथ वाले सबसे अच्छे loss से मिलाइए।\n\nLab में gradient के numbers और एक क़दम का हिसाब भी छपा दिखेगा। उसे अभी समझना नहीं है: इस module के आख़िर तक आप वही हिसाब काग़ज़ पर और अपने code में खुद कर चुके होंगे।\n\nहो गया जब: डायरी में आपकी 5 कोशिशें, machine का आख़िरी loss, और ऊपर के दोनों सवालों के जवाब एक-एक वाक्य में हों।",
+     "tip": "Loss को 0 करने की कोशिश मत कीजिए: points एक सीध में नहीं हैं, इसलिए कोई सीधी रेखा सबसे होकर नहीं जा सकती। Loss के numbers p1m6 से बड़े लगें तो घबराइए मत: lab ग़लती को थोड़े अलग तरीके से नापती है। वह तरीका s4 में खुलेगा।"
+    },
+    {
+     "id": "s2",
+     "type": "do",
+     "title": "scikit-learn से तीन lines में वही रेखा",
+     "minutes": 35,
+     "res": "sklearn-guide",
+     "part": "Linear Models → 'Ordinary Least Squares' (अंग्रेज़ी में; आज सिर्फ़ शुरू का छोटा उदाहरण)",
+     "detail": "Kaggle पर नई notebook बनाइए, नाम `p2m4-rekha`। Accelerator `None` रहे: इस module में सब कुछ CPU पर चलता है। पूरा module इसी notebook में बनेगा। पहली cell, वही छह महीने जो p1m6 में थे:\n\n```python\nimport numpy as np\nimport matplotlib.pyplot as plt\nfrom sklearn.linear_model import LinearRegression\n\nspend = np.array([1, 2, 3, 4, 5, 6])          # ad खर्च, हज़ार ₹ में\nleads = np.array([9, 11, 16, 18, 24, 25])\n```\n\n**पहले अंदाज़ा:** p1m6 के s7 में code ने जो `m` और `c` निकाले थे, उन्हें डायरी से देखकर लिखिए। (न मिलें तो p1m6 वाली notebook में वह cell फिर चला लीजिए।) scikit-learn ठीक वही दो numbers देगा, या अलग?\n\n```python\nX = spend.reshape(-1, 1)\nmodel = LinearRegression()\nmodel.fit(X, leads)\nprint(model.coef_, model.intercept_)\nprint(spend.shape, X.shape)\n```\n\n`fit` वही शब्द है जो आपने p2m2 में decision tree के साथ लिखा था: data से सीखो। `coef_` में m है और `intercept_` में c। नाम के आख़िर का `_` scikit-learn का निशान है कि यह number आपने नहीं दिया, `fit` ने निकाला है। `coef_` सूची के रूप में छपता है, क्योंकि हर feature का अपना m होता है; यहाँ feature एक ही है।\n\n`reshape(-1, 1)` छह numbers की क़तार को 6 rows और 1 column की table बना देता है (`-1` का मतलब: rows खुद गिन लो)। scikit-learn को features हमेशा table में चाहिए: हर row एक उदाहरण, हर column एक feature। (ऊपर दिए link पर official User Guide का छोटा उदाहरण देखिए: वहाँ हर row में कितने features हैं, और `coef_` में कितने numbers छपे हैं?) अब नई cell में यह ग़लती जान-बूझकर कीजिए:\n\n```python\nmodel.fit(spend, leads)\n```\n\n`ValueError: Expected 2D array, got 1D array instead` आएगा, और उसी message में इलाज भी लिखा होगा। पढ़ने के बाद **यह cell मिटा दीजिए**, वरना कल पूरी notebook ऊपर से चलाने पर वह यहीं रुक जाएगी।\n\nअब रेखा देखिए और एक अंदाज़ा खुद जाँचिए:\n\n```python\nplt.scatter(spend, leads)\nplt.plot(spend, model.predict(X))\nplt.xlabel('ad spend (thousand Rs)')\nplt.ylabel('leads')\nplt.show()\nprint(model.predict([[7]]))\n```\n\n(चित्र पर labels अंग्रेज़ी में रखे हैं, क्योंकि matplotlib में Devanagari अक्षर अक्सर ख़ाली डिब्बे बन जाते हैं।) ₹7,000 के महीने का यही जवाब calculator से निकालिए: छपे हुए m को 7 से गुणा, फिर c जोड़िए।\n\nहो गया जब: डायरी में p1m6 वाले और scikit-learn वाले m, c साथ-साथ लिखे हों, और ₹7,000 वाला आपका हिसाब `predict` के जवाब से मिले। दोनों जोड़ियों में फ़र्क़ क्यों है, इसका अपना अंदाज़ा भी एक वाक्य में लिख दीजिए; जवाब s4 में मिलेगा।",
+     "tip": "`predict([[7]])` में दो जोड़ी brackets इसलिए हैं कि यह भी एक table है: 1 row, 1 column। `NameError` आए तो पहली cell इस session में नहीं चली।"
+    },
+    {
+     "id": "s3",
+     "type": "do",
+     "title": "रेखा से client को क्या कह सकते हैं, क्या नहीं",
+     "minutes": 25,
+     "detail": "Model बन गया। अब उसे agency की तरह पढ़िए। `p2m4-rekha` खोलिए (नया session हो तो **Run** menu में **Run All** से सारी cells ऊपर से चलाइए), और यह चलाने से पहले तीनों जवाबों का अंदाज़ा लिखिए:\n\n```python\nprint(model.predict([[0], [8], [50]]))\n```\n\nअब चार सवाल, हर एक का जवाब डायरी में:\n\n1. **m का मतलब.** वाक्य पूरा कीजिए: 'इन छह महीनों में हर अतिरिक्त ₹1,000 पर औसतन ___ leads ज़्यादा दिखीं।'\n2. **c का मतलब.** ₹0 खर्च पर model जो number देता है, वह असल दुनिया में कहाँ से आ सकता है? (सोचिए: बिना ad के भी कौन phone करता है?)\n3. **₹50,000 वाला जवाब.** Model ने बिना किसी चेतावनी के number दे दिया। Data में सबसे बड़ा खर्च कितना था? इस जवाब पर client का budget लगाना ठीक होगा?\n4. **कारण या साथ-साथ?** मान लीजिए ज़्यादा खर्च वाले महीने त्योहार के महीने भी थे। तब m में ad का असर कितना है और त्योहार का कितना, क्या यह रेखा बता सकती है? (p2m1 में correlation के साथ यही चेतावनी आई थी।)\n\nअब **Concepts** tab में [[Linear regression]] और [[Parameter]] पढ़िए। वहाँ दो नाम बदले हुए मिलेंगे: `m` की जगह **`w`** (weight) और `c` की जगह **`b`** (bias)। रेखा वही है: `y = w × x + b`। Machine learning की किताबों में और इस course के आगे के modules में यही नाम चलते हैं।\n\nहो गया जब: डायरी में client के लिए तीन वाक्य हों: रेखा क्या कहती है, कितने खर्च तक उस पर भरोसा है, और क्या बात वह साबित नहीं करती।",
+     "tip": "ये numbers बनाए हुए हैं। असली client के साथ भी यही तीन वाक्य हर report में लिखिए: दायरा और सीमा बताने से भरोसा घटता नहीं, बढ़ता है।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "Loss खुद लिखिए, और s2 की पहेली सुलझाइए",
+     "minutes": 45,
+     "detail": "आज से code में भी `m` को **`w`** (weight) और `c` को **`b`** (bias) लिखेंगे: `y = w × x + b`। रेखा वही है, और features बढ़ने पर `w1, w2, ...` लिखने में सुविधा रहती है।\n\nदो रेखाएँ हैं: A में `w = 3, b = 6` और B में `w = 3.5, b = 5`। **काग़ज़ पर** A की छहों चूकें निकालिए: चूक = अंदाज़ा − असली leads। (पहला महीना: 3 × 1 + 6 = 9, असली 9, चूक 0।)\n\nअब छह चूकों से एक number बनाना है। सीधा औसत लेंगे तो plus और minus आपस में कट जाएँगे। दो रास्ते हैं: निशान हटाकर औसत, या हर चूक का वर्ग (उसी से गुणा) करके औसत।\n\n```python\ndef mae(w, b, x, y):\n    return np.abs(w * x + b - y).mean()\n\ndef mse(w, b, x, y):\n    return ((w * x + b - y) ** 2).mean()\n\nfor w, b in [(3, 6), (3.5, 5)]:\n    print(w, b, w * spend + b - leads)\n    print('  mae', round(mae(w, b, spend, leads), 2), ' mse', round(mse(w, b, spend, leads), 2))\n```\n\nइसे चलाने से **पहले** काग़ज़ वाली चूकों से A का `mae` और `mse` खुद निकालिए। MAE यानी mean absolute error, निशान हटाकर औसत; MSE यानी mean squared error, वर्गों का औसत।\n\nदोनों रेखाओं का MAE लगभग बराबर निकलेगा, पर MSE में बड़ा फ़र्क़ होगा। छपी हुई चूकों को देखकर बताइए: A की कौन-सी एक चूक इसका कारण है?\n\n**s2 की पहेली.** अब p1m6 वाले अपने `m, c` और scikit-learn वाले `m, c`, दोनों जोड़ियों पर `mae` और `mse` दोनों चलाइए। किस नाप पर कौन-सी रेखा जीती? p1m6 के `line_loss` में कौन-सा नाप लिखा था? अब बताइए कि दोनों के जवाब अलग क्यों थे।\n\n**एक टूटी हुई entry.** मान लीजिए किसी ने आख़िरी महीने में 25 की जगह 52 लिख दिया। scikit-learn का नया `w` कितना होगा, अंदाज़ा लिखिए, फिर:\n\n```python\ngalat = leads.copy()\ngalat[5] = 52\nm2 = LinearRegression().fit(X, galat)\nprint(m2.coef_, m2.intercept_)\n```\n\nआख़िर में **Concepts** में [[Loss function]] और [[Mean squared error]] पढ़िए।\n\nहो गया जब: A का आपका MAE और MSE code से मिले, s2 की पहेली का जवाब दो वाक्यों में लिखा हो, और एक ग़लत entry से `w` कितने से कितना हुआ, यह भी।",
+     "tip": "`(w * x + b - y) ** 2` में बाहर वाले brackets छूट जाएँ तो सिर्फ़ `y` का वर्ग होगा, और MSE minus में भी आ सकता है। वर्गों का औसत कभी minus नहीं होता, इसलिए minus दिखे तो brackets देखिए।"
+    },
+    {
+     "id": "s5",
+     "type": "read",
+     "title": "Google की Hindi में पढ़ाई: Loss कौन-सा चुनें",
+     "minutes": 20,
+     "res": "google-mlcc-hindi",
+     "part": "Linear regression module का 'Loss' page",
+     "detail": "Link खोलने पर Google के Machine Learning Crash Course का Hindi रूप खुलेगा। उसमें **Linear regression** (लीनियर रिग्रेशन) वाला module चुनिए और उसका सिर्फ़ **Loss** (लॉस) वाला page पढ़िए। अनुवाद machine का है, इसलिए कुछ वाक्य अटपटे लगेंगे; जहाँ बात न बने, page की भाषा अंग्रेज़ी करके वही paragraph देख लीजिए।\n\nपढ़ते समय इन तीन के जवाब ढूँढिए:\n\n1. Outlier (बाक़ी सबसे बहुत अलग point) होने पर MSE वाली रेखा कहाँ जाती है और MAE वाली कहाँ? s4 के '52' वाले प्रयोग से मिलाइए।\n2. Page पर दो चित्रों वाला सवाल है: किस model का MSE ज़्यादा है? जवाब खोलने से **पहले** हर चित्र की चूकें गिनकर अपना जवाब लिखिए।\n3. MAE और MSE में से चुनने के लिए वह क्या देखने को कहता है?\n\nअब इसे दो clients पर लगाइए और हर एक के लिए नाप चुनकर एक वाक्य में कारण लिखिए:\n\n- **दवा पहुँचाने वाली दुकान:** 10 मिनट की देर कोई नहीं गिनता, पर 2 घंटे की एक देर से ग्राहक हमेशा के लिए चला जाता है।\n- **पुराने registers से उतारा गया data:** बीच-बीच में type करने की ग़लतियाँ हैं, जैसे 25 की जगह 52।\n\nहो गया जब: तीनों जवाब और दोनों clients के लिए चुना हुआ नाप, कारण समेत, डायरी में हों।",
+     "tip": "Page का नाम या क्रम बदला हुआ मिले तो course के अंदर `MAE` खोजिए; वही page चाहिए जहाँ MAE और MSE की तुलना है।"
+    },
+    {
+     "id": "s6",
+     "type": "predict",
+     "title": "Loss का चित्र: थोड़ा हिलाओ, देखो कितना बदला",
+     "minutes": 45,
+     "detail": "`p2m4-rekha` खोलिए और नया session हो तो सारी cells ऊपर से चलाइए। `b` को 5 पर रोक देते हैं और सिर्फ़ `w` को 0 से 7 तक घुमाते हैं। **पहले काग़ज़ पर बनाइए:** नीचे `w`, ऊपर loss; रेखा का आकार कैसा होगा?\n\n```python\nws = np.linspace(0, 7, 71)\nlosses = [mse(w, 5, spend, leads) for w in ws]\nplt.plot(ws, losses)\nplt.xlabel('w')\nplt.ylabel('loss')\nplt.show()\n```\n\nयह कटोरी है, और training का मतलब है इसकी तली ढूँढना। Machine को पूरी कटोरी नहीं दिखती; उसे सिर्फ़ वह जगह पता है जहाँ वह खड़ी है। इसलिए वह वही करती है जो p1m6 में किया था: ज़रा-सा हिलाओ और ढलान नापो।\n\n```python\ndef slope(w, h=0.001):\n    return (mse(w + h, 5, spend, leads) - mse(w, 5, spend, leads)) / h\n\nfor w in [0, 1, 2, 3, 4, 5, 6, 7]:\n    print(w, round(mse(w, 5, spend, leads), 1), round(slope(w), 1))\n```\n\n**चलाने से पहले** चित्र देखकर लिखिए: किन `w` पर ढलान minus होगी, किन पर plus, और सबसे तेज़ ढलान कहाँ होगी? चलाने के बाद:\n\n1. तली किन दो `w` के बीच है? सिर्फ़ ढलान का कौन-सा बदलाव यह बता देता है?\n2. ढलान एक `w` से अगले तक लगभग कितनी बढ़ती है? इसी से तली का `w` दशमलव के एक स्थान तक पकड़िए, और `slope(...)` से जाँचिए कि वहाँ ढलान 0 के पास है।\n3. `w = 1` से gradient descent का **एक** क़दम हाथ से लीजिए, learning rate 0.01: नया w = पुराना w − 0.01 × ढलान। नई जगह का loss निकालिए। गिरा?\n\n**अब हिलाने की मात्रा `h`.** अंदाज़ा: `h` जितना छोटा, जवाब उतना ही अच्छा?\n\n```python\nfor h in [1, 0.1, 0.001, 1e-16]:\n    print(h, slope(2, h))\n```\n\n`1e-16` यानी दशमलव के बाद 15 शून्य और फिर 1। आख़िरी line चौंकाएगी। Computer एक number के लगभग 16 अंक ही याद रखता है, इसलिए `2 + 1e-16` उसके लिए ठीक 2 है: कुछ हिला ही नहीं। बाक़ी तीन lines देखिए: `h` घटने पर ढलान किसी एक number के पास ठहर रही है। उसी number को **derivative** कहते हैं।\n\n**Concepts** में [[Derivative]] पढ़िए।\n\nहो गया जब: तीनों सवालों के जवाब लिखे हों, और यह वाक्य पूरा हो: 'h को छोटा करने पर ढलान ___ की तरफ़ जाती है, पर h को बहुत ही छोटा करने पर ___, क्योंकि ___।'",
+     "tip": "चित्र में रेखा टेढ़ी-मेढ़ी दिखे तो शायद `ws` की जगह कुछ और बना है। `slope` में `h` लिखना भूल जाएँ तो वह अपने-आप 0.001 लेता है: function की पहली line में `h=0.001` इसीलिए है।"
+    },
+    {
+     "id": "s7",
+     "type": "watch",
+     "title": "3Blue1Brown: derivative का विरोधाभास",
+     "minutes": 30,
+     "res": "3b1b-calculus",
+     "part": "Chapter 2: 'The paradox of the derivative' (पूरा video, लगभग 17 मिनट)",
+     "detail": "Link खोलने पर 'Essence of Calculus' के chapters की सूची मिलेगी। उसमें से **'The paradox of the derivative'** (दूसरा chapter) चलाइए, सिर्फ़ यही एक। Video लगभग 17 मिनट का है; रोककर लिखने का समय जोड़कर यह step 30 मिनट का है।\n\nHindi audio के लिए video की settings (gear का निशान) में Audio track देखिए, या YouTube पर `3Blue1Brown Hindi` खोजिए ([Hindi audio वाले videos](res:3b1b-hindi))। न मिले तो अंग्रेज़ी में captions के साथ देखिए।\n\nवहाँ loss नहीं, एक गाड़ी है: कितनी दूरी तय हुई, और उससे रफ़्तार। अपने s6 से जोड़ते चलिए: दूरी की जगह loss, समय की जगह `w`, रफ़्तार की जगह ढलान।\n\nतीन जवाब ढूँढिए:\n\n1. किसी **एक पल** की रफ़्तार कहने में विरोधाभास क्या है?\n2. `dt` को 0 क्यों नहीं रख देते? '0 की तरफ़ जाना' किस तरह अलग है?\n3. $t^3$ वाले उदाहरण में बहुत छोटे `dt` वाले हिस्से हिसाब से क्यों हट जाते हैं?\n\nहो गया जब: तीनों जवाब लिखे हों, और दूसरे जवाब के आगे s6 की वह line लिखी हो जिसने यही बात आपके अपने code में दिखाई थी।",
+     "tip": "ऐसा लगे कि बीच का बीजगणित (algebra) तेज़ निकल गया, तो रुकिए मत। अगले step में वही काम $w^2$ पर आप खुद, धीरे-धीरे करेंगे।"
+    },
+    {
+     "id": "s8",
+     "type": "practice",
+     "title": "हिलाने से सूत्र तक: power rule",
+     "minutes": 45,
+     "res": "khan-maths",
+     "part": "Class 11 के 'Limits and derivatives' में power rule का अभ्यास (अंग्रेज़ी में; सिर्फ़ तब, जब m1 के बाद और सवाल चाहिए)",
+     "detail": "Code हर ढलान हिलाकर निकाल सकता है, तो सूत्र क्यों? क्योंकि हर weight को अलग हिलाना महँगा है: p1m6 वाली आख़िरी layer में ही 23,552 weights थे, यानी एक क़दम के लिए 23,552 बार पूरा loss। सूत्र से सारी ढलानें एक बार के हिसाब में निकल आती हैं।\n\n**काग़ज़ पर (30 मिनट).** **गणित** tab का m1 धीरे-धीरे पढ़िए। $w^2$ वाला हिसाब हाथ से दोहराइए, फिर m1 का अभ्यास (क) से (ङ) तक कीजिए। जवाब अभी मत खोलिए।\n\n**Code से जाँच (10 मिनट).** `p2m4-rekha` की नई cell में:\n\n```python\ndef nudge(f, w, h=0.001):\n    return (f(w + h) - f(w)) / h\n\ndef f1(w):\n    return w ** 2\n\nprint(nudge(f1, 2), nudge(f1, 5))\n```\n\n`nudge` को हम एक function का **नाम** दे रहे हैं, बिना brackets के; वह उसे अंदर खुद चलाता है। अब अभ्यास वाले हर function के लिए ऐसा ही एक function लिखिए और `nudge` के जवाब को अपने सूत्र के जवाब से मिलाइए। फ़र्क़ 0.01 से कम रहे तो सूत्र सही है; इतना छोटा फ़र्क़ `h` के ठीक 0 न होने से आता है।\n\nआख़िर में m1 का जवाब खोलकर मिलाइए।\n\nहो गया जब: (क) से (ङ) तक सूत्र वाले जवाब `nudge` से मिलते हों, और आप बिना देखे लिख सकें कि $w^2$ का derivative $2w$ कहाँ से आया।",
+     "tip": "$(w + h)^2$ खोलने में अटकें तो यह calculus की नहीं, class 9-10 के algebra की कमी है, और वह भर जाती है: [Khan Academy Hindi](res:khan-hindi-maths) में बीजगणित की सर्वसमिकाएँ (identities) 20 मिनट दोहरा लीजिए।"
+    },
+    {
+     "id": "s9",
+     "type": "practice",
+     "title": "हमारे loss का gradient, काग़ज़ पर",
+     "minutes": 45,
+     "detail": "अब वही power rule अपने असली loss पर। इसमें दो नई चीज़ें हैं: loss दो parameters पर टिका है, और `w` तक पहुँचने से पहले बीच में एक कड़ी (चूक) आती है।\n\n**पढ़िए (15 मिनट).** **गणित** tab का m2: एक महीने की चूक से शुरू करके सारे महीनों के सूत्र तक। हर line पर रुककर पूछिए: यहाँ क्या हिला, और किसे रोककर रखा?\n\n**काग़ज़ पर (20 मिनट).** m2 का अभ्यास कीजिए। उसमें s4 वाली रेखा A है (`w = 3, b = 6`), जिसकी छहों चूकें आपकी डायरी में पहले से हैं। दोनों ढलानें निकालिए, फिर learning rate 0.03 का एक क़दम।\n\n**Code से जाँच (5 मिनट).** सूत्र अभी code में नहीं लिखना है, सिर्फ़ हिलाकर मिलाना है:\n\n```python\nh = 0.001\nprint((mse(3 + h, 6, spend, leads) - mse(3, 6, spend, leads)) / h)   # सिर्फ़ w हिला\nprint((mse(3, 6 + h, spend, leads) - mse(3, 6, spend, leads)) / h)   # सिर्फ़ b हिला\n```\n\nदोनों lines में एक ही चीज़ हिलती है और दूसरी रुकी रहती है। गणित में इसी को partial derivative कहते हैं।\n\nहो गया जब: आपके काग़ज़ वाली दोनों ढलानें code से दशमलव के पहले स्थान तक मिलें, और आप एक वाक्य में बता सकें कि `w` वाले सूत्र में हर चूक को `x` से गुणा क्यों करते हैं, `b` वाले में क्यों नहीं।",
+     "tip": "`w` की ढलान ठीक आधी आए तो सूत्र का 2 छूटा है। छह गुना बड़ी आए तो औसत लेना, यानी 6 से भाग देना, छूटा है।"
+    },
+    {
+     "id": "s10",
+     "type": "watch",
+     "title": "StatQuest: gradient descent, एक-एक क़दम",
+     "minutes": 30,
+     "res": "statquest",
+     "part": "Video 'Gradient Descent, Step-by-Step': शुरू से वहाँ तक, जहाँ Stochastic Gradient Descent शुरू होता है",
+     "detail": "Link StatQuest की site खोलता है। वहाँ या YouTube पर **'Gradient Descent, Step-by-Step'** खोजिए; बोलने वाले Josh Starmer हैं और video लगभग 24 मिनट का है। अंग्रेज़ी धीमी और साफ़ है, captions चालू रखिए। Stochastic gradient descent पर पहुँचें तो रुक सकते हैं: वह p1m5 वाले batch का ही विचार है, और उस पर हम p3m5 में लौटेंगे।\n\nJosh वही करते हैं जो आपने s6 और s9 में किया: पहले सिर्फ़ intercept (हमारा `b`) सीखते हैं और slope रुकी रहती है, फिर दोनों साथ।\n\nरोक-रोककर तीन जवाब ढूँढिए:\n\n1. वे 'step size' किन दो चीज़ों को गुणा करके निकालते हैं? तली के पास पहुँचकर क़दम अपने-आप छोटे क्यों हो जाते हैं, जबकि learning rate वही रहता है?\n2. रुकने की कौन-सी दो शर्तें बताते हैं?\n3. वे चूकों के वर्गों का **जोड़** लेते हैं, हम **औसत**। उनके और हमारे सूत्र में यह फ़र्क़ कहाँ दिखेगा? Data 6 से 600 महीने का हो जाए तो किसका gradient सौ गुना के आसपास बढ़ जाएगा?\n\nहो गया जब: तीनों जवाब लिखे हों। पहला जवाब अगले दो steps में code बनेगा और दूसरा s16 में।",
+     "tip": "Josh चूक को 'असली − अंदाज़ा' लिखते हैं और हम 'अंदाज़ा − असली'। वर्ग में फ़र्क़ नहीं पड़ता, पर उनके derivative में इसी वजह से एक अतिरिक्त minus दिखता है। Hinglish में दूसरी बार सुनना हो तो [CampusX की playlist](res:campusx-ml) में 'Gradient Descent From Scratch' है; वह काफ़ी लंबा है, इसलिए उसे इस step की जगह नहीं, छुट्टी के दिन देखिए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s11",
+     "type": "practice",
+     "title": "भरिए: gradient का function, और उसकी जाँच करने वाला",
+     "minutes": 40,
+     "detail": "`p2m4-rekha` खोलिए और नया session हो तो सारी cells ऊपर से चलाइए। s9 में जो काग़ज़ पर किया, उसे अब code में भरिए। Notes देखे बिना शुरू कीजिए।\n\n```python\ndef grad(w, b, x, y):\n    error = ____                          # हर महीने की चूक\n    dw = 2 * (error * ____).mean()\n    db = 2 * ____.mean()\n    return dw, db\n\ndef nudge_grad(w, b, x, y, h=0.0001):\n    dw = (mse(____, b, x, y) - mse(w, b, x, y)) / h\n    db = (mse(w, ____, x, y) - mse(w, b, x, y)) / ____\n    return dw, db\n\nfor w, b in [(0, 0), (3, 6), (3.46, 5.07)]:\n    print(w, b)\n    for name, g in [('सूत्र', grad(w, b, spend, leads)), ('हिलाकर', nudge_grad(w, b, spend, leads))]:\n        print('  ', name, round(g[0], 2), round(g[1], 2))\n```\n\n`dw` यानी loss की ढलान `w` की तरफ़, `db` यानी `b` की तरफ़। दोनों को मिलाकर जो जोड़ी बनती है, वही **gradient** है। `nudge_grad` धीमा है पर सीधा है, इसलिए वह सूत्र का परीक्षक है। Library बनाने वाले भी अपने सूत्र इसी तरह परखते हैं; p3m2 में इसका नाम gradient checking होगा।\n\nतीनों जगहों के numbers पढ़कर लिखिए:\n\n1. `(0, 0)` पर दोनों ढलानें minus हैं। रेखा को किस तरफ़ जाना है?\n2. तीसरी जगह s2 वाले जवाब को दो स्थान तक गोल करके बनी है। वहाँ ढलानें कितनी बची हैं, और ठीक 0 क्यों नहीं हैं?\n\n**अब code को जान-बूझकर बिगाड़िए.** `dw` वाली line में `=` के दाईं तरफ़ वही लिख दीजिए जो आपने `db` के लिए लिखा है, और cell फिर चलाइए। Error आया? परीक्षक ने क्या दिखाया? देखने के बाद line सही करके **cell दोबारा चलाइए**, वरना आगे के steps यही टूटा हुआ function इस्तेमाल करेंगे।\n\n**Concepts** में [[Gradient]] पढ़िए।\n\nहो गया जब: तीनों जगहों पर 'सूत्र' और 'हिलाकर' वाली lines एक-दूसरे से 0.01 के अंदर मिलें, और डायरी में लिखा हो कि बिगड़ा हुआ सूत्र बिना परीक्षक के क्यों नहीं पकड़ा जाता।",
+     "tip": "`(3, 6)` वाली line s9 में काग़ज़ पर निकल चुकी है; सबसे पहले वही मिलाइए। दोनों lines के निशान उल्टे हों तो `error` में घटाने का क्रम देखिए।"
+    },
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "भरिए: training का loop",
+     "minutes": 45,
+     "detail": "सूत्र जाँचा जा चुका है। अब उसे बार-बार चलाने वाला loop भरिए:\n\n```python\ndef fit_line(x, y, lr, steps):\n    w, b = 0.0, 0.0\n    history = []\n    for step in range(steps):\n        history.append(____)              # अभी का loss, बदलने से पहले\n        dw, db = ____\n        w = w ____ lr * dw\n        b = ____\n    return w, b, history\n\nw, b, history = fit_line(spend, leads, lr=0.03, steps=100)\nprint(round(w, 3), round(b, 3), round(mse(w, b, spend, leads), 4))\n\nplt.plot(history)\nplt.xlabel('step')\nplt.ylabel('loss')\nplt.show()\n```\n\nध्यान दीजिए कि `dw` और `db` **दोनों पहले** निकलते हैं और `w`, `b` बाद में बदलते हैं। दोनों ढलानें उसी एक जगह की होनी चाहिए जहाँ आप खड़े हैं। `w` बदलने के बाद `db` निकालेंगे तो वह किसी और जगह की ख़बर होगी।\n\nGraph L के आकार का दिखेगा: पहले ही क़दम में loss धड़ाम से गिरता है, फिर रेखा लेटी हुई लगती है। क्या training वहीं ख़त्म हो गई? अंदाज़ा लिखकर शुरू के पाँच loss हटाकर देखिए:\n\n```python\nplt.plot(history[5:])\nplt.show()\n```\n\n**अब मुक़ाबला.** अपने `w, b` को s2 वाले `coef_` और `intercept_` से मिलाइए। 100 क़दम पर नहीं मिलेंगे। अंदाज़ा लगाइए: कितने क़दम पर दोनों numbers दशमलव के दो स्थान तक बराबर हो जाएँगे: 200, 1,000 या 5,000? इन तीनों पर `fit_line` चलाकर देखिए।\n\nआख़िर में 200 क़दम वाली line देखिए: `w` और `b` में से कौन अपनी मंज़िल से ज़्यादा दूर है? s1 की lab में भी पहले क़दम पर एक ज़्यादा हिला था, दूसरा कम। इशारा s11 के `(0, 0)` वाले gradients में है: एक ही learning rate पर किसका क़दम कितना लंबा था? यह फ़र्क़ s17 में असली data पर फिर मिलेगा।\n\n**Concepts** में [[Gradient descent]] पढ़िए। (p1m6 में इसकी पहली झलक थी; अब सूत्र साथ है।)\n\nहो गया जब: आपके loop के `w, b` scikit-learn से दो स्थान तक मिल जाएँ, और यह लिखा हो कि तीनों में से किस गिनती पर पहली बार मिले।",
+     "tip": "Loss पहले ही क़दम से बढ़ता जाए तो `w` वाली line में निशान उल्टा है। Loss पहले गिरे, फिर धीरे-धीरे चढ़ने लगे और `b` minus में चला जाए, तो `b` वाली line में निशान उल्टा है। `w` बदले पर `b` 0 पर ही रहे तो `b` वाली line अपने ही पुराने मान को लौटा रही है।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "Milestone M1: काग़ज़ पर पहला क़दम",
+     "minutes": 50,
+     "aiFree": true,
+     "detail": "यह course के चार गणित-milestones में से पहला है। Notebook बंद कीजिए। चाहिए: काग़ज़, pen, calculator। AI नहीं, code नहीं।\n\n1. **गणित** tab का m3 खोलिए और उसमें हल किया हुआ छोटा उदाहरण (2 points, 1 क़दम) अपने हाथ से दोहराइए। सिर्फ़ पढ़िए मत: हर number खुद निकालिए, फिर मिलाइए। (15 मिनट)\n2. अब अभ्यास वाले चार points लिखिए। काग़ज़ को आड़ा रखकर छह columns बनाइए: `x`, `y`, अंदाज़ा, चूक, चूक का वर्ग, चूक × x। हर point की एक row, और नीचे जोड़ की row।\n3. शुरुआत `w = 0, b = 0` पर table भरिए और loss निकालिए।\n4. दोनों ढलानें निकालिए, फिर learning rate 0.1 से नए `w` और `b`।\n5. नई `w, b` पर नई table बनाइए और नया loss निकालिए।\n\nअभी यहीं रुकिए। हर number पर घेरा लगाइए जो अगले step में काम आएगा: `w`, `b`, loss।\n\nहो गया जब: काग़ज़ पर दो पूरी tables हों, और दूसरी का loss पहली से कम निकला हो। कम न निकले तो आगे मत बढ़िए; पहले दोनों ढलानों के निशान और 'घटाओ' वाली line जाँचिए।",
+     "tip": "सबसे आम फिसलन दो जगह होती है: minus चूक का वर्ग minus लिख देना, और औसत में 4 की जगह 3 से भाग देना, क्योंकि `x = 0` वाली row छूट गई। वह point भी गिनती में है।"
+    },
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "Milestone M1: दूसरा और तीसरा क़दम, फिर code से जाँच",
+     "minutes": 40,
+     "aiFree": true,
+     "detail": "कल की tables सामने रखिए। **काग़ज़ पर (25 मिनट)**, उसी तरह:\n\n1. दूसरा क़दम: ढलानें, नए `w` और `b`, नई table, नया loss।\n2. तीसरा क़दम: वही।\n3. एक line में चारों loss लिखिए: शुरू का, और हर क़दम के बाद का।\n4. अभ्यास के सवाल (ख) और (ग) के जवाब।\n\n**अब code से (10 मिनट).** `p2m4-rekha` में सारी cells ऊपर से चलाकर अपने चार points डालिए और हर क़दम अलग से छापिए:\n\n```python\nx4 = np.array([____])          # m3 के अभ्यास वाले चार x\ny4 = np.array([____])\nfor steps in [0, 1, 2, 3]:\n    w, b, history = fit_line(x4, y4, lr=0.1, steps=steps)\n    print(steps, round(w, 4), round(b, 4), round(mse(w, b, x4, y4), 4))\n```\n\nकाग़ज़ के numbers से line दर line मिलाइए। जहाँ **पहला** फ़र्क़ आए, ग़लती उसी क़दम में है; उसके बाद के सारे फ़र्क़ उसी से निकले हैं। पहले खुद ढूँढिए, फिर m3 का पूरा हल खोलकर देखिए।\n\nहो गया जब: तीनों क़दमों के `w`, `b` और चारों loss काग़ज़ और code, दोनों में मिलते हों, और error log में लिखा हो कि कौन-सी फिसलन कहाँ हुई (या कि एक भी नहीं हुई)।",
+     "tip": "काग़ज़ वाला हिस्सा पूरा होने से पहले code मत चलाइए। Numbers पहले से पता हों तो हाथ ग़लती करके भी सही जवाब तक पहुँच जाता है, और वह ग़लती कभी पकड़ में नहीं आती।"
+    },
+    {
+     "id": "s15",
+     "type": "do",
+     "title": "Learning rate: रेंगना, पहुँचना, और धमाका",
+     "minutes": 45,
+     "lab": "lab-line-fit",
+     "detail": "`p2m4-rekha` में, वही छह महीने। चार rates हैं: 0.0003, 0.03, 0.06, 0.07। हर एक के लिए पहले लिखिए: 50 क़दम बाद loss कम होगा, लगभग वहीं होगा, या बढ़ चुका होगा?\n\n```python\nfor lr in [0.0003, 0.03, 0.06, 0.07]:\n    w, b, history = fit_line(spend, leads, lr=lr, steps=50)\n    print(lr, [round(float(h), 1) for h in history[:5]], '...', round(float(history[-1]), 1))\n```\n\nहर line में पहले पाँच loss और फिर पचासवाँ है। 0.06 और 0.07 में ज़रा-सा फ़र्क़ है, पर नतीजे अलग दुनिया के हैं। क्यों, यह `w` की चाल में दिखता है:\n\n```python\nfor lr in [0.06, 0.07]:\n    print('lr', lr)\n    for steps in range(7):\n        w, b, history = fit_line(spend, leads, lr=lr, steps=steps)\n        print('  ', steps, round(w, 2), round(b, 2))\n```\n\nसही `w` 3.46 है। दोनों rates पर `w` हर क़दम में तली के पार दूसरी दीवार पर पहुँचता है। फ़र्क़ ढूँढने के लिए एक ही तरफ़ की छलाँगें मिलाइए: पहले क़दम 1, 3, 5 वाले `w`, फिर क़दम 2, 4, 6 वाले। वे 3.46 के पास आ रहे हैं या उससे दूर जा रहे हैं? (लगातार दो क़दमों की दूरी मत मिलाइए: `b` भी अभी अपनी जगह से दूर है, इसलिए वह दूरी ऊपर-नीचे होती रहती है।)\n\n0.06 पर training पहुँच क्यों जाती है और 0.07 पर कभी क्यों नहीं, यह इसी से एक वाक्य में लिखिए। (0.07 वाली हालत को अंग्रेज़ी में diverge होना कहते हैं; हम इसे loss का फटना कहेंगे।)\n\n**Lab में (10 मिनट).** नीचे की lab में सबसे बड़ी learning rate चुनिए। वह वही 0.06 है जिस पर आपकी notebook में loss घटता गया था। **अंदाज़ा:** यहाँ भी घटेगा? एक-एक क़दम चलाकर रेखा और loss, दोनों को देखिए: रेखा हर बार किस तरफ़ झूलती है, और loss किधर जाता है? फिर छोटी और बीच वाली rate से loss के रास्ते मिलाइए।\n\nModel वही है और rate भी वही; अलग हैं points। (रेखा की शुरुआत भी अलग है, पर loss का फटना उससे तय नहीं होता।) इसलिए यह याद रखिए: **अच्छी learning rate model की नहीं, model और data की जोड़ी की होती है।**\n\n**Concepts** में [[Learning rate]] पढ़िए।\n\nहो गया जब: चारों rates के अंदाज़े और नतीजे साथ लिखे हों, 0.06 बनाम 0.07 वाला वाक्य लिखा हो, और lab में 0.06 का नतीजा भी।",
+     "tip": "Loss बढ़ता दिखे तो और क़दम देने से वह ठीक नहीं होता; हर नया क़दम उसे और दूर फेंकता है। p1m6 में `size = 0.5` पर `m` बस कूदता रहा था, भागा नहीं था। फ़र्क़ का कारण Learning rate वाले concept में है।"
+    },
+    {
+     "id": "s16",
+     "type": "practice",
+     "title": "भरिए: कब रुकें, और क्या 'रुकना' ही 'पहुँचना' है",
+     "minutes": 45,
+     "res": "google-mlcc-hindi",
+     "part": "Linear regression module का 'Gradient descent' page: loss curve, convergence और convex वाले हिस्से",
+     "detail": "अब तक आपने क़दमों की गिनती खुद तय की। अब machine तय करे: जब एक क़दम से loss में नाम का ही सुधार हो, तब रुक जाओ।\n\n```python\ndef fit_until(x, y, lr, tol=1e-6, max_steps=50000):\n    w, b = 0.0, 0.0\n    old = mse(w, b, x, y)\n    for step in range(1, max_steps + 1):\n        dw, db = grad(w, b, x, y)\n        w = w - lr * dw\n        b = b - lr * db\n        new = mse(w, b, x, y)\n        if new > 1e9:\n            return 'भाग गया', step, w, b\n        if ____ < tol:                    # इस क़दम से loss कितना बदला?\n            return 'ठहर गया', step, w, b\n        old = ____                        # अगले चक्कर की तैयारी\n    return 'क़दम ख़त्म', max_steps, w, b\n\nfor lr in [0.0003, 0.003, 0.03, 0.06, 0.07]:\n    result, steps, w, b = fit_until(spend, leads, lr)\n    print(lr, result, steps, round(w, 3), round(b, 3))\n```\n\n`tol=1e-6` यानी 0.000001: इससे छोटे बदलाव को हम 'कुछ नहीं हुआ' मानते हैं। (tol = tolerance, छूट।)\n\nचलाने से पहले लिखिए: 0.0003 और 0.06 में से कौन कम क़दमों में ठहरेगा? फिर नतीजे में दो बातें देखिए:\n\n1. सबसे छोटी rate भी 'ठहर गया' कहती है। उसका `w, b` s2 वाले जवाब के कितने पास है? बाक़ियों से मिलाइए। क़दम ही इतना छोटा हो कि loss मुश्किल से हिले, तो यह नियम क्या समझ बैठता है?\n2. जो rates ठहरीं, उनके `w` और `b` में से कौन अब भी थोड़ा दूर है?\n\n**पढ़िए (10 मिनट).** Google के course के उसी Linear regression module में **Gradient descent** वाला page खोलिए और loss curve, convergence और convex वाले हिस्से पढ़िए। एक सवाल: linear regression में gradient descent किसी ग़लत गड्ढे में क्यों नहीं फँस सकता?\n\n**Concepts** में [[Convergence]] पढ़िए।\n\nहो गया जब: 0.07 के आगे 'भाग गया' छपे, बाक़ी चार rates सैकड़ों या हज़ारों क़दम के बाद ठहरें (पहले ही क़दम पर नहीं), और डायरी में लिखा हो कि 'ठहर गया' पढ़कर भी आप कौन-सी एक चीज़ और देखेंगे।",
+     "tip": "कोई भी rate पहले ही क़दम में 'ठहर गया' कहे तो आपका blank सिर्फ़ घटा रहा है। घटाने का क्रम जो भी रखें, loss के घटने या बढ़ने में से एक हालत में फ़र्क़ minus आएगा, और minus हर `tol` से छोटा है। बदलाव का आकार चाहिए, निशान नहीं: s4 में निशान हटाने वाला function याद कीजिए।"
+    },
+    {
+     "id": "s17",
+     "type": "do",
+     "title": "असली data: वही code, वही rate",
+     "minutes": 45,
+     "detail": "अब तक के numbers बनाए हुए थे। अब असली: 442 मरीज़ों का data जो scikit-learn के साथ ही आता है, इसलिए download नहीं करना पड़ता। `bmi` यानी वज़न (kg) को ऊँचाई (metre) के वर्ग से भाग; `target` यानी एक साल बाद diabetes कितनी बढ़ी, इसका एक score। यह अभ्यास है, इलाज की सलाह नहीं।\n\n`p2m4-rekha` की सारी cells चलाकर:\n\n```python\nfrom sklearn.datasets import load_diabetes\nfrom sklearn.model_selection import train_test_split\n\ndf = load_diabetes(as_frame=True, scaled=False).frame\nprint(df.shape)\nprint(df[['bmi', 'target']].describe())\n\ntrain, valid = train_test_split(df, test_size=0.2, random_state=42)\nx_train = train['bmi'].to_numpy()\ny_train = train['target'].to_numpy()\n\nsk = LinearRegression().fit(x_train.reshape(-1, 1), y_train)\nprint(sk.coef_, sk.intercept_)\n```\n\n`df` वाली line के तीन नए टुकड़े: `as_frame=True` data को pandas की table के रूप में माँगता है, `.frame` उसमें से वह पूरा DataFrame निकालता है जिसमें features और target साथ हैं, और `scaled=False` असली इकाइयाँ माँगता है (वरना numbers पहले से ढले हुए मिलते हैं)। आगे `to_numpy()` pandas के column को NumPy array बनाता है। अलग रखे 89 मरीज़ों को हमने `valid` कहा है, test नहीं: अगले दो steps में इन्हीं पर दो models की तुलना होगी, और p2m3 का नियम है कि जिस data से चुनाव हो, वह test नहीं कहलाता।\n\nअब आपका loop, वही rate जो छह महीनों पर चली थी। अंदाज़ा लिखिए: loss घटेगा, लगभग वहीं रहेगा, या बढ़ेगा? फिर:\n\n```python\nw, b, history = fit_line(x_train, y_train, lr=0.03, steps=20)\nprint(history[:4])\n```\n\nछपे हुए चारों loss पढ़िए और अपने अंदाज़े से मिलाइए। Loss हर क़दम पर हज़ार गुना से भी ज़्यादा हो रहा है। Code में कुछ टूटा नहीं है। Rate को 0.03 से शुरू करके हर बार लगभग एक-तिहाई कीजिए (0.01, 0.003, 0.001, ...), जब तक loss घटने न लगे। यही rate 1,000 क़दम चलाइए और `w, b` को `sk` से मिलाइए। फिर 10,000 क़दम।\n\nअजीब हालत है: loss घट रहा है, पर `b` अपनी मंज़िल से बहुत दूर रेंग रहा है। Rate बढ़ाएँ तो धमाका, न बढ़ाएँ तो शायद लाख क़दम। कारण पकड़ने के लिए यह देखिए:\n\n```python\nprint(x_train.min(), x_train.mean(), x_train.max())\nprint(grad(0, 0, x_train, y_train))\n```\n\n`dw` कितने गुना बड़ा है `db` से? `grad` के सूत्र में देखिए कि यह गुना कहाँ से आया। डायरी में अपना इलाज भी सोचकर लिखिए: `x` के साथ क्या करें कि दोनों ढलानें बराबरी के आसपास आ जाएँ?\n\nहो गया जब: डायरी में वह rate हो जिस पर loss घटा, 10,000 क़दम बाद के `w, b` और `sk` के `w, b` साथ हों, और `dw` के बड़े होने का कारण एक वाक्य में हो।",
+     "tip": "`RuntimeWarning: overflow` या `nan` दिखे तो number इतने बड़े हो गए कि computer में समाए नहीं: rate घटाइए, code वही रहने दीजिए। छपे हुए numbers `np.float64(...)` के अंदर दिखें तो सिर्फ़ अंदर वाला number पढ़िए। `e+07` का मतलब है: दशमलव को 7 जगह दाईं तरफ़ ले जाइए।"
+    },
+    {
+     "id": "s18",
+     "type": "do",
+     "title": "एक line का इलाज, और ईमानदार परख",
+     "minutes": 45,
+     "detail": "हर BMI 18 से 42 के बीच है, यानी सब 0 से काफ़ी दूर और एक ही तरफ़। इसलिए `w` ज़रा हिले तो हर मरीज़ का अंदाज़ा साथ-साथ ऊपर उठता है, और यही काम `b` का भी है। दोनों एक ही रस्सी खींच रहे हैं। इलाज: हर `x` में से औसत घटा दीजिए।\n\nनया session हो तो सारी cells ऊपर से, फिर:\n\n```python\nmean_x = x_train.mean()\nx_c = x_train - mean_x\nprint(x_c.min(), x_c.mean(), x_c.max())\n```\n\nबीच वाला number 0 के बराबर है (`e-15` जैसा कुछ दिखे तो उसे 0 ही मानिए: computer एक number के लगभग 16 अंक ही रखता है, और यह उसी गोल करने का बचा हुआ फ़र्क़ है)। अब कुछ मरीज़ minus में हैं, कुछ plus में। `w` हिलाने से रेखा सिर्फ़ झुकती है, और `b` उसे सिर्फ़ उठाता है। **अंदाज़ा:** जिस rate 0.03 पर पिछले step में loss फटा था, वह अब चलेगी?\n\n```python\nw, b, history = fit_line(x_c, y_train, lr=0.03, steps=500)\nprint(round(w, 4), round(b, 4))\nprint(sk.coef_, sk.intercept_, y_train.mean())\n```\n\n`w` मिल गया। `b` अलग है, और ठीक है: पहले `b` का मतलब था BMI 0 वाले मरीज़ का अंदाज़ा, जो होता ही नहीं; अब वह **औसत BMI** वाले मरीज़ का अंदाज़ा है। देखिए वह किस number के बराबर निकला। पुराना `b` वापस चाहिए तो `b - w * mean_x` निकालिए और `sk.intercept_` से मिलाइए।\n\n**अब उन मरीज़ों पर परखिए जिन्हें model ने नहीं देखा.** Baseline वह है जो `x` देखे ही नहीं और सबको train का औसत बता दे:\n\n```python\nx_valid = valid['bmi'].to_numpy() - mean_x      # train वाला ही औसत\ny_valid = valid['target'].to_numpy()\n\nprint('baseline', round(np.sqrt(((y_train.mean() - y_valid) ** 2).mean()), 1))\nprint('रेखा    ', round(np.sqrt(mse(w, b, x_valid, y_valid)), 1))\n```\n\n`np.sqrt` वर्गमूल है: MSE 'score के वर्ग' में होता है, वर्गमूल उसे वापस score की इकाई में लाता है। इसे RMSE कहते हैं। दोनों numbers से लिखिए: रेखा baseline से कितनी बेहतर है, और क्या आप इसके भरोसे किसी **एक** मरीज़ के बारे में कुछ कहेंगे?\n\nFeatures को इस तरह ढालना feature scaling का एक हिस्सा है; पूरा तरीका p2m5 में आएगा, और उसे चूक-रहित ढंग से लगाना p2m6 में।\n\nआख़िर में **Concepts** में [[Learning rate]] और [[Convergence]] एक बार फिर पढ़िए, अब असली data का अनुभव साथ रखकर, और एक वाक्य लिखिए: s17 में `b` की चाल Convergence वाले दो धोखों में से किसकी मिसाल थी?\n\nहो गया जब: आपका `w` और बदला हुआ `b`, दोनों scikit-learn से दो स्थान तक मिलें, दोनों RMSE के साथ एक ईमानदार वाक्य लिखा हो, और `b` की चाल वाला वाक्य भी।",
+     "tip": "`valid` में से उसका अपना औसत मत घटाइए, `train` वाला ही घटाइए। Model ने रेखा train के औसत के हिसाब से सीखी है, और असली इस्तेमाल में एक अकेला नया मरीज़ आएगा जिसका कोई औसत होता ही नहीं।"
+    },
+    {
+     "id": "s19",
+     "type": "practice",
+     "title": "भरिए: दो features, यानी gradient एक सूची बन जाता है",
+     "minutes": 45,
+     "detail": "असली client data में एक नहीं, कई columns होते हैं। BMI के साथ blood pressure (`bp`) जोड़ते हैं: `y = w1 × bmi + w2 × bp + b`। Code लगभग वही है, बस `w` अब एक number नहीं, सूची है।\n\nसारी cells ऊपर से चलाकर, पहले data:\n\n```python\ncols = ['bmi', 'bp']\nX_train = train[cols].to_numpy()\nmeans = X_train.mean(axis=0)\nX_c = X_train - means\nprint(X_c.shape, means)\n```\n\n`axis=0` यानी ऊपर से नीचे: हर column का अपना औसत। हर row से `means` घटना p1m4 वाला broadcasting है। अब भरिए:\n\n```python\ndef fit_many(X, y, lr, steps):\n    w = np.zeros(X.shape[____])                   # हर feature का एक weight\n    b = 0.0\n    history = []\n    for step in range(steps):\n        error = (X * w).sum(axis=____) + b - y    # हर row का अंदाज़ा, फिर चूक\n        history.append((error ** 2).mean())\n        dw = 2 * (error.reshape(-1, 1) * X).mean(axis=____)\n        db = 2 * ____\n        w = ____\n        b = b - lr * db\n    return w, b, history\n\nw, b, history = fit_many(X_c, y_train, lr=0.004, steps=3000)\nprint(w.shape, w, b)\nsk2 = LinearRegression().fit(X_c, y_train)\nprint(sk2.coef_, sk2.intercept_)\n```\n\nहर blank से पहले shape सोचिए: `X` में 353 rows और 2 columns हैं; `error` में 353 numbers होने चाहिए, और `dw` में 2। `error.reshape(-1, 1)` चूकों को एक column बना देता है, ताकि हर row की चूक उस row के **दोनों** features से गुणा हो जाए।\n\nBlanks भर जाएँ तो `dw` को एक बार आँखों से देखिए। वह सिर्फ़ function के अंदर बनता है, इसलिए उसे वहीं छापना पड़ेगा: `dw` वाली line के ठीक नीचे, उतना ही अंदर खिसकाकर, `if step == 0: print(dw)` लिखिए, cell चलाइए, और देखकर यह line हटा दीजिए। यही gradient है, और अब उसमें हर weight का अपना number है। p1m6 वाले model की आख़िरी layer में ही ऐसे 23,552 weights थे और पूरे model में 1 करोड़ से ज़्यादा; बड़े GPT models में अरबों होते हैं। Parameters बदलने वाली line वहाँ भी वैसी ही रहती है जैसी आपने अभी भरी।\n\nदो सवाल:\n\n1. इसी cell में rate 0.03 करके चलाइए, जो पिछले step में चल गई थी। क्या हुआ, और `bp` के numbers `bmi` से कितने फैले हुए हैं? (`X_c.std(axis=0)` देखिए।) देखने के बाद rate वापस 0.004 कीजिए और **cell फिर चलाइए**, वरना `w` और `b` में `nan` पड़े रहेंगे और आगे का हिसाब भी `nan` आएगा।\n2. `bmi` का weight पिछले step वाले से बदल गया। दोनों बार data वही है; फिर एक ही feature का weight कैसे बदला?\n\n**आख़िर में अनदेखे मरीज़ों पर परख.** s4 वाला `mse` यहाँ नहीं चलेगा: उसका `w * x` एक feature के लिए लिखा था, और यहाँ हर मरीज़ के दो गुणा बनते हैं जिन्हें जोड़ना भी है। इसलिए अंदाज़ा अलग से बनाइए:\n\n```python\nX_valid = valid[cols].to_numpy() - means      # train वाले ही औसत\npred = ____                                   # हर मरीज़ का एक अंदाज़ा\nprint(pred.shape)\nprint(round(np.sqrt(((pred - y_valid) ** 2).mean()), 1))\n```\n\n`pred` का नमूना `fit_many` की `error` वाली line में है; सोचिए कि उसका कौन-सा हिस्सा यहाँ नहीं चाहिए। `valid` में 89 मरीज़ हैं, इसलिए `pred` में 89 numbers होने चाहिए। निकले हुए RMSE को पिछले step वाले, सिर्फ़ BMI के RMSE से मिलाइए।\n\nहो गया जब: आपके दोनों weights और `b` `sk2` से दो स्थान तक मिलें, दोनों सवालों के जवाब लिखे हों, और एक feature तथा दो features वाले RMSE डायरी में साथ-साथ हों।",
+     "tip": "`operands could not be broadcast together` आए तो दो हिस्सों के shape मेल नहीं खा रहे। `fit_many` में आए तो `axis` या `np.zeros` वाला blank देखिए; आख़िरी cell में आए तो `pred` का `axis`, या शायद पुराना `mse` लगा दिया। हर हिस्से का `.shape` छापकर देखिए। दूसरे सवाल का इशारा: जिनका BMI ज़्यादा है, उनका blood pressure भी अक्सर ज़्यादा होता है। अकेला BMI पहले किसका श्रेय भी अपने नाम कर रहा था?"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s20",
+     "type": "build",
+     "title": "खाली notebook से: दूरी और delivery का समय",
+     "minutes": 45,
+     "aiFree": true,
+     "detail": "**बिल्कुल खाली** Kaggle notebook, नाम `p2m4-khali`। 45 मिनट का timer। एक दुकान की छह deliveries हैं (numbers बनाए हुए हैं):\n\n- दूरी, km में: 1, 2, 3, 4, 6, 8\n- समय, मिनट में: 13, 18, 20, 26, 31, 42\n\nबिना पुरानी notebook, बिना AI के बनाइए:\n\n1. `mse` और `grad`, दोनों functions।\n2. हिलाकर निकाली ढलान से `grad` की जाँच, कम से कम एक जगह पर।\n3. Training का loop, जो हर क़दम का loss भी जमा करे।\n4. एक ऐसी learning rate जिस पर loss फटे, और एक जिस पर ठीक चले। दोनों के पहले पाँच loss छापिए।\n5. Loss का graph।\n6. scikit-learn से मिलान, दशमलव के दो स्थान तक।\n7. आख़िरी cell में दो वाक्य: 5 km की delivery का अंदाज़ा और `w` का मतलब दुकानदार की भाषा में।\n\nNumPy, matplotlib और scikit-learn के official docs देख सकते हैं। सूत्र भूल जाएँ तो काग़ज़ पर एक point से दोबारा निकालिए; वही इस module का असली इम्तिहान है।\n\nहो गया जब: notebook ऊपर से नीचे बिना error चले और छठा मिलान सही हो, या 45 मिनट पर आपने साफ़ लिख लिया हो कि कौन-सी line याद नहीं आई।",
+     "tip": "M1 वाली learning rate यहाँ आँख मूँदकर मत लगाइए; यहाँ `x` अलग हैं। Loss का दूसरा number पहले से छोटा है या बड़ा, यही सबसे पहली जाँच है।"
+    },
+    {
+     "id": "s21",
+     "type": "build",
+     "title": "कोरा काग़ज़: सूत्र से एक क़दम तक",
+     "minutes": 25,
+     "aiFree": true,
+     "detail": "अब बिना computer। कोरे काग़ज़ पर, 20 मिनट में, याद से:\n\n1. $L = (wx + b - y)^2$ लिखिए और दोनों ढलानें chain rule से निकालिए। हर कड़ी अलग line में।\n2. $n$ points के लिए औसत वाले सूत्र लिखिए।\n3. इन दो points पर एक क़दम लीजिए: $(1, 4)$ और $(3, 8)$; शुरुआत $w = 1, b = 1$; learning rate 0.1। क़दम से पहले और बाद का loss लिखिए।\n\nआख़िरी 5 मिनट में `p2m4-khali` खोलकर अपने ही `mse` और `grad` से तीसरा हिस्सा जाँचिए: `x = np.array([1, 3])`, `y = np.array([4, 8])`।\n\nहो गया जब: काग़ज़ वाले दोनों loss और नए `w, b` आपके code से मिलें। न मिलें तो ग़लत line पर घेरा हो और error log में उसकी वजह।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s22",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 30,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए। Numbers और code वाले सवाल काग़ज़ पर कीजिए, चलाकर नहीं; calculator चलेगा।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो: क्या सोचा था, और सही क्या है।"
+    },
+    {
+     "id": "s23",
+     "type": "explain",
+     "title": "दो लोगों को समझाइए: client को और अपने जैसे learner को",
+     "minutes": 25,
+     "detail": "डायरी में, बिना कुछ देखे, दो छोटे लेख:\n\n**1. Client के लिए (5-6 वाक्य, तकनीकी शब्द एक भी नहीं).** 'आपके ad के खर्च और leads की रेखा यह कहती है ...' इसमें चार बातें आएँ: हर अतिरिक्त ₹1,000 का मतलब, किस दायरे तक भरोसा, आम तौर पर कितनी leads की चूक, और यह क्यों साबित नहीं होता कि leads ad से ही आईं।\n\n**2. ऐसे learner के लिए जिसने p1m6 तक किया है (8-10 वाक्य).** 'Machine ने वह रेखा खुद कैसे ढूँढी?' इन शब्दों को सही अर्थ में लाइए: parameter, loss, derivative, gradient, learning rate, convergence। बीच में छह महीनों वाले data से कम से कम एक असली number दीजिए।\n\nफिर **Concepts** tab से मिलाइए और जो छूटा या ग़लत निकला, उसे अलग रंग में जोड़िए।\n\nहो गया जब: पहले लेख में कोई अनसमझा तकनीकी शब्द न बचा हो, और दूसरे में छहों शब्द अपने सही अर्थ में आ चुके हों।",
+     "tip": "पहले लेख की जाँच: घर में किसी को पढ़कर सुनाइए। जहाँ वे 'मतलब?' पूछें, वह वाक्य बदलिए।"
+    },
+    {
+     "id": "s24",
+     "type": "review",
+     "title": "GitHub, cards और error log",
+     "minutes": 20,
+     "res": "github",
+     "part": "Repo में file चढ़ाना (Add file) और README बदलना",
+     "detail": "`p2m4-rekha` और `p2m4-khali`, दोनों notebooks को अपनी `ai-sadhana` repo में चढ़ाइए, जैसे p1m5 में किया था। README में चार lines जोड़िए: क्या बनाया, scikit-learn से मिलान कितने स्थान तक हुआ, असली data पर baseline और रेखा के RMSE, और यह कि रेखा क्या नहीं बता सकती। M1 वाले काग़ज़ की एक photo भी चढ़ाइए: कुछ महीने बाद p3m2 में दूसरा milestone करते समय यही आपको दिखाएगी कि आप कहाँ से चले थे।\n\nफिर इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक उस अंदाज़े पर जो सबसे ज़्यादा ग़लत निकला, एक M1 की अपनी फिसलन पर।\n\nहो गया जब: दोनों notebooks repo में browser से खुलें, README की चार lines दिखें, और Revision में इस module के cards आ जाएँ।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Linear regression",
+   "hi": "सीधी रेखा से अंदाज़ा",
+   "oneLine": "Input से एक number का अंदाज़ा लगाने वाला model, जो सीधी रेखा (या कई features पर उसी का बड़ा रूप) बिठाता है।",
+   "explain": "s2 में आपने scikit-learn को छह महीने दिए और उसने एक रेखा लौटाई। यही linear regression है। **Regression** यानी जवाब एक number है (कितनी leads), श्रेणी नहीं (p2m2 का 'हाँ' या 'नहीं')। **Linear** यानी अंदाज़ा सिर्फ़ गुणा और जोड़ से बनता है:\n\n$$\\text{अंदाज़ा} = w \\times x + b$$\n\nकई features हों तो हर एक का अपना weight: $w_1x_1 + w_2x_2 + b$, जैसा s19 में BMI और blood pressure के साथ करेंगे।\n\nइसकी ताक़त यह है कि इसे पढ़ा जा सकता है: $w$ बताता है कि $x$ में 1 बढ़ने पर अंदाज़ा कितना बदलता है। सीमाएँ भी साफ़ हैं:\n\n- असली रिश्ता मुड़ा हुआ हो तो सीधी रेखा उसे पकड़ नहीं सकती।\n- Data के दायरे से बाहर वह बिना झिझक number दे देती है। s3 में ₹50,000 पर यही हुआ।\n- वह 'साथ-साथ चलना' बताती है, 'की वजह से' नहीं।\n\nएक सच्चाई और: scikit-learn का `LinearRegression` क़दम-क़दम नहीं चलता। इस model के लिए सबसे अच्छी रेखा सीधे हिसाब से निकल आती है, और वह वही करता है। हम gradient descent इसलिए सीख रहे हैं कि neural networks के लिए आम तौर पर ऐसा कोई सीधा हिसाब नहीं मिलता; वहाँ यही रास्ता चलता है।",
+   "analogy": "पुराना दर्ज़ी आपकी लंबाई देखकर कपड़ा बता देता है: 'इतने इंच पर इतना मीटर, और थोड़ा सिलाई के लिए ऊपर से।' हर इंच का कपड़ा = w, ऊपर का कपड़ा = b, और उसके पुराने ग्राहक = training data।",
+   "misconception": "ग़लतफ़हमी: w बड़ा है, यानी x ही y की वजह है। रेखा सिर्फ़ इतना कहती है कि data में दोनों साथ-साथ बढ़े। वजह साबित करने के लिए प्रयोग चाहिए, जैसे कुछ हफ़्ते ad बढ़ाना, कुछ हफ़्ते नहीं, और बाक़ी सब एक जैसा रखना।",
+   "lab": "lab-line-fit",
+   "deep": [
+    {
+     "res": "sklearn-guide",
+     "part": "Linear Models → 'Ordinary Least Squares'"
+    },
+    {
+     "res": "mlu-explain",
+     "part": "'Linear Regression' वाला चित्र-निबंध (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Parameter",
+   "hi": "training में बदलने वाला number",
+   "oneLine": "Model के अंदर का वह number जिसे training खुद चुनती है, जैसे w और b।",
+   "explain": "Model को दो तरह के numbers मिलते हैं, और दोनों को अलग रखना ज़रूरी है।\n\n**Parameters:** जिन्हें training data देखकर खुद तय करती है। हमारी रेखा में ये सिर्फ़ दो हैं, `w` (weight) और `b` (bias)। s19 में जब दो features होंगे, तब तीन हो जाएँगे: दो weights और एक bias। p1m6 में आपने जिन करोड़ से ज़्यादा weights को गिना था, वे भी parameters ही हैं। GPT के बारे में जब कहा जाता है कि उसमें इतने अरब parameters हैं, तो बात इन्हीं की होती है।\n\n**जो आप तय करते हैं:** learning rate, क़दमों की गिनती, कौन-से features लेने हैं। Training इन्हें हाथ नहीं लगाती। इनका नाम hyperparameter है, और इन्हें ढंग से चुनना p2m7 में सीखेंगे।\n\nपहचान का एक सवाल काफ़ी है: `fit` चलने से यह number बदला? बदला तो parameter। s2 के `model.coef_` और `model.intercept_` में `_` इसी की याद दिलाता है।\n\nTraining के बाद model को सहेजने का मतलब भी यही है: ढाँचा लिख लो और parameters लिख लो। हमारी रेखा का पूरा model दो numbers की एक पर्ची है।",
+   "analogy": "Harmonium में स्वर मिलाना: ढाँचा (कितनी चाबियाँ) बनाने वाला तय करता है, और हर reed को घिस-घिसकर सही सुर पर कारीगर लाता है। Reed का सुर = parameter, और एक बार में कितना घिसना है = learning rate, जो कारीगर का फ़ैसला है।",
+   "misconception": "ग़लतफ़हमी: x और y भी parameters हैं, क्योंकि वे भी सूत्र में आते हैं। वे data हैं: training के दौरान वे जैसे के तैसे रहते हैं और सिर्फ़ w और b बदलते हैं। इसीलिए s6 में loss का चित्र बनाते समय हम w को घुमाएँगे, x को नहीं।"
+  },
+  {
+   "id": "c3",
+   "term": "Loss function",
+   "hi": "ग़लती को एक number बनाने वाला नियम",
+   "oneLine": "वह नियम जो parameters लेकर एक number लौटाता है: ये parameters इस data पर कितने बुरे हैं।",
+   "explain": "Loss से आप p1m5 से मिले हुए हैं। अब उसे function की तरह देखिए: अंदर क्या जाता है और बाहर क्या आता है।\n\nआपका `mse(w, b, x, y)` चार चीज़ें लेता है, पर training में `x` और `y` नहीं बदलते। इसलिए असल में यह सवाल है: **इस `w, b` पर कुल ग़लती कितनी?** हर जोड़ी का एक loss। s6 में इसी का चित्र बनाएँगे, जिसमें `b` रुका रहेगा और सिर्फ़ `w` घूमेगा।\n\nLoss चुनना आपका फ़ैसला है, और फ़ैसला बदलने से 'सबसे अच्छी रेखा' बदल जाती है। s4 में यही हुआ: p1m6 का code चूकों का सीधा औसत घटा रहा था और scikit-learn वर्गों का औसत। दोनों अपनी-अपनी परीक्षा में पहले आए। कोई ग़लत नहीं था; सवाल अलग थे।\n\nअच्छे loss से दो चीज़ें चाहिए:\n\n- वह उस बात को नापे जो असल में महँगी है (देर से पहुँची दवा, या छूटी हुई lead)।\n- Parameters ज़रा हिलें तो वह भी हिले, ताकि ढलान मिल सके। Accuracy इसीलिए loss नहीं बन पाती।\n\nकिताबों में इसी को cost function भी कहते हैं।",
+   "analogy": "एक ही परीक्षा की दो marking schemes: एक में हर ग़लती पर 1 अंक कटता है, दूसरी में बड़ी ग़लती पर बहुत ज़्यादा। Topper बदल सकता है, जबकि copies वही हैं। Copy = रेखा, marking scheme = loss function।",
+   "misconception": "ग़लतफ़हमी: loss model की कोई पक्की ख़ूबी है, इसलिए दो models के loss हमेशा मिलाए जा सकते हैं। तुलना तभी ठीक है जब loss का नियम, y की इकाई और data, तीनों एक हों। Leads वाले MSE और 'रुपए' वाले MSE का कोई मुक़ाबला नहीं।",
+   "deep": [
+    {
+     "res": "google-mlcc-hindi",
+     "part": "Linear regression module का 'Loss' page"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Mean squared error",
+   "hi": "चूक के वर्गों का औसत",
+   "oneLine": "हर अंदाज़े की चूक का वर्ग निकालकर सबका औसत; छोटा नाम MSE।",
+   "explain": "$$\\text{MSE} = \\frac{1}{n}\\sum_{i=1}^{n}(w x_i + b - y_i)^2$$\n\n$\\sum$ का मतलब सिर्फ़ 'सबको जोड़ो' है। अंदर से बाहर पढ़िए: अंदाज़ा − असली = चूक; चूक का वर्ग; सबका जोड़; $n$ से भाग। Code में यही `((w*x + b - y)**2).mean()` है।\n\nवर्ग से तीन बातें आती हैं:\n\n- **निशान हट जाता है:** −3 और +3, दोनों 9।\n- **बड़ी चूक बहुत महँगी:** चूक दोगुनी तो सज़ा चार गुना। इसीलिए s4 में एक ग़लत entry (52) ने `w` को 3.46 से 7.31 पर खींच लिया। MAE वाली सबसे अच्छी रेखा का `w` उसी ग़लती पर 3.2 से सिर्फ़ 4 होता है।\n- **छोटी चूक को और घटाने का फ़ायदा कम होता जाता है:** चूक 10 से 9 हो तो वर्ग 19 घटता है, 1 से 0 हो तो सिर्फ़ 1। MAE में दोनों बार बराबर, 1 ही घटता है। इसका असर training की चाल पर पड़ता है, जो s15 में दिखेगा।\n\nMSE की इकाई अटपटी है: leads का वर्ग। लोगों को बताने के लिए वर्गमूल लीजिए, जिसे RMSE कहते हैं: MSE 9 हो तो RMSE 3 leads। यह 'आम तौर पर कितनी चूक' का मोटा अंदाज़ा है, जिसमें बड़ी चूकों का वज़न ज़्यादा है।",
+   "analogy": "Traffic का ऐसा चालान जिसमें जुर्माना हद से ऊपर की रफ़्तार के वर्ग से बढ़े: 10 ज़्यादा पर ₹100, 20 ज़्यादा पर ₹400, 30 ज़्यादा पर ₹900। हद से ऊपर की रफ़्तार = चूक, जुर्माना = उसका वर्ग; एक बहुत तेज़ गाड़ी पूरे मोहल्ले का औसत बिगाड़ देती है।",
+   "misconception": "ग़लतफ़हमी: MSE 4 का मतलब है कि model औसतन 4 leads से चूकता है। वह वर्गों का औसत है; वर्गमूल लेने पर 2 leads के आसपास की बात निकलती है।",
+   "lab": "lab-line-fit",
+   "deep": [
+    {
+     "res": "google-mlcc-hindi",
+     "part": "Linear regression module का 'Loss' page: MAE और MSE की तुलना"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Derivative",
+   "hi": "एक जगह की ढलान",
+   "oneLine": "Input को ज़रा-सा हिलाने पर output कितनी तेज़ी से और किस तरफ़ बदलता है, ठीक उसी जगह पर।",
+   "explain": "s6 में आपने `w = 2` पर हिलाकर देखा:\n\n- `h = 1`: ढलान −29.5\n- `h = 0.1`: −43.15\n- `h = 0.001`: −44.65\n\n`h` छोटा होने पर जवाब −44.67 के पास ठहर रहा है। वही number derivative है: **वह मान जिसकी तरफ़ ढलान जाती है, जब हिलाना 0 की तरफ़ जाए।** इसे $\\frac{dL}{dw}$ लिखते हैं, जहाँ $d$ को 'ज़रा-सा बदलाव' पढ़िए।\n\nपढ़ने का तरीका: −44.67 का मतलब है कि यहाँ से `w` को 0.01 बढ़ाओ तो loss लगभग 0.45 घटेगा। निशान दिशा बताता है, आकार तेज़ी।\n\nदो बातें याद रखिए। पहली, यह **एक जगह** की बात है: `w = 5` पर वही function चढ़ रहा था। दूसरी, derivative 0 होने का मतलब है ज़मीन समतल; कटोरी में यह सिर्फ़ तली पर होता है।\n\nDerivative पाने के दो रास्ते हैं। हिलाकर: धीमा, थोड़ा कच्चा, पर हर function पर चलता है। सूत्र से (जैसे $w^2$ का $2w$): तेज़ और सटीक, पर निकालना पड़ता है। दोनों को एक-दूसरे से जाँचना s11 में सीखेंगे।",
+   "analogy": "चलते scooter का speedometer: वह पूरे सफ़र का औसत नहीं, इस पल की रफ़्तार दिखाता है। दूरी = loss, समय = w, speedometer का number = derivative। Digital speedometer भी हिसाब इसी तरह लगाता है: पहिया बहुत छोटे समय में कितना घूमा, उसी से इस पल की रफ़्तार।",
+   "misconception": "ग़लतफ़हमी: derivative निकालने के लिए h को 0 रख देते हैं। तब 0/0 बनेगा, जिसका कोई मतलब नहीं। Derivative वह number है जिसकी **तरफ़** जवाब जाता है; h कभी 0 होता नहीं। और code में h को हद से छोटा करें तो computer का numbers को गोल करना (rounding) जवाब बिगाड़ देता है।",
+   "deep": [
+    {
+     "res": "3b1b-calculus",
+     "part": "'The paradox of the derivative', और power rule के चित्रों के लिए अगला chapter"
+    },
+    {
+     "res": "khan-maths",
+     "part": "Class 11 का 'Limits and derivatives' unit, अभ्यास के लिए"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Gradient",
+   "hi": "सारी ढलानों की सूची",
+   "oneLine": "Loss की ढलान हर parameter के लिए अलग-अलग निकालकर बनी सूची; हर parameter का एक number।",
+   "explain": "Loss दो parameters पर टिका है, इसलिए एक ढलान काफ़ी नहीं। `b` को रोककर `w` को हिलाया तो एक ढलान मिली, `w` को रोककर `b` को हिलाया तो दूसरी। ऐसी हर ढलान **partial derivative** है, और सबको मिलाकर बनी सूची **gradient**। हमारे loss के लिए (चूक $e_i = wx_i + b - y_i$):\n\n$$\\frac{\\partial L}{\\partial w} = \\frac{2}{n}\\sum e_i x_i \\qquad \\frac{\\partial L}{\\partial b} = \\frac{2}{n}\\sum e_i$$\n\nसूत्र को बोलकर पढ़िए: `b` की ढलान पूछती है कि कुल मिलाकर रेखा ऊपर है या नीचे। `w` की ढलान वही पूछती है, पर हर महीने की राय को उसके खर्च से तौलकर: ₹6,000 वाले महीने की चूक `w` पर ₹1,000 वाले से छह गुना ज़ोर डालती है।\n\n`(0, 0)` पर आपको (−140.3, −34.3) मिला था। दोनों minus: दोनों को बढ़ाने से loss घटेगा, और `w` का असर यहाँ चार गुना है।\n\nGradient हमेशा वहाँ इशारा करता है जिधर loss **सबसे तेज़ी से बढ़ता है**। हमें घटाना है, इसलिए उससे उल्टी तरफ़ चलते हैं। Parameters दो हों या अरबों, हर एक का इस सूची में एक number होता है।",
+   "analogy": "Shower के दो नल, गरम और ठंडा। पहले सिर्फ़ गरम को ज़रा घुमाकर देखा कि ताप कितना बदला, फिर सिर्फ़ ठंडे को। दोनों जवाबों की जोड़ी gradient है: नल = parameters, सही ताप से दूरी = loss। एक साथ दोनों हिलाते तो पता ही न चलता कि किसका असर था।",
+   "misconception": "ग़लतफ़हमी: gradient वह जगह बताता है जहाँ पहुँचना है। वह सिर्फ़ इस जगह की ढलान है: किधर, और कितनी तेज़। कितना चलना है, यह learning rate से तय होता है, और अगली जगह पर gradient फिर से निकालना पड़ता है।",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch2",
+     "part": "पहाड़ी और negative gradient वाला हिस्सा, अब सूत्र जानने के बाद दोबारा"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Gradient descent",
+   "hi": "ढलान से उल्टी तरफ़ बार-बार क़दम",
+   "oneLine": "Loss घटाने का तरीका: gradient निकालो, उससे उल्टी तरफ़ छोटा क़दम लो, नई जगह से फिर शुरू करो।",
+   "explain": "p1m6 में यह विचार था; अब आपके पास पूरी machine है। हर क़दम में चार काम, इसी क्रम में:\n\n1. अभी के `w, b` से सारे अंदाज़े और चूकें।\n2. चूकों से gradient: `dw` और `db`, दोनों उसी एक जगह से।\n3. `w = w - lr * dw` और `b = b - lr * db`।\n4. वापस 1 पर, क्योंकि जगह बदलते ही gradient पुराना हो गया।\n\ns12 में यह चक्कर code ने हज़ारों बार लगाया; M1 (s13 और s14) में तीन चक्कर आप हाथ से लगाएँगे। Machine में कोई अतिरिक्त समझ नहीं है; सिर्फ़ धीरज है।\n\nघटाने का निशान दोनों हाल सँभाल लेता है। ढलान minus हो तो `- lr * (minus)` यानी plus: parameter बढ़ता है। ढलान plus हो तो घटता है।\n\nModel कोई भी हो, चक्कर यही रहता है। बदलता सिर्फ़ यह है कि अंदाज़ा कैसे बनता है और gradient कैसे निकलता है। p2m5 में रेखा के ऊपर sigmoid नाम का एक टेढ़ा नियम लगेगा, p3m2 में gradient कई layers से होकर पीछे आएगा, और Phase 4 में GPT train होगा। ऊपर का तीसरा काम तब भी वैसा ही दिखेगा।",
+   "analogy": "कपड़े की दुकान पर trial: दर्ज़ी पहनाकर देखता है कि कहाँ कितना ढीला है (चूक और gradient), उसी हिसाब से थोड़ा कसता है (क़दम), और फिर से पहनाता है (नई जगह से फिर नाप)। एक ही नाप पर सारे बदलाव कर देता तो अंदाज़ा ही रह जाता।",
+   "misconception": "ग़लतफ़हमी: gradient descent सारे w, b आज़माकर सबसे अच्छा चुनता है। s6 में कटोरी बनाने के लिए हमने 71 जगहें आज़माई थीं; gradient descent ने ऐसा कुछ नहीं किया। वह सिर्फ़ अपने पैरों के नीचे की ढलान नापता हुआ चला।",
+   "lab": "lab-line-fit",
+   "deep": [
+    {
+     "res": "fastai-lesson3",
+     "part": "जहाँ quadratic पर sliders की जगह gradient descent अपने-आप चलता है"
+    },
+    {
+     "res": "campusx-ml",
+     "part": "'Gradient Descent From Scratch' (Hinglish में, लंबा; पुराने code की कोई line न चले तो अपने s12 से मिलाइए)"
+    }
+   ]
+  },
+  {
+   "id": "c8",
+   "term": "Learning rate",
+   "hi": "क़दम की लंबाई का गुणक",
+   "oneLine": "वह number जिससे gradient को गुणा करके क़दम की लंबाई बनती है; इसे आप चुनते हैं।",
+   "explain": "असली क़दम learning rate नहीं, **learning rate × gradient** है। इसी से s15 का सब कुछ समझ आता है।\n\n**छोटी (0.0003):** दिशा सही, पर 50 क़दम बाद भी loss 131 के आसपास। वक़्त की बर्बादी, ख़तरा नहीं।\n\n**बड़ी (0.06):** हर क़दम तली के पार जाता है, पर झूला धीरे-धीरे छोटा होता है: `w` एक तरफ़ 8.42, 7.75, 7.17 पर गिरा और दूसरी तरफ़ 0.65, 1.19, 1.65 पर। झूलते-झूलते पहुँच जाता है।\n\n**बहुत बड़ी (0.07):** झूला **बड़ा** होता जाता है: 9.82, 12.68, 17.07। जितनी दूर गिरे, वहाँ ढलान उतनी कड़ी, इसलिए क़दम और लंबे। यही धमाका है।\n\np1m6 में `size = 0.5` पर `m` सिर्फ़ कूदता रहा, भागा नहीं। फ़र्क़ loss का है: वहाँ सीधा औसत था, जिसकी ढलान दूर जाने पर भी एक हद से ज़्यादा कड़ी नहीं होती। वर्ग वाले loss की ढलान दूरी के साथ बढ़ती है। फ़ायदा यह कि तली के पास क़दम खुद छोटे होते जाते हैं और `w` टिककर बैठ जाता है; नुक़सान यह कि दूर जाने पर क़दम खुद लंबे हो जाते हैं।\n\nसही rate data पर टिकी है। Lab के points पर 0.06 से loss फटता है, जबकि छह महीनों पर उसी rate से घटता गया। इसलिए नए data पर पहले 5-10 क़दम का loss देखिए: घट रहा हो पर बहुत धीरे, तो तीन गुना कीजिए; बढ़ रहा हो, तो एक-तिहाई।",
+   "analogy": "Carrom में striker: निशाना सही हो (gradient), तब भी ताक़त अलग से तय करनी पड़ती है (learning rate)। बहुत हल्का मारो तो गोटी pocket तक पहुँचती नहीं, बहुत तेज़ मारो तो दीवार से टकराकर कहीं और जाती है।",
+   "misconception": "ग़लतफ़हमी: loss बढ़ रहा है तो ज़्यादा क़दम देने से ठीक हो जाएगा। बहुत बड़ी rate पर हर क़दम हालत और बिगाड़ता है। पहले rate घटाइए, फिर w और b को शुरुआत पर लौटाकर दोबारा चलाइए।",
+   "lab": "lab-line-fit"
+  },
+  {
+   "id": "c9",
+   "term": "Convergence",
+   "hi": "ठहर जाना",
+   "oneLine": "वह हालत जब और क़दम लेने से parameters और loss लगभग नहीं बदलते।",
+   "explain": "s12 में 1,000 क़दम के बाद आपके `w, b` scikit-learn के जवाब पर बैठ गए और 5,000 तक वहीं रहे। यही convergence है: gradient लगभग 0, इसलिए क़दम लगभग 0।\n\nहमारी रेखा और MSE की कटोरी में एक ही तली है। ऐसे, कटोरी जैसे loss को **convex** कहते हैं। यहाँ gradient descent ठीक rate पर ठहरेगा तो उसी तली पर, चाहे शुरुआत कहीं से हो। Neural network का loss ऐसा नहीं होता: उसमें कई गड्ढे और समतल मैदान होते हैं, और वहाँ 'ठहरना' सबसे अच्छी जगह का सबूत नहीं।\n\nदो धोखे पहचानिए:\n\n- **ठहरा नहीं, रेंग रहा है.** s16 में सबसे छोटी rate भी 'ठहर गया' बोली, क्योंकि उसके क़दम ही इतने छोटे थे। इसलिए loss की रेखा लेटी दिखे तो gradient का आकार भी देखिए, या बड़ी rate से मिलाइए।\n- **ठहर गया, पर loss उतना कम नहीं जितना चाहिए.** मतलब इस data पर सीधी रेखा इससे अच्छी नहीं बैठ सकती: छह महीनों वाली रेखा का loss 0.95 के आसपास ठहर जाता है, 0 पर नहीं। इससे नीचे जाना हो तो और क़दम नहीं, नए features या दूसरा model चाहिए।",
+   "analogy": "चाय में चीनी घोलना: चम्मच चलाते-चलाते एक समय के बाद स्वाद बदलना बंद हो जाता है। अब और चलाने से कुछ नहीं होगा = convergence। स्वाद फिर भी फीका है तो चीनी ही कम थी = model या features कम हैं।",
+   "misconception": "ग़लतफ़हमी: converge हो गया यानी model अच्छा है। Convergence सिर्फ़ यह कहता है कि training का काम पूरा हुआ। Model अच्छा है या नहीं, यह अनदेखे data पर baseline से मिलाकर ही पता चलता है।",
+   "lab": "lab-line-fit",
+   "deep": [
+    {
+     "res": "google-mlcc-hindi",
+     "part": "Linear regression module का 'Gradient descent' page: convergence और convex वाला हिस्सा"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "Derivative और power rule: हिलाने से सूत्र तक",
+   "need": "Gradient descent को हर क़दम पर loss की ढलान चाहिए। हिलाकर नापना चलता है पर महँगा है; सूत्र एक बार निकालो और हर जगह काम आता है। हमारे loss में सिर्फ़ वर्ग हैं, इसलिए इतना calculus काफ़ी है।",
+   "explain": "**हिलाकर.** किसी function $f(w)$ की ढलान, हिलाने की मात्रा $h$ के साथ:\n\n$$\\text{ढलान} \\approx \\frac{f(w + h) - f(w)}{h}$$\n\n$f(w) = w^2$ को $w = 2$ पर देखिए। $h = 1$ पर ढलान $(9 - 4)/1 = 5$; $h = 0.1$ पर $(4.41 - 4)/0.1 = 4.1$; $h = 0.01$ पर $4.01$। जवाब 4 की तरफ़ जा रहा है।\n\n**सूत्र क्यों बनता है.** वही हिसाब अक्षरों में। $(w + h)^2 = w^2 + 2wh + h^2$, इसलिए:\n\n$$\\frac{(w + h)^2 - w^2}{h} = \\frac{2wh + h^2}{h} = 2w + h$$\n\nअब $h$ को 0 की तरफ़ ले जाइए: बचा $2w$। $w = 2$ पर यह 4 है, जैसा ऊपर दिख रहा था। ऊपर का 0.1 और 0.01 का फ़र्क़ यही बचा हुआ $h$ था।\n\n**चार नियम, जो इस module के लिए काफ़ी हैं:**\n\n1. अकेला number (जैसे 7) $w$ के हिलने से नहीं बदलता: derivative 0।\n2. $w$ का derivative 1, और $5w$ का 5।\n3. **Power rule:** $w^n$ का derivative $n \\, w^{n-1}$। $w$ के ऊपर लिखी power ($n$) नीचे आकर गुणा हो जाती है, और ऊपर वाली power 1 घट जाती है। $w^2 \\to 2w$, $w^3 \\to 3w^2$।\n4. जोड़ के हर हिस्से का अलग-अलग निकालकर जोड़ दीजिए; आगे लगा गुणक वैसा ही रहता है।\n\n**मिसाल:** $f(w) = 3w^2 + 4w + 7$ का derivative $= 3 \\times 2w + 4 + 0 = 6w + 4$। $w = 2$ पर ढलान 16।",
+   "res": "3b1b-calculus",
+   "part": "Chapter 3 'Derivative formulas through geometry' का शुरू का हिस्सा: $w^2$ का चित्र, बढ़ते हुए चौकोर से",
+   "handTask": "काग़ज़ और calculator। हर जवाब में सूत्र पहले, number बाद में।\n\n(क) $f(w) = 5w^2 - 8w + 3$ का derivative निकालिए। $w = 2$ पर ढलान कितनी है?\n\n(ख) $w = 0.5$ पर ढलान कितनी है? $f$ को घटाने के लिए यहाँ से $w$ बढ़ाना चाहिए या घटाना?\n\n(ग) किस $w$ पर ढलान 0 है? वहाँ $f$ कितना है?\n\n(घ) $w = 2$ पर, $h = 0.1$ लेकर हिलाकर ढलान निकालिए। (क) से फ़र्क़ कितना है, और $h$ को 0.01 करें तो फ़र्क़ का क्या होगा?\n\n(ङ) $g(w) = w^3$ की ढलान $w = 2$ पर?",
+   "answer": "(क) $5 \\times 2w - 8 + 0 = 10w - 8$। $w = 2$ पर $20 - 8 = 12$।\n\n(ख) $10 \\times 0.5 - 8 = -3$। Minus है, यानी $w$ बढ़ाने से $f$ घटता है; इसलिए **बढ़ाना** चाहिए।\n\n(ग) $10w - 8 = 0$ से $w = 0.8$। वहाँ $f = 5 \\times 0.64 - 8 \\times 0.8 + 3 = 3.2 - 6.4 + 3 = -0.2$। यही इस कटोरी की तली है।\n\n(घ) $f(2) = 20 - 16 + 3 = 7$। $f(2.1) = 22.05 - 16.8 + 3 = 8.25$। ढलान $= (8.25 - 7)/0.1 = 12.5$। फ़र्क़ 0.5, जो $5h$ है (बचा हुआ $h$, आगे के गुणक 5 के साथ)। $h = 0.01$ पर फ़र्क़ 0.05 रह जाएगा और ढलान 12.05 आएगी।\n\n(ङ) $3w^2 = 3 \\times 4 = 12$।"
+  },
+  {
+   "id": "m2",
+   "topic": "Partial derivative और chain rule की पहली झलक: MSE का gradient",
+   "need": "s11 का `grad` function इन्हीं दो सूत्रों से बनता है। Chain rule (कड़ी दर कड़ी गुणा) वही औज़ार है जिससे p3m2 में पूरे neural network का gradient निकलेगा; यहाँ उसकी सबसे छोटी शक्ल है।",
+   "explain": "**एक महीना लीजिए:** $x = 2$, $y = 8$, और अभी $w = 1, b = 1$। हिसाब दो कड़ियों में होता है:\n\n- पहली कड़ी, चूक: $e = wx + b - y = 2 + 1 - 8 = -5$\n- दूसरी कड़ी, loss: $L = e^2 = 25$\n\n**Partial derivative** का मतलब है: एक parameter हिलाओ, बाक़ी सबको पत्थर की तरह रोककर रखो। निशान $\\partial$ सिर्फ़ यह याद दिलाता है।\n\n**$w$ को ज़रा हिलाइए.** इसका असर कड़ी दर कड़ी जाता है:\n\n- $w$ जितना हिला, $e$ उसका $x$ गुना हिला (क्योंकि $e$ में $w$, $x$ से गुणा है): $\\frac{\\partial e}{\\partial w} = x = 2$\n- $e$ जितना हिला, $L$ उसका $2e$ गुना हिला (power rule): $\\frac{dL}{de} = 2e = -10$\n\nदोनों गुना आपस में गुणा होते हैं। यही **chain rule** है:\n\n$$\\frac{\\partial L}{\\partial w} = 2e \\times x = -10 \\times 2 = -20$$\n\n**अब $b$ को हिलाइए, $w$ रुका है।** $b$ जितना हिला, $e$ ठीक उतना ही हिला, यानी 1 गुना:\n\n$$\\frac{\\partial L}{\\partial b} = 2e \\times 1 = -10$$\n\n**जाँच, हिलाकर:** $w = 1.001$ पर $e = -4.998$ और $L = 24.980004$। ढलान $= (24.980004 - 25)/0.001 = -19.996$, यानी $-20$ के पास।\n\n**सारे महीने.** MSE इन losses का औसत है, और जोड़ के हर हिस्से की ढलान अलग निकलती है (m1 का नियम 4)। इसलिए ढलानों का भी औसत:\n\n$$\\frac{\\partial L}{\\partial w} = \\frac{2}{n}\\sum e_i x_i \\qquad \\frac{\\partial L}{\\partial b} = \\frac{2}{n}\\sum e_i$$\n\n$n$ यानी महीनों की गिनती।",
+   "handTask": "s4 वाली रेखा A: $w = 3, b = 6$, और वही छह महीने। $x$: 1, 2, 3, 4, 5, 6। चूकें आपकी डायरी में हैं।\n\n(क) हर महीने का $e \\times x$ लिखिए और जोड़िए।\n\n(ख) $\\frac{\\partial L}{\\partial w}$ और $\\frac{\\partial L}{\\partial b}$ निकालिए।\n\n(ग) दोनों के निशान से बताइए: $w$ को बढ़ाना है या घटाना? और $b$ को?\n\n(घ) Learning rate 0.03 से एक क़दम: नए $w$ और $b$?\n\n(ङ) सोचिए: पहले महीने की चूक 0 थी। Gradient में उसका कितना योगदान रहा, और क्यों यह ठीक लगता है?",
+   "answer": "चूकें: $0, 1, -1, 0, -3, -1$।\n\n(क) $e \\times x$: $0, 2, -3, 0, -15, -6$। जोड़ $= -22$। (चूकों का जोड़ $= -4$।)\n\n(ख) $\\frac{\\partial L}{\\partial w} = \\frac{2}{6} \\times (-22) = -7.33$ और $\\frac{\\partial L}{\\partial b} = \\frac{2}{6} \\times (-4) = -1.33$।\n\n(ग) दोनों minus हैं, यानी बढ़ाने से loss घटेगा: दोनों को **बढ़ाना** है। पाँचवाँ महीना ($e = -3$, $x = 5$) सबसे ज़ोर से खींच रहा है।\n\n(घ) $w = 3 - 0.03 \\times (-7.33) = 3.22$ और $b = 6 - 0.03 \\times (-1.33) = 6.04$। Loss 2.00 से घटकर 1.13 रह जाता है।\n\n(ङ) कुछ नहीं: $0 \\times 1 = 0$। उस महीने पर रेखा सही बैठी थी, इसलिए वह किसी तरफ़ जाने को नहीं कहता।"
+  },
+  {
+   "id": "m3",
+   "topic": "MILESTONE M1: gradient descent के 3 क़दम, हाथ से",
+   "need": "यह course का पहला गणित-milestone है। जो इसे काग़ज़ पर कर लेता है, उसके लिए 'training' जादू नहीं रहता: आगे हर model में यही चक्कर है, बस numbers ज़्यादा।",
+   "explain": "**हर क़दम का नुस्ख़ा**, इसी क्रम में:\n\n1. हर point का अंदाज़ा: $wx + b$\n2. चूक: $e = $ अंदाज़ा $- \\; y$\n3. Loss: $\\frac{1}{n}\\sum e^2$\n4. ढलानें: $\\frac{2}{n}\\sum e x$ और $\\frac{2}{n}\\sum e$\n5. **दोनों** को साथ बदलिए: $w \\leftarrow w - lr \\times \\frac{\\partial L}{\\partial w}$, और $b \\leftarrow b - lr \\times \\frac{\\partial L}{\\partial b}$\n\nतीर का मतलब है: पुराने मान की जगह नया रख दो।\n\n**हल किया हुआ उदाहरण (2 points, 1 क़दम).** Points $(1, 3)$ और $(2, 4)$; शुरुआत $w = 0, b = 0$; $lr = 0.1$।\n\n- अंदाज़े: $0, 0$। चूकें: $-3, -4$।\n- Loss: $(9 + 16)/2 = 12.5$\n- $\\sum e x = -3 \\times 1 + (-4) \\times 2 = -11$, इसलिए $\\frac{\\partial L}{\\partial w} = \\frac{2}{2} \\times (-11) = -11$\n- $\\sum e = -7$, इसलिए $\\frac{\\partial L}{\\partial b} = \\frac{2}{2} \\times (-7) = -7$\n- $w = 0 - 0.1 \\times (-11) = 1.1$ और $b = 0 - 0.1 \\times (-7) = 0.7$\n\nनई जगह पर: अंदाज़े $1.1 + 0.7 = 1.8$ और $2.2 + 0.7 = 2.9$; चूकें $-1.2, -1.1$; loss $(1.44 + 1.21)/2 = 1.325$। 12.5 से 1.325: क़दम सही दिशा में था।\n\nध्यान रहे: दोनों ढलानें **पुराने** $w, b$ से निकलीं। पहले $w$ बदलकर उसी नए $w$ से $b$ की ढलान निकालना अलग हिसाब है, और उससे आपके numbers code से नहीं मिलेंगे।",
+   "res": "statquest",
+   "part": "'Gradient Descent, Step-by-Step' का वह हिस्सा जहाँ slope और intercept दोनों साथ बदलते हैं (वहाँ औसत नहीं, जोड़ लिया गया है)",
+   "handTask": "एक नई दुकान के चार हफ़्ते। $x$ = ad खर्च (₹ हज़ार में), $y$ = leads:\n\n- हफ़्ता 1: $x = 0$, $y = 3$\n- हफ़्ता 2: $x = 1$, $y = 6$\n- हफ़्ता 3: $x = 2$, $y = 7$\n- हफ़्ता 4: $x = 3$, $y = 8$\n\nModel $y = wx + b$; शुरुआत $w = 0, b = 0$; learning rate 0.1; loss MSE।\n\n(क) Gradient descent के **3 क़दम** लीजिए। हर क़दम पर लिखिए: चारों चूकें, loss, दोनों ढलानें, नए $w$ और $b$। आख़िर में तीसरे क़दम के बाद का loss भी, यानी कुल चार loss।\n\n(ख) जहाँ कोई ढलान पिछले क़दम से बहुत छोटी हो जाए, वहाँ रुककर लिखिए: क्या वह parameter अपनी आख़िरी जगह पर पहुँच गया?\n\n(ग) क्या बहुत सारे क़दमों के बाद loss 0 हो जाएगा? चारों points को ग्राफ़ पर रखकर जवाब दीजिए।",
+   "answer": "**शुरुआत: $w = 0, b = 0$**\n\n- अंदाज़े: 0, 0, 0, 0। चूकें: −3, −6, −7, −8।\n- Loss $= (9 + 36 + 49 + 64)/4 = 158/4 = 39.5$\n\n**क़दम 1**\n\n- $\\sum e x = 0 - 6 - 14 - 24 = -44$, इसलिए $\\frac{\\partial L}{\\partial w} = \\frac{2}{4} \\times (-44) = -22$\n- $\\sum e = -24$, इसलिए $\\frac{\\partial L}{\\partial b} = \\frac{2}{4} \\times (-24) = -12$\n- $w = 0 + 2.2 = 2.2$ और $b = 0 + 1.2 = 1.2$\n- नए अंदाज़े: 1.2, 3.4, 5.6, 7.8। चूकें: −1.8, −2.6, −1.4, −0.2।\n- Loss $= (3.24 + 6.76 + 1.96 + 0.04)/4 = 12/4 = 3$\n\n**क़दम 2**\n\n- $\\sum e x = 0 - 2.6 - 2.8 - 0.6 = -6$, इसलिए $\\frac{\\partial L}{\\partial w} = -3$\n- $\\sum e = -6$, इसलिए $\\frac{\\partial L}{\\partial b} = -3$\n- $w = 2.2 + 0.3 = 2.5$ और $b = 1.2 + 0.3 = 1.5$\n- नए अंदाज़े: 1.5, 4, 6.5, 9। चूकें: −1.5, −2, −0.5, 1।\n- Loss $= (2.25 + 4 + 0.25 + 1)/4 = 7.5/4 = 1.875$\n\n**क़दम 3**\n\n- $\\sum e x = 0 - 2 - 1 + 3 = 0$, इसलिए $\\frac{\\partial L}{\\partial w} = 0$\n- $\\sum e = -3$, इसलिए $\\frac{\\partial L}{\\partial b} = -1.5$\n- $w = 2.5$ (नहीं हिला) और $b = 1.5 + 0.15 = 1.65$\n- नए अंदाज़े: 1.65, 4.15, 6.65, 9.15। चूकें: −1.35, −1.85, −0.35, 1.15।\n- Loss $= (1.8225 + 3.4225 + 0.1225 + 1.3225)/4 = 6.69/4 = 1.6725$\n\nचारों loss: 39.5 → 3 → 1.875 → 1.6725। पहला क़दम सबसे बड़ा, क्योंकि वहाँ ढलान सबसे कड़ी थी।\n\n(ख) नहीं। तीसरे क़दम पर $w$ की ढलान 0 इसलिए थी कि **उस समय के $b = 1.5$ के लिए** $w = 2.5$ सबसे अच्छा था। $b$ के बदलते ही $w$ की ढलान फिर बन जाती है: क़दम 3 के बाद की चूकों से $\\sum e x = 0.9$, यानी ढलान $+0.45$, और अब $w$ को घटना है। बहुत क़दमों के बाद दोनों $w = 1.6$ और $b = 3.6$ पर ठहरते हैं। Training तब ख़त्म होती है जब **दोनों** ढलानें साथ 0 हों।\n\n(ग) नहीं। पहले हफ़्ते से दूसरे में leads 3 बढ़ीं, उसके बाद हर हफ़्ते 1। चारों एक सीध में नहीं हैं, इसलिए कोई सीधी रेखा सबसे होकर नहीं जाती। सबसे अच्छी रेखा ($1.6x + 3.6$) पर भी loss 0.3 रहता है।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c4",
+   "q": "दो models चार deliveries का समय बताते हैं। A की चूकें: 5, 5, 5, 5 मिनट। B की चूकें: 0, 0, 0, 16 मिनट। Client कहता है: 'थोड़ी-थोड़ी देर चल जाती है, पर एक भी delivery बहुत देर से पहुँचे तो हम वह ग्राहक खो देते हैं।' किस नाप से कौन-सा model चुनेंगे?",
+   "options": [
+    "MAE से B, क्योंकि उसकी औसत चूक 4 मिनट है",
+    "MSE से A, क्योंकि एक बड़ी चूक का वर्ग B को पीछे कर देता है",
+    "MSE से B, क्योंकि उसने चार में से तीन बिल्कुल सही बताए",
+    "दोनों में से कोई भी, क्योंकि दोनों नाप हमेशा एक ही model चुनते हैं"
+   ],
+   "answer": 1,
+   "why": "A: MAE 5, MSE 25। B: MAE 4, MSE 256/4 = 64। MAE B को चुनता है, MSE A को। Client के लिए एक बड़ी चूक कई छोटी चूकों से महँगी है, और यही बात वर्ग पकड़ता है। B का औसत बेहतर दिखना लुभाता है, पर उसका सारा नुक़सान उसी एक delivery में है जिससे client डरता है।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c6",
+   "q": "Model y = wx + b है, अभी w = 2 और b = 1। Data में दो points हैं: (1, 5) और (4, 8)। Loss MSE है और learning rate 0.1। एक क़दम के बाद w कितना होगा?",
+   "answer": 1.8,
+   "tolerance": 0.001,
+   "unit": "",
+   "why": "अंदाज़े 3 और 9, चूकें −2 और +1। चूक × x का जोड़: −2 × 1 + 1 × 4 = 2। ढलान = (2/2) × 2 = 2। नया w = 2 − 0.1 × 2 = 1.8। 2.2 आया हो तो घटाने की जगह जोड़ दिया; 2.1 आया हो तो चूक को x से गुणा करना छूट गया (वह b वाली ढलान है, −1)।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c7",
+   "q": "यह loop (w − 5) का वर्ग घटा रहा है, जिसकी ढलान 2(w − 5) है। काग़ज़ पर चलाकर बताइए, क्या छपेगा?",
+   "code": "w = 1.0\nfor step in range(3):\n    slope = 2 * (w - 5)\n    w = w - 0.25 * slope\n    print(w)",
+   "answer": "3.0\n4.0\n4.5",
+   "why": "w = 1 पर ढलान −8, क़दम +2: 3.0। फिर ढलान −4, क़दम +1: 4.0। फिर ढलान −2, क़दम +0.5: 4.5। Learning rate वही 0.25 है, पर तली (5) के पास ढलान हल्की होती जाती है, इसलिए क़दम हर बार आधा रह जाता है।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c8",
+   "q": "आपका जाँचा हुआ training loop पुराने data पर ठीक चलता था। नए data पर, जिसमें x के numbers बहुत बड़े हैं, उसी learning rate पर loss ऐसे चल रहा है: 40, 95, 230, 560। सबसे पहले क्या आज़माएँगे?",
+   "options": [
+    "क़दम 10 गुना कर देंगे, ताकि loss को घटने का समय मिले",
+    "और data जमा करेंगे, क्योंकि इतने data से सीखना नामुमकिन है",
+    "w और b की शुरुआत 0 की जगह किसी बड़े number से करेंगे",
+    "Learning rate घटाकर दोबारा शुरुआत से चलाएँगे"
+   ],
+   "answer": 3,
+   "why": "Loss हर क़दम पर बढ़ रहा है, यानी हर छलाँग तली के पार पहले से ज़्यादा दूर गिर रही है। x बड़े होने से w की ढलान बड़ी हुई, तो वही rate अब बहुत लंबी पड़ती है। ज़्यादा क़दम इसे और दूर फेंकेंगे। Data की मात्रा या शुरुआत की जगह से यह ठीक नहीं होता: इस loss में बहुत बड़ी rate लगभग हर शुरुआत से भागती है।"
+  },
+  {
+   "id": "q5",
+   "type": "mcq",
+   "concept": "c9",
+   "q": "Linear regression में loss तेज़ी से 900 से 210 पर आया, और पिछले हज़ारों क़दम से 210.4 पर टिका है। दोनों ढलानें लगभग 0 हैं। इसका सही मतलब क्या है?",
+   "options": [
+    "इन features पर सीधी रेखा इससे अच्छी नहीं बैठ सकती; loss और घटाना है तो features या model बदलना होगा",
+    "Model सही हो गया, अब इसे client को दे सकते हैं",
+    "Learning rate बहुत छोटी है, इसलिए और क़दम देने से loss 0 तक जाएगा",
+    "Gradient descent किसी ग़लत गड्ढे में फँस गया है; नई शुरुआत से इससे कम loss मिल सकता है"
+   ],
+   "answer": 0,
+   "why": "दोनों ढलानें लगभग 0 हैं, और linear regression के MSE की कटोरी में एक ही तली है, इसलिए यह वही तली है; दूसरी शुरुआत भी यहीं लाएगी। Loss 0 तभी होता जब सारे points एक सीध में होते। ठहरना यह भी नहीं बताता कि model काम का है: उसके लिए अनदेखे data पर baseline से मुक़ाबला चाहिए।"
+  },
+  {
+   "id": "q6",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "एक gym के 10 महीनों का data: Instagram खर्च ₹2,000 से ₹12,000, और रेखा कहती है 'हर अतिरिक्त ₹1,000 पर 2 नए members'। मालिक पूछता है कि ₹1,00,000 लगाने पर कितने आएँगे। सबसे ईमानदार जवाब कौन-सा है?",
+   "options": [
+    "रेखा का हिसाब लगाकर एक पक्का number बता दीजिए; सूत्र हर x पर एक जैसा चलता है",
+    "कह दीजिए कि linear regression से अंदाज़ा लगाया ही नहीं जा सकता",
+    "₹12,000 के बाद क्या होता है, यह data ने देखा ही नहीं; budget थोड़ा-थोड़ा बढ़ाकर नापते चलें",
+    "Learning rate बढ़ाकर दोबारा train करेंगे, तब ₹1,00,000 का सही जवाब आएगा"
+   ],
+   "answer": 2,
+   "why": "सूत्र हर x पर number दे देता है, पर भरोसा सिर्फ़ उस दायरे तक है जो data में था। शहर में लोग गिने-चुने हैं, इसलिए बहुत बड़े खर्च पर हर ₹1,000 का असर घट सकता है। दायरे के अंदर रेखा काम की है, इसलिए उसे पूरा नकारना भी ग़लत है। Learning rate सिर्फ़ यह बदलती है कि training तली तक कैसे पहुँचे, यह नहीं कि data ने क्या देखा।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "मकान के किराए का model है: `किराया = w1 × क्षेत्रफल + w2 × कमरे + b`। Training 500 मकानों पर, learning rate 0.01 से, 2,000 क़दम चली। इनमें से parameters कौन-से हैं?",
+   "options": [
+    "क्षेत्रफल, कमरे और किराया",
+    "w1, w2 और b",
+    "Learning rate और क़दमों की गिनती",
+    "500 मकानों की rows"
+   ],
+   "answer": 1,
+   "why": "Parameter वह number है जिसे training खुद बदलती है: यहाँ तीन, w1, w2 और b। क्षेत्रफल और किराया data हैं, जो training में जैसे के तैसे रहते हैं। Learning rate और क़दम आपने तय किए; वे training को चलाते हैं, पर उससे सीखे नहीं जाते।"
+  },
+  {
+   "id": "q8",
+   "type": "predict",
+   "concept": "c5",
+   "q": "यह code हिलाकर ढलान नाप रहा है। पहले सूत्र से अंदाज़ा लगाइए, फिर बताइए कि क्या छपेगा।",
+   "code": "def f(w):\n    return w ** 3\n\ndef nudge(f, w, h):\n    return (f(w + h) - f(w)) / h\n\nprint(round(nudge(f, 2, 1), 1))\nprint(round(nudge(f, 2, 0.0001), 1))",
+   "answer": "19.0\n12.0",
+   "why": "बड़े h पर: (27 − 8)/1 = 19, जो सच्ची ढलान नहीं, 2 से 3 तक का औसत है। छोटे h पर जवाब derivative के पास है: 3w² = 3 × 4 = 12। दोनों lines का फ़र्क़ ही बताता है कि derivative 'एक जगह' की ढलान क्यों है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "किसी जगह gradient निकला: `dw = +6`, `db = −2`। Gradient descent का अगला क़दम क्या करेगा?",
+   "options": [
+    "w और b दोनों बढ़ेंगे, क्योंकि learning rate plus है",
+    "w बढ़ेगा और b घटेगा, क्योंकि gradient यही दिशा दिखा रहा है",
+    "सिर्फ़ w बदलेगा, क्योंकि उसकी ढलान बड़ी है",
+    "w घटेगा और b बढ़ेगा, और w का बदलाव तीन गुना बड़ा होगा"
+   ],
+   "answer": 3,
+   "why": "Gradient उधर इशारा करता है जिधर loss बढ़ता है, इसलिए हर parameter अपनी ढलान से उल्टी तरफ़ जाता है: w घटेगा, b बढ़ेगा। Learning rate दोनों का एक है, इसलिए बदलाव 6 और 2 के अनुपात में, यानी तीन गुना। हर parameter एक ही क़दम में साथ बदलता है; छोटी ढलान वाला बस कम हिलता है।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c7",
+   "q": "किसी ऐसे साथी को, जिसने p1m6 तक किया है, gradient descent का **एक पूरा क़दम** समझाइए, सीधी रेखा वाले model पर। शब्दों के साथ कम से कम एक जगह छोटे numbers इस्तेमाल कीजिए।",
+   "rubric": [
+    "पहले मौजूदा w, b से अंदाज़े और चूकें निकलती हैं",
+    "चूकों से loss की ढलान w और b, दोनों के लिए अलग-अलग निकलती है, एक ही जगह से",
+    "हर parameter ढलान से उल्टी तरफ़ खिसकता है; खिसकने की मात्रा = learning rate × ढलान",
+    "नई जगह पर ढलान फिर से निकालनी पड़ती है, इसलिए यह दोहराया जाता है",
+    "एक सही छोटा हिसाब, जैसे ढलान −22 और learning rate 0.1 से w में +2.2"
+   ],
+   "model": "मान लो अभी w = 0 और b = 0 है। मैं हर महीने का अंदाज़ा निकालता/निकालती हूँ: सब 0। असली leads घटाकर चूकें मिलती हैं, सब minus में, यानी रेखा नीचे है। अब इन चूकों से दो ढलानें निकलती हैं: w को ज़रा बढ़ाऊँ तो loss कितना बदलेगा, और b को बढ़ाऊँ तो कितना। मान लो w की ढलान −22 निकली। Minus का मतलब है कि w बढ़ाने से loss घटेगा। Learning rate 0.1 हो तो नया w = 0 − 0.1 × (−22) = 2.2। उसी तरह, उसी पुरानी जगह की ढलान से, b बदलता है। अब रेखा नई जगह है और वहाँ की ढलान अलग होगी, इसलिए पूरा चक्कर फिर से। Loss लगभग घटना बंद कर दे, तब रुकते हैं।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c3",
+   "q": "एक ही data पर दो लोगों ने रेखा बिठाई और दोनों के w, b अलग निकले। दोनों का code सही है और training पूरी ठहर चुकी है। यह कैसे हो सकता है, और client के काम के लिए आप किसकी रेखा लेंगे, यह कैसे तय करेंगे?",
+   "rubric": [
+    "दोनों ने अलग loss function घटाया, जैसे MAE और MSE; 'सबसे अच्छी' का मतलब loss से तय होता है",
+    "MSE बड़ी चूक को बहुत ज़्यादा तौलता है, इसलिए outlier रेखा को अपनी तरफ़ खींचता है; MAE कम खिंचता है",
+    "चुनाव इस पर टिका है कि client के लिए कौन-सी चूक महँगी है और बड़े अलग points असली हैं या type की ग़लती",
+    "दोनों को एक ही नाप और अनदेखे data पर मिलाया जाए, अपने-अपने loss पर नहीं"
+   ],
+   "model": "'सबसे अच्छी रेखा' का कोई मतलब तब तक नहीं जब तक यह तय न हो कि बुरा किसे कहेंगे। एक ने चूकों का सीधा औसत (MAE) घटाया होगा और दूसरे ने वर्गों का औसत (MSE)। दोनों अपनी-अपनी परीक्षा में पहले आए। MSE में बड़ी चूक की सज़ा बहुत भारी है, इसलिए एक-दो अलग points रेखा को अपनी तरफ़ खींच लेते हैं; MAE पर उनका असर कम रहता है। Client से पूछूँगा/पूछूँगी कि एक बड़ी चूक कितनी महँगी है, और उन अलग points को खोलकर देखूँगा/देखूँगी कि वे असली हैं या type की ग़लती। बड़ी चूक सच में महँगी हो तो MSE वाली, data में ग़लत entries भरी हों तो MAE वाली, या पहले data साफ़। आख़िर में दोनों को ऐसे data पर, एक ही नाप से मिलाऊँगा/मिलाऊँगी जो training में नहीं था।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c8",
+   "q": "आपके साथी का model ad खर्च (हज़ार ₹ में, 1 से 6) पर learning rate 0.03 से ठीक चला। अब उसने खर्च को ₹ में लिखा (1,000 से 6,000) और वही rate रखी; loss पहले क़दम में ही आसमान पर पहुँच गया। उसे कारण और दो इलाज समझाइए।",
+   "rubric": [
+    "w की ढलान के सूत्र में चूक x से गुणा होती है, इसलिए x बड़े होने पर ढलान बहुत बड़ी हो जाती है",
+    "क़दम = learning rate × ढलान, इसलिए वही rate अब बहुत लंबा क़दम देती है और w तली के पार दूर जा गिरता है",
+    "इलाज 1: learning rate बहुत घटाना (इसकी क़ीमत: b बहुत धीरे सीखेगा)",
+    "इलाज 2: x को ढालना, जैसे हज़ार ₹ में वापस लिखना और औसत घटाना",
+    "Code या data ग़लत नहीं हुआ; सिर्फ़ इकाई बदली है"
+   ],
+   "model": "Data वही है, सिर्फ़ इकाई बदली है, और code भी सही है। दिक़्क़त क़दम की लंबाई में है। w की ढलान निकालते समय हर चूक x से गुणा होती है। x अब हज़ार गुना बड़ा है, तो ढलान भी बहुत बड़ी हो गई। क़दम learning rate और ढलान का गुणा है, इसलिए 0.03 पर w सही जगह को लाँघकर बहुत दूर जा गिरा, जहाँ ढलान और भी कड़ी है। पहला इलाज: rate को बहुत छोटा कर दो। Loss घटने लगेगा, पर b को वही छोटी rate मिलेगी, इसलिए वह बेहद धीरे पहुँचेगा। बेहतर इलाज: x को ढाल दो, जैसे वापस हज़ार ₹ में लिखो और हर x में से औसत घटा दो। तब दोनों ढलानें एक जैसे आकार की रहती हैं और सामान्य rate चल जाती है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Linear regression में w का मतलब client की भाषा में क्या है?",
+   "back": "x में 1 बढ़ने पर अंदाज़ा औसतन कितना बदलता है, जैसे हर अतिरिक्त ₹1,000 पर कितनी leads।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "रेखा ₹1,000 से ₹6,000 के data पर बनी। ₹50,000 का उसका जवाब भरोसे लायक़ क्यों नहीं?",
+   "back": "उस दायरे में data ने कुछ देखा ही नहीं; रेखा वहाँ सिर्फ़ सीधी आगे खिंच जाती है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "कोई number parameter है या नहीं, पहचानने का सवाल?",
+   "back": "क्या training ने इसे खुद बदला? w, b: हाँ। Learning rate, x, y: नहीं।",
+   "concept": "c2"
+  },
+  {
+   "id": "k4",
+   "front": "एक ही data पर दो सही programs अलग रेखा क्यों दे सकते हैं?",
+   "back": "दोनों अलग loss function घटा रहे हों, जैसे MAE और MSE।",
+   "concept": "c3"
+  },
+  {
+   "id": "k5",
+   "front": "चूक 3 से 6 हो जाए तो MSE में उसका हिस्सा कितना गुना होता है?",
+   "back": "4 गुना: 9 से 36।",
+   "concept": "c4"
+  },
+  {
+   "id": "k6",
+   "front": "MSE का वर्गमूल (RMSE) क्यों लेते हैं?",
+   "back": "ताकि नाप वापस y की इकाई में आए, जैसे 'leads के वर्ग' से leads।",
+   "concept": "c4"
+  },
+  {
+   "id": "k7",
+   "front": "Derivative को एक वाक्य में कैसे कहेंगे?",
+   "back": "Input को ज़रा-सा हिलाने पर output कितनी तेज़ी से और किस तरफ़ बदलता है, उसी जगह पर।",
+   "concept": "c5"
+  },
+  {
+   "id": "k8",
+   "front": "w² का derivative 2w कहाँ से आता है?",
+   "back": "((w+h)² − w²)/h = 2w + h; h को 0 की तरफ़ ले जाने पर 2w बचता है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k9",
+   "front": "MSE में w की ढलान का सूत्र (चूक e)?",
+   "back": "(2/n) × जोड़(e × x)। b के लिए वही, बिना x के।",
+   "concept": "c6"
+  },
+  {
+   "id": "k10",
+   "front": "`grad` के सूत्र में ग़लती हो तो error अक्सर नहीं आता। उसे कैसे पकड़ेंगे?",
+   "back": "हर parameter को ज़रा हिलाकर loss की ढलान नापिए और सूत्र के जवाब से मिलाइए।",
+   "concept": "c6"
+  },
+  {
+   "id": "k11",
+   "front": "Learning rate वही रहती है, फिर भी MSE की तली के पास क़दम छोटे क्यों हो जाते हैं?",
+   "back": "क़दम = learning rate × ढलान, और तली के पास ढलान खुद हल्की हो जाती है।",
+   "concept": "c7"
+  },
+  {
+   "id": "k12",
+   "front": "Loss हर क़दम पर बढ़ रहा है। पहला काम?",
+   "back": "Learning rate घटाइए और w, b को शुरुआत पर लौटाकर दोबारा चलाइए।",
+   "concept": "c8"
+  },
+  {
+   "id": "k13",
+   "front": "BMI पर rate 0.03 फटी, औसत घटाने के बाद चल गई। क्यों?",
+   "back": "x छोटे हो गए और 0 के दोनों तरफ़ फैल गए, इसलिए w और b की ढलानें लगभग एक जैसे आकार की हो गईं।",
+   "concept": "c8"
+  },
+  {
+   "id": "k14",
+   "front": "Loss ठहर गया। इससे क्या पता चलता है, और क्या नहीं?",
+   "back": "यह कि training पूरी हुई (या rate बहुत छोटी है)। Model अच्छा है या नहीं, यह अनदेखे data पर baseline से मिलाकर पता चलता है।",
+   "concept": "c9"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली notebook से, सिर्फ़ NumPy में, एक feature वाला linear regression लिखिए: `mse`, `grad`, हिलाकर gradient की जाँच, training का loop, loss का graph, और scikit-learn से मिलान। Data के लिए 6-8 points खुद बनाइए (पहली बार step s20 वाले deliveries के numbers)।",
+  "criteria": [
+   "AI और पुरानी notebook के बिना; सिर्फ़ NumPy, matplotlib और scikit-learn के official docs",
+   "45 मिनट के अंदर",
+   "सूत्र वाली और हिलाकर निकाली ढलानें एक-दूसरे के पास हों",
+   "एक फटने वाली और एक ठीक चलने वाली learning rate, दोनों के शुरू के loss छपे हों",
+   "w और b scikit-learn से दशमलव के दो स्थान तक मिलें",
+   "आख़िर में एक वाक्य: w का मतलब उस data की भाषा में"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "Milestone M1 और कोरे काग़ज़ से model",
+  "tasks": [
+   "गणित के m3 (Milestone M1) के तीनों क़दम काग़ज़ पर, code चलाने से पहले पूरे कीजिए (steps s13 और s14)।",
+   "खाली notebook वाला rebuild (step s20) नियमों के साथ पूरा कीजिए।",
+   "कोरे काग़ज़ पर MSE की दोनों ढलानें chain rule से निकालिए (step s21)।",
+   "Module quiz बिना notes और बिना AI के दीजिए।"
+  ],
+  "pass": "M1 के चारों loss और हर क़दम के w, b आपके code से मिले (फिसलन हुई तो आपने खुद ढूँढकर सुधारी); rebuild वाली notebook ऊपर से नीचे चलती है और scikit-learn से दो स्थान तक मिलती है; दोनों सूत्र बिना देखे निकले; quiz में 12 में से कम से कम 10 सही। एक शर्त बाक़ी हो तो सिर्फ़ वही हिस्सा 2 दिन बाद नए numbers पर दोहराइए।"
+ },
+ "tutorPrompts": [
+  "मैं gradient descent का एक क़दम हाथ से कर रहा/रही हूँ। मेरे numbers ये हैं: [w, b, points, चूकें, ढलानें]। सही जवाब मत बताइए। सिर्फ़ यह बताइए कि पहली ग़लती किस line में है, और मुझसे पूछिए कि वहाँ मैंने क्या सोचा था।",
+  "मुझे 5 छोटे functions दीजिए (सिर्फ़ w, w², w³, गुणक और जोड़ वाले)। हर एक का derivative मैं निकालूँगा/निकालूँगी। ग़लत होने पर जवाब की जगह मुझसे एक ऐसी जगह पर हिलाकर जाँच करवाइए जहाँ ग़लती दिख जाए।",
+  "मेरा training loop यह है: [code]। Loss ऐसे चल रहा है: [पहले 5 loss]। कारण मत बताइए; मुझसे एक-एक सवाल पूछिए ताकि मैं खुद तय करूँ कि दिक़्क़त learning rate में है, gradient के सूत्र में, या data के नाप में।",
+  "आप एक दुकानदार हैं जिसे गणित से डर लगता है। मैं अपनी रेखा का मतलब समझाऊँगा/समझाऊँगी। जहाँ मैं तकनीकी शब्द बोलूँ या data से ज़्यादा दावा करूँ, वहाँ टोकिए: [अपनी व्याख्या]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "`w` बदलने के बाद उसी नए `w` से `b` की ढलान निकालना।",
+   "fix": "एक क़दम में पहले `dw, db = grad(...)`, फिर दोनों बदलाव। वरना काग़ज़ और code के numbers नहीं मिलेंगे, और कोई error भी नहीं आएगा।"
+  },
+  {
+   "trap": "Gradient का सूत्र थोड़ा ग़लत है, पर loss फिर भी घट रहा है, इसलिए लगता है सब ठीक है।",
+   "fix": "Loss घटना सूत्र के सही होने का सबूत नहीं। `nudge_grad` से दो-तीन जगहों पर मिलाइए, और आख़िर में scikit-learn से।"
+  },
+  {
+   "trap": "Learning rate को model की तय चीज़ मानकर हर data पर वही लगा देना।",
+   "fix": "नए data पर पहले 5-10 क़दम का loss छापिए। बढ़े तो एक-तिहाई कीजिए; बहुत बड़े x हों तो पहले उनका औसत घटाइए।"
+  },
+  {
+   "trap": "अगले दिन notebook के बीच की cell चलाना और `NameError: name 'fit_line' is not defined` पाना।",
+   "fix": "Session बंद होने पर functions भी मिट जाते हैं। Run menu से सारी cells ऊपर से चलाइए। जान-बूझकर error वाली cells (जैसे s2 की) मिटा चुके हों, वरना दौड़ वहीं रुक जाएगी।"
+  },
+  {
+   "trap": "M1 में बीच के numbers गोल करते जाना, और आख़िर में code से फ़र्क़ आने पर घबराना।",
+   "fix": "M1 के numbers जान-बूझकर ऐसे चुने हैं कि पूरे लिखे जा सकें। गोल मत कीजिए; सिर्फ़ आख़िरी जवाब को गोल कीजिए।"
+  }
+ ],
+ "refresh": "इस module का गणित पुराना नहीं पड़ता। बदल सकते हैं: Kaggle और Google के course के page (menu के नाम, क्रम), videos के Hindi audio track, और scikit-learn के error का सटीक शब्द। यहाँ का code सिर्फ़ NumPy, matplotlib, pandas और scikit-learn की पुरानी, टिकी हुई चीज़ें इस्तेमाल करता है (दिसंबर 2026 में pandas 3 और scikit-learn 1.10 पर जाँचा गया)। अपने version `import sklearn; print(sklearn.__version__)` से देखिए, और कुछ अलग दिखे तो scikit-learn के official User Guide में 'Ordinary Least Squares' खोलिए।"
+}
