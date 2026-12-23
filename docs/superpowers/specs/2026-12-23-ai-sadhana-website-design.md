@@ -31,7 +31,7 @@ Website वीडियो नहीं दिखाती और code नही
 | शुरुआत | Course एक नज़र में; अपनी रफ़्तार चुनकर देखना कि कौन-सा पड़ाव कब आएगा; एक चलता हुआ lab |
 | आज | आज का काम: दोहराव (10 मिनट), जो rebuild या quiz आज लौटे हैं, अगले कदम (45 मिनट), डायरी (5 मिनट)। "छोटा दिन" का button, जब सिर्फ़ 15 मिनट हों |
 | Roadmap | सारे phases और modules, आपकी प्रगति, और आपकी रफ़्तार से हर phase की अनुमानित तारीख़ |
-| Module का page | आठ tabs: परिचय, कदम, Concepts, गणित, Quiz, Cards, खुद बनाओ, गुरु |
+| Module का page | आठ tabs: सार, कदम, Concepts, गणित (जहाँ गणित है), Quiz, Cards, खुद बनाओ, गुरु से पूछो |
 | Revision | आज के cards (कितना याद था, यह आप बताते हैं; अगली तारीख़ site तय करती है), और लौटे हुए rebuild और quiz |
 | Labs | 17 interactive labs की सूची और हर lab का अपना page |
 | Resources | 218 resources: भाषा, कीमत, विषय और module के हिसाब से छाँटना |
@@ -102,7 +102,8 @@ download कर सकते हैं।
   17 labs। इन files के बिना site अभी खुलती नहीं है।
 - **Content:** 62 में से 1 module लिखा है (`p1m1`)। बाक़ी 61 का नक़्शा तैयार है।
 - **Resources:** 218 चुने जा चुके हैं। इनमें से 74 के links याद से लिखे गए हैं और अभी जाँचे नहीं गए।
-- लिखे हुए code की जाँच में मिली कमियाँ हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें ठीक करेगा।
+- लिखे हुए code की जाँच में 45 कमियाँ मिलीं, ज़्यादातर छोटी। वे हिस्सा B14 में दर्ज हैं; बनाने वाला पहले उन्हें
+  ठीक करेगा।
 
 ### A6. ये फ़ैसले आपके हैं
 
@@ -165,6 +166,7 @@ The site must also run from any static file server with no `window.claude`: loca
 | `site/js/labs/kit.js` | exists | lab toolkit |
 | `site/js/plan.js` | new | pure time model (B5) |
 | `site/js/quizlogic.js` | new | pure grading helpers (B6.1) |
+| `site/js/ui/dialog.js` | new | `confirmDialog({ title, body, okLabel, danger, word }) → Promise<boolean>`: the in-page replacement for `confirm()` |
 | `site/js/caps.js` | new | the only file that calls `claude.use` |
 | `site/js/sync.js` | new | account database sync (B4) |
 | `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js` | new | B6 |
@@ -206,10 +208,13 @@ fails when one of them is missing from the module files.
 ### B4. Learner data
 
 Documents, record shapes and the merge rule are in the reference, section 3 (store.js). They stay as they are,
-with one change: a day's activity is kept per device, `act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards }`,
-where `dev` is a short id kept in the `ui` object, and `activity(day)` returns the sum. Two devices used on one
-day then never overwrite each other's minutes. Input caps, enforced in the views: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000, own
-card side 600.
+with one change: a day's activity is kept per device,
+`act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards, u }`, where `dev` is a short id kept in the `ui` object,
+and `activity(day)` returns the sum. Two devices used on one day then never overwrite each other's minutes.
+A record stays flat (numbers, strings, arrays): `merge` treats an object that holds another object as a map.
+
+Input caps, enforced in the views: explanation draft 4,000 characters, diary entry 4,000, rebuild note 1,000,
+own card side 600.
 
 **Sync (`sync.js`, `caps.js`).** The account database is the copy that lasts; `localStorage` is a cache that
 makes the first paint instant.
@@ -272,15 +277,17 @@ is finished on day `d` it creates round `r + 1`, due `d + GAPS[r]`. `due` holds 
 On the site (`course.js`):
 
 - `weeklyMinutes(s)` returns `weeklyWork(s.minutes, s.days, s.weekend)`.
-- Minutes of first pass left in a module: `hours * 60` with no step ticked; otherwise
-  `round(hours * 60 * (1 - minDone / minTotal))` over its steps. Phase and overall progress use the same scaling,
-  so a finished module counts exactly `hours * 60`.
+- Minutes of first pass left in a module: `hours * 60` with no step ticked; 0 when it is done; otherwise
+  `max(1, round(hours * 60 * (1 - minDone / minTotal)))` over its steps. Phase and overall progress use the same
+  scaling, so a finished module counts exactly `hours * 60`.
 - Rebuild minutes of a module: `rebuildMin` from the index when the module is written, else `rebuildEstimate(hours)`.
 - `forecast(s = settings(), today = dayKey())` keeps its shape (`perWeek`, `mods`, `phases`, `end`, each
   `{ weeks, day }`). It calls `simulate` with the modules that still have first-pass minutes, in course order, and
   with `due` built from `rebuildDue` and `quizDue` of every module (day relative to the start day, floor 0). The
   start day is `s.start` when that is in the future, else `today`. `day = addDays(start, finish)`,
-  `weeks = finish / 7`; a finished module gets `{ weeks: 0, day: today }`.
+  `weeks = finish / 7`; a finished module gets `{ weeks: 0, day: today }`. `phases[id]` is the latest entry among
+  the phase's modules and `end` the latest of all modules; repeats that run on after the last first pass are not
+  part of `end`.
 - `forecast` may run on every redraw: keep it under 5 ms or cache it until the next `data` event.
 - `home.js`: `WEEKEND_OPTS` becomes 0, 2, 4, 6 hours, so the four paces of the course plan can be chosen;
   `paceLines` uses `forecast`.
@@ -372,8 +379,9 @@ elsewhere.
 **B6.7 Settings: `prefs(el)` in `views/prefs.js`.** Pace (minutes, days, weekend hours, start date) with the
 live lines of `paceLines`; new cards per day (0 to 20, default 6); theme (auto, light, dark); sync status with
 retry; `#pf-export`, `#pf-import`, `#pf-reset` (reset needs the word `मिटाओ` typed into an in-page dialog, then
-`wipeAll()`; the dialog is `confirmDialog({ title, body, word? }) → Promise<boolean>`, shared with the diary); a last block with the build date, the counts and a plain statement that the course text was written
-with AI and checked, and how to report a mistake.
+`wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a last block with the
+build date, the counts and a plain statement that the course text was written with AI and checked, and how to
+report a mistake.
 
 **B6.8 Search: `search(el)` in `views/search.js`.** `#sr-q`, debounced 150 ms, query kept in the `ui` key `q`.
 Searches the index and resources only: module titles, taglines and project lines; step titles of written
@@ -388,8 +396,10 @@ searched; nothing found: "कुछ नहीं मिला"। The matching i
 - Shell: after a route change (not on `sameView`) set `document.title` to "<page title> | AI साधना" and move
   focus to `#main`.
 - Today: a short day is 10 minutes of cards and 5 of diary; the step row stays as optional with no minutes
-  added. On Saturday and Sunday a 30-minute weekly-review row shows until a `weekly` entry exists in the current
-  Monday-to-Sunday week; it opens `#journal` with `jform = 'weekly'`.
+  added. When `mod(currentModule()).ready` is false (every written module is done) Today names that module, says
+  it is not written yet, shows no step row and offers Revision. On Saturday and Sunday a 30-minute
+  weekly-review row shows until a `weekly` entry exists in the current Monday-to-Sunday week; it opens `#journal`
+  with `jform = 'weekly'`.
 - Module page, unwritten module: also says the module will be written with its phase and shows when the learner
   would reach it (`forecast`). Checkpoint modules: the tutor tab is replaced by the notice in B8.
 - The defects in B14.
@@ -468,6 +478,7 @@ action, except bars growing once on first draw.
 - First paint from cached data without waiting for sync; module files, resources, KaTeX and labs load on demand.
 - No uncaught error and no console error on any route, in local mode and with capabilities present.
 - A failed file load shows what failed and a retry, never an empty page.
+- No inline event handler and no inline script: behaviour lives in the site's own script files.
 
 ### B11. Content
 
@@ -524,7 +535,7 @@ the plan.
 | D06 | `core.js` `dayKey` | an hour off on the two nights a year when clocks change | accepted: India has no summer time; documented at the function |
 | D07 | `course.js` `cardCounts` | counts stored states of cards that are no longer in the module | count only ids in the module's `cardIds` |
 | D08 | `course.js` activity | one last-writer-wins record a day: a second device loses the first one's minutes | one record per device, summed (B4) |
-| D09 | `course.js` `currentModule`, `nextSteps` | with every written module finished, "where you are" falls back to the first module of the course | the first module that is not done, written or not; steps stop there |
+| D09 | `course.js` `currentModule` | with every written module finished, "where you are" falls back to the first module of the course | the first written module that is not done; with all of them done, the module after the last done one (not written yet) |
 | D10 | `course.js` `forecast` | dates a day late at some paces; repeats and the weekly review are ignored | replaced by the time model (B5) |
 | D11 | `store.js` ui | conveniences are saved 300 ms late and not on `pagehide`; a reset leaves old drafts | write on `pagehide`; a reset writes the emptied object at once |
 | D12 | `tools/build-index.mjs` | `totals.coreHours` (443) leaves out the sprints | 457 |
@@ -542,10 +553,35 @@ the plan.
 | V12 | `app.css` | list spacing covers `.md ul` and `.md ol` but not `ul.md` and `ol.md`, which the views also use | add both selectors |
 | V13 | `today.js` | unused import `course` | remove it |
 | V14 | `tools/build-index.mjs` | a resource without a Hinglish entry keeps its raw `kind` (four values outside the vocabulary) | map `video course` to `course`, `single video` to `video`, `project` to `code`, `reference` to `docs` |
+| V15 | `module.js` rebuild | the toast promises a next repeat even when the schedule has not started | not done: "दर्ज हुआ। जहाँ अटके वही अगली बार का निशाना है।"; done and `rebuildDue(id)` exists: "Rebuild दर्ज हुआ। अगला अपने दिन पर Revision में आएगा।"; otherwise "Rebuild दर्ज हुआ।" |
+| V16 | `app.js` router | a tab change inside one module leaves the scroll where it was; "पहला कदम खोलिए" lands in the middle of the list | when only the tab changed and `.mtabs` is above the viewport, scroll it to the top |
+| V17 | `app.js`, `app.css` | `scroll-behavior: smooth` makes a route change glide from the old scroll position for about a second | the router's own scrolls use `behavior: 'instant'` |
+| V18 | `index.html` fonts | the fonts stylesheet blocks first paint: with that host stalled for 6 s the page is blank for 6 s; one family in the URL (Tiro Devanagari Sanskrit) is never used | `app.js` appends the fonts `<link>` after the shell is drawn; the URL names only Anek Devanagari and JetBrains Mono with `display=swap`; `--font-shloka` is removed |
+| V19 | `app.css` hero | from 1041 to about 1365 px wide the start page's headline breaks into four one-word lines | `.hero.solo { grid-template-columns: 1fr }`; with the lab column, `font-size: clamp(44px, 4.4vw, 82px)` |
+| V20 | `home.js` | the lab column of the hero is created even when the lab is not ready | the column exists only when `lab.ready`; otherwise the section has class `solo` |
+| V21 | `app.css` hero | at large sizes the first matra touches the headline bar | `.hero h1 { padding-top: 0.2em }` |
+| V22 | `index.html` | `--font-mono` names no Devanagari family: Hindi in time labels, tile hours and code comments falls back to a system font | add `"Anek Devanagari", "Noto Sans Devanagari", "Nirmala UI"` before `monospace` |
+| V23 | `app.css` | dark theme: the tick of a checked box is white on teal (2.13 to 1); light theme: string tokens in code are at 4.47 to 1 | the tick uses `var(--paper)`; the string colour is darkened to at least 4.5 to 1 |
+| V24 | `app.js` theme | the theme button is only in the top bar, which is hidden from 901 px; it cannot return to "auto"; its icon never changes | Settings is where the theme is chosen (auto, light, dark); the button, also in the rail footer, flips light and dark and its icon shows the theme in force |
+| V25 | `today.js` | after ticking a step the toast says a next step was added when none was | "Step पूरा हुआ।" |
+| V26 | `home.js` onboarding dialog | Tab leaves the dialog, focus is not returned on close, the page behind scrolls | same behaviour as `ui/dialog.js`: focus kept inside, returned on close, body scroll locked |
+| V27 | `module.js`, `today.js` | a redraw after the learner's own action drops keyboard focus to `<body>` | controls that trigger a redraw have ids; after the redraw focus goes to the element with the same id |
+| V28 | `md.js` glossary popover | it stays on screen after a route change; by keyboard its link is reached only after the rest of the page | closed on `hashchange`; inserted right after its term; the term has `aria-expanded`; Escape returns focus to the term |
+| V29 | `module.js` | an unknown tab name in the address shows another tab while the address keeps the wrong name | `history.replaceState` to the tab that is shown |
+| V30 | `index.html` | a script file that fails to load leaves "Course खुल रहा है।" on screen for ever | `js/boot-guard.js`, a classic script loaded before `app.js`, listens for `error` in the capture phase; for a failed script it writes "Site की एक file load नहीं हुई। Page दोबारा खोलकर देखिए।" into `#boot-msg` |
+| V31 | `roadmap.js` | the kind label and the hours run together ("नींव3 घं") | the gap comes from CSS: `.mod .kind { margin-right: 8px }` |
+| V32 | `core.js` `relDay` | an overdue item reads "अगली बार: 5 दिन पहले" | `dueLabel(key, today = dayKey())`: a future day as `relDay` gives it, today "आज", a past day "N दिन से बाक़ी"; used for cards and rebuilds |
+| V33 | `app.css` | up to 600 px wide the module's tab strip wraps into two rows | one row that scrolls sideways; the current tab is scrolled into view |
 
-D01 to D12 are pinned by the assertions with the same labels in `tests/course.test.mjs`.
+D01 to D12 are pinned by the assertions with the same labels in `tests/course.test.mjs`. V1 to V33 were found by
+reading the code and by driving it in a browser with placeholder files for the missing views. For 22 of the fixes
+the audit tried an exact replacement on a copy of the code; they are listed in
+`2026-12-23-audit-candidate-fixes.md` next to this document.
 
-{{MORE_DEFECTS}}
+What the audit found sound and no task needs to touch: every import resolves to an export; no undefined name; no
+sideways scroll on any existing route from 340 to 1600 px (V11 is the one case at 320 px); text contrast of at
+least 4.5 to 1 in both themes apart from V23; a blocked `localStorage` (the site says so and works for the session); a missing `index.json`
+(a message, not an empty page); KaTeX loading on demand.
 
 ### B15. Left to the builder
 

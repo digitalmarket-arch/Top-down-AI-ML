@@ -30,7 +30,7 @@
   "hours": null,
   "tier": "A",
   "level": "beginner",
-  "what": "Kaggle की Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales), जो कम ML अनुभव वालों के लिए बनी हैं और जिनका leaderboard rolling है, यानी लगातार चलता रहता है। साथ में Playground Series है, जो synthetic (बनावटी) tabular data पर चलती है; इसका Season 6 2026 में चला।",
+  "what": "Kaggle की Getting Started competitions (Titanic, House Prices, Digit Recognizer, Store Sales), जो कम ML अनुभव वालों के लिए बनी हैं और जिनका leaderboard rolling है, यानी लगातार चलता रहता है। साथ में Playground Series है, जो synthetic (बनावटी) tabular data पर चलती है; इसका Season 6 साल 2026 में चला।",
   "use": "पहली submission Titanic पर कीजिए, फिर एक live Playground episode में उतरिए (कुल लगभग 8-12 घंटे, अनुमान); मक़सद rank नहीं, पूरा workflow सीखना है। Digit Recognizer की CSV आगे NumPy में neural network बनाने वाले project में काम आती है, और Store Sales forecasting का stretch है।",
   "caveat": "Titanic और House Prices के test answers public हैं, इसलिए leaderboard के ऊपर के scores का कोई मतलब नहीं; अपना model अपने cross-validation से परखिए। Playground का मौजूदा schedule किसी official page से confirm नहीं है।",
   "urlConcern": ""
@@ -49,7 +49,7 @@
   "tier": "A",
   "level": "beginner",
   "what": "एक video जिसमें MNIST पर two-layer neural network सिर्फ़ NumPy में लिखा जाता है; data Kaggle Digit Recognizer की CSV से आता है और साथ में एक companion Kaggle notebook है। कई स्वतंत्र blog posts और GitHub projects इसी video और notebook को अपनी शुरुआत बताते हैं।",
-  "use": "NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: video के साथ-साथ चलिए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।",
+  "use": "NumPy में neural network बनाने वाले project में यह आपका reference walkthrough है: इसे देखते हुए MNIST वाला network बनाइए, फिर वही code Devanagari CSV पर दोबारा चलाइए। पूरे project के लिए लगभग 15-20 घंटे रखिए (अनुमान)।",
   "caveat": "Video छोटा और तेज़ रफ़्तार का है, इसलिए maths के लिए CampusX के backpropagation videos साथ में देखिए। इस सूची को बनाते समय video और Kaggle notebook के मूल links search में नहीं दिखे थे (इनका होना इनसे निकले दूसरे projects से confirm हुआ), इसलिए link न खुले तो title से YouTube पर खोजिए। Video की तारीख़ confirm नहीं है।",
   "urlConcern": "Raw url was the placeholder 'unconfirmed', not a URL. Replaced with the YouTube video that carries exactly this title, https://www.youtube.com/watch?v=w8yWXqWQYmU (returned with this title by a web search restricted to youtube.com on 2026-12-23; the page itself was not opened). The companion Kaggle notebook, not linked from this entry, is https://www.kaggle.com/code/wwsalmon/simple-mnist-nn-from-scratch-numpy-no-tf-keras (same search)."
  },
@@ -285,7 +285,7 @@
   "what": "भारत में host किए गए on-demand GPU instances, Jupyter के साथ; billing रुपये में होती है और GST invoice मिलता है।",
   "use": "इसे सिर्फ़ advanced capstone में लीजिए, जब training या fine-tuning मुफ़्त limits से बाहर चली जाए (setup में 1-2 घंटे)। L4 या A100 पर कुछ घंटों का ख़र्च ₹100-600 आता है (दिसंबर 2026 तक), और founder के तौर पर आप GST claim कर सकते हैं।",
   "caveat": "पूरी rate table देखी नहीं गई, और पुराने pages अब भी पुराने दाम दिखाते हैं (जैसे H100 ₹217.89)। 5 अक्टूबर 2026 से नए rates लागू हैं और A5000/A6000/RTX 6000 Ada हटा दिए गए हैं; budget बनाने से पहले site पर live rates जाँचिए।",
-  "urlConcern": "Raw url https://jarvislabs.ai/in/gpu-cloud-pricing exists, but web searches on 2026-12-23 attributed the stale prices that the raw caveat warns about (H100 Rs 217.89, and a rate for the A6000, which has been dropped) to JarvisLabs' 'GPU Cloud India' landing pages, of which this is one. Search snippets may be cached and the page was not opened. Replaced with the official India page https://jarvislabs.ai/in ('GPU Cloud India: Rent NVIDIA GPUs from Rs 38.88/hr'), whose price table in search matches cost_en (L4 41, A30 39, A100 80 GB 141, H100 330). Revert to the raw url if it is found to show current rates."
+  "urlConcern": "Raw url https://jarvislabs.ai/in/gpu-cloud-pricing is one of several JarvisLabs landing pages titled 'GPU Cloud India'. In web searches on 2026-12-23, one result summary attributed stale prices (H100 Rs 217.89, and a rate for the A6000, which has since been dropped) to a page with that title, another placed the Rs 217.89 figure only in an older FAQ article, and a search restricted to jarvislabs.ai did not return the raw url at all. The evidence is mixed, and the page could not be opened from this environment (the network proxy refuses the host). Replaced with the official India page https://jarvislabs.ai/in ('GPU Cloud India: Rent NVIDIA GPUs from Rs 38.88/hr'), whose prices in search match cost_en (L4 41, A30 39, A100 80 GB 141, H100 330). Revert to the raw url if it is found to show current rates."
  },
  {
   "id": "e2e-tir",
@@ -303,7 +303,7 @@
   "what": "NSE पर listed भारतीय cloud कंपनी E2E Networks का AI platform: Delhi NCR और Chennai में चलने वाले GPU notebooks और instances, रुपये में billing, और MeitY-empanelled (यानी MeitY की सूची में शामिल)।",
   "use": "Advanced capstone के लिए यह JarvisLabs का विकल्प है (setup में 1-2 घंटे)। ₹2,000 के trial credits (दिसंबर 2026 तक) से T4 या L4 पर एक पूरा fine-tuning project निकल सकता है।",
   "caveat": "L4/A100 के rates, और trial credits notebooks पर लागू होते हैं या नहीं, यह confirm नहीं है; third-party आँकड़े आपस में नहीं मिलते। दाम 1 जुलाई 2026 को बदले गए थे, इसलिए पैसे लगाने से पहले site पर live दाम जाँचिए। KYC ज़रूरी है।",
-  "urlConcern": "Raw url https://www.e2enetworks.com/gpu-cloud could not be found in web searches on 2026-12-23, including an exact-URL search; e2enetworks.com results were /tir, /ai-dev-nodes, /ai-cloud-gpu and the pricing page. The page was not opened, so it may still be live. Replaced with the official page of the platform that the title names, https://www.e2enetworks.com/tir ('TIR AI Platform: Train, Fine-tune and Deploy AI Models'). The rate card is at https://www.e2enetworks.com/pricing. Revert if the raw url is found to be live."
+  "urlConcern": "Raw url https://www.e2enetworks.com/gpu-cloud was not returned by any web search on 2026-12-23, including a search for the exact URL; the e2enetworks.com pages returned were the home page, /tir, /ai-dev-nodes, /ai-cloud-gpu and the pricing page. It was not opened (web search only), so it may still be live. Replaced with the official page of the platform that the title names, https://www.e2enetworks.com/tir ('TIR AI Platform: Train, Fine-tune and Deploy AI Models'). The rate card is at https://www.e2enetworks.com/pricing. Revert if the raw url is found to be live."
  },
  {
   "id": "anki",
@@ -608,7 +608,7 @@
   "level": "advanced",
   "what": "AI4Bharat (IIT Madras) के खुले translation models और BPCC नाम का parallel corpus, भारत की सभी 22 scheduled (अनुसूचित) भाषाओं के लिए, Sanskrit समेत; models और datasets Hugging Face के साथ सीधे चलते हैं। इसका documentation English में है।",
   "use": "यह प्रेरणा का स्रोत और एक advanced project है: Sanskrit-English data पर किसी छोटे model को evaluate या fine-tune कीजिए (एक project में लगभग 20-40 घंटे)। आगे चलकर यह आपका पहला open-source contribution भी बन सकता है।",
-  "caveat": "Volunteers या नए contributors के लिए कोई तय रास्ता नहीं मिला। 391,548 जोड़ों वाले Sanskrit-English dataset का दावा सिर्फ़ एक secondary source से है। Repo में आख़िरी update जनवरी 2025 का दिखा। यह advanced है; पहले साल के beginners के लिए नहीं।",
+  "caveat": "Volunteers या नए contributors के लिए कोई तय रास्ता नहीं मिला। 391,548 जोड़ों वाले Sanskrit-English dataset का दावा सिर्फ़ एक secondary source से है। Repo में जनवरी 2025 का update दिखा था। यह advanced है; पहले साल के beginners के लिए नहीं।",
   "urlConcern": ""
  },
  {
@@ -717,7 +717,7 @@
   "what": "Cognitive load के आधार पर यह तर्क कि नए सीखने वालों के लिए discovery, problem-based और inquiry वाली पढ़ाई ठीक काम नहीं करती; साथ में worked-example effect। यह भी कि जैसे-जैसे महारत बढ़े, guidance घटाई जा सकती है।",
   "use": "यह course के design को एक हद में रखता है, ताकि 'top-down' का मतलब 'बिना guidance' न बन जाए; इसी से 'पहले guided project' और 'धीरे-धीरे घटती guidance' वाले नियम निकले हैं। इसे तब देखिए जब इन नियमों की वजह समझनी हो।",
   "caveat": "यह paper विवादित है: आलोचक कहते हैं कि यह scaffolded problem-based learning को शुद्ध discovery के साथ एक ही खाने में रख देता है। इसके नतीजे novice और intermediate learners पर लागू होते हैं।",
-  "urlConcern": "Low severity; url left unchanged. It is a secondary catalogue page about the paper (Harvard Chan School case-resources library: citation, an abstract stub and a 'Read online' link), not the article itself. The article's official DOI link is https://doi.org/10.1207/s15326985ep4102_1 (DOI confirmed by web search on 2026-12-23). It was not applied because free access on the publisher page could not be confirmed and the entry is marked free."
+  "urlConcern": "Low severity; url left unchanged. It is a secondary catalogue page about the paper (Harvard Chan School case-resources library: citation, an abstract stub and a 'Read online' link), not the article itself. The article's official DOI link is https://doi.org/10.1207/s15326985ep4102_1 (DOI confirmed by web search on 2026-12-23); it was not applied because free access on the publisher page could not be confirmed and the entry is marked free. A web search also returned a record for the article in the repository of the Open University of the Netherlands, https://research.ou.nl/en/publications/why-minimal-guidance-during-instruction-does-not-work-an-analysis/ (not opened; whether the full text is there is not confirmed)."
  },
  {
   "id": "alfieri-2011",
@@ -733,7 +733,7 @@
   "tier": "A",
   "level": "advanced",
   "what": "164 studies का meta-analysis: बिना मदद की discovery, explicit instruction से पीछे रही (d = -0.38), जबकि enhanced यानी guided discovery बाक़ी तरीक़ों से आगे रही (d = +0.30)।",
-  "use": "'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। Course के design की दलील में इसी का हवाला है, इसलिए हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।",
+  "use": "'क्या top-down नए सीखने वालों के लिए ठीक है' का सबसे साफ़ आँकड़ों वाला जवाब यही है: guidance के साथ हाँ, बिना मदद के नहीं। इसीलिए top-down course में guidance रखी जाती है; हर project का guided हिस्सा पहले कीजिए और उसे छोड़िए मत।",
   "caveat": "इसमें ज़्यादातर छोटे lab studies हैं, लंबे curricula नहीं।",
   "urlConcern": ""
  },

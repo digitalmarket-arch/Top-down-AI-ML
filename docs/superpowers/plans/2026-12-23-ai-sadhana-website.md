@@ -42,6 +42,8 @@ Conditions the spec implies and a learner will meet, most likely first. Each is 
 ```
 site/js/plan.js            new   Task 3     pure time model
 site/js/quizlogic.js       new   Task 4     pure grading helpers
+site/js/ui/dialog.js       new   Task 1     in-page confirm dialog
+site/js/boot-guard.js      new   Task 13    message when a script file fails to load
 site/js/caps.js            new   Task 1, 12 claude.use wrapper
 site/js/sync.js            new   Task 1, 12 database sync
 site/js/views/quiz.js      new   Task 4     tutor.js Task 11 · review.js Task 5 · journal.js Task 6
@@ -62,16 +64,16 @@ Tasks 1 to 3 run in order. Tasks 4 to 11 are independent of each other. Tasks 12
 ### Task 1: Test harness and a shell that boots
 
 **Files:**
-- Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
-- Modify: `.gitignore` (add `tests/smoke/shots/`)
+- Create: `package.json`, `tests/smoke/run.cjs`, `tests/smoke/flows/boot.cjs`, `tests/smoke/flows/dialog.cjs`, `site/js/ui/dialog.js`, `site/js/caps.js`, `site/js/sync.js`, `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js`
 
 **Interfaces:**
 - Consumes: the view contract and the list of expected exports in the reference, sections 1 and 5.
 - Produces:
   - `npm test` = `node --test tests/`; `npm run smoke` = `node tests/smoke/run.cjs`; `npm run check` = `node tools/validate.mjs && node tools/validate-resources.mjs`.
   - `node tests/smoke/run.cjs [--only <flow,...>] [--shots]`: serves `site/` on a free local port; runs every `tests/smoke/flows/*.cjs`; exits 1 with a list of failures.
-  - A flow file: `module.exports = { name, state, claude, run }`. `state` is an object of `localStorage` keys set before the page loads; `claude` is an optional script source that defines `window.claude` before the page loads; `run(page, t)` drives the page. `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it.
-  - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `cap(name, ms = 60000)` (resolves `null`).
+  - A flow file: `module.exports = { name, state, claude, init, viewport, run }`; only `name` and `run` are required. Each flow gets a fresh browser context (`viewport` defaults to `{ width: 1280, height: 800 }`). `state` is an object of `localStorage` keys set before the page loads; `claude` is a script source that defines `window.claude` before the page loads; `init` is a script source run before the page loads (blocking storage, for instance); `run(page, t)` drives the page, and may use `page.clock`, `page.route` and `page.setViewportSize` (Playwright 1.63 is installed). `t.ok(cond, label)`, `t.eq(a, b, label)`, `t.go(hash)` (sets the hash and waits until `#main` has content and `#boot` is gone), `t.store(docId)` (parsed `aisadhana:v1:doc:<docId>`). Any console error, uncaught error or failed request during a flow fails it.
+  - `site/js/ui/dialog.js`: `confirmDialog({ title, body, okLabel, danger = false, word }) → Promise<boolean>`. Markup `.scrim > .dialog[role=dialog][aria-modal=true]` (both classes exist). Focus stays inside; Escape and a click on the scrim resolve `false`; focus returns to the element that had it. With `word`, the confirm button is disabled until exactly that word is typed.
+  - Placeholder exports so the app starts: `renderQuiz(body, m)`, `renderTutor(body, m)`, `review`, `resources`, `glossary`, `labs`, `labView`, `article`, `journal`, `prefs`, `search` (each draws `.page > .head > h1` and `.empty` with "यह हिस्सा अभी बन रहा है।"), `initSync()` (does nothing), `status()` (returns `'local'`), `retry()` (does nothing), `cap(name, ms = 60000)` (resolves `null`).
 
 - [ ] **Step 1: Pre-flight**
 
@@ -84,22 +86,24 @@ Expected: the FSRS test reports 22,400 matching values; `validate` reports 0 fai
 
 `boot` visits, at 390×844 and 1280×800, in light and dark (`data-theme` on `<html>`): `#home`, `#today`, `#roadmap`, `#review`, `#labs`, `#resources`, `#glossary`, `#method`, `#tools`, `#journal`, `#prefs`, `#search`, `#m-p1m1` and its tabs `about steps concepts math quiz cards rebuild tutor`, `#m-p2m1`, `#lab-first-model`. For each: `t.ok(!(await page.$('#boot')), 'booted')`, `t.ok(await page.$('#main h1'), 'has a title')`, and with `--shots` a screenshot `tests/smoke/shots/<route>-<width>-<theme>.png`. Chromium: `require('playwright').chromium.launch()`.
 
+The flow `dialog` loads the module in the page (`page.evaluate(() => import('./js/ui/dialog.js').then((m) => { window.__d = m.confirmDialog({ title: 'x', body: 'y', word: 'मिटाओ' }); }))`) and asserts: the confirm button is disabled; after typing `मिटाओ` it is enabled; Escape resolves `false`; a second dialog confirmed with the button resolves `true`; focus is back on the element that had it.
+
 - [ ] **Step 3: Run it and see it fail**
 
-Run: `node tests/smoke/run.cjs --only boot`
+Run: `node tests/smoke/run.cjs`
 Expected: FAIL on the first route, `#boot` still present (the view files do not exist).
 
-- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js` and `sync.js`**
+- [ ] **Step 4: Add `package.json`, the placeholders, `caps.js`, `sync.js` and `ui/dialog.js`**
 
 - [ ] **Step 5: Run it and see it pass**
 
-Run: `node tests/smoke/run.cjs --only boot`
-Expected: PASS, 23 routes × 2 widths × 2 themes.
+Run: `node tests/smoke/run.cjs`
+Expected: PASS: `boot` (23 routes × 2 widths × 2 themes) and `dialog`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add package.json .gitignore tests/smoke site/js
+git add package.json tests/smoke site/js
 git commit -m "Add the smoke test harness and placeholders so the shell boots"
 ```
 
@@ -111,14 +115,14 @@ git commit -m "Add the smoke test harness and placeholders so the shell boots"
 - Test: `tests/course.test.mjs` (exists: 34 scenarios; the assertions labelled `[D01]` to `[D12]` fail today), `tests/shim.mjs` (exists: clock, storage and fetch shim; `world()` gives a fresh copy of the site modules)
 
 **Interfaces:**
-- Consumes: `world()`, `makeStorage()`, `clock` from `tests/shim.mjs`.
+- Consumes: from `tests/shim.mjs`: `world({ storage }) → { store, course, core, srs, storage, hear(), fire() }` (a fresh copy of the site modules), `makeStorage()`, `clock.advance(ms)`, `clock.runTimers()`.
 - Produces:
   - `merge(a, b)`: unchanged signature. No `u` key below the document root. The result shares no object with either input.
   - `importAll(data, { restamp = false } = {}) → { docs, changed }`: `changed` counts documents whose `stable()` form differs after the import; with `restamp` every imported record gets `u = now` before the merge.
   - `exportAll()` returns a deep copy.
   - `act-<yyyy>.days[<dayKey>][<dev>] = { min, steps, cards, u }` where `dev` is `uiGet('dev')`, created once with `uid()`; `activity(day)` sums over devices.
   - `index.json`: `modules[id].cardIds` (ids of the module's cards, written modules only); `totals.coreHours` = 457.
-  - `currentModule()`: the first module in `order()` that is not done, written or not. `nextSteps()` stops at the first unwritten module that is not done.
+  - `currentModule()`: the first written module that is not done; when every written module is done, the module after the last done one in `order()` (the last module when the whole course is done); `order()[0]` when nothing is written. So `mod(currentModule()).ready === false` means "the next module is not written yet". `nextSteps()` is unchanged: it skips unwritten modules.
   - `remaining(mid) → minutes`, `rebuildMinutes(mid) → minutes` (B5).
 
 Rules for each defect (ids as in spec B14):
@@ -130,11 +134,11 @@ Rules for each defect (ids as in spec B14):
 | D03 | `importAll` reports `changed`; `restamp` restores a backup older than a reset |
 | D04 | done minutes of a module are scaled: `hours * 60 * minDone / minTotal`; `remaining(mid) = round(hours * 60 * (1 - minDone / minTotal))`, `hours * 60` with nothing ticked |
 | D05 | `merge`, `adopt` and `exportAll` copy; a frozen input never ends up inside the store |
-| D06 | accepted: a study day runs 03:00 to 03:00 by the clock offset in force; India has no summer time. Delete the `[D06]` assertions; add one comment line at `dayKey` |
+| D06 | accepted: India has no summer time. Delete the three `[D06]` assertions; add one comment line at `dayKey` saying that a study day starts at 03:00 and that the boundary moves by an hour on the two nights a year when clocks change |
 | D07 | `cardCounts` counts stored card states only for ids in `cardIds` |
 | D08 | activity is kept per device and summed |
 | D09 | as in Produces |
-| D10 | closed by Task 3; mark its assertion `todo` until then |
+| D10 | closed by Task 3, which replaces the formula; its one assertion keeps failing until then |
 | D11 | the `ui` object is written on `pagehide`; `wipeAll` writes the emptied `ui` at once |
 | D12 | `coreHours` counts the sprints inside phases p0 to p4 |
 | V3 | a rebuild logged on the day the first rebuild was finished is part of the first rebuild: repeats count only with `day > first` |
@@ -146,7 +150,7 @@ Rules for each defect (ids as in spec B14):
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world, makeStorage } from './shim.mjs';
+import { world, makeStorage, clock } from './shim.mjs';
 
 test('merge keeps maps free of u below the root', async () => {
   const { store } = await world();
@@ -168,9 +172,12 @@ test('merge shares nothing with its inputs', async () => {
 test('import reports what changed, and restamp restores after a reset', async () => {
   const { store, course } = await world();
   course.setStep('p1m1', 's1', true);
+  clock.advance(1000);
   const backup = store.exportAll();
   assert.deepEqual(store.importAll(backup), { docs: Object.keys(backup.docs).length, changed: 0 });
+  clock.advance(1000);
   store.wipeAll();
+  clock.advance(1000);
   assert.equal(store.importAll(backup).changed, 0);
   assert.ok(store.importAll(backup, { restamp: true }).changed > 0);
   assert.equal(course.stepDone('p1m1', 's1'), true);
@@ -178,26 +185,28 @@ test('import reports what changed, and restamp restores after a reset', async ()
 test('two tabs keep each other\'s ticks', async () => {
   const shared = makeStorage();
   const a = await world({ storage: shared }), b = await world({ storage: shared });
-  a.course.setStep('p1m1', 's1', true); a.flush();
-  b.course.setStep('p1m1', 's2', true); b.flush();
+  a.course.setStep('p1m1', 's1', true); clock.runTimers();
+  b.course.setStep('p1m1', 's2', true); clock.runTimers();
   const c = await world({ storage: shared });
   assert.ok(c.course.stepDone('p1m1', 's1') && c.course.stepDone('p1m1', 's2'));
 });
 ```
 
-Adapt the option names (`storage`, `flush`) to what `tests/shim.mjs` offers; read its header first.
+`clock.runTimers()` runs the debounced save. Tab `b` never calls `hear()`, so this test needs the merge-before-write half of D02; the `storage`-event half is pinned by the scenario `two tabs of the same browser` in `tests/course.test.mjs`.
 
 - [ ] **Step 2: Run both test files and see them fail**
 
 Run: `node --test tests/store.test.mjs; node tests/course.test.mjs | head -3`
 Expected: `store.test.mjs` fails in every test; `course.test.mjs` reports 38 failed assertions.
 
-- [ ] **Step 3: Apply the rules of the table to `store.js`, `course.js`, `core.js`, `tools/build-index.mjs`; update the `[D06]` and `[D08]` assertions as the table says; run `node tools/build-index.mjs`**
+- [ ] **Step 3: Apply the rules of the table to `store.js`, `course.js`, `core.js`, `tools/build-index.mjs`; delete the `[D06]` assertions; adapt any assertion that reads the stored activity record directly to the per-device shape; run `node tools/build-index.mjs`**
+
+In this task `forecast` keeps its old formula and only switches to `remaining(mid)`; Task 3 replaces the formula.
 
 - [ ] **Step 4: Run and see them pass**
 
-Run: `node --test tests/store.test.mjs && node tests/course.test.mjs | head -3`
-Expected: `store.test.mjs` passes; `course.test.mjs` reports 0 failed apart from the `[D10]` assertion marked `todo`.
+Run: `node --test tests/store.test.mjs; node tests/course.test.mjs | head -3`
+Expected: `store.test.mjs` passes; `course.test.mjs` reports 1 failed, the `[D10]` assertion.
 
 - [ ] **Step 5: Commit**
 
@@ -264,12 +273,26 @@ Port `simulate`, `day_budget`, `weekly_work` and `rebuild_estimate` from `tools/
 Run: `node --test tests/plan.test.mjs`
 Expected: PASS, 4 paces and 4 cases.
 
-- [ ] **Step 5: Wire `course.js` and `home.js` to it (B5), remove the `todo` mark from `[D10]`**
+- [ ] **Step 5: Rewrite the three scenarios of `tests/course.test.mjs` that encode the old formula**
+
+They are `settings: defaults and the weekly minutes of new work`, `forecast: finish dates from the work still left, at the weekly pace` and `forecast: whole days, exactly`. Keep what each one checks and take the expected numbers from the new model:
+
+- `weeklyMinutes()` at the default pace is 285; for `{ minutes, days, weekend }` it equals `weeklyWork(minutes, days, weekend)`.
+- `forecast().mods[id].day` equals `addDays(start, simulate(...).finish[id])` for the same remaining minutes, rebuild minutes and pending repeats; `weeks` is that finish day divided by 7.
+- A finished module is `{ weeks: 0, day: today }` wherever it sits in the order. In the scenario `the real course index: totals and the first module` the `[D04]` line becomes exactly that for a finished `p1m1`, and adds: the entry of `s1` is the same before and after `p1m1` is finished.
+- `phases[id]` is the latest entry among the phase's modules and `end` the latest of all, so in order they are still the entries of the last module.
+- Unchanged in meaning: a start date in the future moves every date and one in the past counts from today; minutes done come off the module.
+- `[D10]` becomes: with the real index and a fresh learner at `{ minutes: 60, days: 7, weekend: 2 }`, `diffDays(today, forecast(s).phases.p4.day)` equals pace B's `finish.p4m10` in `tests/fixtures/forecast-reference.json`.
+
+Run: `node tests/course.test.mjs | head -3`
+Expected: several failed assertions, all in those three scenarios (the code still has the old formula).
+
+- [ ] **Step 6: Wire `course.js` and `home.js` to `plan.js` (B5)**
 
 Run: `node tests/course.test.mjs | head -3 && node tests/smoke/run.cjs --only boot`
 Expected: 0 failed; boot passes.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add site/js tests
@@ -327,7 +350,7 @@ test('optionOrder', () => {
 
 - [ ] **Step 5: Write the flow `quiz`**
 
-Reads `site/data/modules/p1m1.json` for the answers. `t.go('#m-p1m1-quiz')`; assert the text of `#main` does not contain the first question's `why`; click `#qz-start`; answer every question right except the first `mcq`; for `explain` type any text, open the model answer and tick every rubric box; click `#qz-finish`. Assert: `.score` shows `total - 1` and `total`; `t.store('prog-p1m1').quiz` has one attempt with `wrong` equal to that one question id; the module's `quiz` step is ticked. Reload: the intro lists one earlier attempt. Start a second attempt: the options of the first `mcq` are not in file order for at least one question.
+Reads `site/data/modules/p1m1.json` for the answers. `t.go('#m-p1m1-quiz')`; assert the text of `#main` does not contain the first question's `why`; click `#qz-start`; answer every question right except the first `mcq`; for `explain` type any text, open the model answer and tick every rubric box; click `#qz-finish`. Assert: `.score` shows `total - 1` and `total`; `t.store('prog-p1m1').quiz` has one attempt with `wrong` equal to that one question id; the module's `quiz` step is ticked. An explanation of 4,001 characters is cut to 4,000. Reload: the intro lists one earlier attempt. Start a second attempt: the options of the first `mcq` are not in file order for at least one question.
 
 - [ ] **Step 6: Run it, see it fail, write `renderQuiz` (B6.1), run it and see it pass**
 
@@ -374,7 +397,7 @@ git commit -m "Add the revision page: card sessions and due repeats"
 - Create: `tests/smoke/flows/journal.cjs`
 
 **Interfaces:**
-- Consumes: `journalEntries`, `saveEntry`, `deleteEntry`, `saveOwnCard`, `mod`, `order` (course.js); `uiGet`, `uiSet` (store.js).
+- Consumes: `journalEntries`, `saveEntry`, `deleteEntry`, `saveOwnCard`, `mod`, `order` (course.js); `uiGet`, `uiSet` (store.js); `confirmDialog` (ui/dialog.js).
 - Produces: `journal(el, route, sameView) → cleanup`; entry kinds `note`, `error`, `weekly` with the field mapping of B6.6; ui keys `jform` (kind to preselect) and `draft:jn`.
 - Defect V1: a draft is cleared from the `ui` object before the redraw that a save triggers.
 
@@ -461,8 +484,8 @@ git commit -m "Add the method and tools pages"
 - Create: `tests/smoke/flows/prefs.cjs`
 
 **Interfaces:**
-- Consumes: `settings`, `setSettings` (course.js); `paceLines`, `seg`, `MIN_OPTS`, `DAY_OPTS`, `WEEKEND_OPTS` (home.js); `exportAll`, `importAll`, `wipeAll`, `resetAt` (store.js); `applyTheme` (app.js); `cap` (caps.js); `status`, `retry` (sync.js, placeholders until Task 12).
-- Produces: `prefs(el, route, sameView) → cleanup`; ids `#pf-export`, `#pf-import`, `#pf-reset`; an in-page confirm dialog helper `confirmDialog({ title, body, word? }) → Promise<boolean>` exported from `prefs.js` (with `word`, the confirm button stays disabled until that word is typed). Tasks 6 and 13 use it.
+- Consumes: `settings`, `setSettings` (course.js); `paceLines`, `seg`, `MIN_OPTS`, `DAY_OPTS`, `WEEKEND_OPTS` (home.js); `exportAll`, `importAll`, `wipeAll`, `resetAt` (store.js); `applyTheme` (app.js); `cap` (caps.js); `confirmDialog` (ui/dialog.js); `status`, `retry` (sync.js: until Task 12 the placeholder file also exports `status() → 'local'` and a `retry()` that does nothing).
+- Produces: `prefs(el, route, sameView) → cleanup`; ids `#pf-export`, `#pf-import`, `#pf-reset`.
 
 - [ ] **Step 1: Write the flow `prefs`**
 
@@ -635,11 +658,11 @@ git commit -m "Sync learner data with the account database, with the browser cop
 ### Task 13: Shell and existing views
 
 **Files:**
-- Modify: `site/js/app.js`, `site/js/views/today.js`, `home.js`, `module.js`, `roadmap.js`, `site/css/app.css`
-- Create: `tests/smoke/flows/shell.cjs`, `tests/smoke/flows/today.cjs`
+- Modify: `site/index.html`, `site/js/app.js`, `site/js/core.js`, `site/js/md.js`, `site/js/views/today.js`, `home.js`, `module.js`, `roadmap.js`, `site/css/app.css`
+- Create: `site/js/boot-guard.js`, `tests/smoke/flows/shell.cjs`, `storage-blocked.cjs`, `today.cjs`, `today-nothing-written.cjs`, `module.cjs`
 
 **Interfaces:**
-- Consumes: `currentModule`, `nextSteps`, `forecast`, `journalEntries` (course.js); `confirmDialog` (prefs.js).
+- Consumes: `currentModule`, `nextSteps`, `forecast`, `journalEntries` (course.js); `confirmDialog` (ui/dialog.js).
 - Produces: the behaviour of B6.9 and these fixes:
 
 | id | rule after the fix |
@@ -653,12 +676,22 @@ git commit -m "Sync learner data with the account database, with the browser cop
 | V11 | `.pace-out li > b` is the only `nowrap` rule there; `#home` has no sideways scroll at 320 px |
 | V12 | `ul.md` and `ol.md` get the same spacing as `.md ul` and `.md ol` |
 | V13 | the unused import `course` is gone from `today.js` |
+| caps | in `module.js`: a rebuild note is cut at 1,000 characters and each side of an own card at 600 (`maxlength` on the fields and a cut before saving) |
+| V15 to V33 | as the rows of B14 say; `2026-12-23-audit-candidate-fixes.md` (next to the spec) holds a tried replacement for V15, V16, V17, V19, V20, V21, V22, V25, V28 (the `hashchange` part), V30 (as an inline handler: use `boot-guard.js` instead) and V31 |
 
 - [ ] **Step 1: Write the flows**
 
-`shell`: at 320 px wide, `#home` has `document.documentElement.scrollWidth <= 320` (V11). `#roadmap` then `#today`: `document.title` starts with the page's `h1` text and `document.activeElement.id` is `main`. Call `location.hash = '#m-p1m1'` twice within one frame, then leave: ticking a step afterwards fires no listener of the left view (count `data` handlers through a test hook on `bus`). Flow `storage-blocked`: with `localStorage.setItem` made to throw before load, the site boots, a toast says progress is not being saved in this browser, and ticking a step works for the session.
+`shell`: at 320 px wide, `#home` has `document.documentElement.scrollWidth <= 320` (V11). `#roadmap` then `#today`: `document.title` starts with the page's `h1` text and `document.activeElement.id` is `main`. Call `location.hash = '#m-p1m1'` twice within one frame, then leave: ticking a step afterwards fires no listener of the left view (count `data` handlers through a test hook on `bus`).
 
-`today`: state with every step of `p1m1` ticked and nothing else written (flow `today-nothing-written`): Today names the next module and says it is not written yet, offers `#review`, and shows no step row. On a Saturday (clock set through `page.clock`) with no `weekly` entry: a 30-minute weekly-review row links to `#journal`; after a `weekly` entry is saved it is gone. Short day: the rows add up to 15 minutes. An unwritten module page (`#m-p2m1`) shows the date the learner would reach it.
+`storage-blocked`: with `localStorage.setItem` made to throw (the flow's `init`), the site boots, a toast says progress is not being saved in this browser, and ticking a step works for the session.
+
+`today-nothing-written`: state with every step of `p1m1` ticked: Today names the next module (`mod(currentModule())`, not written) and says it is not written yet, offers `#review`, and shows no step row.
+
+`today`: on a Saturday (clock set through `page.clock`) with no `weekly` entry: a 30-minute weekly-review row links to `#journal`; after a `weekly` entry is saved it is gone. Short day: the rows add up to 15 minutes. An unwritten module page (`#m-p2m1`) shows the date the learner would reach it.
+
+`module`: on `#m-p1m1-about` scrolled to the end, press "पहला कदम खोलिए": the top of `.mtabs` is inside the viewport (V16). From `#m-p1m1-concepts` scrolled to 3,000 px go to `#roadmap`: `scrollY` is 0 in the first frame after the view is drawn (V17). `#m-p1m1-nonsense` ends with a hash that names the tab shown (V29). At 400 px `.mtabs` is one row: its height is under 60 px (V33). Log a rebuild with the "खुद बनाओ" step not ticked: the toast is "Rebuild दर्ज हुआ।" and the note field is empty (V15, V1). Press the cards button with the keyboard: `document.activeElement` is the same button after the redraw (V27). Open a glossary term, then change the hash: no `.pop` is left (V28). With the clock 8 days ahead of a due rebuild the line reads "दिन से बाक़ी" (V32).
+
+`shell` also: with the fonts host blocked (`page.route('**/fonts.googleapis.com/**', (r) => r.abort())` and, in a second run, a route that answers after 6 s) `#boot` is gone within 2 s (V18). With `js/views/quiz.js` answered by 404, `#boot-msg` reads "Site की एक file load नहीं हुई। Page दोबारा खोलकर देखिए।" (V30). At 1280 px the `h1` of `#home` has at most two lines: its height is under 2.6 times its line height (V19). At 1280 px the rail holds a theme button and pressing it changes `data-theme` (V24). In the dark theme the tick of a ticked step has a contrast of at least 4.5 to 1 against its box (V23; compute it from the two computed colours).
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -737,8 +770,8 @@ Expected: `ok` with 0 errors; every `predict` snippet prints its stated answer.
 
 - [ ] **Step 3: Build and test**
 
-Run: `node tools/build-index.mjs && npm test && node tests/smoke/run.cjs`
-Expected: the index reports 10 written modules; all tests pass. Extend the `boot` flow to open every written module and each of its tabs.
+Run: `node tools/build-index.mjs && python3 tools/build-course-plan.py && npm test && node tests/smoke/run.cjs`
+Expected: the index reports 10 written modules; all tests pass. The second command refreshes `tests/fixtures/forecast-reference.json`, because a written module brings its own rebuild minutes. Extend the `boot` flow to open every written module and each of its tabs.
 
 - [ ] **Step 4: Read-through as the learner**
 
@@ -767,7 +800,7 @@ Expected: FAIL listing the resources used by Phase 0 and 1.
 
 - [ ] **Step 2: Check each listed resource**
 
-Open the link or search for it. Confirm that it is the named resource by the named author, that the part named in the modules exists, and whether it is free. Record `{ "checked": "<today>" }`, a corrected `url`, or `"url": ""` with a `note` when it cannot be confirmed. Correct the `nanochat` cost note (the README quotes about US$48 on demand; the registry says about US$100).
+Open the link or search for it. Confirm that it is the named resource by the named author, that the part named in the modules exists, and whether it is free. Where the session's network cannot open a host, a web search result that shows the same title, author and address counts; where that fails too, leave `checked` empty and list the resource for the owner to open by hand. Record `{ "checked": "<today>" }`, a corrected `url`, or `"url": ""` with a `note` when it cannot be confirmed. Correct the `nanochat` cost note (the README quotes about US$48 on demand; the registry says about US$100).
 
 - [ ] **Step 3: Rebuild and run the checker**
 
