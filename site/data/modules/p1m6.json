@@ -1,0 +1,667 @@
+{
+ "id": "p1m6",
+ "phase": "p1",
+ "title": "Classifier के अंदर झाँकना और Phase 1 checkpoint",
+ "tagline": "पहले अपने model को खोलकर देखिए, फिर खाली notebook से नया बनाकर दिखाइए।",
+ "hours": 10,
+ "kind": "checkpoint",
+ "prereq": [
+  "p1m5"
+ ],
+ "outcomes": [
+  "खाली notebook से, AI के बिना, 90 मिनट में 10 classes का image classifier बनाकर, उसकी ग़लतियाँ पढ़कर और उसे अपनी photos पर परखकर दिखा सकेंगे।",
+  "अपने model को खोलकर बता सकेंगे कि उसमें कितने weights हैं, कौन-सी layer क्या लेती और क्या देती है, और आख़िरी layer का हिसाब खुद कर सकेंगे।",
+  "Gradient descent को चित्र और छोटे हिसाब से समझा सकेंगे: ढलान, उल्टी दिशा, छोटा क़दम, दोहराव।",
+  "किसी dataset को देखकर पहचान सकेंगे कि model उससे कौन-सी ग़लत बात सीख सकता है, और उसे पकड़ने वाली जाँच बना सकेंगे।",
+  "एक पन्ने का model card लिख सकेंगे जिसे पढ़कर client जान जाए कि model पर कब भरोसा न करे।"
+ ],
+ "why": "p1m5 में आपका model चला, सुधरा और दोस्त के phone तक पहुँचा, पर अंदर वह अब भी एक बंद डिब्बा है। इस module में डिब्बा खुलेगा: weights, layers, और वह तरीका जिससे वे सीखते हैं। फिर Phase 1 का checkpoint है: क्या आप यह सब खाली notebook से, अकेले, नए data पर कर सकते हैं? Phase 2 और 3 इन्हीं दो चीज़ों पर खड़े हैं, इसलिए यहाँ ईमानदार जवाब आगे के महीनों का समय बचाता है।",
+ "project": {
+  "name": "दस पकवान, नब्बे मिनट",
+  "brief": "पहले आप p1m5 वाले model को खोलेंगे: weights गिनेंगे, बिगाड़ेंगे, और gradient descent से वापस सिखाएँगे। फिर checkpoint: 10 Indian dishes का नया [[Image classifier]] खाली notebook से, AI के बिना, और उसकी परीक्षा आपकी अपनी खींची photos पर।",
+  "deliverable": "एक Kaggle notebook जो शुरू से आख़िर तक बिना error चलती है, और एक पन्ने का model card जिसमें तीन numbers (तुक्का, validation, अपनी photos), एक उलझी जोड़ी और एक ठोस मनाही हो।",
+  "dataset": "Checkpoint में Indian food की तस्वीरें (Kaggle पर हर dish का अपना folder; web से जमा की हुई, licence साफ़ नहीं, इसलिए सिर्फ़ सीखने के लिए) और आपके phone की कम से कम 10 photos। उससे पहले के प्रयोग p1m5 वाले Devanagari dataset और model पर।",
+  "compute": "Checkpoint के लिए Kaggle का free GPU (T4)। बाक़ी सारे प्रयोग CPU पर चलते हैं।",
+  "stretch": "अपनी photos को दो हिस्सों में बाँटिए। एक हिस्सा training में जोड़कर नया model बनाइए और दूसरे हिस्से पर पुराने और नए, दोनों को परखिए। कुछ ही असली photos से कितना फ़र्क़ पड़ा?"
+ },
+ "stages": [
+  {
+   "key": "run",
+   "steps": [
+    {
+     "id": "s1",
+     "type": "do",
+     "title": "अपना model खोलिए और उसके weights गिनिए",
+     "minutes": 25,
+     "res": "kaggle-notebooks",
+     "part": "Input panel: dataset और दूसरी notebook का output जोड़ना",
+     "detail": "p1m5 में आपने एक `.pkl` file बनाई थी, जो 46 अक्षर पहचानती है। आज उसे खोलकर देखेंगे कि अंदर रखा क्या है।\n\nKaggle में नई notebook बनाइए, नाम `p1m6-andar`। **Accelerator** `None` रखिए: इस module के सारे प्रयोग CPU पर चल जाते हैं, GPU सिर्फ़ checkpoint में लगेगा। **Internet** `On` कीजिए (step s10 में काम आएगा)। **Add Input** से दो चीज़ें जोड़िए: वही Devanagari dataset, और `p1m5-final` notebook का output, जिसमें आपकी `.pkl` है।\n\nपहली cell. `'Train'` की जगह वही नाम रखिए जो आपकी copy में है:\n\n```python\nfrom fastai.vision.all import *\n\nfirst = next(Path('/kaggle/input').rglob('*.png'))\nbase = first.parents[2]\nfolders = sorted(f for f in (base / 'Train').iterdir() if f.is_dir())\n\nmodel_file = next(Path('/kaggle/input').rglob('*.pkl'))\nlearn = load_learner(model_file)\nlearn.model.eval()\nprint(len(folders), model_file.name, model_file.stat().st_size)\n```\n\n`learn.model` असली neural network है; `learn` उसके चारों तरफ़ का इंतज़ाम। `.eval()` model को बताता है कि अभी अभ्यास नहीं, जवाब देने का समय है। आख़िरी number file का नाप है, bytes में।\n\nअब उसके सीखने वाले numbers गिनिए। **पहले अंदाज़ा लिखिए:** सैकड़ों, हज़ारों, लाखों या करोड़ों?\n\n```python\ntotal = sum(p.numel() for p in learn.model.parameters())\nprint(total)\nprint(total * 4)\n```\n\n`parameters()` model के numbers के सारे arrays देता है और `numel()` बताता है कि एक array में कितने numbers हैं। हर number computer में 4 bytes लेता है, इसलिए `total * 4`। इसे file के नाप के बगल में रखिए। File में numbers के सिवा और कितना बचा?\n\nआख़िर में कुछ numbers अपनी आँखों से देखिए:\n\n```python\nprint(learn.model[0][0].weight[0, 0])\n```\n\nयह 7 x 7 की एक छोटी तालिका है: कुछ plus, कुछ minus, ज़्यादातर 0 के आसपास। पूरा model ऐसी ही तालिकाओं का ढेर है। इन numbers को weights कहते हैं। आख़िर में छपा `grad_fn=...` error नहीं है: यह PyTorch का निशान है कि वह इन numbers पर हुए हिसाब को याद रख रहा है। s9 में weights की ढलान इसी याद से निकलेगी।\n\nहो गया जब: डायरी में weights की गिनती, `total * 4` और file का नाप साथ लिखे हों, और एक वाक्य में लिखा हो कि file में ज़्यादातर क्या भरा है।",
+     "tip": "`load_learner` एक लंबी अंग्रेज़ी चेतावनी छापता है, जिसमें `insecure pickle module` और `malicious` जैसे शब्द हैं। यह error नहीं है और कुछ टूटा नहीं है। मतलब यह है: `.pkl` file खुलते समय अपने अंदर रखा code भी चला सकती है, इसलिए सिर्फ़ अपनी या भरोसे वाले इंसान की file खोलिए। यह file आपकी ही है। `StopIteration` आए तो जिस तरह की file की line पर रुका (`*.png` या `*.pkl`) वह input जुड़ा नहीं है। पहला number 46 न हो तो `parents[2]` और `'Train'` को p1m4 की तरह ठीक कीजिए। `p1m5-final` का output न मिले तो p1m5 वाली notebook GPU पर ऊपर से चलाइए, `learn = train(make_dls(400), 3)` के बाद `learn.export(...)` कीजिए, और Output panel से उतारी `.pkl` को नया dataset बनाकर जोड़िए। गिनती सही है या नहीं, यह file से पता चलता है: `total * 4` file के नाप से थोड़ा ही कम निकलना चाहिए।"
+    },
+    {
+     "id": "s2",
+     "type": "predict",
+     "title": "Weights बिगाड़िए: सीख रहती कहाँ है?",
+     "minutes": 30,
+     "detail": "उसी `p1m6-andar` notebook में। नया session हो तो पहले s1 की पहली cell चलाइए। अब एक छोटी परीक्षा बनाइए: हर अक्षर की 10 ऐसी तस्वीरें जिनसे model ने सीखा नहीं (p1m5 के s18 में सीखने के लिए पहली 1,360 थीं)।\n\n```python\ncheck_files = []\nfor folder in folders:\n    check_files += sorted(folder.glob('*.png'))[1360:1370]\n\ndef check():\n    dl = learn.dls.test_dl(check_files, with_labels=True)\n    loss, acc = learn.validate(dl=dl)\n    print('loss', round(loss, 3), 'accuracy', round(acc, 3))\n\ncheck()\n```\n\n460 तस्वीरों पर CPU को कुछ seconds से लेकर एक minute तक लग सकता है। यह accuracy लिख लीजिए।\n\nअब दो तोड़-फोड़। **चलाने से पहले** दोनों के लिए अंदाज़ा लिखिए: accuracy वही रहेगी, थोड़ी गिरेगी, या तुक्के पर आ जाएगी? (46 classes में तुक्का कितना होता है, यह भी निकालिए।)\n\n**पहली:** आख़िरी layer के हज़ारों weights में से सिर्फ़ एक को 0 कीजिए।\n\n```python\nlast = learn.model[1][-1].weight\nprint(last.shape)\nwith torch.no_grad():\n    last[0, 0] = 0\ncheck()\n```\n\n**दूसरी:** उसी layer के सारे weights वही रखिए, सिर्फ़ उनकी **जगहें** आपस में बदल दीजिए।\n\n```python\nwith torch.no_grad():\n    mixed = last.flatten()[torch.randperm(last.numel())]\n    last.copy_(mixed.reshape(last.shape))\ncheck()\n```\n\n`torch.no_grad()` का मतलब है: यह बदलाव हम हाथ से कर रहे हैं, PyTorch इसका हिसाब न रखे। `randperm` जगहों का random क्रम बनाता है, ताश फेंटने की तरह। `copy_` के आख़िर में लगा `_` बताता है कि नया array नहीं बनेगा, `last` के अपने numbers वहीं बदल जाएँगे।\n\nदूसरी तोड़-फोड़ के बाद भी वही numbers हैं, उनका जोड़ और औसत भी वही है। फिर खोया क्या? अपना जवाब लिखिए।\n\nआख़िर में model वापस लाइए और जाँचिए कि पुरानी accuracy लौटी:\n\n```python\nlearn = load_learner(model_file)\nlearn.model.eval()\ncheck()\n```\n\nयह जवाब संभालकर रखिए; अगले step के बाद इसे मिलाएँगे।\n\nहो गया जब: डायरी में चार accuracy हों (शुरू की, एक weight के बाद, फेंटने के बाद, वापस लाने के बाद), हर अंदाज़े के आगे सही या ग़लत लिखा हो, और 'खोया क्या?' का जवाब एक वाक्य में हो।",
+     "tip": "फेंटने के बाद भी accuracy न गिरे तो शायद `learn` दोबारा load हो चुका है और `last` पुराने model का है: `last = ...` वाली line से फिर चलाइए। Model बिगड़ने का डर मत रखिए: आप memory वाली copy छेड़ रहे हैं, `.pkl` file वैसी ही रहती है।"
+    }
+   ]
+  },
+  {
+   "key": "study",
+   "steps": [
+    {
+     "id": "s3",
+     "type": "practice",
+     "title": "Lab: एक neuron, दो weights, एक bias",
+     "minutes": 25,
+     "lab": "lab-neuron",
+     "res": "3b1b-nn-ch1",
+     "part": "जहाँ एक neuron के weights और bias समझाए गए हैं (p0m1 वाला video, सिर्फ़ भूल गए हों तो)",
+     "detail": "करोड़ों weights को एक साथ नहीं समझा जा सकता। इसलिए सबसे छोटा टुकड़ा उठाइए: एक **neuron**। वह कुछ numbers लेता है, हर एक को उसके weight से गुणा करता है, सबको जोड़ता है, और ऊपर से एक अपना number जोड़ता है जिसे **bias** कहते हैं।\n\nनीचे की lab में एक neuron 16 आमों को पका या कच्चा बताता है। हर आम के दो numbers हैं: पीलापन और नरमी। तीन चीज़ें आपके हाथ में हैं: दोनों के weights और bias।\n\nहर काम में पहले अंदाज़ा, फिर हाथ:\n\n1. शुरू में नरमी का weight 0 है। इसका मतलब एक वाक्य में लिखिए। फिर उसे 0 पर ही रखकर बाक़ी दो को घुमाइए। 16 में से ज़्यादा से ज़्यादा कितने सही हुए?\n2. अब तीनों को घुमाइए और सारे 16 सही कराइए। अपने तीनों numbers लिखिए।\n3. पता लगाइए कि रेखा किससे **घूमती** है और किससे बिना घूमे **खिसकती** है।\n4. कोई एक आम चुनिए और उसका पूरा हिसाब calculator पर खुद कीजिए: गुणा, गुणा, जोड़, bias। Lab में लिखे z से मिलाइए।\n\nआख़िरी सवाल: p1m4 के baseline में नियम आपने लिखा था (औसत से दूरी)। यहाँ नियम किन चीज़ों में छिपा है? Model में यही तीन numbers आपकी जगह training चुनती है; कैसे, यह s7 से s9 में दिखेगा।\n\nअब **Concepts** में [[Weights]] पढ़िए और s2 के 'खोया क्या?' वाले अपने जवाब से मिलाइए।\n\nहो गया जब: डायरी में 16 में से 16 वाले तीन numbers हों, एक आम का हाथ से किया हुआ z lab से मिले, काम 3 का जवाब लिखा हो, और s2 वाला जवाब मिलाकर सुधारा गया हो।",
+     "tip": "16 पर न पहुँचें तो ग़लत वाले आम देखिए: वे रेखा के किस तरफ़ हैं? पहले रेखा को सही झुकाव दीजिए, फिर bias से खिसकाइए। सही जवाब एक ही नहीं है; कई जोड़ियाँ 16 देती हैं।"
+    },
+    {
+     "id": "s4",
+     "type": "do",
+     "title": "Layer दर layer: आपकी तस्वीर का पूरा सफ़र",
+     "minutes": 40,
+     "res": "3b1b-nn-ch1",
+     "part": "जहाँ layers का विचार समझाया गया है: किनारों से हिस्से, हिस्सों से अंक (दोहराने के लिए)",
+     "detail": "बहुत सारे neurons एक ही input को साथ-साथ देखें और हर एक अपना number दे, तो उस समूह को **layer** (परत) कहते हैं। अगली layer के लिए यही numbers input बनते हैं। अब देखते हैं कि आपके model में एक अक्षर इन layers से कैसे गुज़रता है।\n\n`p1m6-andar` notebook खोलिए। नया session हो तो s1 की पहली cell और `check_files` वाली cell चलाइए। फिर:\n\n```python\nbody, head = learn.model[0], learn.model[1]\n\nx = learn.dls.test_dl(check_files[:1]).one_batch()[0]\nprint('input', tuple(x.shape))\nwith torch.no_grad():\n    for part in body:\n        x = part(x)\n        print(type(part).__name__, tuple(x.shape))\n    for part in head:\n        x = part(x)\n        print(type(part).__name__, tuple(x.shape))\n```\n\n`learn.model` के दो टुकड़े हैं। **Body** तस्वीर पढ़ती है; ImageNet की सीख इसी में आई थी। **Head** वह नया आख़िरी हिस्सा है जो fastai ने आपकी 46 classes के लिए लगाया। Loop में हर हिस्से का output अगले का input बनता है: neural network इससे ज़्यादा कुछ नहीं करता।\n\nछपी सूची से ये जवाब लिखिए (नाम अभी याद नहीं करने; `Sequential` का मतलब है एक के अंदर कई layers):\n\n1. Body में तस्वीर की लंबाई-चौड़ाई (आख़िरी दो numbers) के साथ क्या होता है? दूसरा number किस तरफ़ जाता है?\n2. आख़िरी line में कितने numbers हैं, और उतने ही क्यों?\n3. आख़िरी `Linear` layer 512 numbers लेकर 46 देती है। हर output को हर input का एक weight चाहिए। कितने weights हुए? s2 में छपे `last.shape` से मिलाइए।\n\nअब पहली layer का output आँख से देखिए। वह एक तस्वीर से 64 तस्वीरें बनाती है; उनमें से 16:\n\n```python\nx = learn.dls.test_dl(check_files[:1]).one_batch()[0]\nwith torch.no_grad():\n    maps = body[:3](x)[0]\nfig, axes = plt.subplots(2, 8, figsize=(14, 4))\nfor ax, m in zip(axes.flat, maps):\n    ax.imshow(m, cmap='gray')\n    ax.axis('off')\n```\n\nहर छोटी तस्वीर में चमकीली जगह का मतलब है: 'जो मैं ढूँढ रहा था, वह यहाँ है'। ऐसी दो तस्वीरें चुनिए जो अलग-अलग चीज़ पकड़ रही हों (जैसे एक में सिर्फ़ खड़ी रेखाएँ, दूसरी में स्याही का बाहरी किनारा) और लिखिए कि हर एक आपको क्या ढूँढती लगती है। किसी ने इन्हें यह करने को नहीं कहा; यह weights में सीखा हुआ है।\n\nआख़िर में **Concepts** में [[Layer]] पढ़िए।\n\nहो गया जब: तीनों जवाब लिखे हों, और दो छोटी तस्वीरों के आगे आपका अंदाज़ा कि वे क्या पकड़ती हैं।",
+     "tip": "`check_files[:1]` की जगह `check_files[200:201]` लिखने से दूसरा अक्षर मिलता है। कुछ छोटी तस्वीरें लगभग पूरी काली या सपाट हो सकती हैं: वे इस अक्षर में कुछ नहीं पा रहीं। गहरी layers की तस्वीरें इतनी साफ़ नहीं पढ़ी जातीं; वहाँ का मतलब निकालना आज भी research का सवाल है।"
+    },
+    {
+     "id": "s5",
+     "type": "practice",
+     "title": "Lab: छोटा network, जो सामने बैठकर सीखता है",
+     "minutes": 30,
+     "lab": "lab-nn-playground",
+     "res": "tf-playground",
+     "part": "बाद में, मन हो तो: यही खेल ज़्यादा layers के साथ (page अंग्रेज़ी में है)",
+     "detail": "एक neuron सीधी रेखा खींचता है। पर दुनिया सीधी रेखाओं में बँटी नहीं होती। नीचे की lab में 100 points हैं, और एक छोटा network जिसमें बीच में एक layer है। बीच वाली layer के neurons को **hidden units** कहते हैं। Training आपके सामने चलती है: एक चित्र में network का जवाब बदलता है, दूसरे में loss।\n\nशुरुआत गोले वाले points से कीजिए: एक तरह के points बीच में, दूसरे चारों ओर। Activation `tanh`, learning rate 1। (**Activation** वह छोटा नियम है जिससे neuron का जोड़ आगे बढ़ने से पहले गुज़रता है; जैसे `ReLU` minus वाले हर number को 0 कर देता है।)\n\nहर प्रयोग का अंदाज़ा पहले लिखिए:\n\n1. **कितने neurons?** 1 hidden unit से शुरू कीजिए और एक-एक बढ़ाइए। कम से कम कितने units से सारे 100 points सही होते हैं? उस समय टूटी हुई रेखाएँ गिनिए और देखिए कि वे क्या घेर रही हैं।\n2. **Activation हटाइए:** units सबसे ज़्यादा रखिए, पर activation कोई नहीं। Boundary का आकार कैसा रहा? Units बढ़ाने से क्या बदला?\n3. **Learning rate:** activation `tanh` पर वापस लाइए, 4 units, और learning rate सबसे छोटा कीजिए। Points क्यों नहीं छँटे? फिर सबसे बड़ा कीजिए और loss की रेखा की शुरुआत ध्यान से देखिए।\n4. **कठिन data:** spiral पर learning rate 1 के साथ पहले 4 units, फिर 8।\n\nअब s4 से जोड़िए। वहाँ छपी सूची में `ReLU` दो बार था: एक बार body में, एक बार head में। Body की हर `Sequential` के अंदर वह और भी कई बार लगता है, बस वहाँ छपा नहीं। प्रयोग 2 देखकर लिखिए: `ReLU` को हर जगह से हटा दें तो इतनी सारी layers का फ़ायदा कितना बचेगा, और क्यों? लिखने के बाद **Concepts** में [[Neural network]] पढ़िए और अपने जवाब से मिलाइए।\n\nहो गया जब: डायरी में चारों प्रयोगों का नतीजा अंदाज़े के साथ हो, और `ReLU` वाले सवाल का जवाब एक वाक्य में, कारण समेत।",
+     "tip": "एक ही setting दोबारा चलाने पर lab उन्हीं शुरुआती weights से चलती है, इसलिए नतीजा भी वही आता है। असली training में शुरुआती weights random होते हैं। शुरुआत बदलने से कितना फ़र्क़ पड़ता है, यह देखना हो तो उसी setting पर नए weights लेकर एक बार और चलाइए। Lab यहाँ training के points पर ही परखती है, अलग validation नहीं है: यह सीखने का चित्र है, generalization का नहीं।"
+    },
+    {
+     "id": "s6",
+     "type": "watch",
+     "title": "fast.ai Lesson 3: model के अंदर, और knobs घुमाना",
+     "minutes": 30,
+     "res": "fastai-lesson3",
+     "part": "'What's in the model' से वहाँ तक, जहाँ Jeremy Howard sliders से curve बिठाकर वही काम अपने-आप करवाते हैं; 'ReLU' शुरू हो तो रुकिए",
+     "detail": "Video लगभग डेढ़ घंटे का है; बीच का एक हिस्सा चाहिए। YouTube पर video के नीचे chapters (हिस्सों के नाम) देखिए और `What's in the model` से शुरू कीजिए। Chapters न दिखें तो transcript खोलकर `parameters` या `quadratic` खोजिए। (Quadratic यानी कटोरे जैसी एक curve, जिसका आकार तीन numbers तय करते हैं।) जहाँ वे loss घटाने का काम अपने-आप करवा चुकें और `ReLU` पर जाने लगें, वहाँ रुक जाइए। यह 20-25 मिनट का हिस्सा है।\n\nशुरू में वे वही करते हैं जो आपने s1 में किया: model खोलकर उसके numbers देखना। फिर तीन numbers वाला एक छोटा सवाल लेते हैं, ताकि पूरी training एक चित्र में दिखे।\n\nVideo अंग्रेज़ी में है: captions चालू रखिए। Code type नहीं करना; अगले step में आप यही काम अपने data पर करेंगे।\n\nये तीन जवाब ढूँढिए:\n\n1. वे हाथ से sliders घुमाते समय कैसे तय करते हैं कि curve पहले से बेहतर बैठी या नहीं? सिर्फ़ आँख से, या किसी number से?\n2. एक slider को थोड़ा खिसकाने के बाद वे क्या देखते हैं, और उससे अगला फ़ैसला कैसे लेते हैं?\n3. जब यही काम PyTorch करता है, तो वह हर parameter के बारे में कौन-सी एक बात बताता है जो हाथ से करते समय बार-बार आज़माकर पता चलती थी?\n\nहो गया जब: तीनों जवाब डायरी में आपके शब्दों में हों।",
+     "tip": "20 मिनट में हिस्सा पूरा न हो तो भी 30 मिनट पर रुक जाइए; मुख्य बात sliders और loss वाला demo है। Matrix और Excel वाला आगे का हिस्सा अभी मत देखिए, वह p2m4 और p3m1 के काम का है।"
+    },
+    {
+     "id": "s7",
+     "type": "do",
+     "title": "दो knobs हाथ से: ₹ और leads की रेखा",
+     "minutes": 40,
+     "res": "fastai-lesson3",
+     "part": "sliders वाला demo (अटकें तो वही दो मिनट दोबारा)",
+     "detail": "अब खुद training कीजिए, हाथ से। पहले **गणित** tab का m1 पढ़िए और काग़ज़ पर कीजिए (10 मिनट): सीधी रेखा `y = mx + c` और उसकी ढलान।\n\nModel इतना छोटा है कि उसमें सीखने वाले सिर्फ़ दो numbers हैं: `m`, जो weight है, और `c`, जो bias है। यह s3 वाला neuron ही है, बस input एक है। काम: एक client का ad खर्च (हज़ार ₹ में) देखकर leads का अंदाज़ा। `p1m6-andar` notebook खोलिए, नया session हो तो s1 की पहली cell चलाइए (`np` और `plt` उसी से आते हैं), फिर नई cell में:\n\n```python\nspend = np.array([1, 2, 3, 4, 5, 6])\nleads = np.array([9, 11, 16, 18, 24, 25])\n\ndef line_loss(m, c):\n    return np.abs(m * spend + c - leads).mean()\n\ndef try_line(m, c):\n    plt.scatter(spend, leads)\n    plt.plot(spend, m * spend + c)\n    plt.show()\n    print('m', m, 'c', c, 'loss', round(line_loss(m, c), 2))\n\ntry_line(1, 10)\n```\n\nयहाँ loss का मतलब है: रेखा औसतन कितनी leads से चूकी। (ये numbers बनाए हुए हैं, किसी असली client के नहीं।)\n\n**हाथ से, 10 मिनट.** नई cell में `try_line(...)` के numbers बदलते जाइए और loss जितना गिरा सकें गिराइए। हर बार **एक** number थोड़ा बदलिए, देखिए loss किधर गया, और उसी से अगला क़दम चुनिए। कोशिशें लिखते जाइए।\n\n**अब वही नियम code को दीजिए.** 'थोड़ा हिलाकर देखो' को वह एक भाग से करता है: loss कितना बदला / हिलाया हुआ number कितना बदला। इसी को **ढलान** (slope) कहते हैं।\n\n```python\nm, c = 1, 10\nsize = 0.05\nfor step in range(501):\n    slope_m = (line_loss(m + 0.001, c) - line_loss(m, c)) / 0.001\n    slope_c = (line_loss(m, c + 0.001) - line_loss(m, c)) / 0.001\n    m = m - size * slope_m\n    c = c - size * slope_c\n    if step % 100 == 0 or step > 495:\n        print(step, round(m, 2), round(c, 2), round(line_loss(m, c), 2))\n```\n\nचलाने से पहले बताइए: `m - size * slope_m` में **घटा** क्यों है? ढलान plus हो तो m किस तरफ़ जाना चाहिए? और `size` को p1m5 में किस नाम से बुलाते थे?\n\nचलाने के बाद `try_line(round(m, 2), round(c, 2))` से रेखा देखिए। आपका हाथ वाला loss बेहतर था या code का?\n\nआख़िर में `size = 0.5` करके **उसी loop वाली cell** को दोबारा चलाइए (`m, c = 1, 10` उसी में है, इसलिए शुरुआत फिर से होगी)। दोनों दौड़ों की आख़िरी पाँच lines मिलाइए; वे लगातार पाँच क़दम हैं। एक क़दम से अगले में `m` और loss कितना हिलते हैं, और किस तरफ़? एक वाक्य में लिखिए कि 0.5 पर training एक जगह ठहर क्यों नहीं पाती, फिर 0.05 वापस रखिए।\n\nहो गया जब: डायरी में आपकी कम से कम 6 कोशिशें loss समेत हों, code का आख़िरी loss हो, `घटा` वाले सवाल का जवाब हो, और `size = 0.5` वाला एक वाक्य हो।",
+     "tip": "हाथ से करते समय loss 1 के आसपास पहुँच जाए तो काफ़ी है; 0 नहीं हो सकता, क्योंकि ये छह points एक सीधी रेखा पर हैं ही नहीं। Loop ऐसा कोई loss छापे जो हर बार बढ़ता जाए, तो घटा की जगह plus लिखा गया है। यही हिसाब सूत्र के साथ, तीन क़दम काग़ज़ पर, p2m4 में आएगा।"
+    },
+    {
+     "id": "s8",
+     "type": "watch",
+     "title": "3Blue1Brown: यही उतराई 13,000 weights पर",
+     "minutes": 25,
+     "res": "3b1b-nn-ch2",
+     "part": "शुरू से वहाँ तक, जहाँ network को random तस्वीर दिखाकर देखते हैं कि उसने अंदर असल में क्या सीखा; आख़िर की बातचीत छोड़ दीजिए",
+     "detail": "s7 में सीखने वाले सिर्फ़ दो numbers थे, इसलिए हर एक को अलग-अलग हिलाकर देखना चल गया। हज़ारों weights पर वही विचार कैसे चलता है, यह इस video में चित्रों से दिखता है। Network वही हाथ से लिखे अंकों वाला है जो आपने p0m1 में देखा था। Video 20 मिनट से थोड़ा लंबा है; आपको शुरू के लगभग 17 मिनट चाहिए।\n\n**Hindi में सुनने के लिए** video की settings (gear का निशान) में Audio track देखिए; Hindi हो तो चुनिए। न मिले तो YouTube पर `3Blue1Brown Hindi` खोजिए ([Hindi audio वाले videos](res:3b1b-hindi)); वहाँ भी न मिले तो अंग्रेज़ी में captions के साथ देखिए। Hindi में गणित के शब्द अलग सुनाई दे सकते हैं: loss को वे cost कहते हैं और उसका अनुवाद भी बदल सकता है।\n\nये तीन जवाब ढूँढिए:\n\n1. Cost function के अंदर **क्या जाता है**: तस्वीर के pixels या network के weights? (यही इस video की सबसे ज़रूरी बात है।)\n2. पहाड़ी वाले चित्र में 'नीचे' का मतलब क्या है, और gradient किस दिशा की ख़बर देता है?\n3. आख़िर में network को बेमतलब, random pixels वाली तस्वीर दी जाती है। वह क्या जवाब देता है, और कितने भरोसे से? बीच की layer ने क्या वही किनारे सीखे जिनकी उम्मीद थी?\n\nGradient के सूत्र और calculus वाले वाक्य पूरे न पकड़ में आएँ तो रुकिए मत; वह p2m4 का काम है।\n\nहो गया जब: तीनों जवाब लिखे हों। अगले step में पहले और तीसरे को अपने model पर आज़माएँगे।"
+    },
+    {
+     "id": "s9",
+     "type": "do",
+     "title": "Model को भुलाइए, फिर gradient descent से सिखाइए",
+     "minutes": 40,
+     "detail": "s2 में weights फेंटकर सीख मिटाई थी और file से वापस लाए थे। इस बार file से नहीं, **training से** वापस लाएँगे, और हर क़दम आपके सामने होगा। `p1m6-andar` notebook खोलिए। नया session हो तो s1 की पहली cell चलाइए, फिर:\n\n```python\nbody, head = learn.model[0], learn.model[1]\nlast = head[-1]                 # आख़िरी layer: 46 x 512 weights\n\ndef features(start, stop):\n    files = []\n    for folder in folders:\n        files += sorted(folder.glob('*.png'))[start:stop]\n    parts, labels = [], []\n    for xb, yb in learn.dls.test_dl(files, with_labels=True):\n        with torch.no_grad():\n            parts.append(head[:-1](body(xb)))\n        labels.append(yb)\n    return torch.cat(parts), torch.cat(labels)\n\nX, y = features(0, 20)\nX_check, y_check = features(1360, 1370)\nprint(X.shape, X_check.shape)\n```\n\nइसमें 1-2 मिनट लग सकते हैं। `X` में 920 तस्वीरें हैं और हर एक के 512 numbers: आख़िरी layer तक पहुँचते-पहुँचते तस्वीर यही बन जाती है। `torch.cat` गुच्छों को जोड़कर एक array बनाता है। सिर्फ़ आख़िरी layer को सिखाएँगे, इसलिए बाक़ी हिसाब एक बार काफ़ी है।\n\n```python\ndef right():\n    return (last(X_check).argmax(dim=1) == y_check).float().mean().item()\n\ndef relearn(lr, steps=100):\n    with torch.no_grad():\n        last.weight.zero_()                      # सब भुला दो\n    for step in range(steps + 1):\n        last.weight.grad = None                  # पिछली ढलान हटाओ\n        loss = learn.loss_func(last(X), y)\n        loss.backward()                          # हर weight की ढलान\n        if step < 10 or step % 20 == 0:\n            print(step, round(loss.item(), 3), round(right(), 3))\n        with torch.no_grad():\n            last.weight -= lr * last.weight.grad   # ढलान से उल्टी तरफ़\n\nprint('पहले', right())\n```\n\nतीन छोटी चीज़ें: `dim=1` वही है जो NumPy में `axis=1` था। `zero_()` का `_` s2 वाले `copy_` जैसा है: numbers वहीं बदलते हैं। `.item()` PyTorch के अकेले number को आम number बनाता है।\n\n`relearn` को s7 वाले loop के बगल में रखकर पढ़िए: कौन-सी line वहाँ की किस line जैसी है? फ़र्क़ एक है: s7 में ढलान हर weight को अलग से हिलाकर निकली थी; यहाँ `loss.backward()` सारे 23,552 weights की ढलान एक साथ निकाल देता है। वह यह कैसे करता है, इसे p3m2 में हाथ से खोलेंगे।\n\n**पहले लिखिए:** सारे weights 0 होने पर पहली line में loss और accuracy क्या होंगे? (इशारा: p1m5 के s9 वाला 'भरोसा बराबर बाँटने वाला' model।) फिर `relearn(1)` चलाइए। उसके बाद `relearn(0.01)` और `relearn(100)`, दोनों की चाल का अंदाज़ा पहले लिखकर। हर बार weights 0 से ही शुरू होते हैं। पहले दस क़दम सब छपते हैं, उसके बाद हर बीसवाँ।\n\n`relearn(100)` का नतीजा दो बार पढ़िए: पहले सिर्फ़ पहली और आख़िरी line, फिर बीच की सारी। दोनों बार आप इस rate के बारे में क्या कहते? जवाब लिखने के बाद नीचे का tip पढ़िए।\n\n**आख़िरी 5 मिनट, video वाला सवाल अपने model से:**\n\n```python\nlearn = load_learner(model_file)\nfor i in range(3):\n    noise = np.random.default_rng(i).integers(0, 256, (32, 32), dtype=np.uint8)\n    name, index, probs = learn.predict(PILImage.create(noise))\n    print(name, round(float(probs[index]), 2))\n```\n\nआपके model ने 'यह कोई अक्षर नहीं है' कहा, या कोई नाम दिया? फिर **Concepts** में [[Gradient descent]] पढ़िए।\n\nहो गया जब: डायरी में तीनों learning rates की पहली line, आख़िरी line और बीच का सबसे ऊँचा loss हो, और यह वाक्य पूरा: 'Gradient descent हर क़दम पर ___ देखता है और weight को ___ बदलता है।'",
+     "tip": "सबसे छोटी rate पर loss गिरेगा, पर 100 क़दम में काम अधूरा रहेगा। सबसे बड़ी पर loss अक्सर पहले दस क़दमों में अपनी शुरुआत से भी ऊपर उछलता है, फिर गिरता है। (Model अक्षरों को बहुत साफ़ अलग करता हो तो उछाल न भी दिखे।) आख़िरी line में यही loss तीनों में सबसे छोटा निकले, तो भी 100 अच्छी rate साबित नहीं होती: यहाँ सिर्फ़ आख़िरी layer सीख रही है, और अक्षरों को अलग करने का मुश्किल काम body पहले ही कर चुकी है, इसलिए इतना लंबा क़दम भी चल जाता है। पूरे model पर बहुत बड़ी rate क्या करती है, यह आपने p1m5 के s9 में देखा था। `relearn` के बाद `right()` पुराने model के बराबर न पहुँचे तो यह भी ठीक है: उसने 920 तस्वीरें देखीं, पुराने ने हज़ारों। `name 'folders' is not defined` आए तो s1 की पहली cell छूट गई है।"
+    },
+    {
+     "id": "s10",
+     "type": "do",
+     "title": "Dataset bias: model को चुपचाप ग़लत चीज़ सिखाइए",
+     "minutes": 40,
+     "res": "fastbook",
+     "part": "Chapter 3 (03_ethics.ipynb): 'Representation bias' (बाद में पढ़ने के लिए)",
+     "detail": "मान लीजिए आपके data में समोसे की हर तस्वीर एक ही restaurant की सफ़ेद plate पर है और कचौड़ी की हर तस्वीर अख़बार पर। Model समोसा पहचानना सीखेगा, या plate? इसे छोटे पैमाने पर, अक्षरों पर, करवाकर देखते हैं। Plate की जगह हम कोने में एक सफ़ेद चौकोर लगाएँगे।\n\np1m5 की अपनी सबसे उलझी जोड़ी लीजिए। डायरी में वह अक्षरों में लिखी है, यहाँ उनके folders के नाम चाहिए। `p1m6-andar` notebook में s1 की पहली cell चलाइए। फिर नई cell में अपनी `p1m5-devanagari` notebook से `letters`, `digits` और `to_letter` की lines copy कीजिए (p1m5 के s3 में बनाई थीं), और उनके नीचे यह जोड़िए:\n\n```python\nfor f in folders:\n    print(to_letter(f.name), f.name)\n```\n\nअपने दोनों अक्षरों के आगे छपे नाम अगली cell में `A` और `B` में copy कीजिए। नाम का अंदाज़ा आवाज़ से मत लगाइए: ट का folder `character_11_taamatar` है।\n\n```python\nA, B = 'character_1_ka', 'character_22_pha'     # अपनी जोड़ी\nout = Path('/kaggle/working/bias_1')\n\ndef make_set(name, marked, start, stop):\n    for letter in [A, B]:\n        folder = out / name / letter\n        folder.mkdir(parents=True, exist_ok=True)\n        for f in sorted((folders[0].parent / letter).glob('*.png'))[start:stop]:\n            a = np.array(Image.open(f).convert('L'))\n            if letter == marked:\n                a[2:7, 2:7] = 255               # कोने में सफ़ेद चौकोर\n            Image.fromarray(a).save(folder / f.name)\n\nmake_set('train', A, 0, 200)          # चौकोर सिर्फ़ A पर\nmake_set('no_mark', None, 200, 260)   # चौकोर किसी पर नहीं\nmake_set('swapped', B, 200, 260)      # चौकोर सिर्फ़ B पर\nprint(len(get_image_files(out / 'train')))     # 400 आना चाहिए\n```\n\nअब p1m1 वाला ही `DataBlock`, सिर्फ़ `train` folder पर:\n\n```python\ndls = DataBlock(blocks=(ImageBlock, CategoryBlock), get_items=get_image_files,\n                splitter=RandomSplitter(valid_pct=0.2, seed=42),\n                get_y=parent_label, item_tfms=Resize(64)\n               ).dataloaders(out / 'train', bs=32, path='/kaggle/working')\ndls.show_batch(max_n=8)\nbiased = vision_learner(dls, resnet18, metrics=accuracy)\nbiased.fine_tune(3, 2e-3)\n```\n\nValidation की accuracy लिखिए। सिर्फ़ इस table को देखकर आप client से क्या कहते?\n\n**अब अंदाज़ा:** `no_mark` और `swapped` पर accuracy क्या होगी? 2 classes में तुक्का 0.5 है। लिखकर चलाइए:\n\n```python\nfor name in ['no_mark', 'swapped']:\n    dl = biased.dls.test_dl(get_image_files(out / name), with_labels=True)\n    print(name, round(biased.validate(dl=dl)[1], 3))\n```\n\nनतीजा ऐसे पढ़िए: `no_mark` validation से बहुत नीचे गिरे तो model चौकोर पर टिका था। `swapped` 0.5 से भी नीचे जाए तो वह अक्षर देखकर भी चौकोर की बात मान रहा है। न गिरे तो इस जोड़ी में अक्षर का फ़र्क़ भी साथ सीखा गया; यह भी एक असली नतीजा है। **Validation ने चेतावनी क्यों नहीं दी?** यही आज का मुख्य सवाल है। जवाब लिखकर **Concepts** में [[Generalization]] और [[Dataset bias]] पढ़िए।\n\nहो गया जब: तीन accuracy (validation, `no_mark`, `swapped`) अंदाज़े के साथ लिखी हों, और 'validation ने चेतावनी क्यों नहीं दी' का जवाब दो वाक्यों में हो।",
+     "tip": "400 की जगह 0 या 200 छपे तो `A` या `B` में लिखा नाम folder के नाम से अक्षर-अक्षर नहीं मिलता, या दोनों में एक ही नाम है। Python यहाँ error नहीं देता, बस तस्वीरें copy नहीं होतीं। नाम ठीक कीजिए और cell फिर चलाइए। पर `make_set` वाली cell जब भी दोबारा चलाएँ, पहले `out` का नाम बदलिए (`bias_2`), वरना पुरानी तस्वीरें मिल जाएँगी। `URLError` आए तो Internet बंद है: Session options में चालू करके session फिर से शुरू कीजिए।"
+    },
+    {
+     "id": "s11",
+     "type": "setup",
+     "title": "Checkpoint की तैयारी आज से: 10 dishes और अपनी photos",
+     "minutes": 15,
+     "res": "indian-food-images",
+     "part": "सिर्फ़ परिचय के लिए: यह link Hugging Face वाली 20 dishes की copy खोलता है; काम Kaggle वाली copy से होगा",
+     "detail": "इस module के आख़िर में आप 10 Indian dishes पहचानने वाला model बनाएँगे और उसे **अपनी खींची photos** पर परखेंगे। Photos एक दिन में नहीं आतीं, इसलिए आज से जमा कीजिए।\n\nनई notebook `p1m6-khana` बनाइए, GPU `None`। **Add Input** में `indian food images` खोजिए और वह dataset जोड़िए जिसमें हर dish का अपना folder हो। (एक copy में 80 dishes और कुल लगभग 4,000 तस्वीरें बताई जाती हैं; गिनती खुद जाँचिए।) फिर:\n\n```python\nfrom fastai.vision.all import *\n\nfiles = get_image_files('/kaggle/input')\nnames = sorted(set(f.parent.name for f in files))\nprint(len(files), len(names))\nprint(names)\n```\n\n`set` दोहराए हुए नाम हटा देता है। छपी सूची से 10 dishes चुनिए:\n\n- कम से कम 4 ऐसी जो अगले कुछ दिन में आपके घर, ढाबे या पास की दुकान में सचमुच दिखेंगी।\n- कम से कम 2 ऐसी जो आपस में मिलती-जुलती हों।\n- हर एक के folder का नाम **अक्षर-अक्षर वैसा ही** डायरी में लिखिए, जैसा छपा है।\n\nअब नियम: checkpoint तक **कम से कम 10 photos**, चुनी हुई कम से कम 4 dishes की। अपने phone से, जैसी थाली सामने हो वैसी; सजाइए मत। घरवालों या दोस्तों की खींची photo भी चलेगी। Internet से एक भी नहीं, वरना परीक्षा का मतलब ही ख़त्म हो जाएगा।\n\nहो गया जब: 10 folder-नाम डायरी में हों, 4 के आगे लिखा हो कि photo कहाँ मिलेगी, और phone में `checkpoint` नाम का album बन गया हो।",
+     "tip": "दो-तीन अक्षर वाले अजीब नाम या सिर्फ़ `train`/`test` दिखें तो इस copy में folders की बनावट अलग है: दूसरी copy जोड़िए। इन तस्वीरों का licence साफ़ नहीं है और वे web से जमा की गई हैं: सिर्फ़ सीखने में लगाइए, आगे मत बाँटिए और client के काम में मत डालिए।"
+    }
+   ]
+  },
+  {
+   "key": "fill",
+   "steps": [
+    {
+     "id": "s12",
+     "type": "practice",
+     "title": "भरिए: neuron, layer, network, और आपके model की आख़िरी layer",
+     "minutes": 40,
+     "detail": "पहले 10 मिनट काग़ज़ पर। Network में 2 inputs, 2 hidden neurons और 2 outputs हैं। Input है `[1, 3]`।\n\n- Hidden neuron 1: weights 1 और −1, bias 0\n- Hidden neuron 2: weights 0.5 और 1, bias −1\n- दोनों के बाद ReLU: minus वाला number 0 बन जाता है, बाक़ी वैसा ही रहता है\n- Output 1: weights 2 और −1, bias 0। Output 2: weights −1 और 3, bias 1\n\nदोनों outputs निकालिए। (Output वाली layer का input असली `[1, 3]` नहीं है; सोचिए क्या है।) यह भी गिनिए कि network में कुल कितने weights और कितने biases हैं।\n\nअब `p1m6-andar` notebook खोलिए, नया session हो तो s1 की पहली cell चलाइए, और वही network code में भरिए। Loop वाली line p1m3 की list comprehension है।\n\n```python\ndef neuron(x, w, b):\n    return (x * w).____() + ____\n\ndef layer(x, W, b):\n    return np.array([neuron(x, W[j], b[j]) for j in range(____)])   # कितने neurons?\n\ndef relu(z):\n    return np.maximum(z, ____)\n\nW1 = np.array([[1, -1], [0.5, 1]])\nb1 = np.array([0, -1])\nW2 = np.array([[2, -1], [-1, 3]])\nb2 = np.array([0, 1])\n\ndef network(x):\n    h = relu(layer(x, ____, ____))\n    return layer(____, W2, b2)\n\nprint(network(np.array([1, 3])))\n```\n\nOutput आपके काग़ज़ से मिलना चाहिए। न मिले तो पहले `layer(np.array([1, 3]), W1, b1)` छापिए और उसे काग़ज़ वाले पहले क़दम से मिलाइए। अपनी गिनती भी जाँचिए: `print(W1.size + W2.size, b1.size + b2.size)` पहले weights की गिनती छापता है, फिर biases की।\n\n**अब असली model।** उसकी आख़िरी layer इसी तरह की है, बस 2 की जगह 512 inputs और 46 outputs हैं, और उसमें bias नहीं है। s2 की `check_files` वाली cell इस session में न चली हो तो पहले उसे चलाइए, फिर:\n\n```python\nbody, head = learn.model[0], learn.model[1]\nxb = learn.dls.test_dl(check_files[300:301]).one_batch()[0]\nwith torch.no_grad():\n    f = head[:-1](body(xb))[0]        # इस तस्वीर के 512 numbers\n    model_scores = learn.model(xb)[0]\nW = head[-1].weight.detach()          # (46, 512)\n\nscores = []\nfor c in range(____):\n    scores.append((W[____] * f).____().item())\n\nprint(learn.dls.vocab[np.argmax(____)], '| असल में:', check_files[300].parent.name)\nprint(max(scores), model_scores.max().item())\n```\n\n`.detach()` और `.item()` PyTorch के numbers को आम numbers की तरह इस्तेमाल करने देते हैं। चलने के बाद एक वाक्य में लिखिए: एक अक्षर का score कैसे बना, और 46 scores में से जवाब कैसे चुना गया? (इन 46 scores को probabilities में बदलने का काम softmax करता है, p3m1 में।)\n\nहो गया जब: छोटे network का output और weights-biases की गिनती काग़ज़ वाले जवाब से मिलें, score वाला वाक्य लिखा हो, और आख़िरी line के दोनों numbers लगभग बराबर हों, यानी आपने आख़िरी layer का हिसाब खुद कर लिया।",
+     "tip": "`IndexError: ... out of bounds` आए तो loop layer के आख़िरी neuron से आगे निकल रहा है: शायद आपने neurons की जगह inputs गिन लिए। Model का जवाब असली अक्षर से अलग निकले तो कोई बात नहीं: आपका हिसाब model से मिलना है, सच से नहीं।"
+    },
+    {
+     "id": "s13",
+     "type": "practice",
+     "title": "भरिए: अपने अक्षर वाले model का model card",
+     "minutes": 30,
+     "res": "hf-hub",
+     "part": "Models वाले हिस्से में `resnet18` का page (अंग्रेज़ी में; account नहीं चाहिए)",
+     "detail": "दवा के डिब्बे में एक पर्ची होती है: किस काम की है, कितनी असरदार है, किसे नहीं लेनी चाहिए। Model के साथ जाने वाली ऐसी पर्ची को **model card** कहते हैं। Checkpoint में आप नए model की पर्ची बिना सहारे लिखेंगे; आज p1m5 वाले model पर अभ्यास।\n\nपहले **Concepts** में [[Model card]] पढ़िए (5 मिनट)। फिर एक असली card पर नज़र डालिए (3 मिनट): Hugging Face की site पर Models में `resnet18` खोजिए और कोई एक नतीजा खोलिए। बीच में जो लंबा परिचय लिखा है, वही card है। उसमें दो चीज़ें ढूँढिए: licence, और model ने किस data से सीखा।\n\nअब डायरी में अपना card भरिए। Numbers अपनी p1m5 वाली डायरी से लीजिए, याद से नहीं।\n\n```text\nनाम और तारीख: ____\n1. काम: ____ की तस्वीर देखकर ____ में से एक जवाब देता है।\n2. Data: ____ से सीखा, हर अक्षर की ____ तस्वीरें; licence ____।\n   Data में जो नहीं है: ____\n3. नाप: तुक्का ____ | baseline (p1m4) ____ | test ____ | असली लिखावट के 30 अक्षरों में से ____ सही\n4. कहाँ चूकता है: ____ को ____ समझता है, क्योंकि ____।\n5. यहाँ इस्तेमाल मत कीजिए: ____\n6. अगला सुधार: ____\n```\n\nतीन कसौटियाँ, हर line पर लगाइए:\n\n- **हर number के साथ उसका data लिखा है?** '98%' अधूरा है; '13,800 test तस्वीरों पर 98%, जो सीखने वाली तस्वीरों जैसी ही थीं' पूरा है।\n- **Line 5 इतनी ठोस है कि कोई client उसे पढ़कर रुक जाए?** 'सीमाएँ हो सकती हैं' से कोई नहीं रुकता। आम पहचानने वाले किसी model के card में 'टोकरी में ढेर लगे आमों पर मत लगाइए: model ने सिर्फ़ अकेले, साबुत आम देखे हैं' लिखा हो, तो रुकेगा। आपके model की ऐसी मनाही क्या होगी?\n- **छोटी गिनती को प्रतिशत बनाकर बड़ा तो नहीं दिखाया?** 30 में से 21 लिखिए, '70% सही' नहीं। अगले 30 अक्षरों पर यही गिनती 18 भी हो सकती है और 24 भी।\n\nहो गया जब: छहों lines भरी हों, line 3 के चारों numbers के साथ लिखा हो कि किस data पर नापे गए, और line 5 में एक ठोस मनाही हो।",
+     "tip": "Baseline या 30 अक्षरों वाला number p1m5 की डायरी में न मिले तो अनुमान मत लिखिए; वहाँ 'नहीं नापा' लिखिए। ईमानदार ख़ाली जगह ग़लत number से बेहतर है।"
+    },
+    {
+     "id": "s14",
+     "type": "practice",
+     "title": "भरिए: खाने वाले data की जाँच, training से पहले",
+     "minutes": 45,
+     "res": "indian-food-images",
+     "part": "चुनी हुई 10 dishes की तस्वीरें",
+     "detail": "आज training नहीं होगी। आज data को वैसे देखिए जैसे s10 के बाद देखना चाहिए: model इससे **और क्या** सीख सकता है जो हम नहीं चाहते?\n\n`p1m6-khana` notebook खोलिए (GPU `None`)। Dataset के folder का रास्ता Input panel से copy करके भरिए:\n\n```python\nfrom collections import Counter\nfrom fastai.vision.all import *\n\nfood = Path('____')                      # Input panel से copy किया रास्ता\nfiles = get_image_files(food)\nprint(files[0])\n\ndef dish(f):\n    return f.____.name                   # तस्वीर जिस folder में है, उसका नाम\n\ndishes = ['____', '____']                # यहाँ अपने पूरे 10 नाम लिखिए\npicked = [f for f in files if ____]      # सिर्फ़ चुनी हुई dishes\nprint(len(picked), Counter([dish(f) for f in picked]))\n```\n\n`Counter` में ठीक 10 नाम दिखने चाहिए। कोई नाम ग़ायब हो तो सूची में वर्तनी ग़लत है: यहाँ error नहीं आता, dish चुपचाप छूट जाती है।\n\nअब एक dish की 20 तस्वीरें साथ देखने वाला function (पूरा दिया है, type कर लीजिए):\n\n```python\ndef sheet(name):\n    fig, axes = plt.subplots(4, 5, figsize=(13, 10))\n    for ax, f in zip(axes.flat, [f for f in picked if dish(f) == name]):\n        ax.imshow(Image.open(f))\n        ax.axis('off')\n\nsheet(dishes[0])\n```\n\nदसों dishes बारी-बारी देखिए, हर एक पर 2 मिनट। डायरी में table: dish / कैसी जगह की photo (restaurant, घर, पैकेट, studio) / बर्तन और पृष्ठभूमि / ग़लत या दोहराई हुई तस्वीरें। फिर तीन वाक्य:\n\n1. किस dish की तस्वीरों में dish के सिवा कोई और चीज़ बार-बार दिखती है, जो s10 वाले चौकोर का काम कर सकती है?\n2. किस तरह की photo इस data में लगभग है ही नहीं? (घर की steel की थाली, tubelight, आधी खाई हुई plate?)\n3. इसके आधार पर अंदाज़ा: आपके phone की photos पर accuracy validation से कितनी नीचे रहेगी?\n\n**आख़िरी 10 मिनट: अपनी photos चढ़ाइए।** Laptop पर `mere_photos` folder बनाइए, उसके अंदर हर dish का folder, जिसका नाम dataset वाले folder से **अक्षर-अक्षर** मिले। Photos उनमें रखिए, zip बनाइए और Kaggle के Input panel से **Upload** करके अपना private dataset बनाइए। Photos अभी 10 से कम हों तो checkpoint से एक दिन पहले यह काम कीजिए।\n\nहो गया जब: `Counter` में 10 dishes दिखें, table की दसों rows भरी हों, तीनों वाक्य लिखे हों, और photos चढ़ चुकी हों या उन्हें चढ़ाने का दिन तय हो।",
+     "tip": "iPhone की HEIC photos को पहले JPG में बदलिए (p1m1 की तरह)। Photo laptop पर सीधी पर notebook में लेटी हुई दिखे तो phone ने घुमाव अलग से लिखा है: laptop पर उसे सीधी खोलकर सिर्फ़ तस्वीर वाले हिस्से का screenshot लीजिए और photo की जगह वही file रखिए। Screenshot में तस्वीर जैसी दिखती है वैसी ही सहेजी जाती है। Photo में किसी का चेहरा, पता या bill हो तो पहले काट दीजिए।"
+    }
+   ]
+  },
+  {
+   "key": "rebuild",
+   "steps": [
+    {
+     "id": "s15",
+     "type": "build",
+     "title": "Checkpoint, पहले 45 मिनट: खाली notebook से चलता हुआ model",
+     "minutes": 50,
+     "aiFree": true,
+     "res": "kaggle-notebooks",
+     "part": "नई notebook: GPU, Internet और Input",
+     "detail": "यह Phase 1 का इम्तिहान है: कुल **90 मिनट**, दो हिस्सों में। हो सके तो दोनों एक ही दिन, बीच में 10 मिनट आराम। शुरू करने से पहले इस page का **Checkpoint** वाला हिस्सा पढ़िए, ताकि पता हो कि पास किसे कहेंगे।\n\n**Timer से पहले (5 मिनट):** नई, बिल्कुल खाली Kaggle notebook `phase1-checkpoint-1`। GPU `T4 x2`, Internet `On`, खाने वाला dataset और अपनी photos वाला dataset जोड़ लीजिए। एक पर्ची पर सिर्फ़ ये लिख सकते हैं: दोनों folders के रास्ते और 10 dishes के नाम। Code की कोई line नहीं।\n\n**मना है:** AI (chat, Kaggle या browser के code सुझाव, search के ऊपर का AI जवाब), पुरानी notebooks, यह course, डायरी के code वाले पन्ने। **चलेगा:** fastai, PyTorch, NumPy, Python और Kaggle के official docs, और notebook के अंदर `doc(...)`, जैसे `doc(DataBlock)`।\n\nअब 45 मिनट का timer लगाइए। इस हिस्से के अंत तक notebook में ये पाँच चीज़ें हों:\n\n1. चुनी हुई 10 dishes की तस्वीरों की सूची, हर dish की गिनती छपी हुई, और 10 classes में तुक्के की accuracy एक line में।\n2. `DataBlock`, जिसमें 20% तस्वीरें validation में हों और बँटवारा हर बार वही रहे।\n3. कोई एक augmentation, और comment में एक वाक्य कि खाने की photo पर वह ठीक क्यों है। (अक्षरों वाला नुस्ख़ा आँख मूँदकर मत उठाइए।)\n4. `show_batch`, और आँख से जाँच कि labels सही जुड़े हैं।\n5. Fine-tune किया हुआ model और validation की accuracy।\n\nकिसी एक जगह 10 मिनट से ज़्यादा अटकें तो वहाँ `# अटका: ...` लिखकर आगे का काम कीजिए। Error आए तो आख़िरी line पहले खुद पढ़िए; यही तो सीखा है।\n\nहो गया जब: timer बजे और पाँचों में से हर एक के आगे 'है' या 'नहीं है' लिखा हो। अधूरा रह जाए तो भी दूसरा हिस्सा कीजिए।",
+     "tip": "Accuracy तुक्के के आसपास रहे तो labels जाँचिए; training बहुत धीमी चले तो GPU और तस्वीर का size। पहली cell में शुरू का समय लिख दीजिए, यह बाद में काम आएगा। Session बीच में टूट जाए तो timer रोकिए, notebook ऊपर से चलाइए, फिर timer चालू कीजिए।"
+    },
+    {
+     "id": "s16",
+     "type": "build",
+     "title": "Checkpoint, अगले 45 मिनट: ग़लतियाँ, एक प्रयोग, असली दुनिया",
+     "minutes": 50,
+     "aiFree": true,
+     "res": "kaggle-notebooks",
+     "part": "Save Version: पूरी notebook शुरू से चलाकर सहेजना",
+     "detail": "नियम वही। उसी session में हैं तो सीधे शुरू कीजिए। नया दिन है तो पहले `Run All` कीजिए; जितनी देर वह चले, timer रुका रहेगा और आप कोई code नहीं बदलेंगे।\n\nफिर 45 मिनट का timer। अब ये चार चीज़ें और चाहिए:\n\n6. **ग़लतियाँ:** सबसे उलझी दो जोड़ियाँ (एक ही जोड़ी निकले तो एक), और कम से कम 5 ग़लत तस्वीरें खोलकर देखी हुई। हर जोड़ी के आगे markdown cell या comment में कारण का एक वाक्य, जो **तस्वीर देखकर** लिखा हो।\n7. **एक प्रयोग:** सिर्फ़ एक चीज़ बदलकर (epochs, तस्वीर का size, augmentation या model में से एक) नया model train कीजिए। पहले अंदाज़ा, फिर नतीजा, फिर फ़ैसला कि कौन-सा model रखेंगे और क्यों। Validation में 100 के आसपास ही तस्वीरें हों तो एक तस्वीर = 1%; छोटे फ़र्क़ को जीत मत कहिए।\n8. **File:** चुना हुआ model export कीजिए और **उसी file से** वापस खोलिए।\n9. **असली दुनिया:** वापस खोले हुए model से अपनी सारी photos पर जवाब लीजिए। हर photo के लिए छापिए: असली नाम, model का जवाब, probability। नीचे गिनती: कितनी में से कितनी सही।\n\nPoint 9 में कोई photo मत हटाइए, चाहे model बुरी तरह चूके। कम number नाकामी नहीं है; वही इस पूरे काम की सबसे क़ीमती जानकारी है। और उसे देखकर model दोबारा मत सुधारिए: ये photos यहाँ test का काम कर रही हैं।\n\nTimer बजने पर हाथ रोकिए। बाक़ी 5 मिनट में **Save Version** से पूरी notebook शुरू से चलाकर सहेजिए (GPU वाली दौड़), और लिखिए: कौन-सी चीज़ें याद से आईं, कौन-सी docs से, और `# अटका` कहाँ-कहाँ लगा।\n\nहो गया जब: timer बंद हो चुका हो, version की दौड़ शुरू हो चुकी हो, और डायरी में कुल समय और यह सूची हो।",
+     "tip": "`KeyError: ... was not included in the training dataset` आए तो आपकी photo वाले folder का नाम dataset के नाम से नहीं मिलता, या वह dish चुनी हुई 10 में नहीं है। Version में training फिर से होगी, इसलिए वहाँ के numbers थोड़े अलग निकलेंगे; note में वही numbers लिखिए जो सहेजे हुए version में हैं।"
+    },
+    {
+     "id": "s17",
+     "type": "explain",
+     "title": "एक पन्ना: यह model कहाँ भरोसे लायक़ है, कहाँ नहीं",
+     "minutes": 30,
+     "aiFree": true,
+     "detail": "Checkpoint का तीसरा हिस्सा। सहेजा हुआ version खोलिए (पहले देखिए कि वह बिना error पूरा हुआ है) और उसके numbers लेकर इस model का model card लिखिए। AI नहीं; s13 वाला ढाँचा याद से, देखकर नहीं।\n\nपढ़ने वाला: एक restaurant मालिक जो इसे अपने menu app में लगाना चाहता है और coding नहीं जानता। एक पन्ना, 200-300 शब्द। इसमें छह बातें चाहिए:\n\n1. Model क्या करता है, और किन 10 dishes के सिवा कुछ नहीं जानता।\n2. किस data से सीखा: कितनी तस्वीरें, कहाँ से, और licence की स्थिति।\n3. तीन numbers साथ-साथ: तुक्का, validation accuracy, और आपकी photos में से कितनी सही। नापे हुए दोनों numbers के साथ यह भी कि वे किस data पर नापे गए।\n4. वह कहाँ चूकता है: एक उलझी जोड़ी, कारण के साथ।\n5. **Bias:** data में किस तरह की photo कम थी (s14 की table), और इसका असर आपकी photos में कहाँ दिखा, या क्यों नहीं दिखा।\n6. किस काम में इसे अभी मत लगाइए, और लगाने से पहले क्या चाहिए।\n\nलिखने के बाद दो जाँच। पहली: हर number को notebook से उँगली रखकर मिलाइए। दूसरी: पन्ना किसी ऐसे इंसान को पढ़ाइए जो यह course नहीं कर रहा, और पूछिए: 'इसे पढ़कर बताइए, model कहाँ ग़लत होगा?' वे न बता पाएँ तो line 4 और 5 फिर से लिखिए।\n\nहो गया जब: पन्ने में छहों बातें हों, तीनों numbers notebook से मिलते हों, और पढ़ने वाले ने अपने शब्दों में एक सीमा बता दी हो।",
+     "tip": "पास में कोई न हो तो पन्ना phone पर किसी को भेज दीजिए, और तब तक आगे बढ़िए। एक दिन बाद खुद उसे ज़ोर से पढ़ना भी चलेगा: जहाँ आप अटकें, वहाँ पढ़ने वाला भी अटकेगा।"
+    }
+   ]
+  },
+  {
+   "key": "lock",
+   "steps": [
+    {
+     "id": "s18",
+     "type": "quiz",
+     "title": "Module quiz",
+     "minutes": 30,
+     "aiFree": true,
+     "detail": "इसी page का **Quiz** tab खोलिए। Notes, notebook और AI के बिना हल कीजिए; code और numbers वाले सवाल काग़ज़ पर, चलाकर नहीं (calculator चलेगा)। Explain वाले सवालों में अपना जवाब पूरा लिखने के **बाद** ही rubric खोलिए, और हर point पर सिर्फ़ 'लिखा है' या 'नहीं लिखा' मानिए।\n\nहर ग़लत जवाब का कारण पढ़िए और error log में एक line लिखिए।\n\nहो गया जब: quiz जमा हो जाए और हर ग़लत जवाब की एक line error log में हो।"
+    },
+    {
+     "id": "s19",
+     "type": "explain",
+     "title": "मौखिक परीक्षा: अपनी ही notebook की तीन cells",
+     "minutes": 20,
+     "aiFree": true,
+     "detail": "Code चल जाना और code समझ आना अलग बातें हैं। अब दूसरी चीज़ की जाँच।\n\n**पहला हिस्सा (10 मिनट).** Checkpoint notebook की code वाली cells गिनिए। मान लीजिए 14 हैं। किसी भी notebook में चलाइए:\n\n```python\nimport random\nprint(random.sample(range(1, 15), 3))     # 1 से 14 में से 3\n```\n\nआपकी गिनती अलग हो तो `15` की जगह अपनी गिनती से एक ज़्यादा लिखिए।\n\nजो तीन cells निकलें, उनके बारे में ज़ोर से बोलिए (phone पर record कर लीजिए), हर एक पर एक मिनट: यह cell क्या करती है; इसे हटा दें तो सबसे पहले क्या टूटेगा; इसमें एक चीज़ बदलनी हो तो क्या बदलेंगे और नतीजे पर क्या असर होगा। Import वाली cell निकले तो दूसरा number लीजिए।\n\n**दूसरा हिस्सा (10 मिनट).** डायरी में, बिना कुछ देखे, 8-10 वाक्य: 'मेरे model ने जलेबी पहचानना कैसे सीखा?' (जलेबी की जगह अपनी कोई dish।) इन शब्दों को सही जगह लाइए: neural network, layer, weights, loss, gradient descent, generalization। फिर **Concepts** से मिलाइए और जो छूटा या ग़लत था उसे अलग रंग में जोड़िए।\n\nहो गया जब: तीनों cells की recording हो, छहों शब्द सही अर्थ में आए हों, और जिस cell पर आप अटके वह error log में हो (न अटके हों तो यह भी लिखिए)।",
+     "tip": "Recording दोबारा सुनिए। 'वो वाली चीज़ वो कर देती है' जैसे वाक्य वहीं आते हैं जहाँ समझ में छेद है।"
+    },
+    {
+     "id": "s20",
+     "type": "review",
+     "title": "फ़ैसला: पास या अभी नहीं, सबूत के साथ",
+     "minutes": 25,
+     "res": "github",
+     "part": "Repo में file चढ़ाना (Add file) और README लिखना",
+     "detail": "अब page के **Checkpoint** वाले हिस्से की शर्तें खोलिए और डायरी में table बनाइए: शर्त / हाँ या नहीं / **सबूत**। सबूत यानी cell का number, छपा हुआ output, या पन्ने की line। बिना सबूत वाली 'हाँ' को 'नहीं' गिनिए, और 'लगभग हो गया' भी 'नहीं' है।\n\n**सब 'हाँ':** Phase 1 पूरा। आपने खाली notebook से एक असली classifier बनाया है और उसकी सीमाएँ खुद नापी हैं। अगला पड़ाव p2m1 है।\n\n**पन्ने, quiz या मौखिक हिस्से में 'नहीं':** Notebook दोबारा नहीं बनानी। सिर्फ़ वही हिस्सा सुधारिए, कम से कम एक दिन बाद, और table में नई तारीख डालिए।\n\n**Notebook की किसी शर्त पर 'नहीं'** (समय, AI, पुराना code, या कोई चीज़ नहीं बनी): यह कोशिश अभ्यास गिनी जाएगी। इससे आपको ठीक-ठीक पता चल गया कि छेद कहाँ है, और यही इसका काम था। तब:\n\n1. जो line याद नहीं आई, उसका step दोहराइए: data जोड़ना p1m5 के s15 में, confusion matrix p1m5 के s8 में, export p1m5 के s18 में, अपनी photos वाली जाँच p1m5 के s18 (`test_dl`) और इस module के s10 में।\n2. वह हिस्सा अलग से, खाली notebook में, दो बार लिखिए, दो अलग दिन।\n3. कम से कम 2 दिन के बाद पूरा checkpoint फिर से: `phase1-checkpoint-2`, **10 नई dishes**, उनकी अपनी नई photos, पूरे 90 मिनट। कोशिशों की कोई सीमा नहीं है और गिनती किसी को नहीं दिखानी। दूसरी बार भी न हो तो पहले p1m5 का s21 दोबारा कीजिए, फिर यहाँ लौटिए।\n\nपास होने तक p2m1 शुरू मत कीजिए: वहाँ से हर project मानकर चलता है कि आप ये lines खुद लिख लेते हैं।\n\n**आख़िरी 10 मिनट, नतीजा जो भी हो:** अपना पन्ना `ai-sadhana` repo में नई file `phase1-model-card.md` बनाकर चढ़ाइए। Dataset की तस्वीरें और उनसे भरी notebook मत चढ़ाइए, क्योंकि उनका licence साफ़ नहीं है; notebook Kaggle पर private रहने दीजिए। इस module के cards Revision में जोड़िए और दो अपने बनाइए: एक अपनी सबसे उलझी जोड़ी पर, एक उस photo पर जहाँ model सबसे ज़्यादा भरोसे से चूका।\n\nहो गया जब: table की हर row में सबूत हो, फ़ैसला तारीख के साथ लिखा हो (और 'अभी नहीं' हो तो अगली कोशिश की तारीख), और `phase1-model-card.md` repo में दिखे।"
+    }
+   ]
+  }
+ ],
+ "concepts": [
+  {
+   "id": "c1",
+   "term": "Neural network",
+   "hi": "जुड़ी हुई परतों वाला model",
+   "oneLine": "Layers की एक कतार, जिसमें हर layer का output अगली का input बनता है, और जिसके weights data से सीखे जाते हैं।",
+   "explain": "s4 में आपने एक अक्षर को अपने model से गुज़रते देखा: तस्वीर अंदर गई, हर हिस्से ने numbers का एक नया समूह बनाया, और आख़िर में 46 scores निकले। बीच में कहीं 'क' का कोई नियम लिखा नहीं मिला। सिर्फ़ गुणा, जोड़ और ReLU जैसे छोटे नियम, करोड़ों बार।\n\nइसे तीन सवालों से पहचानिए:\n\n- **ढाँचा:** कौन-सी layers, किस क्रम में? यह इंसान चुनता है (जैसे `resnet18`)।\n- **Weights:** उन layers के अंदर कौन-से numbers? ये training से आते हैं।\n- **टेढ़ापन:** layers के बीच ReLU जैसा नियम, जिसे activation कहते हैं। s5 में इसे हटाते ही network सीधी रेखा से आगे नहीं बढ़ पाया, चाहे units कितने भी हों। गुणा और जोड़ के ऊपर फिर गुणा और जोड़ करने से कुल मिलाकर गुणा और जोड़ ही रहता है।\n\ns12 में आप एक छोटा network पूरा हाथ से चलाएँगे, और फिर अपने असली model की आख़िरी layer भी: दोनों का हिसाब एक ही है। Resnet18 की शुरुआती layers में एक फ़र्क़ है: वहाँ एक neuron पूरी तस्वीर नहीं, एक छोटा टुकड़ा देखता है और वही weights हर जगह दोहराता है। इसे convolution कहते हैं, और यह p3m6 में खुलेगा। GPT भी neural network है; उसमें layers का ढाँचा अलग है, यह विचार वही।",
+   "analogy": "बड़ी रसोई की कतार: पहला सब्ज़ी काटता है, दूसरा मसाला भूनता है, तीसरा मिलाकर पकाता है। हर एक को सिर्फ़ पिछले का काम मिलता है और वह अपना नतीजा आगे बढ़ाता है। कतार = network, हर रसोइया = layer, और हर एक के हाथ की मात्रा = weights।",
+   "misconception": "ग़लतफ़हमी: neural network दिमाग़ की नक़ल है और उसी तरह सोचता है। नाम वहाँ से आया है, पर आपके model में सिर्फ़ गुणा, जोड़ और कुछ छोटे नियम हैं। s9 में आप उसे बेमतलब शोर दिखाएँगे और देखेंगे कि वह उसे क्या कहता है।",
+   "lab": "lab-nn-playground",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch1",
+     "part": "पूरा video, इस बार layers और weights पर ध्यान देकर"
+    },
+    {
+     "res": "campusx-dl",
+     "part": "Perceptron और multi-layer perceptron वाले शुरुआती videos (Hinglish; code Keras का है)"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "term": "Weights",
+   "hi": "सीखे हुए numbers",
+   "oneLine": "Model के अंदर के वे numbers जिनसे input को गुणा किया जाता है; training इन्हीं को बदलती है और सीख इन्हीं में रहती है।",
+   "explain": "s1 में आपने गिनती की: resnet18 वाले model में लगभग 1 करोड़ 17 लाख numbers, और 4 bytes प्रति number के हिसाब से लगभग पूरी `.pkl` file इन्हीं से भरी थी। File का नाप इसीलिए data से नहीं बदलता: numbers की **गिनती** ढाँचे से तय है, training सिर्फ़ उनका **मान** बदलती है।\n\nWeight का काम lab के आमों में साफ़ दिखा। 'नरमी' का weight 0 रखा तो neuron ने नरमी देखना ही बंद कर दिया। बड़ा plus weight कहता है 'यह बात जवाब के पक्ष में है', बड़ा minus कहता है 'ख़िलाफ़ है'। साथ में **bias** होता है: बिना किसी input के जोड़ा जाने वाला number, जो तय करता है कि 'हाँ' कहने की दहलीज़ कहाँ है।\n\ns2 में दो बातें निकलीं:\n\n- एक weight मिटाने से शायद ही कुछ हिला। सीख किसी एक number में नहीं रहती, बहुत सारे numbers में फैली होती है।\n- वही numbers आपस में फेंट देने से model तुक्के पर आ गया। सीख इसमें है कि **कौन-सा number कहाँ** है।\n\nWeights और biases को मिलाकर parameters कहते हैं; जब कोई कहे '7B model', तो वह 7 अरब parameters की बात कर रहा है।",
+   "analogy": "किराना दुकानदार उधार देने से पहले मन में तौलता है: पुराना हिसाब साफ़ है (बड़ा plus), मोहल्ले का है (छोटा plus), पिछली बार टाला था (बड़ा minus)। हर बात का वज़न एक weight है, और 'मैं वैसे भी उधार कम देता हूँ' उसका bias।",
+   "misconception": "ग़लतफ़हमी: किसी एक weight में 'क की गोलाई' जैसी एक बात लिखी होती है, और उसे ढूँढकर पढ़ा जा सकता है। आम तौर पर एक weight अकेला कुछ नहीं कहता; मतलब बहुत सारे weights के साथ मिलकर बनता है।",
+   "lab": "lab-neuron",
+   "deep": [
+    {
+     "res": "fastai-lesson3",
+     "part": "'What's in the model' और model के parameters वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "term": "Layer",
+   "hi": "परत",
+   "oneLine": "Neurons का वह समूह जो एक ही input को साथ-साथ देखता है और अपने सारे जवाब एक साथ अगली परत को देता है।",
+   "explain": "एक neuron एक number देता है। वही input 46 neurons को दीजिए, हर एक के अपने weights हों, तो 46 numbers मिलते हैं: यह एक layer है। Computer में उसके weights एक तालिका में रहते हैं: हर row एक neuron। s2 में छपी `[46, 512]` वाली shape यही थी।\n\n**Weights की गिनती** इसी से निकलती है। हर neuron को हर input का एक weight चाहिए:\n\n$$\\text{weights} = \\text{inputs} \\times \\text{neurons}$$\n\nऔर हर neuron का एक bias, अगर layer में bias हो। आपकी आख़िरी layer में $512 \\times 46 = 23{,}552$ weights हैं और bias नहीं है।\n\ns4 की सूची में एक ढर्रा दिखा: आगे बढ़ते हुए तस्वीर की लंबाई-चौड़ाई घटती है और उसके 'channels' बढ़ते हैं (3, 64, 128, 256, 512)। पहली layer 'यहाँ खड़ी रेखा है' जैसी बातें **जगह समेत** बताती है। आख़िरी तक आते-आते 'कहाँ' लगभग मिट जाता है और 'क्या-क्या है' के 512 numbers बचते हैं, जिनसे फ़ैसला होता है।\n\nसूची की हर चीज़ में weights नहीं होते: `ReLU`, `MaxPool2d` और `Flatten` सिर्फ़ तय नियम हैं। बीच की layers को **hidden** कहते हैं, क्योंकि उनका output हमें सीधे नहीं दिखता; देखना हो तो s4 की तरह बीच में रोककर निकालना पड़ता है।",
+   "analogy": "इंटरव्यू में 5 लोगों का panel एक ही उम्मीदवार को देखता है, पर हर एक अलग चीज़ तौलता है और एक अंक देता है। Panel = layer, हर सदस्य = neuron, और पाँच अंकों की पर्ची अगले panel का input। अगला panel उम्मीदवार को नहीं, सिर्फ़ यह पर्ची देखता है।",
+   "misconception": "ग़लतफ़हमी: ज़्यादा layers लगाते जाओ, model अपने-आप बेहतर होता जाएगा। बीच में ReLU जैसा नियम न हो तो दस layers भी मिलकर एक ही layer जितना कर पाती हैं (s5 में दिखेगा)। और activation हो तो भी बड़े model को ज़्यादा data और समय चाहिए; फ़ैसला validation से होता है, जैसे p1m5 के s16 में हुआ था।",
+   "deep": [
+    {
+     "res": "poloclub-explainers",
+     "part": "CNN Explainer (link इसी समूह के Transformer वाले page पर खुलता है; वहाँ न दिखे तो search में `CNN Explainer` लिखिए; अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "term": "Gradient descent",
+   "hi": "ढलान देखकर नीचे उतरना",
+   "oneLine": "हर weight के लिए देखना कि उसे हिलाने से loss किधर जाता है, और फिर उसे loss घटने वाली तरफ़ थोड़ा खिसकाना, बार-बार।",
+   "explain": "s7 में आपने इसे हाथ से किया: `m` को ज़रा बढ़ाया, loss घटा, तो उसी तरफ़ और चले। बढ़ा, तो लौट आए। बस यही gradient descent है। तीन हिस्से हैं:\n\n1. **ढलान (gradient):** weight को ज़रा-सा बढ़ाने पर loss कितना बदलता है। Plus मतलब बढ़ेगा, minus मतलब घटेगा।\n2. **दिशा:** ढलान से उल्टी तरफ़। इसीलिए code में घटा का निशान था।\n3. **क़दम:** ढलान x learning rate।\n\nफिर नई जगह से दोबारा। s9 में यही तीन हिस्से 23,552 weights पर एक साथ चले, और शून्य से शुरू हुई layer ने 100 क़दमों में अक्षर फिर से सीख लिए।\n\nढलान सिर्फ़ **पैरों के नीचे** की ख़बर देती है, पूरे नक़्शे की नहीं। इसलिए छोटे-छोटे बहुत सारे क़दम लगते हैं, और बहुत बड़ा क़दम घाटी के पार निकल जाता है: s7 में `size = 0.5` पर `m` इसीलिए आख़िर तक 1.5 और 3.25 के बीच कूदता रहा और घाटी की तली पर कभी नहीं ठहरा।\n\np1m5 की हर training के पीछे यही था। एक batch, एक ढलान, सारे weights का एक क़दम, फिर अगला batch। (fastai असल में इसका एक सुधरा हुआ रूप चलाता है, जो क़दम का नाप हर weight के लिए अलग संभालता है; वह p3m5 में।) पूरा हिसाब, सूत्र समेत, p2m4 में आप हाथ से करेंगे।",
+   "analogy": "घने कोहरे में पहाड़ी से उतरना: घाटी नहीं दिखती, पर पैर से पता चल जाता है कि ज़मीन किस तरफ़ झुकी है। उसी तरफ़ एक क़दम, फिर से टटोलिए। आपकी जगह = weights, ऊँचाई = loss, पैर की ख़बर = gradient, क़दम की लंबाई = learning rate।",
+   "misconception": "ग़लतफ़हमी: training सारे weights आज़माकर सबसे अच्छे चुन लेती है। सिर्फ़ 10 weights के 10-10 मान आज़माने में ही 10 अरब जोड़ियाँ बनेंगी। Gradient descent आज़माता नहीं; वह हर जगह सिर्फ़ यह पूछता है कि नीचे किधर है। इसलिए वह सबसे अच्छी जगह पहुँचने की गारंटी भी नहीं देता।",
+   "lab": "lab-nn-playground",
+   "deep": [
+    {
+     "res": "3b1b-nn-ch2",
+     "part": "पहाड़ी और negative gradient वाला हिस्सा"
+    },
+    {
+     "res": "fastai-lesson3",
+     "part": "sliders वाला demo और उसका अपने-आप चलना"
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "term": "Generalization",
+   "hi": "नई चीज़ों पर भी चलना",
+   "oneLine": "Model का उन तस्वीरों पर भी सही चलना जो उसने training में नहीं देखीं, ख़ासकर असली इस्तेमाल वाली तस्वीरों पर।",
+   "explain": "Model का काम training की तस्वीरें याद करना नहीं, **अगली** तस्वीर पर सही होना है। इसी को generalization कहते हैं। इसे एक number से नहीं, सीढ़ियों से पढ़िए। हर सीढ़ी पर सवाल थोड़ा कठिन होता है:\n\n1. **Training की तस्वीरें:** यहाँ अच्छा होना कुछ साबित नहीं करता; रटकर भी हो जाता है।\n2. **Validation और test:** नई तस्वीरें, पर उसी ढेर से निकाली हुई। यहाँ गिरावट हो तो overfitting का शक कीजिए (p1m5)।\n3. **असली इस्तेमाल:** दूसरे लोग, दूसरा camera, दूसरी रोशनी। p1m5 में आपके 30 अक्षर, और checkpoint में आपके phone की photos।\n\nतीसरी सीढ़ी की गिरावट validation से नहीं दिखती। s10 में वजह सामने थी: validation भी उन्हीं चौकोर वाली तस्वीरों से कटा था, इसलिए जो model अक्षर छोड़कर सिर्फ़ चौकोर देखे, उसे भी वह पूरे अंक दे देता।\n\nइससे काम का नियम निकलता है: number बताते समय साथ में बोलिए, **'किस तरह की तस्वीरों पर'**। 'Web की photos पर 90%, मेरे phone की 12 photos में से 7' पूरा वाक्य है। और तीसरी सीढ़ी के लिए थोड़ा असली data हमेशा अलग रखिए, चाहे 10 photos ही हों। इसे और पक्के तरीके से नापना p2m3 में है।",
+   "analogy": "जो driver रोज़ एक ही ख़ाली colony में सीखा, वह उसी colony के नए मोड़ पर भी चला लेगा (validation)। असली परीक्षा बरसात में market की सड़क है (असली इस्तेमाल)। Colony में जितने भी नए मोड़ दे दीजिए, market की ख़बर नहीं मिलेगी।",
+   "misconception": "ग़लतफ़हमी: validation accuracy ऊँची है, यानी model हर जगह चलेगा। Validation सिर्फ़ यह बताता है कि model **वैसी ही** नई तस्वीरों पर चलेगा जैसी उसके अपने ढेर में थीं।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 2 (02_production.ipynb): 'How to Avoid Disaster' में out-of-domain data वाला हिस्सा"
+    }
+   ]
+  },
+  {
+   "id": "c6",
+   "term": "Dataset bias",
+   "hi": "data का एकतरफ़ा झुकाव",
+   "oneLine": "Data का असली दुनिया से इस तरह अलग होना कि model ग़लत या अधूरी बात सीख ले, जबकि उसके numbers अच्छे दिखें।",
+   "explain": "s10 में हर A पर सफ़ेद चौकोर था। Loss घटाने के लिए चौकोर देख लेना काफ़ी था, इसलिए अक्षर सीखने का दबाव बहुत कम रह गया। `no_mark` और `swapped` पर accuracy जितनी गिरी, आपका model उतना ही चौकोर पर टिका था। यह बेईमानी नहीं है: training data में जो सबसे सीधा रास्ता मिले, उसे पकड़ लेती है। ऐसे रास्ते को shortcut कहते हैं।\n\nअसली दुनिया में चौकोर इन रूपों में आता है:\n\n- **किस जगह की तस्वीरें:** web पर समोसे की photo अक्सर restaurant की plating वाली होती है: सफ़ेद plate, हरी चटनी, studio की रोशनी। घर की steel की थाली में दाल के बगल में रखा समोसा data में शायद ही हो। Model वहीं चूकेगा, और validation, जो उसी web वाले ढेर से है, यह नहीं बताएगा।\n- **कौन छूट गया:** हाथ के लिखे अक्षर अगर ज़्यादातर school के बच्चों के हों, तो बुज़ुर्गों की लिखावट पर ग़लतियाँ ज़्यादा हो सकती हैं।\n- **Label किसने, कैसे लगाया:** search के नतीजों से जमा तस्वीरों में पहचान search engine की है, किसी जानकार की नहीं।\n\nइलाज model बदलना नहीं है। पहले data देखिए (s14 में यही करेंगे), कमी वाली तरह की तस्वीरें जोड़िए, और परीक्षा असली इस्तेमाल वाली तस्वीरों पर लीजिए। और model card में साफ़ लिखिए कि क्या छूटा है।",
+   "analogy": "किसी शहर के लोग क्या खाते हैं, यह जानने के लिए सिर्फ़ mall के food court में पूछिए। 1,000 लोगों से पूछिए या 10,000 से, जवाब food court वालों का ही रहेगा। गिनती बढ़ाने से झुकाव नहीं मिटता; पूछने की जगह बदलनी पड़ती है।",
+   "misconception": "ग़लतफ़हमी: और ज़्यादा data जमा कर लो, bias अपने-आप निकल जाएगा। उसी जगह से उसी तरह का दस गुना data वही झुकाव दस गुना पक्का कर देता है। चाहिए **अलग तरह** का data।",
+   "deep": [
+    {
+     "res": "fastbook",
+     "part": "Chapter 3 (03_ethics.ipynb): 'Historical bias' और 'Representation bias' (अंग्रेज़ी में)"
+    }
+   ]
+  },
+  {
+   "id": "c7",
+   "term": "Model card",
+   "hi": "model की परिचय-पर्ची",
+   "oneLine": "एक छोटा page जो बताता है कि model किस काम का है, किस data से सीखा, कितना सही है और कहाँ इस्तेमाल नहीं करना चाहिए।",
+   "explain": "`.pkl` file खुद कुछ नहीं बताती: न यह कि उसने किन तस्वीरों से सीखा, न यह कि वह कहाँ चूकती है। छह महीने बाद आपको भी याद नहीं रहेगा। Model card वही जानकारी model के साथ बाँध देता है।\n\nइसमें छह बातें काफ़ी हैं: काम; data (और उसमें क्या नहीं है); नाप, हर एक अपने data के नाम के साथ; कहाँ चूकता है; कहाँ इस्तेमाल न करें; अगला सुधार। इसमें सबसे क़ीमती line वह है जो **मना** करती है।\n\ns13 में आप इसे अक्षर वाले model पर भरेंगे, और checkpoint में खाने वाले पर पूरा खुद लिखेंगे। यह आदत आगे तीन जगह काम आएगी:\n\n- **दूसरों का model चुनते समय:** Hugging Face पर हर ठीक-ठाक model के page पर उसका card होता है। Download से पहले पढ़िए: licence क्या है, किस data पर नापा गया, आपकी भाषा उसमें थी या नहीं।\n- **Client को model देते समय:** सीमाएँ पहले से लिखी हों तो बाद का झगड़ा बचता है।\n- **अपना GPT दूसरों को देते समय:** उसके साथ भी यही पन्ना जाएगा।\n\nCard ख़ाली हो या उसमें सिर्फ़ तारीफ़ हो, तो यह अपने-आप में एक चेतावनी है।",
+   "analogy": "दवा के डिब्बे की पर्ची: किस रोग के लिए, कितनी असरदार, किन पर जाँची गई, किसे नहीं लेनी चाहिए, और बनाने की तारीख। रोग = काम, जाँच = नाप, 'गर्भवती महिलाएँ न लें' = यहाँ इस्तेमाल मत कीजिए।",
+   "misconception": "ग़लतफ़हमी: कमियाँ लिखने से client का भरोसा घटेगा। उल्टा होता है: जो पहले से बता दे कि tubelight वाली photo पर model कमज़ोर है, उसके बाक़ी numbers पर भी यक़ीन आता है। छिपी कमी client को खुद मिले, भरोसा तब टूटता है।",
+   "deep": [
+    {
+     "res": "hf-hub",
+     "part": "Models में किसी मशहूर model का page: बीच का लंबा परिचय ही card है (अंग्रेज़ी में)"
+    }
+   ]
+  }
+ ],
+ "math": [
+  {
+   "id": "m1",
+   "topic": "सीधी रेखा y = mx + c, और ढलान पढ़कर क़दम चुनना",
+   "need": "s7 में model सिर्फ़ यही रेखा है, और उसे सुधारने का नियम सिर्फ़ ढलान पढ़ना है। School का इतना गणित यहाँ काफ़ी है।",
+   "explain": "**रेखा.** $y = mx + c$ में $x$ अंदर जाता है और $y$ बाहर आता है।\n\n- $c$: जब $x = 0$ हो तब का $y$। इसे बदलने से पूरी रेखा, झुकाव बदले बिना, ऊपर या नीचे खिसकती है।\n- $m$: $x$ को 1 बढ़ाने पर $y$ कितना बढ़ता है। यही रेखा की **ढलान** (slope) है।\n\nदो points पता हों तो ढलान का सूत्र:\n\n$$m = \\frac{\\text{y कितना बदला}}{\\text{x कितना बदला}}$$\n\nमिसाल: ₹2,000 खर्च पर 10 leads और ₹4,000 पर 18। $x$ हज़ार में हो, तो $m = (18 - 10)/(4 - 2) = 4$, यानी हर अतिरिक्त ₹1,000 पर 4 leads। और $c = 10 - 4 \\times 2 = 2$।\n\n**Loss की ढलान.** वही भाग एक और जगह लगता है। अब $x$ की जगह weight है और $y$ की जगह loss (s7 के `c`, यानी bias, पर भी यही नियम चलेगा):\n\n$$\\text{ढलान} = \\frac{\\text{loss कितना बदला}}{\\text{weight कितना बदला}}$$\n\nढलान minus हो तो weight बढ़ाने से loss घट रहा है; plus हो तो बढ़ाने से loss बढ़ रहा है। दोनों हाल एक ही नियम में आ जाते हैं:\n\n$$\\text{नया weight} = \\text{पुराना weight} - \\text{क़दम} \\times \\text{ढलान}$$",
+   "handTask": "काग़ज़ और calculator।\n\n(क) एक रेखा दो points से गुज़रती है: $x = 2$ पर $y = 13$, और $x = 5$ पर $y = 22$। $m$ और $c$ निकालिए। फिर $x = 4$ पर $y$ बताइए।\n\n(ख) एक weight 2.0 पर loss 1.80 है। उसे 2.1 करने पर loss 1.86 हो जाता है। ढलान कितनी है? Weight बढ़ाना चाहिए या घटाना?\n\n(ग) क़दम 0.5 हो तो नया weight कितना होगा?\n\n(घ) दूसरे weight पर ढलान $-0.1$ है। उसी क़दम से वह किस तरफ़ और कितना खिसकेगा? पहले वाले से कम क्यों?",
+   "answer": "(क) $m = (22 - 13)/(5 - 2) = 9/3 = 3$। $c = 13 - 3 \\times 2 = 7$। $x = 4$ पर $y = 3 \\times 4 + 7 = 19$।\n\n(ख) ढलान $= (1.86 - 1.80)/(2.1 - 2.0) = 0.06/0.1 = 0.6$। Plus है, यानी बढ़ाने से loss बढ़ता है; इसलिए घटाना चाहिए।\n\n(ग) $2.0 - 0.5 \\times 0.6 = 2.0 - 0.3 = 1.7$।\n\n(घ) $-0.5 \\times (-0.1) = +0.05$, यानी 0.05 **बढ़ेगा**। ढलान 6 गुना हल्की है, इसलिए क़दम भी 6 गुना छोटा: जिस weight का loss पर असर कम है, वह कम हिलता है।"
+  }
+ ],
+ "quiz": [
+  {
+   "id": "q1",
+   "type": "mcq",
+   "concept": "c2",
+   "q": "आपके पास दो `.pkl` files हैं, दोनों resnet18 की: एक 10 अंक पहचानती है, दूसरी 10 dishes। दोनों का नाप लगभग बराबर है, जबकि पहली 2,000 तस्वीरों से बनी और दूसरी 50,000 से। दोनों में असली फ़र्क़ कहाँ है?",
+   "options": [
+    "दूसरी file में layers ज़्यादा होंगी, क्योंकि उसने ज़्यादा तस्वीरें देखीं",
+    "दूसरी file में तस्वीरें बहुत ज़्यादा दबाकर (compress करके) रखी गई हैं",
+    "Weights की गिनती दोनों में बराबर है, पर उनके मान अलग हैं",
+    "दोनों के weights एक जैसे हैं; फ़र्क़ सिर्फ़ classes के नामों की सूची में है"
+   ],
+   "answer": 2,
+   "why": "Weights की गिनती ढाँचे से तय होती है, और दोनों का ढाँचा एक है (10-10 outputs भी)। Training सिर्फ़ मान बदलती है, layers नहीं जोड़ती। तस्वीरें file में जाती ही नहीं, इसलिए उन्हें दबाने का सवाल नहीं। सिर्फ़ नामों की सूची बदलने से अंक वाला model जलेबी नहीं पहचानने लगेगा: सीख weights में है।"
+  },
+  {
+   "id": "q2",
+   "type": "numeric",
+   "concept": "c3",
+   "q": "एक छोटे network में 100 inputs हैं, फिर 20 neurons की hidden layer, फिर 5 outputs की आख़िरी layer। हर neuron को अपनी पिछली layer का हर number मिलता है, और दोनों layers के हर neuron का एक bias है। कुल कितने parameters (weights और biases मिलाकर)?",
+   "answer": 2125,
+   "tolerance": 0,
+   "unit": "parameters",
+   "why": "Hidden layer: $100 \\times 20 = 2000$ weights और 20 biases। आख़िरी layer: $20 \\times 5 = 100$ weights और 5 biases। कुल $2000 + 20 + 100 + 5 = 2125$। 2100 आया हो तो biases छूटे; 2525 आया हो तो आपने outputs को सीधे 100 inputs से जोड़ दिया, जबकि उन्हें सिर्फ़ hidden layer के 20 numbers मिलते हैं।"
+  },
+  {
+   "id": "q3",
+   "type": "predict",
+   "concept": "c1",
+   "q": "यह 2 hidden neurons और 1 output वाला network है। तीनों lines में क्या छपेगा? चलाए बिना, काग़ज़ पर।",
+   "code": "def neuron(x, w, b):\n    return x[0] * w[0] + x[1] * w[1] + b\n\ndef relu(z):\n    return max(z, 0)\n\nx = [2, 5]\nh1 = relu(neuron(x, [3, -1], 0))\nh2 = relu(neuron(x, [1, -1], 1))\nprint(h1)\nprint(h2)\nprint(neuron([h1, h2], [4, 10], -1))",
+   "answer": "1\n0\n3",
+   "why": "पहला hidden neuron: $2 \\times 3 - 5 = 1$, plus है, इसलिए ReLU उसे वैसा ही छोड़ता है। दूसरा: $2 - 5 + 1 = -2$, जिसे ReLU 0 कर देता है। Output को असली `x` नहीं, `[1, 0]` मिलता है: $1 \\times 4 + 0 \\times 10 - 1 = 3$। $-17$ आया हो तो दूसरे neuron पर ReLU लगाना छूट गया।"
+  },
+  {
+   "id": "q4",
+   "type": "mcq",
+   "concept": "c1",
+   "q": "एक दोस्त ने 12 layers का network बनाया, पर layers के बीच कोई activation नहीं लगाया। Data ऐसा है कि एक class के points दूसरी class के चारों ओर घेरा बनाते हैं। वह training accuracy से निराश है और पूछता है कि क्या बदले। सबसे सही सलाह?",
+   "options": [
+    "Layers के बीच ReLU जैसा activation लगाओ; अभी सारी layers मिलकर भी सीधी रेखा ही खींच सकती हैं",
+    "Layers 12 से 50 कर दो; इतने मुड़े हुए data के लिए गहराई कम है",
+    "Learning rate बहुत छोटा कर दो, ताकि network मोड़ धीरे-धीरे सीख सके",
+    "Validation set हटाकर सारा data training में दे दो, ताकि घेरा पूरा दिखे"
+   ],
+   "answer": 0,
+   "why": "गुणा और जोड़ के बाद फिर गुणा और जोड़ करने से कुल मिलाकर गुणा और जोड़ ही रहता है। इसलिए बिना activation 12 layers भी एक layer जितना ही कर पाती हैं, और 50 भी। Learning rate छोटा करने से वही सीधी रेखा धीरे मिलेगी। Data बढ़ाने से model का सीधी रेखा तक सीमित रहना नहीं बदलता; और validation हटाने से तो परखने का रास्ता भी चला जाएगा।"
+  },
+  {
+   "id": "q5",
+   "type": "predict",
+   "concept": "c4",
+   "q": "यहाँ एक ही weight है, `w`, और loss सबसे कम तब है जब `w` 3 हो। Loop में `w` की चार values क्या छपेंगी?",
+   "code": "def loss(w):\n    return abs(w - 3)\n\nw = 1.0\nfor step in range(4):\n    slope = (loss(w + 0.25) - loss(w)) / 0.25\n    w = w - 0.75 * slope\n    print(w)",
+   "answer": "1.75\n2.5\n3.25\n2.5",
+   "why": "3 से बाईं तरफ़ `w` बढ़ाने से loss घटता है, ढलान $-1$ है, इसलिए हर क़दम $+0.75$: 1.75, 2.5, 3.25। अब `w` घाटी के पार है, ढलान $+1$, इसलिए वापस 2.5। आगे भी वह 2.5 और 3.25 के बीच झूलता रहेगा: क़दम इतना बड़ा है कि 3 पर ठहर नहीं सकता। क़दम छोटा करने पर वह 3 के ज़्यादा पास पहुँचेगा।"
+  },
+  {
+   "id": "q6",
+   "type": "numeric",
+   "concept": "c4",
+   "q": "किसी weight की value 0.40 है और loss 2.50। Weight को 0.45 करने पर loss 2.40 हो जाता है। इसी ढलान और learning rate 0.1 से gradient descent का एक क़दम लीजिए। नया weight कितना होगा?",
+   "answer": 0.6,
+   "tolerance": 0.005,
+   "why": "ढलान $= (2.40 - 2.50)/(0.45 - 0.40) = -0.10/0.05 = -2$। नया weight $= 0.40 - 0.1 \\times (-2) = 0.40 + 0.20 = 0.60$। 0.20 आया हो तो आप ढलान की **ही** तरफ़ चल दिए; minus ढलान का मतलब है कि बढ़ाने से loss घटता है, इसलिए weight बढ़ना चाहिए।"
+  },
+  {
+   "id": "q7",
+   "type": "mcq",
+   "concept": "c5",
+   "q": "एक model खेत की photo से पत्ती की बीमारी पहचानता है। 5,000 photos एक ही कृषि विश्वविद्यालय के खेत में, एक ही camera से खींची गईं; 20% random तरीके से अलग रखी गईं और उन पर accuracy 97% है। अब इसे 6 राज्यों के किसानों के phone पर लगाना है। 97% से क्या पता चलता है?",
+   "options": [
+    "किसानों के phone पर भी accuracy 97% के आसपास रहेगी, क्योंकि validation की photos training में नहीं थीं",
+    "Model ने रट लिया है; बिना overfitting के 97% आ ही नहीं सकता",
+    "कुछ भी नहीं; validation accuracy हमेशा बेकार होती है",
+    "उसी खेत और उसी camera की नई photos पर model अच्छा है; किसानों की photos पर कितना चलेगा, यह अलग से नापना होगा"
+   ],
+   "answer": 3,
+   "why": "Validation की photos नई थीं, पर उसी खेत और camera के ढेर से निकली थीं। इसलिए 97% उसी तरह की photos के बारे में सच्ची ख़बर है, बेकार नहीं; पर दूसरे camera, रोशनी और मिट्टी की ख़बर उसमें नहीं है। Overfitting का सबूत validation पर ख़राब नतीजा होता; यहाँ वह अच्छा है। अगला क़दम: कुछ सौ photos अलग-अलग राज्यों के किसानों से लेकर उन पर नापना।"
+  },
+  {
+   "id": "q8",
+   "type": "mcq",
+   "concept": "c6",
+   "q": "एक कारख़ाने में टूटी tiles की सारी photos रात की पाली में tubelight में खिंचीं, और सही tiles की सारी photos दिन में। Model validation पर 99% देता है। कौन-सी जाँच सबसे सीधे बताएगी कि उसने टूटन सीखी है या रोशनी?",
+   "options": [
+    "उसी तरह की 10,000 photos और जमा करके दोबारा validation accuracy नापना",
+    "दिन में खींची टूटी tiles और रात में खींची सही tiles पर model को परखना",
+    "Epochs घटाकर देखना कि validation accuracy 99% से गिरती है या नहीं",
+    "Model की probabilities देखना; 95% से ऊपर हों तो उसने टूटन ही सीखी है"
+   ],
+   "answer": 1,
+   "why": "टूटन और रोशनी data में हमेशा साथ आती हैं, इसलिए उन्हें **अलग** करके ही पता चलेगा कि model किसे मान रहा है: यही s10 का `swapped` था। उसी तरह की और photos में दोनों फिर साथ होंगी और number वैसा ही चमकेगा। Epochs घटाने से shortcut नहीं दिखता। ऊँची probability सिर्फ़ भरोसा बताती है, यह नहीं कि भरोसा किस चीज़ पर टिका है।"
+  },
+  {
+   "id": "q9",
+   "type": "mcq",
+   "concept": "c7",
+   "q": "आप एक मिठाई पहचानने वाला model client को दे रहे हैं। Model card की किस line से client को सबसे ज़्यादा काम की जानकारी मिलेगी?",
+   "options": [
+    "'यह model अत्याधुनिक deep learning से बना है और बहुत सटीक है।'",
+    "'Accuracy 94%। कुछ हालात में नतीजे अलग हो सकते हैं।'",
+    "'Web की 400 photos पर 94%; दुकान के counter की 40 photos में 26 सही। काँच के पीछे रखी मिठाई पर अभी मत लगाइए।'",
+    "'Resnet18, 224 pixels, 5 epochs, learning rate 0.002, लगभग 1.17 करोड़ parameters।'"
+   ],
+   "answer": 2,
+   "why": "काम की line वह है जिसमें हर number के साथ उसका data हो और एक ठोस मनाही हो, ताकि client जान सके कि कब model पर भरोसा न करे। 'कुछ हालात में अलग' से कोई फ़ैसला नहीं निकलता, और अकेला 94% यह नहीं बताता कि किन photos पर। तकनीकी settings card में रह सकती हैं, पर उनसे client को यह पता नहीं चलता कि model उसकी दुकान में चलेगा या नहीं।"
+  },
+  {
+   "id": "q10",
+   "type": "explain",
+   "concept": "c4",
+   "q": "एक दोस्त पूछता है: 'Model में करोड़ों weights हैं। Computer को कैसे पता चलता है कि किसे कितना बदलना है?' Gradient descent को बिना सूत्र के समझाइए, और यह भी बताइए कि क़दम बहुत बड़ा या बहुत छोटा हो तो क्या होगा।",
+   "rubric": [
+    "Loss: एक number जो बताता है कि model के जवाब कितने बुरे हैं, और लक्ष्य उसे घटाना है",
+    "हर weight के लिए ढलान: ज़रा बढ़ाने पर loss बढ़ेगा या घटेगा, और कितनी तेज़ी से",
+    "Weight को loss घटने वाली तरफ़ थोड़ा खिसकाना, और यह बहुत बार दोहराना",
+    "बहुत बड़ा क़दम: घाटी के पार, loss उछलता है; बहुत छोटा: सही दिशा पर काम अधूरा",
+    "कहा हो कि सारे मेल आज़माए नहीं जाते, या कि सबसे अच्छी जगह की गारंटी नहीं"
+   ],
+   "model": "पहले model कुछ तस्वीरों पर जवाब देता है और loss नाम का एक number निकलता है: जितने बुरे जवाब, उतना बड़ा। फिर हर weight के लिए एक सवाल का जवाब निकाला जाता है: इसे ज़रा-सा बढ़ा दें तो loss बढ़ेगा या घटेगा, और कितनी तेज़ी से? इसे ढलान कहते हैं। जिसे बढ़ाने से loss घटता है उसे थोड़ा बढ़ा देते हैं, बाक़ी को थोड़ा घटा देते हैं; जिसका असर ज़्यादा, वह ज़्यादा हिलता है। सारे weights एक साथ एक क़दम चलते हैं, फिर नई तस्वीरों पर यही दोबारा, हज़ारों बार। यह कोहरे में पहाड़ी से उतरने जैसा है: घाटी नहीं दिखती, पर पैर बता देता है कि ढाल किधर है। क़दम बहुत बड़ा हो तो आप घाटी के पार निकल जाते हैं और loss उछलता है; बहुत छोटा हो तो दिशा सही रहती है पर पहुँचते-पहुँचते समय ख़त्म हो जाता है। सारे मेल कोई नहीं आज़माता, इसलिए सबसे अच्छी जगह मिलने की गारंटी भी नहीं है।"
+  },
+  {
+   "id": "q11",
+   "type": "explain",
+   "concept": "c6",
+   "q": "एक insurance कंपनी गाड़ी की photo से टूट-फूट पहचानने वाला model बनवाती है। Training की सारी photos दिल्ली के authorised service centres से आईं। Validation 95% है। कंपनी इसे छोटे शहरों के ग्राहकों की खींची photos पर लगाना चाहती है। समझाइए कि क्या गड़बड़ हो सकती है, 95% ने चेतावनी क्यों नहीं दी, और आप कौन-से दो क़दम सुझाएँगे।",
+   "rubric": [
+    "Training और असली इस्तेमाल का ठोस फ़र्क़ बताया (रोशनी, कोण, गाड़ियों की उम्र, धूल, camera जैसा)",
+    "Model service centre की किसी साथ आने वाली चीज़ (फ़र्श, रोशनी, साफ़ गाड़ी) पर टिक सकता है",
+    "Validation उसी ढेर से कटा था, इसलिए उसमें भी वही झुकाव है",
+    "क़दम: छोटे शहरों के ग्राहकों की photos label के साथ जमा करके उन पर परखना",
+    "क़दम: वैसी photos training में जोड़ना, या शुरू में इंसान की जाँच रखना और सीमा model card में लिखना"
+   ],
+   "model": "Service centre में गाड़ी धुली हुई, अच्छी रोशनी में और तय कोण से दिखती है। छोटे शहर का ग्राहक शाम को गली में, धूल भरी पुरानी गाड़ी की टेढ़ी photo खींचेगा। Model ने ऐसी photo देखी ही नहीं; वह धूल को खरोंच समझ सकता है, या उसने टूट-फूट के साथ service centre के फ़र्श जैसी कोई चीज़ भी सीख ली हो सकती है। 95% ने चेतावनी इसलिए नहीं दी कि validation की photos भी उन्हीं service centres के ढेर से निकली थीं: झुकाव दोनों तरफ़ एक जैसा था। पहला क़दम: अलग-अलग छोटे शहरों के ग्राहकों से कुछ सौ असली photos लेकर, सही labels के साथ, model को उन पर नापना। दूसरा: वैसी photos training में जोड़ना, और जब तक उन पर नतीजा भरोसे लायक़ न हो, हर दावे को इंसान से जँचवाना और यह सीमा model card में लिखना।"
+  },
+  {
+   "id": "q12",
+   "type": "explain",
+   "concept": "c2",
+   "q": "s2 में आपने आख़िरी layer के weights को आपस में फेंट दिया था। Numbers वही रहे, फिर भी accuracy तुक्के पर आ गई; जबकि एक weight को 0 करने से लगभग कुछ नहीं हुआ था। इन दोनों नतीजों को मिलाकर बताइए कि model की 'सीख' कहाँ रहती है।",
+   "rubric": [
+    "सीख weights में है, अलग से रखे नियमों या तस्वीरों में नहीं",
+    "हर weight एक ख़ास input को एक ख़ास neuron या class से जोड़ता है, इसलिए उसकी जगह मायने रखती है",
+    "फेंटने से हर number ग़लत input से गुणा होने लगता है, इसलिए scores बेमतलब हो जाते हैं",
+    "एक weight का असर छोटा है, क्योंकि हर score सैकड़ों गुणा का जोड़ है: सीख बहुत सारे weights में फैली है"
+   ],
+   "model": "Model की सीख उसके weights में है, और इस बात में कि कौन-सा weight किस जगह बैठा है। आख़िरी layer में हर weight 512 में से एक ख़ास number को 46 में से एक ख़ास अक्षर से जोड़ता है: 'यह बात दिखे तो क के पक्ष में इतना'। फेंटने पर numbers वही रहे, पर क वाला वज़न किसी और अक्षर की किसी और बात से गुणा होने लगा, इसलिए scores बेमतलब हो गए और जवाब तुक्का बन गए। दूसरी तरफ़, हर अक्षर का score 512 गुणा का जोड़ है। उनमें से एक को 0 करने से जोड़ ज़रा-सा हिलता है और विजेता आम तौर पर वही रहता है। यानी सीख किसी एक number में नहीं, बहुत सारे numbers के मेल और उनकी जगह में है।"
+  }
+ ],
+ "cards": [
+  {
+   "id": "k1",
+   "front": "Neuron अपने inputs के साथ कौन-से काम करता है?",
+   "back": "हर input को उसके weight से गुणा, सबका जोड़, और ऊपर से bias। फिर activation।",
+   "concept": "c1"
+  },
+  {
+   "id": "k2",
+   "front": "Layers के बीच activation (जैसे ReLU) क्यों चाहिए?",
+   "back": "उसके बिना कितनी भी layers मिलकर एक ही layer जितना कर पाती हैं: सीधी रेखा।",
+   "concept": "c1"
+  },
+  {
+   "id": "k3",
+   "front": "ReLU क्या करता है?",
+   "back": "0 से छोटे number को 0 कर देता है; बाक़ी को वैसा ही छोड़ता है।",
+   "concept": "c1"
+  },
+  {
+   "id": "k4",
+   "front": "ढाँचा और weights: इनमें से training क्या बदलती है?",
+   "back": "सिर्फ़ weights के मान। ढाँचा इंसान चुनता है और training में वही रहता है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k5",
+   "front": "Resnet18 की `.pkl` file 200 तस्वीरों से बनी हो या 60,000 से, नाप लगभग वही क्यों रहता है?",
+   "back": "File में weights हैं, तस्वीरें नहीं; और weights की गिनती ढाँचे से तय है।",
+   "concept": "c2"
+  },
+  {
+   "id": "k6",
+   "front": "512 inputs और 46 neurons वाली layer में कितने weights (bias छोड़कर)?",
+   "back": "512 × 46 = 23,552: हर neuron के लिए हर input का एक।",
+   "concept": "c3"
+  },
+  {
+   "id": "k7",
+   "front": "Gradient descent में weight को किस तरफ़ खिसकाते हैं?",
+   "back": "ढलान से उल्टी तरफ़, यानी जिधर loss घटे।",
+   "concept": "c4"
+  },
+  {
+   "id": "k8",
+   "front": "Weight बढ़ाने पर loss बढ़ता है। अगला क़दम?",
+   "back": "Weight को थोड़ा घटाइए। कितना: learning rate × ढलान।",
+   "concept": "c4"
+  },
+  {
+   "id": "k9",
+   "front": "बहुत बड़े क़दम पर loss घटने की जगह क्यों उछलता है?",
+   "back": "Weights घाटी के पार निकल जाते हैं; ढलान सिर्फ़ पास की ख़बर देती है।",
+   "concept": "c4"
+  },
+  {
+   "id": "k10",
+   "front": "Validation accuracy असली इस्तेमाल का भरोसा कब नहीं देती?",
+   "back": "जब असली तस्वीरें उस ढेर से अलग हों जिसमें से validation निकला है।",
+   "concept": "c5"
+  },
+  {
+   "id": "k11",
+   "front": "Model ने सही चीज़ सीखी या कोई साथ आने वाली चीज़ (shortcut): कैसे जाँचें?",
+   "back": "दोनों को अलग करके परखिए, जैसे कचौड़ी को समोसे वाली plate पर रखकर।",
+   "concept": "c6"
+  },
+  {
+   "id": "k12",
+   "front": "उसी तरह का दस गुना data जमा करने से dataset bias क्यों नहीं मिटता?",
+   "back": "झुकाव वही रहता है। चाहिए वे तस्वीरें जो छूट गई थीं।",
+   "concept": "c6"
+  },
+  {
+   "id": "k13",
+   "front": "Model card की सबसे ज़रूरी line कौन-सी है?",
+   "back": "वह जो ठोस शब्दों में बताए कि model को कहाँ इस्तेमाल न करें।",
+   "concept": "c7"
+  },
+  {
+   "id": "k14",
+   "front": "Client पूछे 'model कितना सही है?' तो number के साथ क्या ज़रूर बोलेंगे?",
+   "back": "वह number किस तरह की, और कितनी तस्वीरों पर नापा गया।",
+   "concept": "c7"
+  }
+ ],
+ "rebuild": {
+  "task": "खाली Kaggle notebook से, 10 ऐसी dishes चुनकर जो पिछली बार नहीं ली थीं, image classifier बनाइए: तस्वीरें छाँटना, validation अलग रखना, खाने के लिए ठीक augmentation, fine-tuning, सबसे उलझी जोड़ी, और file से वापस खुले model का एक नई photo पर जवाब।",
+  "criteria": [
+   "AI, पुरानी notebooks और course के code के बिना (official docs और `doc(...)` देख सकते हैं)",
+   "45 मिनट के अंदर",
+   "Validation की accuracy, और उसके बगल में तुक्के की accuracy छपी हो",
+   "एक उलझी जोड़ी, कारण के एक वाक्य के साथ (या यह लिखा हो कि कोई ग़लती नहीं हुई)",
+   "File से वापस खुले model ने एक ऐसी photo पर जवाब दिया हो जो dataset की नहीं है",
+   "अंत में 3 वाक्य: क्या याद था, क्या देखना पड़ा, कहाँ अटके"
+  ],
+  "minutes": 45
+ },
+ "checkpoint": {
+  "title": "Phase 1: दस पकवान, नब्बे मिनट, अकेले",
+  "tasks": [
+   "**Notebook (90 मिनट, AI के बिना, steps s15 और s16):** बिल्कुल खाली notebook से 10 Indian dishes का classifier, नौ चीज़ों की सूची के साथ। सिर्फ़ official docs की अनुमति है; पुरानी notebook, course का code या AI खुला तो यह कोशिश अभ्यास गिनी जाएगी।",
+   "**अपनी photos:** कम से कम 10, चुनी हुई कम से कम 4 dishes की, internet से एक भी नहीं। Model file से वापस खुलकर हर photo पर जवाब दे, और कुल गिनती छपे।",
+   "**एक पन्ना (30 मिनट, AI के बिना, step s17):** model card, जिसमें छहों बातें हों और हर number के साथ उसका data लिखा हो।",
+   "**Module quiz** notes, notebook और AI के बिना।",
+   "**मौखिक (step s19):** अपनी notebook की random चुनी 3 cells, हर एक पर एक मिनट, recording के साथ।"
+  ],
+  "pass": "पास तब, जब ये **सातों** शर्तें पूरी हों और हर एक के आगे सबूत लिखा हो (cell का number, output या पन्ने की line):\n\n1. Timer पर कुल 90 मिनट या कम लगे, और AI या पुराना code एक बार भी नहीं खुला।\n2. सहेजा हुआ version (पूरी notebook शुरू से) बिना error पूरा हुआ।\n3. Training और validation की तस्वीरें अलग हैं, और आपकी photos इनमें से किसी में नहीं थीं।\n4. Validation accuracy कम से कम 50% है, यानी तुक्के की पाँच गुना। यह जान-बूझकर नीची रखी हुई सीमा है: इससे नीचे का मतलब अक्सर labels या training की गड़बड़ होता है।\n5. दो उलझी जोड़ियाँ (या जितनी निकलीं) कारण समेत, एक प्रयोग अंदाज़े समेत, और आपकी सारी photos के नतीजे छपे हैं। **आपकी photos पर accuracy की कोई न्यूनतम सीमा नहीं है;** उसे नापना और न छिपाना ही शर्त है।\n6. पन्ने में छहों बातें हैं और उसके numbers सहेजे हुए version से मिलते हैं।\n7. Quiz में 12 में से कम से कम 10 सही, और तीन में से कम से कम दो cells बिना अटके समझाई गईं।\n\nएक भी शर्त बाक़ी है तो नतीजा 'अभी नहीं' है, 'लगभग पास' नहीं। तब क्या करना है, यह step s20 में है: पन्ना, quiz या मौखिक हिस्सा अकेले सुधर सकता है; notebook की शर्त छूटी हो तो कम से कम 2 दिन बाद 10 नई dishes के साथ पूरा checkpoint फिर से। कोशिशों की गिनती मायने नहीं रखती, आख़िरी वाली की ईमानदारी रखती है।"
+ },
+ "tutorPrompts": [
+  "मैंने अपने model की आख़िरी layer के weights फेंटे और accuracy तुक्के पर आ गई। कारण मत बताइए। मुझसे एक-एक सवाल पूछिए जिससे मैं खुद बता सकूँ कि सीख कहाँ रहती है।",
+  "मुझे gradient descent के 5 छोटे सवाल दीजिए: weight, loss और थोड़ा हिलाने पर नया loss। हर एक पर ढलान, दिशा और नया weight निकालना मेरा काम है। ग़लती हो तो सिर्फ़ यह बताइए कि किस क़दम पर हुई।",
+  "मुझे 5 अलग datasets का हाल सुनाइए (जैसे X-ray, गाड़ियाँ, पत्तियाँ), हर एक में एक छिपा हुआ झुकाव। Model क्या ग़लत सीखेगा और उसे कौन-सी जाँच पकड़ेगी, यह पहचानना मेरा काम है। पहले hint दीजिए, जवाब नहीं।",
+  "मेरा neural network वाला वर्णन यह है: [अपनी व्याख्या]। बताइए क्या ग़लत है या क्या छूटा, पर पूरा सही जवाब खुद मत लिखिए।",
+  "(Checkpoint पूरा होने के बाद ही) मेरे model card को restaurant मालिक की नज़र से पढ़िए और 3 कड़े सवाल पूछिए। पन्ना खुद मत सुधारिए: [पन्ना]"
+ ],
+ "pitfalls": [
+  {
+   "trap": "एक ही session में `learn` के weights बिगाड़कर भूल जाना और अगले प्रयोग उसी टूटे model पर चलाना।",
+   "fix": "हर तोड़-फोड़ के बाद `learn = load_learner(model_file)` चलाइए, और `check()` से देखिए कि पुरानी accuracy लौटी।"
+  },
+  {
+   "trap": "Checkpoint की photos आख़िरी दिन ढूँढना, और फिर internet से उठा लेना।",
+   "fix": "s11 वाले दिन से album भरिए। 10 photos न हुई हों तो checkpoint एक-दो दिन आगे कीजिए; web की photos से परीक्षा वही ढेर बन जाती है जिससे model ने सीखा।"
+  },
+  {
+   "trap": "अपनी photos पर ख़राब नतीजा देखकर सबसे बुरी photos हटा देना, या model सुधारकर उन्हीं पर दोबारा नापना।",
+   "fix": "सारी photos गिनती में रहें। सुधार करना हो तो वह अगली कोशिश है, नई photos के साथ।"
+  },
+  {
+   "trap": "Checkpoint में अटकते ही 'बस एक line' के लिए पुरानी notebook खोल लेना और फिर उसे पास गिनना।",
+   "fix": "खोल ली तो काम पूरा कीजिए, पर कोशिश को अभ्यास लिखिए। वह line आपकी अगली पढ़ाई है; दूसरी कोशिश 2 दिन बाद, नई dishes पर।"
+  },
+  {
+   "trap": "अपनी photos वाले folder का नाम `Gulab Jamun` रखना जबकि dataset में `gulab_jamun` है; `KeyError` आता है।",
+   "fix": "Folder के नाम dataset की छपी सूची से अक्षर-अक्षर मिलाइए: छोटे-बड़े अक्षर, space और underscore समेत।"
+  },
+  {
+   "trap": "10 में से 7 photos सही देखकर '70% accuracy' लिख देना।",
+   "fix": "गिनती ही लिखिए: '10 में से 7'। इतनी कम photos पर दो-तीन का फ़र्क़ सिर्फ़ संयोग से आ सकता है।"
+  }
+ ],
+ "refresh": "इस module में जल्दी बदलने वाली चीज़ें (यहाँ दिसंबर 2026 तक का हाल है): Kaggle के menu, GPU का कोटा, और Indian food वाली copies: कौन-सी मौजूद है, उसमें कितनी dishes हैं और folders कैसे रखे हैं। इसलिए गिनती और नाम हमेशा खुद छापिए। Code fastai 2.9.2 और PyTorch 2.16 पर जाँचा गया है; `learn.model` के अंदर की layers के नाम या क्रम किसी नए version में अलग हों तो `print(learn.model)` से देखिए। fast.ai की recording 2022 की है। Weights, layers, gradient descent और bias की जाँच के विचार नहीं बदलते।"
+}
