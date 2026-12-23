@@ -202,6 +202,7 @@ The site must also run from any static file server with no `window.claude`: loca
 | `site/js/quizlogic.js` | new | pure grading helpers (B6.1) |
 | `site/js/ui/seg.js` | new | `tidy(group)`: a row of choices that does not fit becomes full rows of equal cells |
 | `site/js/ui/dialog.js` | new | `confirmDialog({ title, body, okLabel, danger, word }) → Promise<boolean>`: the in-page replacement for `confirm()` |
+| `site/js/ui/comment.js` | new | `commentLine()`: the line that offers a comment on the page (B6.9) |
 | `site/js/caps.js` | new | the only file that calls `claude.use` |
 | `site/js/sync.js` | new | sync with the artifact's database (B4) |
 | `site/js/views/quiz.js`, `tutor.js`, `review.js`, `library.js`, `pages.js`, `journal.js`, `prefs.js`, `search.js` | new | B6 |
@@ -309,7 +310,7 @@ caps.js   cap(name, ms = 60000) → Promise<capability | null>     null when the
                                                                  one `use` call per name; `ms = Infinity` waits without a limit
 sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for cap, setTimeout, clearTimeout, online
           status()  → 'local' | 'saving' | 'synced' | 'error'
-          problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId> }
+          problem() → null | { kind: 'unreachable' | 'too-big' | 'full' | 'stopped', doc?: <docId>, retry: boolean }
           retry()   → boolean     false when the call has started nothing
 ```
 
@@ -382,14 +383,16 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    (by the timer or while the page is being hidden: when it is saved, so that the text does not flicker),
    `too-big` when it measures under the cap again, `full` and `stopped` when that document is saved (another
    document's success does not end them: a full database still takes writes to documents that exist).
-   Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`.
+   Of several, `problem()` gives the first of `stopped`, `full`, `too-big`, `unreachable`. Its `retry` is about all of
+   them: true when a new try can help something, because the connection is `unreachable` or `stopped`, or a document is
+   waiting as `unreachable` or `full`.
 7. The rail's `#sync[data-s]` and its text follow `status()`: `saving` "सहेजा जा रहा है", `synced` "सहेजा गया",
-   `error` "Sync रुका है" (the text is a button that calls `retry()`), `local` as above. When a new try cannot
-   help, because one document is `too-big` or was refused (`stopped` while the listener is alive; `problem()`
-   then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
+   `error` "Sync रुका है" (a button that calls `retry()` while `problem().retry` is true), `local` as above. When a
+   new try cannot help, because all that is wrong is a document that is `too-big` or was refused (`stopped` while the
+   listener is alive; `problem()` then names the document in `doc`), the text is a link to `#prefs` instead. When the browser stores nothing and
    there is no account copy it is "सहेजा नहीं जा रहा", in the look of `error`, also a link to `#prefs`. A hidden
    `role="status"` line in the rail says when the keeping stops ("Sync रुका है", "सहेजा नहीं जा रहा") and when it is
-   back (`synced`), and nothing else: not that a new try has begun, for it can fail again. Settings shows the same and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
+   back (`synced`), and nothing else: not that a new try has begun, for it can fail again. Settings shows the same, with a button for a new try exactly while `problem().retry` is true, and, for a problem, one line: `unreachable` "Account से अभी जुड़ नहीं पा रहे। आपका काम इस browser में
    सुरक्षित है; जुड़ते ही account में चला जाएगा।"; `too-big` "<नाम> इतना बड़ा हो गया है कि account में नहीं सहेजा
    जा सकता। वह इस browser में है; backup ले लीजिए।" (the document named in words: the diary or the own cards of
    a month, a module by its title); `full` "Account का database भर गया है। नया काम सिर्फ़ इस browser में है;
@@ -399,7 +402,7 @@ sync.js   initSync(deps = {}) → Promise<void>     deps: test replacements for 
    `new TextEncoder().encode(JSON.stringify(doc)).length`. Over 250,000 bytes it is not sent (the database's
    limit is 262,144 bytes and 32 levels of nesting): `too-big` with its id. Its data stays in the browser and
    the other documents keep syncing. It is measured again whenever it changes, also from another tab or by an
-   erase, and with `retry()`; so Settings shows no button for it: a new try would find the same size.
+   erase, and with `retry()`; so alone it gets no button in Settings: a new try would find the same size.
 
 **Backup.** `exportAll()` → `downloads.save({ filename: 'ai-sadhana-backup-YYYY-MM-DD.json', data })`, called
 straight from the button's click (the capability is fetched when the view opens, not in the click), with the
@@ -486,7 +489,7 @@ gradeNumeric(item, text)   → boolean          |parseNumber(text) - item.answer
 normOutput(text)           → string           \r\n to \n; trailing spaces off every line; blank lines off both ends
 gradePredict(item, text)   → boolean          normOutput(text) === normOutput(item.answer)
 gradeExplain(item, ticked) → boolean          ticked.length >= ceil(0.6 * item.rubric.length)
-scaleWord(text)            → 'thousand' | 'lakh' | 'crore' | 'million' | ''    the word (either script) that multiplies the number, or `80k`
+scaleWord(text)            → 'thousand' | 'lakh' | 'crore' | 'million' | ''    the word (either script) that multiplies the number, or `80k`, `80 K`, `1.5L`
 plain(text)                → string           mini-markdown and LaTeX as plain text, for the diary entry of a missed question
 optionOrder(n, attempt)    → number[]         identity for attempt 0; after that a seeded shuffle of 0..n-1 that is
                                               never the identity when n > 1
@@ -498,9 +501,9 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
   stand below it, so that they cannot push it away.
 - Questions (`.q[data-q=<id>]`) appear one below another, each answered and checked on its own. `mcq`: click an
   option, it locks, right and wrong are marked, `why` appears. `numeric` and `predict`: input and `जाँचिए`.
-  `explain`: a text area (draft saved with `setExplain`), then `Model जवाब देखिए` shows the rubric as checkboxes
+  `explain`: a text area (draft saved with `setExplain`), then `नमूना जवाब देखिए` shows the rubric as checkboxes
   and the model answer; the learner ticks what their answer covered. A number typed with a scale word (`1.5 लाख`,
-  `2 crore`, `80k`) is asked for again in digits, unless the question's unit is that word. No answer, `why`, rubric or model text is
+  `2 crore`, `80k`, `1.5L`) is asked for again in digits, unless the question's unit is that word. No answer, `why`, rubric or model text is
   in the DOM before its question is checked.
 - From the second attempt on, `mcq` options are shown in `optionOrder(4, attempt)`.
 - While an opened explanation has no tick, `#qz-unticked` beside `#qz-finish` names it; the button works all the same.
@@ -563,7 +566,8 @@ optionOrder(n, attempt)    → number[]         identity for attempt 0; after th
   error on a published page (B10).
 
 **B6.5 Articles: `article(el, route, name)` in `views/pages.js`.** `loadPage(name)`; `.page.narrow > .article`;
-blocks as in B3; `updated` shown under the title; a load failure shows the standard error note with a retry.
+blocks as in B3; `updated` shown under the title; a load failure shows the error
+page of the router (`errorPage` in `app.js`: the same words everywhere) with a retry.
 
 **B6.6 Diary: `journal(el)` in `views/journal.js`.**
 
@@ -589,8 +593,8 @@ problem line (B4); `#pf-export`, `#pf-import` (B4, Backup), `#pf-reset` (reset n
 in-page dialog, then `wipeAll()`; the dialog is `confirmDialog` from `ui/dialog.js`, shared with the diary); a
 last block with the build date, the counts, a plain statement that the course text was written with AI and
 checked, the sentence "ग़लती दिखे तो Claude की chat में module का नाम और ग़लती लिखकर बताइए।" (no `mailto:` link),
-and the platform's Share control as an empty `<claude-share>` tag: it draws itself where sharing is offered and
-nothing anywhere else (B12).
+the comment line (B6.9), and the platform's Share control as an empty `<claude-share>` tag: it draws itself where
+sharing is offered and nothing anywhere else (B12).
 
 **B6.8 Search: `search(el)` in `views/search.js`.** `#sr-q`, debounced 150 ms, query kept in the `ui` key `q`.
 Searches the index and resources only: module ids, titles, taglines and project lines; step titles of written
@@ -650,6 +654,10 @@ its concept (B6.9). The matching is one pure function,
   on the two rebuild buttons within 400 ms is ignored.
 - Module page, unwritten module: also says the module will be written with its phase and shows when the learner
   would reach it (`forecast`). Checkpoint modules: the tutor tab is replaced by the notice in B8.
+- Every tab of a written module ends with one line (`commentLine()`, `.remark`): "कुछ ग़लत दिखा, या कोई बात उलझी हुई
+  लगी? उस जगह पर comment छोड़ दीजिए, ताकि उसे ठीक किया जा सके।" and the button "Comment छोड़िए" inside
+  `<claude-comment hidden>`. The viewer takes `hidden` off its tag where comments are offered; until then nothing of
+  the line shows. No script of ours takes part.
 - The defects in B14.
 
 ### B7. Labs
@@ -724,8 +732,11 @@ Labs are built with the phase that first needs them: six for the first release.
     जवाब नहीं दे पाए; सवाल बदलकर पूछिए।"
   - `prompt_too_large`: the longer part of the call is to blame. If that is the question (always so without earlier
     messages), nothing is removed and the line reads "सवाल बहुत लंबा है। Error का सिर्फ़ आख़िरी हिस्सा चिपकाकर फिर
-    पूछिए।" If it is the conversation that was sent along, the kept one is cut to its last 6 messages, or to none when
-    it has no more than 6, and the line reads "बातचीत लंबी हो गई थी, इसलिए पुरानी बातें हटा दी हैं। सवाल फिर पूछिए।"
+    पूछिए।" If it is the conversation that was sent along, the older half of what was sent goes, in whole pairs of
+    question and answer (`shorten(turns, sent)`; an odd pair stays), and so does all that was not sent. The line reads
+    "बातचीत लंबी हो गई थी, इसलिए उसका पुराना हिस्सा हटा दिया है। सवाल फिर पूछिए।" Only when a single pair was sent is the
+    conversation emptied: "बातचीत लंबी हो गई थी, इसलिए वह पूरी हटा दी है। सवाल पिछले जवाब के बारे में हो, तो वह बात भी साथ
+    लिखकर फिर पूछिए।"
   - any other code: "गुरु का जवाब नहीं आ पाया। थोड़ी देर बाद फिर पूछिए।"; `e.text`, if there is one, stays and
     is marked "अधूरा"।
 - The conversation lives in memory only, as `session.tutor = { mid, turns }` (B6.9; `turns` is a list of
@@ -736,7 +747,7 @@ Labs are built with the phase that first needs them: six for the first release.
 - Leaving the tab or the page while an answer is arriving stops the call; a line next to the Stop button says so
   beforehand. Text that had arrived joins `turns` with its question, marked `cut`; without any text the question goes
   back into `#tu-input`. On return one line says, once, why the answer stopped.
-- Two pure functions carry the rules: `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
+- Three pure functions carry the rules: `shorten` (above), `tutorMode(m, hasSample) → 'closed' | 'chat' | 'prompts'` and
   `buildMessages(m, history, question) → messages`.
 - In a checkpoint module the tab shows only: "यह checkpoint बिना AI के है। गुरु यहाँ बंद है; अटकें तो अपनी
   डायरी और पुराने काम देखिए।"
@@ -824,7 +835,8 @@ publishes a new version by itself, with the page's content carried over; `read_d
 the five capabilities.
 
 `ui: { claims: "all" }` removes the platform's row of Share, Comment and who-is-here, as the platform asks of
-an app. The site draws one of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7).
+an app. The site draws two of the three itself: Share, as a `<claude-share>` tag in Settings (B6.7), and Comment, as
+a `<claude-comment>` tag around a button, at the foot of every tab of a module and in Settings (B6.9).
 
 **Every later release.** Take the slug from `published.json` (or from `list_artifacts` with
 `query: "AI साधना"`); a publish without `slug` creates a second artifact with an empty database, so it is never

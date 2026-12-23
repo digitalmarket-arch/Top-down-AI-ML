@@ -117,8 +117,7 @@ function drawSync() {
   const el = $('#sync');
   const s = nowhere() ? 'nowhere' : status();
   const p = problem();
-  // A document that is too big or was refused stays so, however often it is sent.
-  const explain = s === 'nowhere' || (s === 'error' && !!p && !!p.doc);
+  const explain = s === 'nowhere' || (s === 'error' && !(p && p.retry));
   const key = s + (explain ? '?' : '');
   const was = el.dataset.key || 'local';
   if (key === was) return;
@@ -259,8 +258,9 @@ async function render(at) {
 }
 export const rerender = () => render(place());
 
-function errorPage(e) {
-  const again = () => { current.key = 'again'; render(); }; // as a new page: from its top, with the focus on it
+const reopen = () => { current.key = 'again'; render(); }; // as a new page: from its top, with the focus on it
+/** What a page shows that cannot be drawn. `again` is what the button does. */
+export function errorPage(e, again = reopen) {
   clear(main).append(h('div', { class: 'page narrow' }, h('div', { class: 'head' }, h('h1', { text: 'यह page खुल नहीं पाया।' })),
     h('div', { class: 'note bad' }, h('p', { text: 'Internet चल रहा है या नहीं, देख लीजिए और दोबारा कोशिश कीजिए। फिर भी न खुले तो Claude की chat में यह line लिखकर बताइए:' }), h('p', { class: 'mono', text: String((e && e.message) || e) })),
     h('p', { style: { 'margin-top': '18px' } }, h('button', { class: 'btn', type: 'button', text: 'दोबारा कोशिश कीजिए', onclick: again }))));

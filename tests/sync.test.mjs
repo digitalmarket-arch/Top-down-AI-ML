@@ -669,7 +669,7 @@ test('a document over the size cap is not sent', async () => {
   const body = JSON.stringify(w.store.peek('journal-2026-12'));
   assert.ok(body.length < 250000 && Buffer.byteLength(body) > 250000);
   await pass(3000);
-  assert.deepEqual([writesTo(fake, 'journal-2026-12').length, w.sync.status(), w.sync.problem()], [0, 'error', { kind: 'too-big', doc: 'journal-2026-12' }]);
+  assert.deepEqual([writesTo(fake, 'journal-2026-12').length, w.sync.status(), w.sync.problem()], [0, 'error', { kind: 'too-big', doc: 'journal-2026-12', retry: false }]);
   w.course.setStep('p1m1', 's1', true);
   await pass(3000);
   assert.deepEqual([writesTo(fake, 'prog-p1m1').length, w.said()], [1, ['error', 'too-big']]);
@@ -759,6 +759,41 @@ test('retry() says whether a try started, and measures a document that was too b
   fake.delay(0);
   fake.endListener({ code: 'revoked' });
   assert.equal(w.sync.retry(), true, 'a new listener');
+});
+
+test('problem() says whether a new try can help, whatever problem it names', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const fake = makeFake();
+  const w = await device(fake);
+  await w.start();
+  const change = (id) => w.store.change(id, (d, now) => { d.steps = { s1: { u: now, d: 1 } }; });
+  const doc = 'journal-2026-12';
+  overfill(w);
+  await pass(3000);
+  assert.deepEqual(w.sync.problem(), { kind: 'too-big', doc, retry: false }, 'a big document alone');
+  const told = w.events;
+  fake.endListener({ code: 'unavailable' });
+  assert.deepEqual([w.sync.problem(), w.events], [{ kind: 'too-big', doc, retry: true }, told + 1], 'the connection is lost as well, and that is announced');
+  assert.equal(w.sync.retry(), true, 'and a try does start something');
+  await pass(1000);
+  assert.deepEqual(w.sync.problem(), { kind: 'too-big', doc, retry: false }, 'connected again');
+
+  fake.failNextWrite(1, 'invalid_argument');
+  change('prog-p1m1');
+  await pass(3000);
+  assert.deepEqual(w.sync.problem(), { kind: 'stopped', doc: 'prog-p1m1', retry: false }, 'a refused document alone');
+  fake.failNextWrite(1, 'quota_exceeded');
+  change('prog-p1m2');
+  await pass(3000);
+  assert.deepEqual([w.sync.problem(), w.sync.retry()], [{ kind: 'stopped', doc: 'prog-p1m1', retry: true }, true], 'and one that waits because the database is full');
+  await pass(1000);
+  assert.equal(w.sync.problem().retry, false, 'which has gone out');
+  fake.failNextWrite(2, 'unavailable');
+  change('prog-p1m3');
+  await pass(6000);
+  assert.deepEqual(w.sync.problem(), { kind: 'stopped', doc: 'prog-p1m1', retry: true }, 'or because the server was not reached');
+  fake.endListener({ code: 'revoked' });
+  assert.deepEqual(w.sync.problem(), { kind: 'stopped', retry: true }, 'a stopped connection');
 });
 
 test('every change of the status is announced, and nothing else', async () => {

@@ -51,8 +51,11 @@ export function problem() {
   const kinds = [link, ...bad.values()];
   const kind = WORST_FIRST.find((k) => kinds.includes(k));
   if (!kind) return null;
-  // With the document, when it is one that a new try cannot help. A stopped connection can be opened again.
-  return kind === 'too-big' || (kind === 'stopped' && link !== kind) ? { kind, doc: [...bad].find(([, k]) => k === kind)[0] } : { kind };
+  // `retry`: a new try can help something, though perhaps not the document that is named. A lost connection can be opened
+  // again, and these documents sent again; one that is too big or was refused stays so.
+  const retry = !!link || kinds.includes('unreachable') || kinds.includes('full');
+  // With the document, when it is one that a new try cannot help.
+  return kind === 'too-big' || (kind === 'stopped' && link !== kind) ? { kind, doc: [...bad].find(([, k]) => k === kind)[0], retry } : { kind, retry };
 }
 export function status() {
   if (!col || gone) return 'local';

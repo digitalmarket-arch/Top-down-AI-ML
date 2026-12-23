@@ -67,6 +67,10 @@ module.exports = [{
     await page.evaluate(() => import('./js/course.js').then((m) => m.setSettings({ minutes: 45 })));
     t.ok(await reads(page, 'error'), 'the database refuses one document');
     t.eq([await rail(page), await control(page)], [['error', 'Sync रुका है'], '#prefs'], 'the rail leads to Settings');
+    await page.locator('#sync a').click();
+    await page.waitForSelector('#pf-sync-problem p');
+    t.ok((await page.locator('#pf-sync-problem').textContent()).includes('page दोबारा खोलकर देखिए'), 'where the text says what helps');
+    t.ok(await page.locator('#pf-retry').isHidden(), 'and no button promises more');
     // The connection fails as well: now a try helps.
     await page.evaluate(() => window.__fake.endListener({ code: 'revoked' }));
     t.eq(await control(page), 'BUTTON', 'a stopped connection can be tried again');
@@ -86,6 +90,11 @@ module.exports = [{
     await page.evaluate(() => import('./js/store.js').then((m) => m.change('journal-2026-12', (d, now) => { d.entries = { a: { u: now, text: 'x'.repeat(260000) } }; })));
     t.ok(await reads(page, 'error'), 'a document over the limit');
     t.eq(await control(page), '#prefs', 'the rail leads to Settings');
+    await page.evaluate(() => window.__fake.endListener({ code: 'unavailable' }));
+    t.eq(await control(page), 'BUTTON', 'with the connection lost as well, a new try helps the rest of the work');
+    await page.locator('#sync button').click();
+    await page.waitForFunction(() => document.querySelector('#sync').lastElementChild.tagName === 'A', null, { timeout: 3000 }).catch(() => {});
+    t.eq([await control(page), await page.evaluate(() => window.__fake.opened)], ['#prefs', 2], 'connected again, the big document is what is left');
   },
 }, {
   // X16: this browser keeps nothing, but the account does.
@@ -118,7 +127,7 @@ module.exports = [{
   async run(page, t) {
     await page.route('**/js/sync.js', (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: `
       window.__sync = 'synced';
-      export const status = () => window.__sync, problem = () => (window.__sync === 'error' ? { kind: 'unreachable' } : null), retry = () => true, initSync = async () => {};` }));
+      export const status = () => window.__sync, problem = () => (window.__sync === 'error' ? { kind: 'unreachable', retry: true } : null), retry = () => true, initSync = async () => {};` }));
     await t.go('#today');
     await listen(page);
     for (const s of ['synced', 'saving', 'synced', 'error', 'saving', 'error', 'saving', 'synced', 'saving', 'error', 'local']) {
@@ -143,6 +152,11 @@ module.exports = [{
     t.ok((await page.locator('#pf-sync-problem').textContent()).startsWith('डायरी का दिसंबर 2026 वाला हिस्सा इतना बड़ा हो गया है'), 'Settings names what is too big');
     t.ok(!(await page.locator('#pf-retry').isVisible()), 'and offers no try that cannot work');
     await t.shot('sync-too-big');
+    await page.evaluate(() => window.__fake.endListener({ code: 'unavailable' }));
+    t.ok((await page.locator('#pf-sync-problem').textContent()).startsWith('डायरी का दिसंबर 2026 वाला हिस्सा'), 'with the connection lost as well it still names the document');
+    await page.locator('#pf-retry').click();
+    await page.locator('#pf-retry').waitFor({ state: 'hidden', timeout: 3000 });
+    t.eq(await page.evaluate(() => window.__fake.opened), 2, 'and the button, which is there now, connects again');
     await diary(5);
     t.eq(await page.locator('#pf-sync-problem').textContent(), '', 'the problem is gone as soon as it is smaller');
     t.ok(await reads(page, 'synced'), 'and then it is saved');

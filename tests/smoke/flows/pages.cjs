@@ -57,9 +57,9 @@ module.exports = {
     // The file does not arrive: what happened and a way to try again, not an empty page.
     await page.route(FILE, (route) => route.fulfill({ status: 404, body: 'not found' }));
     await t.go('#method');
-    t.ok(await title(page), 'a failed load still has a title');
+    t.eq(await title(page), 'यह page खुल नहीं पाया।', 'a failed load has the title of every page that does not open (see the flow shell-error)');
     const retry = page.locator('#main .note.bad ~ p button');
-    t.eq(await page.locator('#main .note.bad').count(), 1, 'a failed load shows the error note');
+    t.ok((await page.locator('#main .note.bad').innerText()).startsWith('Internet चल रहा है या नहीं, देख लीजिए और दोबारा कोशिश कीजिए।'), 'and the same words in its note');
     await pictures(page, t, 'failed');
     await retry.click();
     await page.waitForFunction(() => document.activeElement && document.activeElement.closest('#main button'));

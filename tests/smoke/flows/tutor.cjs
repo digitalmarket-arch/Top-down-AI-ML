@@ -57,6 +57,8 @@ NameError: name 'dls' is not defined
 मुझे लगता है कोई library छूट गई है।
 इसका मतलब क्या है?`;
 const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.className);
+const OLDER_GONE = 'बातचीत लंबी हो गई थी, इसलिए उसका पुराना हिस्सा हटा दिया है। सवाल फिर पूछिए।';
+const ALL_GONE = 'बातचीत लंबी हो गई थी, इसलिए वह पूरी हटा दी है। सवाल पिछले जवाब के बारे में हो, तो वह बात भी साथ लिखकर फिर पूछिए।';
 const status = (page) => page.locator('.tutor [role="status"]').textContent();
 
 /** One rejected call on a fresh page. `check` runs once the question has been asked. */
@@ -238,6 +240,7 @@ rejected('truncated', host(`return { text: 'नम', truncated: true };`), async
 rejected('too-large', host(`await wait(50); throw { code: 'prompt_too_large' };`, `hot: { data: { session: { tutor: { mid: 'p1m1', turns: Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 't' + i })) } } }, snapshot() {} },`), async (page, t) => {
   t.eq(await page.evaluate(() => window.__calls[0].input.length), 12, 'the tab opened with the 10 turns');
   await says(page, /^बातचीत लंबी हो गई थी/);
+  t.eq(await status(page), OLDER_GONE, 'the line speaks of the older part only');
   t.eq((await turns(page)).map((x) => x.content), ['t4', 't5', 't6', 't7', 't8', 't9'], 'the last 6 messages are kept');
   t.eq(await count(page, '.msg'), 6, 'and shown');
   t.eq(await page.inputValue('#tu-input'), Q, 'the question is back');
@@ -249,16 +252,21 @@ rejected('question-too-large', fails({ code: 'prompt_too_large' }), async (page,
   t.eq(await page.inputValue('#tu-input'), TRACEBACK, 'the question is back, to be shortened');
 }, TRACEBACK),
 {
-  // One short exchange went before. First a question longer than it, then one much shorter than what went before.
+  // Two short exchanges went before. First a question longer than they are, then one much shorter, asked until it fits.
   name: 'tutor-too-large-short-talk',
-  claude: host(`await wait(50); throw { code: 'prompt_too_large' };`, `hot: { data: { session: { tutor: { mid: 'p1m1', turns: [{ role: 'user', content: 'पहला सवाल' }, { role: 'assistant', content: 'पहला जवाब' }] } } }, snapshot() {} },`),
+  claude: host(`await wait(50); throw { code: 'prompt_too_large' };`, `hot: { data: { session: { tutor: { mid: 'p1m1', turns: [{ role: 'user', content: 'पहला सवाल' }, { role: 'assistant', content: 'पहला जवाब' }, { role: 'user', content: 'दूसरा सवाल' }, { role: 'assistant', content: 'दूसरा जवाब' }] } } }, snapshot() {} },`),
   async run(page, t) {
     await t.go(TAB);
     await ask(page, TRACEBACK);
     await says(page, /^सवाल बहुत लंबा है/);
-    t.eq((await turns(page)).length, 2, 'the conversation was not the reason, so it stays');
+    t.eq((await turns(page)).length, 4, 'the conversation was not the reason, so it stays');
     await ask(page, 'क्यों?');
-    await says(page, /^बातचीत लंबी हो गई थी/);
+    await says(page, OLDER_GONE);
+    t.eq((await turns(page)).map((x) => x.content), ['दूसरा सवाल', 'दूसरा जवाब'], 'the last answer, which the question is about, stays');
+    t.eq(await count(page, '.msg'), 2, 'and is still there to copy');
+    await t.shot('tutor-too-large');
+    await page.click('#tu-send');
+    await says(page, ALL_GONE);
     t.eq([(await turns(page)).length, await count(page, '.msg')], [0, 0], 'what is said to be removed is removed, so that the next try can work');
     t.eq(await page.inputValue('#tu-input'), 'क्यों?', 'the question is back');
   },

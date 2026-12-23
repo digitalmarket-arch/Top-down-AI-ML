@@ -137,7 +137,8 @@ export function renderQuiz(body, m) {
       finish.disabled = n < m.quiz.length;
       unticked.textContent = untickedLine();
       unticked.hidden = !unticked.textContent;
-      count.textContent = n < m.quiz.length ? `${n}/${m.quiz.length} सवाल जाँचे। सब जाँचने पर नतीजा खुलेगा।` : 'सारे सवाल जाँच लिए।';
+      const said = n < m.quiz.length ? `${n}/${m.quiz.length} सवाल जाँचे। सब जाँचने पर नतीजा खुलेगा।` : 'सारे सवाल जाँच लिए।';
+      if (count.textContent !== said) count.textContent = said; // written again, it would be read aloud again at every tick
     };
     clear(body).append(
       h('div', { class: 'qlist' }, m.quiz.map((q, i) => question(q, i, update))),
@@ -218,7 +219,7 @@ export function renderQuiz(body, m) {
     return [
       h('div', { class: 'ans' }, h('label', { for: box.id, text: 'अपने शब्दों में लिखिए' }), box),
       hint,
-      h('p', { class: 'after' }, h('button', { class: 'btn', type: 'button', text: 'Model जवाब देखिए', onclick: open }))];
+      h('p', { class: 'after' }, h('button', { class: 'btn', type: 'button', text: 'नमूना जवाब देखिए', onclick: open }))];
   }
   /** The text of this attempt. What was written for an earlier attempt stays hidden: reading it would answer the question. */
   function draft(q) {
