@@ -27,6 +27,11 @@
 .lab table { border-collapse: collapse; font: 500 14.5px/1.5 var(--font-mono); }
 .lab td, .lab th { border: 1px solid var(--line); padding: 3px 8px; text-align: right; }
 .lab th { color: var(--ink-2); font-weight: 600; }
-.lab-names { display: flex; flex-wrap: wrap; gap: 6px 14px; min-height: 96px; align-content: flex-start; margin: 0; padding: 0; list-style: none; font: 600 clamp(19px, 2.2vw, 24px)/1.5 var(--font-display); }
-.lab-names li { border-top: 3px solid var(--ink); padding-top: 1px; }
+.lab-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(116px, 21%), 1fr)); gap: 6px 14px; margin: 0; padding: 0; list-style: none; font: 600 clamp(16px, 5vw, 22px)/1.5 var(--font-display); }
+.lab-names li { border-top: 3px solid var(--ink); padding-top: 1px; min-width: 0; overflow-wrap: anywhere; }
+.lab-names li small { display: block; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
 .lab-names[data-stage="raw"] li { border-top-color: var(--line); color: var(--ink-2); }
+.lab-steps { width: 100%; }
+.lab-steps thead th, .lab-steps td.names { font-family: var(--font-body); }
+.lab-steps thead th:last-child, .lab-steps td.names { width: 100%; }
+.lab-steps td.names, .lab-steps th:last-child { text-align: left; overflow-wrap: anywhere; }
