@@ -355,7 +355,7 @@
   "tier": "A",
   "level": "beginner",
   "what": "Gemini का Guided Learning एक क़दम-दर-क़दम समझाने वाला tutor है, जो quizzes और चित्रों के साथ पढ़ाता है; यह Hinglish, Hindi और English में चलता है। पैसे वाले plans (Google AI Plus / Pro) Gemini और Gemini Notebook (पहले NotebookLM) की limits बढ़ाते हैं और साथ में storage तथा Colab compute जोड़ते हैं।",
-  "use": "हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। अगर एक ही paid upgrade लेना हो तो इस stack में यही सबसे काम का है, क्योंकि ₹399 का एक plan (दिसंबर 2026 तक) tutor, Gemini Notebook और Colab तीनों पर असर डालता है।",
+  "use": "हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। Paid plan की ज़रूरत शुरू में नहीं है। लेना ही हो तो एक ही लीजिए, और उसी tutor का जिससे आप रोज़ पढ़ते हैं। रोज़ Gemini से पढ़ते हों तो ₹399 का plan (दिसंबर 2026 तक) Gemini Notebook की सीमा भी बढ़ाता है।",
   "caveat": "भारत के AI Plus plan में Colab units मिलते हैं या नहीं, यह confirm नहीं है। Jio वाला मुफ़्त offer बंद हो चुका है, और student offer के लिए college का email चाहिए।",
   "urlConcern": ""
  },
@@ -482,7 +482,7 @@
   "level": "intermediate",
   "what": "Google DeepMind का बनाया 56 घंटे का पाठ्यक्रम, जो Google Skills पर चलता है: आज के language models को बनाना, train करना और fine-tune करना। पूरा करने पर Google Cloud के skill badges और एक certificate मिलता है।",
   "use": "अपना language model बनाने वाले phase में यह एक संभावित structured track है, जब Python और neural network की basics आ चुकी हों। शुरू करने से पहले इसकी module list खुद देखिए और तभी तय कीजिए कि इसमें समय लगाना है या नहीं।",
-  "caveat": "इसके prerequisites देखे नहीं गए, और बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। Alignment वाला course 'Align Your Model' एक page पर अब भी 'Coming Mid-Year 2026' दिखा; वह खुला या नहीं, यह पक्का नहीं हुआ (दिसंबर 2026 तक)। भारत के लिए घोषणा जुलाई 2026 में हुई; partners के नाम अलग-अलग reports में अलग हैं।",
+  "caveat": "Google Skills इसे अच्छी Python जानने वालों के लिए बताता है; बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। इसमें alignment का course खुल चुका है या नहीं, यह पक्का नहीं हुआ (दिसंबर 2026 तक)। भारत के लिए घोषणा जुलाई 2026 में हुई; partners के नाम अलग-अलग reports में अलग हैं।",
   "urlConcern": ""
  },
  {

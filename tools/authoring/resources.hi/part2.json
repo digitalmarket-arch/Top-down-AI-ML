@@ -696,7 +696,7 @@
   "hours": null,
   "tier": "A",
   "level": "advanced",
-  "what": "MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। बताया गया है कि 2026 के edition में discrete diffusion और consistency models भी जोड़े गए हैं।",
+  "what": "MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। 2026 के edition में discrete diffusion पर भी एक lecture है।",
   "use": "जब आप diffusion का एक hands-on project पूरा कर चुके हों और मौजूदा तरीके समझना चाहें, तब theory के follow-up के तौर पर लीजिए।",
   "caveat": "Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।",
   "urlConcern": ""

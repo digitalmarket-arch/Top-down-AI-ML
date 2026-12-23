@@ -302,7 +302,7 @@
   "level": "intermediate",
   "what": "Hugging Face का course, जो diffusers library के सहारे diffusion सिखाता है। इसमें diffusion को scratch से बनाना, fine-tuning और guidance, और Stable Diffusion आते हैं; पूरा करने में लगभग 20-30 घंटे लगते हैं।",
   "use": "Phase 6 के diffusion और Stable Diffusion वाले modules में इस्तेमाल कीजिए। Course English में है; उसका code सिर्फ़ पढ़कर मत छोड़िए, खुद चलाइए और बदलकर देखिए।",
-  "caveat": "Course के code में पुराने versions तय हैं। Forum पर लोगों ने बताया है कि Unit 1 की पहली notebook का setup Colab पर pyarrow 9.0.0 की वजह से रुक जाता है, और pyarrow 18.0.0 डालने से चल पड़ता है (दिसंबर 2026 तक)। यह हमने चलाकर नहीं देखा; अटकें तो diffusers के ताज़ा docs से मिलाइए।",
+  "caveat": "Course के code में पुराने versions तय हैं। Forum पर लोगों ने बताया है कि Unit 1 की पहली notebook का setup Colab पर pyarrow 9.0.0 की वजह से रुक जाता है, pyarrow 18.0.0 डालने से बात बनी, और एक व्यक्ति को fsspec 2025.3.2 भी डालना पड़ा (दिसंबर 2026 तक)। यह हमने चलाकर नहीं देखा; अटकें तो diffusers के ताज़ा docs से मिलाइए।",
   "urlConcern": ""
  },
  {
@@ -602,7 +602,7 @@
   "kind": "docs",
   "lang": "english",
   "cost": "free",
-  "costNote": "Docs free हैं। Tool का free plan एक व्यक्ति के निजी projects के लिए है; कंपनी या client के काम में उसकी इजाज़त नहीं है (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
+  "costNote": "Docs free हैं। Tool का free plan निजी development के लिए बताया गया है, हर महीने 5 GB storage के साथ; client के काम में लेने से पहले official pricing page पर शर्तें पढ़िए (दिसंबर 2026 तक)। दाम बदलते रहते हैं।",
   "hours": null,
   "tier": "B",
   "level": "intermediate",

@@ -853,11 +853,11 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m5, p6m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Hugging Face का course, जो diffusers library के सहारे diffusion सिखाता है। इसमें diffusion को scratch से बनाना, fine-tuning और guidance, और Stable Diffusion आते हैं; पूरा करने में लगभग 20-30 घंटे लगते हैं।
 - कैसे इस्तेमाल करें: Phase 6 के diffusion और Stable Diffusion वाले modules में इस्तेमाल कीजिए। Course English में है; उसका code सिर्फ़ पढ़कर मत छोड़िए, खुद चलाइए और बदलकर देखिए।
-- ध्यान रखें: Course के code में पुराने versions तय हैं। Forum पर लोगों ने बताया है कि Unit 1 की पहली notebook का setup Colab पर pyarrow 9.0.0 की वजह से रुक जाता है, और pyarrow 18.0.0 डालने से चल पड़ता है (दिसंबर 2026 तक)। यह हमने चलाकर नहीं देखा; अटकें तो diffusers के ताज़ा docs से मिलाइए।
+- ध्यान रखें: Course के code में पुराने versions तय हैं। Forum पर लोगों ने बताया है कि Unit 1 की पहली notebook का setup Colab पर pyarrow 9.0.0 की वजह से रुक जाता है, pyarrow 18.0.0 डालने से बात बनी, और एक व्यक्ति को fsspec 2025.3.2 भी डालना पड़ा (दिसंबर 2026 तक)। यह हमने चलाकर नहीं देखा; अटकें तो diffusers के ताज़ा docs से मिलाइए।
 
 **[MIT 6.S184: Introduction to Flow Matching and Diffusion Models (2026)](https://diffusion.csail.mit.edu/2026/)**, MIT CSAIL
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m5, p6m6। Link का पता जाँचा गया: 23 दिसंबर 2026।
-- क्या है: MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। बताया गया है कि 2026 के edition में discrete diffusion और consistency models भी जोड़े गए हैं।
+- क्या है: MIT CSAIL का 2026 का course, जो diffusion और flow matching के पीछे के maths की नींव पढ़ाता है। 2026 के edition में discrete diffusion पर भी एक lecture है।
 - कैसे इस्तेमाल करें: जब आप diffusion का एक hands-on project पूरा कर चुके हों और मौजूदा तरीके समझना चाहें, तब theory के follow-up के तौर पर लीजिए।
 - ध्यान रखें: Maths भारी है (differential equations); जिसका स्कूल स्तर का maths धुँधला पड़ चुका है, उसके लिए यह कठिन पड़ेगा। तारीफ़ सिर्फ़ एक blog से मिली है। कुल घंटे unconfirmed हैं। Stanford CME296 (diffusion, Spring 2026) एक विकल्प है, पर उसे जाँचा नहीं गया।
 
@@ -909,7 +909,7 @@
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p7m6, p7m7। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Google DeepMind का बनाया 56 घंटे का पाठ्यक्रम, जो Google Skills पर चलता है: आज के language models को बनाना, train करना और fine-tune करना। पूरा करने पर Google Cloud के skill badges और एक certificate मिलता है।
 - कैसे इस्तेमाल करें: अपना language model बनाने वाले phase में यह एक संभावित structured track है, जब Python और neural network की basics आ चुकी हों। शुरू करने से पहले इसकी module list खुद देखिए और तभी तय कीजिए कि इसमें समय लगाना है या नहीं।
-- ध्यान रखें: इसके prerequisites देखे नहीं गए, और बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। Alignment वाला course 'Align Your Model' एक page पर अब भी 'Coming Mid-Year 2026' दिखा; वह खुला या नहीं, यह पक्का नहीं हुआ (दिसंबर 2026 तक)। भारत के लिए घोषणा जुलाई 2026 में हुई; partners के नाम अलग-अलग reports में अलग हैं।
+- ध्यान रखें: Google Skills इसे अच्छी Python जानने वालों के लिए बताता है; बिल्कुल नए learner के लिए इसकी quality जाँची नहीं गई है। इसमें alignment का course खुल चुका है या नहीं, यह पक्का नहीं हुआ (दिसंबर 2026 तक)। भारत के लिए घोषणा जुलाई 2026 में हुई; partners के नाम अलग-अलग reports में अलग हैं।
 
 **[An Image is Worth 16x16 Words (ViT)](https://arxiv.org/abs/2010.11929)**, Dosovitskiy et al. (2020)
 - भाषा: English। खर्च: Free। दर्जा: A। Modules: p6m1। Link का पता जाँचा गया: 23 दिसंबर 2026।
@@ -966,7 +966,7 @@
 - ध्यान रखें: लेखक के blog के अनुसार किताब 30 जून 2026 को आई। कोई स्वतंत्र review नहीं दिखा (दिसंबर 2026 तक)। मुख्य रास्ते के लिए यह ज़रूरी नहीं।
 
 **[Weights & Biases documentation](https://docs.coreweave.com/products/wandb)**, Weights & Biases
-- भाषा: English। खर्च: Free (Docs free हैं। Tool का free plan एक व्यक्ति के निजी projects के लिए है; कंपनी या client के काम में उसकी इजाज़त नहीं है (दिसंबर 2026 तक)। दाम बदलते रहते हैं।)। दर्जा: B। Modules: p7m2, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
+- भाषा: English। खर्च: Free (Docs free हैं। Tool का free plan निजी development के लिए बताया गया है, हर महीने 5 GB storage के साथ; client के काम में लेने से पहले official pricing page पर शर्तें पढ़िए (दिसंबर 2026 तक)। दाम बदलते रहते हैं।)। दर्जा: B। Modules: p7m2, p7m8। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Weights & Biases के official docs। इनका विषय experiment tracking है, यानी हर training run की settings और उसके नतीजों का हिसाब रखना।
 - कैसे इस्तेमाल करें: Phase 4 के training runs में चाहें तो Weights & Biases से अपने runs का हिसाब रखिए (वहाँ यह ज़रूरी नहीं है)। Phase 7 के replication वाले काम में इसे इस्तेमाल कीजिए; जो कदम समझ में न आए, उसे इन docs में खोजिए।
 - ध्यान रखें: ये docs अब CoreWeave (Weights & Biases की मालिक कंपनी) के docs में मिल गए हैं, और app का पता 30 सितंबर 2026 को बदलकर forge.coreweave.com हो गया। Python package wandb और wandb.login() पहले जैसे ही चलते हैं (दिसंबर 2026 तक)।
@@ -1042,7 +1042,7 @@
 **[Gemini (Guided Learning) and Google AI Plus / Pro](https://gemini.google.com)**, Google
 - भाषा: कई भाषाएँ। खर्च: कुछ हिस्सा paid (Guided Learning मुफ़्त; Google AI Plus ₹399/महीना और AI Pro ₹1,950/महीना (reports के अनुसार GST समेत), plans में reports के अनुसार 50 / 200 Colab units (दिसंबर 2026 तक)।)। दर्जा: A। Modules: p0m2, s1। Link का पता जाँचा गया: 23 दिसंबर 2026।
 - क्या है: Gemini का Guided Learning एक क़दम-दर-क़दम समझाने वाला tutor है, जो quizzes और चित्रों के साथ पढ़ाता है; यह Hinglish, Hindi और English में चलता है। पैसे वाले plans (Google AI Plus / Pro) Gemini और Gemini Notebook (पहले NotebookLM) की limits बढ़ाते हैं और साथ में storage तथा Colab compute जोड़ते हैं।
-- कैसे इस्तेमाल करें: हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। अगर एक ही paid upgrade लेना हो तो इस stack में यही सबसे काम का है, क्योंकि ₹399 का एक plan (दिसंबर 2026 तक) tutor, Gemini Notebook और Colab तीनों पर असर डालता है।
+- कैसे इस्तेमाल करें: हर build के बाद concept को क़दम-दर-क़दम समझने के लिए Guided Learning चलाइए। Paid plan की ज़रूरत शुरू में नहीं है। लेना ही हो तो एक ही लीजिए, और उसी tutor का जिससे आप रोज़ पढ़ते हैं। रोज़ Gemini से पढ़ते हों तो ₹399 का plan (दिसंबर 2026 तक) Gemini Notebook की सीमा भी बढ़ाता है।
 - ध्यान रखें: भारत के AI Plus plan में Colab units मिलते हैं या नहीं, यह confirm नहीं है। Jio वाला मुफ़्त offer बंद हो चुका है, और student offer के लिए college का email चाहिए।
 
 **[Gemini Apps Privacy Hub](https://support.google.com/gemini/answer/13594961)**, Google
