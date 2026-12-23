@@ -255,6 +255,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .aifree { color: var(--kumkum); font-weight: 650; }
 .concept { border-top: 1px solid var(--line); padding: 18px 0 22px; }
 .concept:first-child { border-top: 4px solid var(--ink); }
+@media (max-width: 900px) { .concept { scroll-margin-top: 58px; } }
 .concept h3 { font-weight: 750; font-size: 23px; line-height: 1.4; }
 .concept h3 small { font-weight: 500; font-size: 16px; color: var(--ink-2); margin-left: 8px; }
 .concept .one { font-size: 18.5px; font-weight: 550; margin: 4px 0 12px; max-width: 64ch; }
@@ -279,6 +280,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .q:first-of-type { border-top: 4px solid var(--ink); }
 .q .qn { font: 600 14.5px/1.5 var(--font-mono); color: var(--ink-2); }
 .q .qt { font-size: 19px; font-weight: 550; line-height: 1.6; margin: 2px 0 12px; }
+.q, .score { scroll-margin-top: 80px; }
+.q:focus, .why:focus, .score:focus { outline: none; }
+.q > .codewrap { max-width: 760px; }
+.q code, .q pre, .q .mono, .ans-row input, .ans-row textarea { font-variant-ligatures: none; } /* >= must look like the two keys the learner types */
+.quiz-intro > .note { margin-bottom: 26px; }
+.quiz-intro > h2 { font-weight: 750; font-size: 24px; line-height: 1.35; margin-bottom: 6px; }
 .opts { display: grid; gap: 8px; max-width: 760px; }
 .opt { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; padding: 10px 14px; border: 2px solid var(--line); border-radius: 4px; background: var(--surface); text-align: left; line-height: 1.6; }
 .opt:hover:not([disabled]) { border-color: var(--ink); }
@@ -286,18 +293,45 @@ input:focus, select:focus, textarea:focus { border-color: var(--neel); outline: 
 .opt[data-s="right"] { border-color: var(--mor); background: var(--mor-soft); }
 .opt[data-s="wrong"] { border-color: var(--kumkum); background: var(--kumkum-soft); }
 .opt[disabled] { cursor: default; color: inherit; }
-.why { margin-top: 12px; max-width: 760px; }
-.why .verdict { font-weight: 700; }
+.opt[data-s="right"] .l { color: var(--mor); font-size: 19px; line-height: 1.4; }
+.opt[data-s="wrong"] .l { color: var(--kumkum); font-size: 19px; line-height: 1.4; }
+.opt small { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--ink-2); }
+.why { margin-top: 16px; padding: 2px 0 2px 16px; border-left: 4px solid var(--genda); max-width: 760px; scroll-margin: 80px 0 90px; }
+.why[data-ok="1"] { border-left-color: var(--mor); }
+.why[data-ok="0"] { border-left-color: var(--kumkum); }
+.why p { margin-bottom: 0.6em; }
+.why > :last-child { margin-bottom: 0; }
+.why .verdict { font-weight: 700; margin-bottom: 2px; }
+.why h3 { font-weight: 700; font-size: 16px; line-height: 1.5; color: var(--ink-2); margin: 18px 0 2px; }
 .why[data-ok="1"] .verdict { color: var(--mor); }
 .why[data-ok="0"] .verdict { color: var(--kumkum); }
 .ans-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; max-width: 560px; }
 .ans-row input { flex: 1 1 180px; font-family: var(--font-mono); font-size: 16px; }
+.ans-row textarea { flex: 1 1 100%; min-height: 0; font-family: var(--font-mono); font-size: 16px; }
+.ans { max-width: 760px; }
+.ans label { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.hint { margin: 0; font-size: 16px; line-height: 1.6; }
+.hint:not(:empty) { margin-top: 8px; padding-left: 12px; border-left: 4px solid var(--genda); max-width: 760px; }
+.after { margin: 14px 0 0; }
+.mine { margin: 0 0 6px; max-width: 760px; }
+.mine .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mine .out { display: block; padding-left: 20px; }
+.qend { border-top: 1px solid var(--line); padding-top: 22px; }
+.qend p { margin: 0; }
 .rubric { margin: 8px 0 12px; padding: 0; list-style: none; }
 .rubric li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; padding: 5px 0; }
 .rubric .check { width: 24px; height: 24px; margin-top: 3px; }
 .rubric .check:checked::after { width: 11px; height: 6px; }
+.rubric label { cursor: pointer; }
 .score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; border-top: 4px solid var(--ink); padding-top: 12px; margin-top: 8px; }
 .score b { font: 800 40px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.score ~ .note { max-width: 70ch; margin-top: 14px; }
+.score ~ .muted { margin: 12px 0 0; }
+.score ~ .row { margin-top: 18px; }
+.missed:first-of-type { border-top: 0; padding-top: 0; }
+.missed .mine { margin-bottom: 4px; }
+.missed .md, .missed .lead { margin-top: 10px; }
+.missed .read { margin: 10px 0 0; font-weight: 600; }
 .attempts { margin: 8px 0 0; padding: 0; list-style: none; font-size: 15.5px; color: var(--ink-2); }
 
 /* ---------- cards / revision ---------- */
